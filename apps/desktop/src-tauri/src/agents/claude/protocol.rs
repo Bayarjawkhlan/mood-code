@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::agents::limits::KEY_FILES;
 use crate::agents::{
     Access, Catalog, CatalogAccount, CatalogCommand, CatalogModel, ImageInput, SessionOptions,
     is_safe_id, str_at,
@@ -66,6 +67,7 @@ pub fn permission_mode(access: Access) -> &'static str {
 
 // With these three tools there is nothing left that can write or run a command, whatever is allowed elsewhere.
 const LOCKED_TOOLS: [&str; 2] = ["--tools", "Read,Grep,Glob"];
+const LOCKED_WEB_TOOLS: [&str; 2] = ["--tools", "Read,Grep,Glob,WebSearch,WebFetch"];
 
 // A file the builder wrote (project settings, hooks, MCP servers) must not reach the session that judges the builder.
 const LOCKED_ARGS: [&str; 4] = [
@@ -121,8 +123,15 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     ]
     .map(String::from)
     .to_vec();
+    // Never for someone else: they could have it carry what it reads to a page of theirs.
+    let reads_web = options.reads_web && *guard == Guard::Open;
     if options.read_only {
-        args.extend(LOCKED_TOOLS.map(String::from));
+        let tools = if reads_web {
+            LOCKED_WEB_TOOLS
+        } else {
+            LOCKED_TOOLS
+        };
+        args.extend(tools.map(String::from));
     }
     // Only absolute paths reach here (host checks), so none can be read as a flag.
     if !options.extra_dirs.is_empty() {
@@ -148,12 +157,21 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     // Grep and Glob ask nobody about a file that only an `ask` rule names, so these are denied. `//` starts at the disk's
     // root: a pattern without it holds only in the folder the session runs in.
     if *guard != Guard::Open || options.read_only {
-        let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+        let mut denied: Vec<String> = vec!["Read(//**/.env)".into(), "Read(//**/.env.*)".into()];
+        // What it reads could go out with the address of a page.
+        if reads_web {
+            denied.extend(KEY_FILES.map(|name| format!("Read(//**/{name})")));
+        }
         // It has no git, and the plain files in there name branches, commits and folders of other worktrees.
         if options.read_only && matches!(guard, Guard::Limited { .. }) {
-            denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
+            denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"].map(String::from));
         }
         settings["permissions"]["deny"] = json!(denied);
+    }
+    // Nobody answers a locked session, so what it may do has to be allowed from the start.
+    if options.read_only && reads_web {
+        settings["permissions"]["allow"] = json!(["WebSearch", "WebFetch"]);
+        settings["autoMemoryEnabled"] = json!(false);
     }
     // Claude Code runs commands it knows to be read-only without asking, unless a rule says to ask.
     match guard {
@@ -174,7 +192,8 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
         Guard::ReadOnly => settings["permissions"]["ask"] = json!(["Bash"]),
     }
     args.extend(["--settings".into(), settings.to_string()]);
-    if *guard != Guard::Open {
+    // Nobody answers a locked session, so without the owner's own allow rules it reads nothing outside its folder.
+    if *guard != Guard::Open || reads_web {
         args.extend(GUARDED_ARGS.map(String::from));
     } else if options.read_only {
         args.extend(LOCKED_ARGS.map(String::from));
@@ -203,6 +222,24 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
         }
     }
     args
+}
+
+const SUGGESTION_ARGS: [&str; 2] = ["--prompt-suggestions", "true"];
+
+// Claude Code ends with "unknown option" on a flag it does not know, so an older one must not get this one.
+pub fn suggestion_args(
+    options: &SessionOptions,
+    guard: &Guard,
+    help: &str,
+) -> &'static [&'static str] {
+    let is_known = help
+        .split_whitespace()
+        .any(|word| word == SUGGESTION_ARGS[0]);
+    if options.suggest_prompts && !options.read_only && *guard == Guard::Open && is_known {
+        &SUGGESTION_ARGS
+    } else {
+        &[]
+    }
 }
 
 pub fn control_request(request_id: &str, request: Value) -> String {
@@ -433,6 +470,43 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_research_job_reads_the_web_and_still_cannot_write() {
+        let start = Start::New {
+            session_id: "s".into(),
+        };
+        let options = SessionOptions {
+            reads_web: true,
+            access: Access::Full,
+            ..SessionOptions::default()
+        }
+        .locked();
+        let args = launch_args(&start, &options, &Guard::Open).join("\n");
+        assert!(args.contains("Read(//**/*.pem)") && args.contains("Read(//**/.ssh/**)"));
+        assert!(args.contains(&GUARDED_ARGS.join("\n")));
+        let parts = |guard: &Guard| {
+            let args = launch_args(&start, &options, guard);
+            let after = |flag: &str| {
+                let at = args.iter().position(|arg| arg == flag).unwrap();
+                args[at + 1].clone()
+            };
+            let settings: Value = serde_json::from_str(&after("--settings")).unwrap();
+            (after("--tools"), settings["permissions"]["allow"].clone())
+        };
+        assert_eq!(
+            parts(&Guard::Open),
+            (
+                "Read,Grep,Glob,WebSearch,WebFetch".into(),
+                json!(["WebSearch", "WebFetch"])
+            )
+        );
+        let limited = Guard::Limited {
+            read_dirs: Vec::new(),
+            holds_secrets: false,
+        };
+        assert_eq!(parts(&limited), ("Read,Grep,Glob".into(), json!([])));
+    }
+
     fn options() -> SessionOptions {
         SessionOptions {
             model: Some("haiku".into()),
@@ -442,7 +516,9 @@ mod tests {
             access: Access::Supervised,
             extra_dirs: vec!["/tmp/a b".into()],
             leave_out_credits: false,
+            suggest_prompts: false,
             read_only: false,
+            reads_web: false,
         }
     }
 
@@ -756,5 +832,30 @@ mod tests {
                 plan: Some("Claude Max".into())
             })
         );
+    }
+
+    #[test]
+    fn asks_for_suggestions_only_in_an_open_thread_with_a_cli_that_knows_the_flag() {
+        let help = "  --prompt-suggestions [value]   Turn on prompt suggestions.";
+        let options = SessionOptions {
+            suggest_prompts: true,
+            ..SessionOptions::default()
+        };
+        assert_eq!(
+            suggestion_args(&options, &Guard::Open, help),
+            ["--prompt-suggestions", "true"]
+        );
+        let none: [&str; 0] = [];
+        assert_eq!(suggestion_args(&options, &Guard::Open, ""), none);
+        assert_eq!(
+            suggestion_args(&options, &Guard::Open, "--prompt-suggestions-model"),
+            none
+        );
+        assert_eq!(suggestion_args(&options, &Guard::ReadOnly, help), none);
+        assert_eq!(
+            suggestion_args(&SessionOptions::default(), &Guard::Open, help),
+            none
+        );
+        assert_eq!(suggestion_args(&options.locked(), &Guard::Open, help), none);
     }
 }

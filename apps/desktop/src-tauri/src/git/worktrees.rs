@@ -5,12 +5,17 @@ use std::time::{Duration, Instant};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
+use crate::agents::SessionHost;
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
 use crate::git::ignored_files::{self, IgnoredFiles};
 use crate::git::source_control::GitProbe;
+use crate::git::unused::{self, BroughtBack, Reason, Usage};
+use crate::lsp::LanguageServers;
+use crate::system::activity;
+use crate::terminal::Terminals;
 
 const INCLUDE_FILE: &str = ".worktreeinclude";
 const DEFAULT_INCLUDE: &str = ".env*";
@@ -22,9 +27,11 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 #[serde(rename_all = "camelCase")]
 pub struct CreatedWorktree {
     // The project's folder inside the worktree: the worktree root unless the project is a subfolder of its repo.
-    path: String,
-    root: String,
-    branch: String,
+    pub(super) path: String,
+    pub(super) root: String,
+    pub(super) branch: String,
+    // The commit the branch was made at.
+    start: String,
     copied: Vec<String>,
 }
 
@@ -65,10 +72,11 @@ pub struct WorktreeEntry {
 }
 
 #[derive(Debug, PartialEq)]
-struct Listed {
-    path: PathBuf,
-    branch: Option<String>,
-    prunable: bool,
+pub(super) struct Listed {
+    pub(super) path: PathBuf,
+    pub(super) branch: Option<String>,
+    pub(super) prunable: bool,
+    pub(super) locked: bool,
 }
 
 fn worktrees_dir(app: &AppHandle) -> AppResult<PathBuf> {
@@ -118,11 +126,13 @@ fn git(dir: &Path) -> Command {
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
         .env("GIT_TERMINAL_PROMPT", "0")
+        // A status in the background must not hold the lock that somebody's own git command needs.
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .stdin(Stdio::null());
     command
 }
 
-fn output(dir: &Path, args: &[&str]) -> AppResult<Output> {
+pub(super) fn output(dir: &Path, args: &[&str]) -> AppResult<Output> {
     git(dir)
         .args(args)
         .output()
@@ -137,7 +147,7 @@ pub(super) fn run(dir: &Path, args: &[&str]) -> AppResult<String> {
     Ok(String::from_utf8_lossy(&result.stdout).into_owned())
 }
 
-fn succeeds(dir: &Path, args: &[&str]) -> bool {
+pub(super) fn succeeds(dir: &Path, args: &[&str]) -> bool {
     matches!(output(dir, args), Ok(result) if result.status.success())
 }
 
@@ -145,20 +155,20 @@ pub(super) fn trimmed(dir: &Path, args: &[&str]) -> AppResult<String> {
     Ok(run(dir, args)?.trim().to_string())
 }
 
-fn same_path(a: &Path, b: &Path) -> bool {
+pub(super) fn same_path(a: &Path, b: &Path) -> bool {
     let a = fs::canonicalize(a).unwrap_or_else(|_| a.to_path_buf());
     let b = fs::canonicalize(b).unwrap_or_else(|_| b.to_path_buf());
     a == b
 }
 
-fn check_ref(root: &Path, name: &str) -> AppResult<()> {
+pub(super) fn check_ref(root: &Path, name: &str) -> AppResult<()> {
     if name.starts_with('-') || !succeeds(root, &["check-ref-format", "--branch", name]) {
         return Err(AppError::msg(format!("{name} is not a valid branch name")));
     }
     Ok(())
 }
 
-fn commit_of(root: &Path, base: &str) -> AppResult<String> {
+pub(super) fn commit_of(root: &Path, base: &str) -> AppResult<String> {
     if base.starts_with('-') {
         return Err(AppError::msg(format!("{base} is not a branch")));
     }
@@ -186,7 +196,7 @@ fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
 // Making a link on Windows needs extra rights, so the file it points to is copied instead.
 #[cfg(not(unix))]
 fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
-    fs::copy(from, to).map(|_| ())
+    crate::system::guarded::copy(from, to).map(|_| ())
 }
 
 pub(crate) fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
@@ -205,7 +215,7 @@ pub(crate) fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
             copy_entry(&entry.path(), &to.join(entry.file_name()))?;
         }
     } else if meta.is_file() {
-        fs::copy(from, to)?;
+        crate::system::guarded::copy(from, to)?;
     }
     Ok(())
 }
@@ -256,7 +266,12 @@ pub(crate) fn included(root: &Path) -> AppResult<Vec<String>> {
     Ok(found)
 }
 
-fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<CreatedWorktree> {
+pub(super) fn create(
+    root: &Path,
+    top: &Path,
+    branch: &str,
+    base: &str,
+) -> AppResult<CreatedWorktree> {
     let start = commit_of(root, base)?;
     prepare(root, top, branch)?;
     let prefix = run(root, &["rev-parse", "--show-prefix"])?
@@ -318,6 +333,7 @@ fn add_worktree(
         path: path.to_string_lossy().into_owned(),
         root: top_text,
         branch: branch.to_string(),
+        start: start.to_string(),
         copied,
     })
 }
@@ -357,7 +373,7 @@ fn create_from_parent(
 }
 
 // The flags pin what counts: a user's `status.showUntrackedFiles=no` would hide new files from the delete warning.
-fn uncommitted(dir: &Path) -> AppResult<u32> {
+pub(super) fn uncommitted(dir: &Path) -> AppResult<u32> {
     let text = run(
         dir,
         &[
@@ -414,6 +430,7 @@ fn parse_list(text: &str) -> Vec<Listed> {
             let mut path = None;
             let mut branch = None;
             let mut prunable = false;
+            let mut locked = false;
             for line in block.lines() {
                 if let Some(value) = line.strip_prefix("worktree ") {
                     path = Some(PathBuf::from(value));
@@ -426,18 +443,21 @@ fn parse_list(text: &str) -> Vec<Listed> {
                     );
                 } else if line.starts_with("prunable") {
                     prunable = true;
+                } else if line == "locked" || line.starts_with("locked ") {
+                    locked = true;
                 }
             }
             Some(Listed {
                 path: path?,
                 branch,
                 prunable,
+                locked,
             })
         })
         .collect()
 }
 
-fn listed(root: &Path) -> AppResult<Vec<Listed>> {
+pub(super) fn listed(root: &Path) -> AppResult<Vec<Listed>> {
     Ok(parse_list(&run(
         root,
         &["worktree", "list", "--porcelain"],
@@ -584,7 +604,7 @@ fn merge_in_checkout(
     trimmed(checkout, &["rev-parse", "HEAD"])
 }
 
-fn remove_listed(root: &Path, worktree: &Path, force: bool) -> AppResult<()> {
+pub(super) fn remove_listed(root: &Path, worktree: &Path, force: bool) -> AppResult<()> {
     let items = listed(root)?;
     let Some((index, _)) = items
         .iter()
@@ -599,13 +619,24 @@ fn remove_listed(root: &Path, worktree: &Path, force: bool) -> AppResult<()> {
     if index == 0 {
         return Err(AppError::msg("The project's own folder is not a worktree"));
     }
-    let path = items[index].path.to_string_lossy().into_owned();
-    let mut args = vec!["worktree", "remove"];
+    let item = &items[index].path;
+    let path = item.to_string_lossy().into_owned();
+    // Git's own check for new files follows the user's settings, which can hide them.
+    let mut args = vec![
+        "-c",
+        "status.showUntrackedFiles=normal",
+        "worktree",
+        "remove",
+    ];
     if force {
         args.push("--force");
     }
     args.extend(["--", path.as_str()]);
-    run(root, &args).map(drop)
+    run(root, &args).map(drop).or_else(|error| {
+        // Git drops the registration even when it could not delete every file, so the worktree can be gone after an error.
+        let is_gone = listed(root).is_ok_and(|items| items.iter().all(|other| other.path != *item));
+        if is_gone { Ok(()) } else { Err(error) }
+    })
 }
 
 fn remove(
@@ -922,16 +953,22 @@ fn merged_into_default(root: &Path, branch: &str) -> bool {
     has_moved(root, branch) && targets.iter().any(|target| is_merged(root, branch, target))
 }
 
-#[derive(Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Deserialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum CleanupRule {
     Clean,
     Merged,
     Pushed,
+    // Also deletes the branch, which the others keep.
+    Unused { branch: String, start: String },
 }
 
 #[derive(Serialize, Debug, PartialEq)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Cleanup {
     Removed,
     Missing,
@@ -939,10 +976,28 @@ pub enum Cleanup {
     NotMerged,
     Unpushed,
     IgnoredFiles { ignored: IgnoredFiles },
+    Used { by: Reason },
+    // Removed, but the branch moved while that happened.
+    BranchKept,
+    Gone { branch_kept: bool },
 }
 
-// Every check runs right before the removal, and the branch is always kept.
-fn cleanup(root: &Path, worktree: &Path, rule: CleanupRule) -> AppResult<Cleanup> {
+// Every check runs right before the removal, and only the rule for unused worktrees takes the branch.
+#[cfg(test)]
+fn cleanup(root: &Path, worktree: &Path, rule: &CleanupRule) -> AppResult<Cleanup> {
+    cleanup_after(root, worktree, rule, || None, || ())
+}
+
+fn cleanup_after(
+    root: &Path,
+    worktree: &Path,
+    rule: &CleanupRule,
+    user: impl FnOnce() -> Option<Reason>,
+    before_removal: impl FnOnce(),
+) -> AppResult<Cleanup> {
+    if let CleanupRule::Unused { branch, start } = rule {
+        return unused::remove(root, worktree, branch, start, user, before_removal);
+    }
     let found = listed(root)?
         .into_iter()
         .skip(1)
@@ -956,7 +1011,7 @@ fn cleanup(root: &Path, worktree: &Path, rule: CleanupRule) -> AppResult<Cleanup
         return Ok(Cleanup::Uncommitted);
     }
     match rule {
-        CleanupRule::Clean => {}
+        CleanupRule::Clean | CleanupRule::Unused { .. } => {}
         CleanupRule::Merged => {
             if !branch.is_some_and(|branch| merged_into_default(root, branch)) {
                 return Ok(Cleanup::NotMerged);
@@ -972,6 +1027,7 @@ fn cleanup(root: &Path, worktree: &Path, rule: CleanupRule) -> AppResult<Cleanup
     if !ignored.is_safe() {
         return Ok(Cleanup::IgnoredFiles { ignored });
     }
+    before_removal();
     remove_listed(root, worktree, false)?;
     Ok(Cleanup::Removed)
 }
@@ -1081,9 +1137,49 @@ pub async fn worktree_cleanup(
     path: String,
     rule: CleanupRule,
     probe: State<'_, GitProbe>,
+    app: AppHandle,
 ) -> AppResult<Cleanup> {
     probe.require().await?;
-    blocking(move || cleanup(Path::new(&root), Path::new(&path), rule)).await
+    blocking(move || {
+        let (root, path) = (Path::new(&root), Path::new(&path));
+        let servers = app.state::<LanguageServers>();
+        let user = || {
+            if servers.runs_inside(path) {
+                return Some(Reason::LanguageServer);
+            }
+            // Processes that cannot be read may well work there.
+            activity::is_used_inside(path, &app.state::<SessionHost>(), &app.state::<Terminals>())
+                .unwrap_or(true)
+                .then_some(Reason::Process)
+        };
+        cleanup_after(root, path, &rule, user, || servers.end_inside(path))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn worktree_usage(
+    root: String,
+    path: String,
+    branch: String,
+    start: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<Usage> {
+    probe.require().await?;
+    blocking(move || unused::usage(Path::new(&root), Path::new(&path), &branch, &start)).await
+}
+
+// `path` is the worktree's own root, as `worktree_create` returned it.
+#[tauri::command]
+pub async fn worktree_bring_back(
+    root: String,
+    path: String,
+    branch: String,
+    start: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<BroughtBack> {
+    probe.require().await?;
+    blocking(move || unused::bring_back(Path::new(&root), Path::new(&path), &branch, &start)).await
 }
 
 #[tauri::command]
@@ -1129,8 +1225,10 @@ pub async fn worktree_remove(
     base: Option<String>,
     force: bool,
     probe: State<'_, GitProbe>,
+    language_servers: State<'_, LanguageServers>,
 ) -> AppResult<RemoveResult> {
     probe.require().await?;
+    language_servers.end_inside(Path::new(&path));
     blocking(move || {
         remove(
             Path::new(&root),
@@ -1511,17 +1609,20 @@ mod tests {
                 Listed {
                     path: "/p".into(),
                     branch: Some("main".into()),
-                    prunable: false
+                    prunable: false,
+                    locked: false
                 },
                 Listed {
                     path: "/w".into(),
                     branch: Some("mood/x".into()),
-                    prunable: true
+                    prunable: true,
+                    locked: false
                 },
                 Listed {
                     path: "/d".into(),
                     branch: None,
-                    prunable: false
+                    prunable: false,
+                    locked: false
                 },
             ]
         );
@@ -1650,7 +1751,7 @@ mod tests {
             merge(&root, &path, &made.branch, "main", false, "Land").unwrap();
         }
         fs::write(PathBuf::from(&dirty.path).join("a.txt"), "wip\n").unwrap();
-        let clean_up = |made: &CreatedWorktree, rule| cleanup(&root, Path::new(&made.root), rule);
+        let clean_up = |made: &CreatedWorktree, rule| cleanup(&root, Path::new(&made.root), &rule);
 
         let results =
             [&fresh, &landed, &dirty].map(|made| clean_up(made, CleanupRule::Merged).unwrap());
@@ -1735,7 +1836,7 @@ mod tests {
 
         let results: Vec<Cleanup> = made
             .iter()
-            .map(|tree| cleanup(&root, Path::new(&tree.root), CleanupRule::Pushed).unwrap())
+            .map(|tree| cleanup(&root, Path::new(&tree.root), &CleanupRule::Pushed).unwrap())
             .collect();
         assert_eq!(
             results,
@@ -1760,7 +1861,7 @@ mod tests {
             let path = PathBuf::from(&made.root);
             fs::write(path.join(".env"), "SECRET=2\n").unwrap();
 
-            let kept = cleanup(&root, &path, rule).unwrap();
+            let kept = cleanup(&root, &path, &rule).unwrap();
 
             assert!(matches!(kept, Cleanup::IgnoredFiles { .. }), "{kept:?}");
             assert!(path.join(".env").is_file());
@@ -1769,7 +1870,7 @@ mod tests {
             assert!(!entry.unwrap().ignored.is_safe());
 
             fs::write(path.join(".env"), "SECRET=1\n").unwrap();
-            assert_eq!(cleanup(&root, &path, rule).unwrap(), Cleanup::Removed);
+            assert_eq!(cleanup(&root, &path, &rule).unwrap(), Cleanup::Removed);
         }
     }
 
@@ -1782,5 +1883,31 @@ mod tests {
             serde_json::to_value(kept).unwrap(),
             serde_json::json!({ "kind": "ignoredFiles", "ignored": { "count": 0, "complete": false } })
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn no_removal_leaves_a_folder_behind_that_git_does_not_know() {
+        use std::os::unix::fs::PermissionsExt;
+        for by_hand in [false, true] {
+            let (dir, root) = repo();
+            let made = create(&root, &top(&dir, "gutted"), "mood/gutted", "main").unwrap();
+            let path = PathBuf::from(&made.path);
+            let held = path.join("node_modules/held");
+            fs::create_dir_all(&held).unwrap();
+            fs::write(held.join("blob"), "x\n").unwrap();
+            fs::set_permissions(&held, fs::Permissions::from_mode(0o555)).unwrap();
+            let is_done = if by_hand {
+                remove(&root, &path, None, None, true).is_ok()
+            } else {
+                matches!(
+                    cleanup(&root, &path, &CleanupRule::Pushed),
+                    Ok(Cleanup::Removed)
+                )
+            };
+            fs::set_permissions(&held, fs::Permissions::from_mode(0o755)).unwrap();
+            assert!(is_done, "by hand: {by_hand}");
+            assert_eq!(listed(&root).unwrap().len(), 1);
+        }
     }
 }

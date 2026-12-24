@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_CHECK_RUNS, REVIEW_LIMIT_MS } from './constants'
+import { JOB_KINDS, MAX_CHECK_RUNS, REVIEW_LIMIT_MS } from './constants'
 import { T0, aChange, aCheck, aHandIn, aJob, aReview } from './fixtures'
 import { NO_TRIES, gateOf, isCheckAllowed } from './gate'
 import type { GateFacts } from './gate'
@@ -13,7 +13,7 @@ const handedIn = (patch: Partial<Job> = {}) => aJob('a', { handIn: aHandIn(), ch
 const gate = (job: Job, facts: Partial<GateFacts> = {}) =>
   gateOf(job, {
     now: T0 + 100,
-    recipe: recipeOf({ recipe: 'standard' }, []),
+    recipe: recipeOf(aJob('a', { recipe: 'standard' }), []),
     command: 'pnpm test',
     checkAsks: null,
     since: SINCE,
@@ -36,7 +36,7 @@ describe('the gate', () => {
 
   it('lets no pass through that says less than it seems to', () => {
     const inputs = [{ path: 'package.json', why: 'script' as const, detail: null }]
-    const recipe = { ...recipeOf({ recipe: 'standard' }, []), stages: ['build', 'check'] as const }
+    const recipe = { ...recipeOf(aJob('a', { recipe: 'standard' }), []), stages: ['build', 'check'] as const }
     const changed = handedIn({ change: aChange({ inputs }), check: aCheck() })
     expect(gate(changed, { recipe })).toEqual({ kind: 'stuck', reason: { kind: 'inputsChanged', count: 1 } })
     expect(gate(changed)).toEqual({ kind: 'review' })
@@ -81,7 +81,7 @@ describe('the gate', () => {
     expect(gate({ ...empty, tries: { ...NO_TRIES, empty: 1 } })).toMatchObject({ reason: { kind: 'nothingChanged' } })
     expect(gate({ ...empty, handIn: { ...aHandIn(), noChange: 'Was fixed already' } })).toEqual({ kind: 'passed' })
     // The recipe with nothing but a build still wants a change.
-    const quick = { recipe: recipeOf({ recipe: 'quick' }, []) }
+    const quick = { recipe: recipeOf(aJob('a', { recipe: 'quick' }), []) }
     expect(gate(empty, quick)).toEqual({ kind: 'sendBack', why: 'empty' })
     expect(gate(handedIn(), quick)).toEqual({ kind: 'passed' })
   })
@@ -95,7 +95,7 @@ describe('the gate', () => {
     expect(gate(handedIn({ check: aCheck('broken', { output: 'no folder' }) }))).toMatchObject({
       reason: { kind: 'checkBroken', text: 'no folder' }
     })
-    const recipe = { ...recipeOf({ recipe: 'standard' }, []), stages: ['build', 'check', 'review'] as const }
+    const recipe = { ...recipeOf(aJob('a', { recipe: 'standard' }), []), stages: ['build', 'check', 'review'] as const }
     expect(gate(failed, { recipe })).toMatchObject({ reason: { kind: 'checkFailed', rounds: 0 } })
   })
 
@@ -127,5 +127,65 @@ describe('the gate', () => {
     expect(gate(handedIn({ change: aChange({ problem: 'locked' }) }))).toMatchObject({
       reason: { kind: 'gitFailed', text: 'locked' }
     })
+  })
+
+  describe('with Auto', () => {
+    const auto = { recipe: recipeOf(aJob('a', { recipe: 'auto' }), []) }
+    const small = aChange({ kind: 'small' })
+
+    it('goes by what the files say, never by what the agent or the card says', () => {
+      const checked = { check: aCheck(), kind: 'small' as const, kindBy: 'agent' as const }
+      expect(gate(handedIn({ ...checked, change: aChange({ kind: 'code' }) }), auto)).toEqual({ kind: 'review' })
+      // Nobody could say what the files are, so they get the longest way.
+      expect(gate(handedIn({ ...checked, change: aChange({ kind: null }) }), auto)).toEqual({ kind: 'review' })
+      const askedAsCode = { check: aCheck(), kind: 'code' as const, kindBy: 'user' as const }
+      expect(gate(handedIn({ ...askedAsCode, change: small }), auto)).toEqual({ kind: 'passed' })
+    })
+
+    it('checks a small change and sends it back when that fails, but asks no reviewer', () => {
+      expect(gate(handedIn({ change: small }), auto)).toEqual({ kind: 'check' })
+      expect(gate(handedIn({ change: small }), { ...auto, command: null })).toEqual({ kind: 'passed' })
+      const failed = handedIn({ change: small, check: aCheck('failed') })
+      expect(gate(failed, auto)).toEqual({ kind: 'sendBack', why: 'check' })
+    })
+
+    it('leaves the review out where the user switched it off, and still runs the check', () => {
+      const job = handedIn({ wantsReview: false, change: aChange({ kind: 'code' }) })
+      expect(gate(job, auto)).toEqual({ kind: 'check' })
+      expect(gate({ ...job, check: aCheck() }, auto)).toEqual({ kind: 'passed' })
+      const inputs = [{ path: 'package.json', why: 'script' as const, detail: null }]
+      const loose = { ...job, check: aCheck(), change: aChange({ kind: 'code', inputs }) }
+      expect(gate(loose, auto)).toMatchObject({ reason: { kind: 'inputsChanged' } })
+    })
+
+    it('takes a job without a changed file with its report, and with no check and no review', () => {
+      const change = aChange({ kind: 'research', fileCount: 0, files: [] })
+      const handIn = aHandIn()
+      const answered = handedIn({ change, handIn, report: { at: handIn.at, chars: 9 } })
+      expect(gate(answered, auto)).toEqual({ kind: 'passed' })
+      // The report of an earlier hand-in answers nothing asked since.
+      const old = { ...answered, report: { at: handIn.at - 1, chars: 9 } }
+      expect(gate(old, auto)).toEqual({ kind: 'sendBack', why: 'empty' })
+    })
+  })
+
+  it('lets a job through that could only read, whatever recipe it got since', () => {
+    const job = handedIn({ isReadOnly: true, change: aChange({ fileCount: 0, files: [], problem: 'no Git' }) })
+    expect(gate(job)).toEqual({ kind: 'passed' })
+    expect(gate({ ...job, change: null })).toEqual({ kind: 'look' })
+  })
+
+  it('gives the same recipe for the same kind each time, or a component that reads it never stops drawing', () => {
+    for (const kind of JOB_KINDS) {
+      const job = aJob('a', { recipe: 'auto', kind })
+      expect(recipeOf(job, [])).toBe(recipeOf({ ...job }, []))
+    }
+  })
+
+  it('does not follow the kind with a recipe the user picked', () => {
+    const quick = { recipe: recipeOf(aJob('a', { recipe: 'quick' }), []) }
+    expect(gate(handedIn({ change: aChange({ kind: 'code' }) }), quick)).toEqual({ kind: 'passed' })
+    const small = handedIn({ change: aChange({ kind: 'small' }), check: aCheck(), wantsReview: false })
+    expect(gate(small)).toEqual({ kind: 'review' })
   })
 })

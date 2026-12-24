@@ -1,7 +1,7 @@
 import { customThemes, isKnownTheme } from '@/features/themes/utils'
 import { isRecord, oneOf } from '@/lib/parse'
 import type { Json } from '@/lib/parse'
-import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from './constants'
+import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES, TITLE_AGENT_OPTIONS } from './constants'
 import { DEFAULT_SETTINGS } from './store'
 import type { Settings } from './types'
 import { parseAccess, parseSettingsAdditions } from './utils'
@@ -30,6 +30,11 @@ export const parseSettings = (raw: unknown): Settings => {
       stored.commitAgent,
       COMMIT_AGENT_OPTIONS.map((option) => option.id),
       DEFAULT_SETTINGS.commitAgent
+    ),
+    titleAgent: oneOf(
+      stored.titleAgent,
+      TITLE_AGENT_OPTIONS.map((option) => option.id),
+      DEFAULT_SETTINGS.titleAgent
     ),
     access: parseAccess(stored.access) ?? DEFAULT_SETTINGS.access,
     theme: isKnownTheme(stored.theme, customThemes(additions)) ? stored.theme : DEFAULT_SETTINGS.theme,

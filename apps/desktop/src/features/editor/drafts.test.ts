@@ -18,7 +18,7 @@ vi.mock('@/features/language-server/utils', () => ({
   saveDocument: () => undefined
 }))
 vi.mock('@/features/formatter/utils', () => ({ formatDocument: () => Promise.resolve(null) }))
-vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => '/p' }))
+vi.mock('@/features/workspace/project-root', () => ({ mainFolderOf: () => null, projectRootOf: () => '/p' }))
 const showError = vi.fn()
 vi.mock('sonner', () => ({ toast: { error: showError, info: () => undefined } }))
 

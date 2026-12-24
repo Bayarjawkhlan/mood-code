@@ -31,6 +31,7 @@ const world = ({ mode = 'ask', command = 'pnpm test', ...patch }: Setup = {}): S
     sharedProjects: new Set(),
     rulesOf: (job) => ({ mode, recipe: recipeOf(job, []), command }),
     accessOf: () => 'auto',
+    readsOnly: () => false,
     openWaveOf: (projectId) => openWave(projectId, jobs, views),
     ...patch
   }
@@ -112,6 +113,12 @@ describe('what would stop the night', () => {
   it('is nothing when all is set', () => {
     expect(kinds(some(10), SIDE_BY_SIDE)).toEqual([])
     expect(kinds(some(10), IN_WAVES, { mode: 'collect' })).toEqual([])
+  })
+
+  it('does not warn that an agent may ask that can only read', () => {
+    const setup = { accessOf: () => 'supervised' as const }
+    expect(kinds(some(1), SIDE_BY_SIDE, setup)).toContain('asksBefore')
+    expect(kinds(some(1), SIDE_BY_SIDE, { ...setup, readsOnly: () => true })).not.toContain('asksBefore')
   })
 
   it('names a paused factory, a missing check and an agent that asks before commands', () => {

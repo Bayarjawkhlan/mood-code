@@ -270,7 +270,7 @@ fn file_title(text: &str) -> Option<String> {
 }
 
 fn read_capped(path: &Path) -> AppResult<Option<String>> {
-    match std::fs::read_to_string(path) {
+    match crate::system::guarded::read_to_string(path) {
         Ok(text) if text.len() > FILE_CAP => Err(AppError::msg("That file is too large to open")),
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),

@@ -5,7 +5,15 @@ import type { SidebarItemPref } from '@/features/sidebar/types'
 import type { UserSnippet } from '@/features/snippets/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
-import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
+import type {
+  Access,
+  AgentKind,
+  CustomFormatter,
+  DictationTerm,
+  FormatterTool,
+  ScmProvider,
+  TriggerKey
+} from '@/lib/ipc'
 import type { LucideIcon } from 'lucide-react'
 import type {
   AGENT_CREDITS_OPTIONS,
@@ -44,6 +52,7 @@ import type {
   THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
+  TITLE_AGENT_OPTIONS,
   TOOL_CALL_OPTIONS,
   UPDATE_IMPORTS_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
@@ -118,6 +127,8 @@ type TerminalLineHeight = (typeof TERMINAL_LINE_HEIGHT_OPTIONS)[number]['id']
 type TerminalGpu = (typeof TERMINAL_GPU_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
+
+type TitleAgent = (typeof TITLE_AGENT_OPTIONS)[number]['id']
 
 export type Settings = {
   notifyFinished: boolean
@@ -220,6 +231,18 @@ export type Settings = {
   fallbackChain: Array<FallbackEntry>
   // A NEW_THREAD_PROJECT value or a project id.
   newThreadProject: string
+  suggestPrompts: boolean
+  threadTitles: boolean
+  // 'default' is the thread's own account.
+  titleAgent: TitleAgent
+  // Empty means the title agent's default instance.
+  titleInstance: string
+  // Empty means the provider's cheapest model.
+  titleModel: string
+  // A connection. Empty means the account that built the job, with the model that built it.
+  jobReviewer: string
+  // Empty means the model a new thread with that connection starts with.
+  jobReviewerModel: string
   snoozePresets: Array<SnoozePreset>
   resumeAfterLimit: boolean
   snoozeUntilLimitReset: boolean
@@ -240,9 +263,13 @@ export type Settings = {
   voiceLanguage: string
   voiceModel: string
   voiceMicrophone: string
+  voiceRemoveFillers: boolean
+  voiceDictionary: Array<DictationTerm>
   voiceSilenceStop: SilenceStop
   voiceUseGpu: boolean
   voiceKeepLoaded: KeepLoaded
+  voiceAnywhere: boolean
+  voiceAnywhereKey: TriggerKey | 'default'
   commitEditFirst: boolean
   commitStyleHint: string
   // 'default' follows `defaultAgent`.
@@ -348,6 +375,7 @@ type SettingsSectionComponent =
   | 'simulators'
   | 'permissions'
   | 'devices'
+  | 'services'
   | 'environments'
   | 'usage'
   | 'notifications'

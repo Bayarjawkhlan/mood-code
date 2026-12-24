@@ -67,7 +67,7 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         if kind.is_dir() {
             copy_tree(&entry.path(), &target)?;
         } else if kind.is_file() {
-            std::fs::copy(entry.path(), &target)?;
+            crate::system::guarded::copy(entry.path(), &target)?;
         }
     }
     Ok(())

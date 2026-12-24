@@ -1,3 +1,5 @@
+import { spaceBetween } from '@/features/voice/transcript'
+
 export const imageToken = (id: string) => `[image:${id}]`
 
 const IMAGE_TOKEN = /\[image:([\w-]+)\]/g
@@ -45,5 +47,4 @@ export const imagesToTokens = (text: string, ids: ReadonlyArray<string>) => {
   return `${replaced}${separator}${rest.join(' ')}`
 }
 
-export const appendText = (draft: string, text: string) =>
-  draft === '' || /\s$/.test(draft) ? `${draft}${text}` : `${draft} ${text}`
+export const appendText = (draft: string, text: string) => `${draft}${spaceBetween(draft, text)}${text}`

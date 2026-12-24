@@ -9,18 +9,23 @@ const FILE_KIND = 'mood-code-settings'
 
 const FILE_VERSION = 1
 
-// About this computer or its accounts: folders, a microphone's name, connections, a downloaded model.
+// About this computer or its accounts: folders, a microphone's name, connections, a downloaded model, a key every app
+// is watched for.
 const LOCAL_FIELDS: ReadonlyArray<SettingsField> = [
   ...NOT_SETTINGS,
   'fallbackChain',
   'worktreeLocation',
   'terminalShell',
   'voiceMicrophone',
-  'voiceModel'
+  'voiceModel',
+  'voiceAnywhere',
+  'voiceAnywhereKey',
+  'jobReviewer',
+  'jobReviewerModel'
 ]
 
 // Free text that often holds somebody's name: a file that names it is read, but none is written.
-const PRIVATE_FIELDS: ReadonlyArray<SettingsField> = ['commitStyleHint', 'worktreeBranchPrefix']
+const PRIVATE_FIELDS: ReadonlyArray<SettingsField> = ['commitStyleHint', 'worktreeBranchPrefix', 'voiceDictionary']
 
 const canTravel = (field: SettingsField, value: unknown) => {
   if (LOCAL_FIELDS.includes(field)) return false

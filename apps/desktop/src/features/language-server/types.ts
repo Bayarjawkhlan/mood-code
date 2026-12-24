@@ -72,6 +72,7 @@ export type ServerState =
   | { kind: 'starting'; download: DownloadState | null }
   | { kind: 'running'; info: LspServerInfo }
   | { kind: 'noNode' }
+  | { kind: 'noPackages' }
   | { kind: 'failed'; message: string }
 
 export type LspMarkup = string | { kind: string; value: string }

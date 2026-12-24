@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "voice-pill",
+  "description": "The voice pill shows its state and has two buttons, so it gets no plugin command. src/voice/anywhere/pill.rs names the app commands it may call.",
+  "windows": ["voice-pill"],
+  "permissions": []
+}

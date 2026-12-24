@@ -26,7 +26,7 @@ import { dropBreakdown, newPlannedJob, startBreakdown } from '../breakdown'
 import { MAX_TITLE_CHARS, MAX_WAVE } from '../constants'
 import { useJobDialogs } from '../dialogs'
 import { useTextDraft } from '../drafts'
-import { reviewersFor } from '../helpers'
+import { reviewersFor, usualChoice } from '../helpers'
 import { useJobs } from '../store'
 import type { Breakdown, PlannedJob } from '../types'
 import { addPlannedJobs, defaultProjectId } from '../utils'
@@ -81,10 +81,9 @@ const GoalForm = () => {
   const [picked, setPicked] = useState<ModelChoice | null>(null)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectId) ?? null)
 
-  const usual = reviewersFor(
-    { builderId: null, preferred: projectThreadChoice(project, 0) },
-    { instances, statuses }
-  )[0]
+  const usual = [projectThreadChoice(project, 0), ...instances.map(usualChoice)].find(
+    (able) => reviewersFor({ builder: null, picked: able }, { instances, statuses }).length > 0
+  )
   const choice = picked ?? usual ?? null
   const canStart = goal.trim() !== '' && projectId !== null && choice !== null
 

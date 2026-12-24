@@ -9,6 +9,7 @@ import { showPage } from '@/features/shell/utils'
 import { automateSentence } from '@/features/threads/automate'
 import { AUTOMATE_COMMAND } from '@/features/threads/constants'
 import { questionsSummary } from '@/features/threads/questions'
+import { withoutFileSnapshots } from '@/features/threads/snapshots'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { answerApproval, answerQuestion, deleteThread, newThreadChoice, submitPrompt } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -773,7 +774,9 @@ export const migrateScheduleThreads = () => {
   const migrated = archiveRuns(kept, (scheduleId) => !known.has(scheduleId), Date.now()).map((thread): Thread => {
     if (thread.schedule?.role !== 'run' || thread.projectId === null) return thread
     const path = thread.cwd ?? projectPath(thread.projectId)
-    return path ? { ...thread, projectId: null, cwd: path } : thread
+    if (!path) return thread
+    const items = thread.worktree && !thread.cwd ? withoutFileSnapshots(thread.items) : thread.items
+    return { ...thread, projectId: null, cwd: path, items }
   })
   const changed = migrated.length !== threads.length || migrated.some((thread, index) => thread !== threads[index])
   if (changed) useWorkspace.setState({ threads: migrated })

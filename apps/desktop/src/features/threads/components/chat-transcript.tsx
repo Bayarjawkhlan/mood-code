@@ -389,9 +389,9 @@ const WorkFold = ({ durationMs, tools, itemIds, children }: WorkFoldProps) => {
   )
 }
 
-type WorkingIndicatorProps = { startedAt: number; className?: string }
+type WorkingIndicatorProps = { startedAt: number; isRestoring?: boolean; className?: string }
 
-export const WorkingIndicator = ({ startedAt, className }: WorkingIndicatorProps) => {
+export const WorkingIndicator = ({ startedAt, isRestoring = false, className }: WorkingIndicatorProps) => {
   const now = useNow(true)
   const stopKeys = useCommandKeys('thread.stop')
 
@@ -401,7 +401,7 @@ export const WorkingIndicator = ({ startedAt, className }: WorkingIndicatorProps
     <div className={cn('flex items-center gap-2 font-mono text-[12px]', className)} role='status'>
       <StatusRing state='working' className='size-3.5' />
       <span className='text-signal tabular-nums'>
-        <Trans>Working · {elapsed}</Trans>
+        {isRestoring ? <Trans>Bringing the worktree back · {elapsed}</Trans> : <Trans>Working · {elapsed}</Trans>}
       </span>
       {shortcut === null ? null : (
         <span className='text-muted-foreground'>

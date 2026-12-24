@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { msg, t } from '@lingui/core/macro'
 import { searchText, translate } from '@/lib/i18n'
 import { CATEGORY_LABELS, COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS, THREAD_SELECTOR } from './constants'
 import type {
@@ -46,6 +46,17 @@ export const keys = (value: string): KeyBinding => {
   const binding = parseBinding(value)
   if (!binding) throw new Error(`Invalid key binding: ${value}`)
   return binding
+}
+
+// The composer handles this key itself. Registered as a command it would never reach the composer's menus and lists.
+export const SUGGEST_PROMPTS_COMMAND: Command = {
+  id: 'composer.suggestPrompts',
+  title: msg`Suggest prompts for an empty message`,
+  category: 'Thread',
+  defaultKeys: keys('Tab'),
+  when: 'composer',
+  rebindable: false,
+  run: () => {}
 }
 
 export const stepsOf = (binding: KeyBinding) => binding.split(' ') as [KeyCombo] | [KeyCombo, KeyCombo]

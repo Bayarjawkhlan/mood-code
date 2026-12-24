@@ -26,7 +26,14 @@ const ADDED = [
   'agentCredits',
   'terminalCursor',
   'terminalCursorBlink',
-  'terminalLineHeight'
+  'terminalLineHeight',
+  'threadTitles',
+  'titleAgent',
+  'titleInstance',
+  'titleModel',
+  'jobReviewer',
+  'jobReviewerModel',
+  'suggestPrompts'
 ]
 
 it('loads settings saved before the newest ones existed and leaves the old values alone', () => {
@@ -35,4 +42,29 @@ it('loads settings saved before the newest ones existed and leaves the old value
     Object.entries({ ...DEFAULT_SETTINGS, ...chosen }).filter(([field]) => !ADDED.includes(field))
   )
   expect(parseSettings(JSON.parse(JSON.stringify(saved)))).toEqual({ ...DEFAULT_SETTINGS, ...chosen })
+})
+
+it('takes only a title agent that can write titles', () => {
+  expect(parseSettings({ titleAgent: 'codex' }).titleAgent).toBe('codex')
+  expect(parseSettings({ titleAgent: 'gemini' }).titleAgent).toBe('default')
+})
+
+it('dictates in English unless a language was chosen', () => {
+  expect(parseSettings({ voiceLanguage: 'system' }).voiceLanguage).toBe('en')
+  expect(parseSettings({ voiceLanguage: 'de' }).voiceLanguage).toBe('de')
+})
+
+it('keeps dictate anywhere off for a state from before it, and drops a key it does not know', () => {
+  expect(parseSettings({ voiceModel: 'whisper-base' })).toMatchObject({
+    voiceAnywhere: false,
+    voiceAnywhereKey: 'default'
+  })
+  expect(parseSettings({ voiceAnywhere: 'yes', voiceAnywhereKey: 'KeyA' })).toMatchObject({
+    voiceAnywhere: false,
+    voiceAnywhereKey: 'default'
+  })
+  expect(parseSettings({ voiceAnywhere: true, voiceAnywhereKey: 'MetaRight' })).toMatchObject({
+    voiceAnywhere: true,
+    voiceAnywhereKey: 'MetaRight'
+  })
 })

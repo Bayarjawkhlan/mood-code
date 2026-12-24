@@ -59,7 +59,9 @@ fn clipped(text: &str) -> String {
 impl SessionBot {
     // A shared thread also answers people other than the owner, who must not hear what the owner told the bot.
     pub fn block(&self, shared: bool) -> String {
-        let read = |name: &str| std::fs::read_to_string(self.folder.join(name)).unwrap_or_default();
+        let read = |name: &str| {
+            crate::system::guarded::read_to_string(self.folder.join(name)).unwrap_or_default()
+        };
         let skills: Vec<SkillLine> = skill_names(&self.folder)
             .into_iter()
             .filter_map(|name| {

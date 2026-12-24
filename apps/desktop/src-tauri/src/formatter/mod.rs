@@ -20,7 +20,7 @@ use crate::user_plugins::{Plugin, UserPlugins};
 
 pub use builtin::Tool;
 use custom::CustomFormatter;
-use prettier::{ProjectChoice, ProjectFormatter};
+use prettier::{Place, ProjectChoice, ProjectFormatter};
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const CUSTOM_TIMEOUT: Duration = Duration::from_secs(20);
@@ -36,6 +36,8 @@ pub struct FormatterConfig {
     // Installed plugins whose formatter the user left out.
     #[serde(default)]
     left_out: Vec<String>,
+    #[serde(default)]
+    main_folder: Option<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -107,7 +109,12 @@ fn plugin_formatter(plugins: &[Arc<Plugin>], path: &Path) -> Option<PluginFormat
 fn route(root: &Path, path: &Path, config: &FormatterConfig, plugins: &[Arc<Plugin>]) -> Route {
     let extension = extension(path);
     let project = if config.use_project {
-        prettier::project_formatter(root, path, &extension)
+        let place = Place {
+            root,
+            path,
+            main_folder: config.main_folder.as_deref(),
+        };
+        prettier::project_formatter(place, &extension)
     } else {
         ProjectChoice::None
     };
@@ -353,8 +360,15 @@ async fn format_with(
         }
         Route::Project(project) => {
             let mut command = Command::new(project.program());
+            let folder = project.folder(&root, &path);
             match project {
-                ProjectFormatter::Prettier(_) | ProjectFormatter::Oxfmt(_) => {
+                ProjectFormatter::Prettier(_) => {
+                    command.arg("--stdin-filepath").arg(&path);
+                    for file in prettier::ignore_files(&folder, &root) {
+                        command.arg("--ignore-path").arg(file);
+                    }
+                }
+                ProjectFormatter::Oxfmt(_) => {
                     command.arg("--stdin-filepath").arg(&path);
                 }
                 ProjectFormatter::Biome(_) => {
@@ -363,7 +377,7 @@ async fn format_with(
                     command.arg("format").arg(flag);
                 }
             }
-            command.current_dir(&cwd);
+            command.current_dir(&folder);
             let settings = Run {
                 name: project.name().into(),
                 path: &path,
@@ -628,6 +642,7 @@ pub(crate) mod tests {
             disabled: Vec::new(),
             use_project: true,
             left_out: Vec::new(),
+            main_folder: None,
         }
     }
 

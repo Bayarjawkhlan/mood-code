@@ -5,5 +5,9 @@ fn main() {
     if !is_intel_mac {
         println!("cargo::rustc-cfg=onnx");
     }
+    // cpal calls a function that macOS has had since 14.2 only. Without this, older systems refuse to start the app.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo::rustc-link-arg=-Wl,-weak_framework,CoreAudio");
+    }
     tauri_build::build()
 }

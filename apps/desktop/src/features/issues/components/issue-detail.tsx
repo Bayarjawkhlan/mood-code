@@ -2,16 +2,14 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Skeleton } from '@/components/ui/skeleton'
-import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { IssueDetail as Issue } from '@/lib/ipc'
-import { ExternalLinkIcon, PlayIcon, SquareKanbanIcon, XIcon } from 'lucide-react'
+import { ExternalLinkIcon, PlayIcon, SquareKanbanIcon } from 'lucide-react'
 import { ISSUE_STATE_LABELS } from '../constants'
 import { formatDate } from '../utils'
+import { DetailFrame } from './detail-frame'
 import { IssueMarkdown } from './issue-markdown'
 import { IssueStateIcon } from './issue-state-icon'
 import { LabelChip } from './label-chip'
@@ -26,12 +24,13 @@ type IssueDetailProps = {
   root: string
   number: number
   canStart: boolean
+  onBoard: ReadonlySet<string>
   onStart: (issue: Issue) => void
   onMakeJob: (issue: Issue) => void
   onClose: () => void
 }
 
-export const IssueDetail = ({ root, number, canStart, onStart, onMakeJob, onClose }: IssueDetailProps) => {
+export const IssueDetail = ({ root, number, canStart, onBoard, onStart, onMakeJob, onClose }: IssueDetailProps) => {
   const { t } = useLingui()
   const [load, setLoad] = useState<Load>({ number, status: 'loading' })
 
@@ -52,41 +51,37 @@ export const IssueDetail = ({ root, number, canStart, onStart, onMakeJob, onClos
 
   const current: Load = load.number === number ? load : { number, status: 'loading' }
   const issue = current.status === 'ready' ? current.issue : null
+  const isOnBoard = issue !== null && onBoard.has(issue.url)
   return (
-    <section aria-label={t`Issue #${number}`} className='flex min-h-0 w-[45%] min-w-80 flex-col border-l'>
-      <div className='flex shrink-0 items-center gap-2 border-b px-4 py-2'>
-        <Button size='sm' disabled={!issue || !canStart} onClick={() => issue && onStart(issue)}>
-          <PlayIcon />
-          <Trans>Start thread from issue</Trans>
-        </Button>
-        <Button size='sm' variant='outline' disabled={!issue || !canStart} onClick={() => issue && onMakeJob(issue)}>
-          <SquareKanbanIcon />
-          <Trans>Make a job</Trans>
-        </Button>
-        <Button size='sm' variant='outline' disabled={!issue} onClick={() => issue && void openUrl(issue.url)}>
-          <ExternalLinkIcon />
-          <Trans>Open on GitHub</Trans>
-        </Button>
-        <IconTooltip label={t`Close issue`}>
-          <Button size='icon-sm' variant='ghost' aria-label={t`Close issue`} className='ml-auto' onClick={onClose}>
-            <XIcon />
+    <DetailFrame
+      label={t`Issue #${number}`}
+      problem={current.status === 'failed' ? current.message : null}
+      isLoading={current.status === 'loading'}
+      onClose={onClose}
+      actions={
+        <>
+          <Button size='sm' disabled={!issue || !canStart} onClick={() => issue && onStart(issue)}>
+            <PlayIcon />
+            <Trans>Start thread from issue</Trans>
           </Button>
-        </IconTooltip>
-      </div>
-      <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
-        {current.status === 'loading' ? (
-          <div className='flex flex-col gap-3 p-4'>
-            <Skeleton className='h-6 w-3/4' />
-            <Skeleton className='h-4 w-1/3' />
-            <Skeleton className='h-24 w-full' />
-          </div>
-        ) : current.status === 'failed' ? (
-          <p className='p-4 text-sm text-destructive select-text'>{current.message}</p>
-        ) : (
-          <IssueBody issue={current.issue} />
-        )}
-      </ScrollArea>
-    </section>
+          <Button
+            size='sm'
+            variant='outline'
+            disabled={!issue || !canStart || isOnBoard}
+            onClick={() => issue && onMakeJob(issue)}
+          >
+            <SquareKanbanIcon />
+            {isOnBoard ? <Trans>On the board</Trans> : <Trans>Make a job</Trans>}
+          </Button>
+          <Button size='sm' variant='outline' disabled={!issue} onClick={() => issue && void openUrl(issue.url)}>
+            <ExternalLinkIcon />
+            <Trans>Open on GitHub</Trans>
+          </Button>
+        </>
+      }
+    >
+      {issue ? <IssueBody issue={issue} /> : null}
+    </DetailFrame>
   )
 }
 

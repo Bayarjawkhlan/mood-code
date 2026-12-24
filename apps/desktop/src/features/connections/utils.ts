@@ -1,0 +1,51 @@
+import { t } from '@lingui/core/macro'
+import { toast } from 'sonner'
+import { useSettingsPage } from '@/features/settings/store'
+import { ipc } from '@/lib/ipc'
+import type { ConnectionService } from '@/lib/ipc'
+import { SERVICES } from './constants'
+import { useConnections } from './store'
+
+const loadConnections = () =>
+  ipc
+    .connectionsList()
+    .then((statuses) => useConnections.getState().setStatuses(statuses))
+    .catch((error: unknown) => console.error('Could not read the connections', error))
+
+export const watchConnections = () => {
+  void loadConnections()
+  const stop = ipc.onConnectionsChanged(() => void loadConnections())
+  return () => void stop.then((unlisten) => unlisten())
+}
+
+export const openServices = () => useSettingsPage.getState().open('services')
+
+// Resolves to what went wrong, or null. The caller drops the keys either way.
+export const connect = async (service: ConnectionService, keys: Record<string, string>) => {
+  try {
+    await ipc.connectionConnect(service, keys)
+    return null
+  } catch (error) {
+    return String(error)
+  }
+}
+
+export const testConnection = async (service: ConnectionService) => {
+  const { name } = SERVICES[service]
+  try {
+    await ipc.connectionTest(service)
+    toast.success(t`${name} answers`)
+  } catch (error) {
+    toast.error(t`${name} did not answer as it should`, { description: String(error) })
+  }
+}
+
+export const disconnect = async (service: ConnectionService) => {
+  const { name } = SERVICES[service]
+  try {
+    await ipc.connectionDisconnect(service)
+    toast(t`${name} is disconnected`, { description: t`Its key was deleted from this computer.` })
+  } catch (error) {
+    toast.error(t`Could not disconnect ${name}`, { description: String(error) })
+  }
+}

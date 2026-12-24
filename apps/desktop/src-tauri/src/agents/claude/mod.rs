@@ -50,6 +50,7 @@ pub struct ClaudeProcess {
     kill: Option<oneshot::Sender<()>>,
     options: SessionOptions,
     launched_dirs: Vec<String>,
+    asked_for_suggestions: bool,
 }
 
 pub struct Spawned {
@@ -73,12 +74,22 @@ impl ClaudeProcess {
         ledger: SharedLedger,
         sink: SinkSlot,
     ) -> AppResult<Spawned> {
+        let help = if launch.options.suggest_prompts {
+            launch.runtime.help_text().await
+        } else {
+            String::new()
+        };
         let mut command = launch.runtime.command();
         command
             .args(protocol::launch_args(
                 launch.start,
                 launch.options,
                 &launch.guard,
+            ))
+            .args(protocol::suggestion_args(
+                launch.options,
+                &launch.guard,
+                &help,
             ))
             .args(launch.extra_args)
             .current_dir(launch.cwd)
@@ -148,6 +159,7 @@ impl ClaudeProcess {
             kill: Some(kill_tx),
             options: launch.options.clone(),
             launched_dirs: launch.options.extra_dirs.clone(),
+            asked_for_suggestions: launch.options.suggest_prompts,
         };
         let parser = StreamParser::new(
             launch.runtime.reference.clone(),
@@ -294,6 +306,11 @@ impl ClaudeProcess {
     // `--add-dir` is a launch flag only, so other folders need a new process.
     pub fn launched_dirs(&self) -> &[String] {
         &self.launched_dirs
+    }
+
+    // A launch flag too. True as well when the CLI turned out not to know it, or every prompt would start it again.
+    pub fn asked_for_suggestions(&self) -> bool {
+        self.asked_for_suggestions
     }
 
     pub async fn apply_options(&mut self, options: &SessionOptions) -> AppResult<()> {
@@ -507,7 +524,13 @@ fn apply_parsed(parsed: parse::Parsed, ledger: &SharedLedger) -> Vec<SessionEven
         }
     }
     if !parsed.turn_ended {
-        return parsed.events;
+        let is_running = state.is_running();
+        return parsed
+            .events
+            .into_iter()
+            // It guessed at the message that has just been sent.
+            .filter(|event| !(is_running && matches!(event, SessionEvent::PromptSuggestion { .. })))
+            .collect();
     }
     let requested_stop = state.end_turn();
     drop(state);
@@ -597,5 +620,72 @@ mod tests {
             reply["response"]["response"]["updatedInput"]["answers"],
             json!({ "Which color do you choose?": "Blue", "Which toppings do you want?": "Cheese, Olives" })
         );
+    }
+
+    #[test]
+    fn a_suggestion_that_comes_after_the_next_prompt_is_dropped() {
+        let ledger = SharedLedger::new(None);
+        let late = || parse::Parsed {
+            events: vec![SessionEvent::PromptSuggestion { text: "yes".into() }],
+            head: None,
+            turn_ended: false,
+        };
+        assert_eq!(apply_parsed(late(), &ledger).len(), 1);
+        ledger.lock().begin_turn("m2");
+        assert_eq!(apply_parsed(late(), &ledger), []);
+    }
+
+    // Ends like the real CLI on a flag its `--help` does not list.
+    const FAKE_CLAUDE: &str = r#"
+import json, os, sys
+knows = os.environ["KNOWS"] == "yes"
+if "--help" in sys.argv:
+    print("--prompt-suggestions [value]" if knows else "--print")
+    sys.exit(0)
+if "--prompt-suggestions" in sys.argv and not knows:
+    sys.stderr.write("error: unknown option '--prompt-suggestions'\n")
+    sys.exit(1)
+for line in sys.stdin:
+    message = json.loads(line)
+    print(json.dumps({"type": "control_response", "response": {"subtype": "success",
+        "request_id": message["request_id"], "response": {"asked": "--prompt-suggestions" in sys.argv}}}), flush=True)
+"#;
+
+    #[tokio::test]
+    async fn a_cli_that_does_not_know_the_suggestion_flag_still_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("fake_claude.py");
+        std::fs::write(&script, FAKE_CLAUDE).unwrap();
+        let options = SessionOptions {
+            suggest_prompts: true,
+            ..SessionOptions::default()
+        };
+        let start = Start::New {
+            session_id: "s".into(),
+        };
+        for knows in [true, false] {
+            let runtime = Runtime {
+                reference: super::super::AccountRef::new(super::super::AgentKind::Claude, None),
+                program: "python3".into(),
+                launch_args: vec!["-I".into(), script.to_string_lossy().into_owned()],
+                env: vec![("KNOWS".into(), if knows { "yes" } else { "no" }.into())],
+            };
+            let spawned = ClaudeProcess::spawn(
+                Launch {
+                    runtime: &runtime,
+                    cwd: dir.path(),
+                    start: &start,
+                    options: &options,
+                    extra_args: &[],
+                    guard: Guard::Open,
+                },
+                SharedLedger::new(None),
+                SinkSlot::new(Arc::new(|_| {})),
+            )
+            .await
+            .unwrap();
+            assert_eq!(spawned.initialize["asked"], knows);
+            assert!(spawned.process.asked_for_suggestions());
+        }
     }
 }

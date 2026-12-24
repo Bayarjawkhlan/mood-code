@@ -112,7 +112,7 @@ fn read_deleted(root: &Path, path: &Path, version: &str) -> Result<(Encoding, St
     if meta.len() > MAX_EDIT_BYTES {
         return Err(Refusal::TooLarge);
     }
-    let bytes = std::fs::read(real).map_err(Unreadable::from)?;
+    let bytes = crate::system::guarded::read(real).map_err(Unreadable::from)?;
     if version_of(&bytes) != version {
         return Err(Refusal::Changed);
     }
@@ -289,6 +289,7 @@ fn write_new(path: &Path, bytes: Vec<u8>) -> Result<(), Refusal> {
 }
 
 fn move_to(from: &Path, to: &Path) -> Result<(), Refusal> {
+    crate::system::guarded::refuse_move(from).map_err(|error| failed(&error))?;
     if let Some(folder) = to.parent() {
         std::fs::create_dir_all(folder).map_err(|error| failed(&error))?;
     }
@@ -331,7 +332,7 @@ pub fn undo_op(root: &Path, op: &DoneOp) -> Result<(), Refusal> {
             let path = Path::new(path);
             if exists(path) {
                 let real = check_place(root, path)?;
-                let bytes = std::fs::read(real).map_err(Unreadable::from)?;
+                let bytes = crate::system::guarded::read(real).map_err(Unreadable::from)?;
                 if version_of(&bytes) != *version {
                     return Err(Refusal::Changed);
                 }
@@ -358,7 +359,8 @@ pub fn undo_op(root: &Path, op: &DoneOp) -> Result<(), Refusal> {
         } => {
             let path = Path::new(path);
             if exists(path) {
-                let is_back = std::fs::read(path).is_ok_and(|now| version_of(&now) == *version);
+                let is_back = crate::system::guarded::read(path)
+                    .is_ok_and(|now| version_of(&now) == *version);
                 return if is_back {
                     Ok(())
                 } else {

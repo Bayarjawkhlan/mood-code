@@ -10,14 +10,23 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { colorScheme } from '@/features/editor/extensions'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
-import { copyToClipboard } from '@/features/sidebar/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
+import { createComposingQueue } from '../composing'
+import {
+  addDictated,
+  beginDictation,
+  dictatedText,
+  endDictation,
+  insertDictated,
+  removeDictated
+} from '../dictated-text'
 import { enterKey } from '../input'
 import {
   backspaceAtBlock,
@@ -28,6 +37,7 @@ import {
   markdownNewline
 } from '../markdown'
 import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
+import { closeSuggestions, suggestionMenu } from '../suggestion-menu'
 import type { AttachKind, ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
   addToDraft,
@@ -54,7 +64,7 @@ import {
   replaceDoc,
   setFenceLanguage,
   showDraft,
-  showMicrophoneError,
+  showLostDictation,
   skillNames,
   tokenPaths,
   unchipBackward
@@ -88,16 +98,14 @@ export const Composer = ({
   commands,
   modelSlot,
   isHidden = false,
-  dictationState = 'idle',
-  dictationProgress,
+  dictation,
+  offerPrompts,
   className,
   onSubmit,
   sendsNow = false,
   onStop,
   onChange,
-  listFiles,
-  onDictateStart,
-  onDictateStop
+  listFiles
 }: ComposerProps) => {
   const { t } = useLingui()
   const placeholder = placeholderProp ?? t`Ask anything. @ to mention a file, / for commands`
@@ -120,7 +128,12 @@ export const Composer = ({
   const recallIndex = useRef(-1)
   const fileCache = useRef<{ at: number; files: Promise<Array<string>> } | null>(null)
   const attachmentsRef = useRef<Array<ComposerAttachment>>([])
+  const isMicrophoneOn = dictation?.state === 'starting' || dictation?.state === 'recording'
+  const isDictating = isMicrophoneOn || dictation?.state === 'transcribing'
+  const isFinishing = dictation?.isFinishing ?? false
   const latest = useRef({
+    offerPrompts,
+    isDictating: isDictating || isFinishing,
     onSubmit,
     isRunning,
     onChange,
@@ -133,12 +146,16 @@ export const Composer = ({
     autoFocus
   })
   const dictateRef = useRef(() => {})
+  const cancelDictationRef = useRef((): boolean => false)
+  const dictationRef = useRef(dictation)
+  const [composing] = useState(createComposingQueue)
   const addPathsRef = useRef<(paths: Array<string>, atCursor: boolean) => Promise<void>>(() => Promise.resolve())
   const pickRef = useRef<(kind: AttachKind) => Promise<void>>(() => Promise.resolve())
   const [images, setImages] = useState<Array<ComposerImage>>([])
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
+  const [isThinking, setIsThinking] = useState(false)
   const [languagePick, setLanguagePick] = useState<LanguagePick | null>(null)
   const openImageRef = useRef((_id: string) => {})
 
@@ -175,18 +192,36 @@ export const Composer = ({
     recallIndex.current = -1
   }, [setAttached])
 
-  const submit = useCallback(
-    (isOtherWay = false) => {
+  const onceComposed = useCallback(
+    (change: () => void) => composing.run(viewRef.current?.compositionStarted ?? false, change),
+    [composing]
+  )
+
+  const send = useCallback(
+    (isOtherWay: boolean) => {
       const view = viewRef.current
-      if (!view) return true
+      if (!view) return
       const { text, images: attached } = serializeImages(view.state.doc.toString().trim(), imageRegistry.current)
       const mentioned = tokenPaths(text)
       const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
-      if (!text && attached.length === 0 && paths.length === 0) return true
+      if (!text && attached.length === 0 && paths.length === 0) return
       if (latest.current.onSubmit({ text, images: attached, attachments: paths }, isOtherWay) !== false) clear()
-      return true
     },
     [clear]
+  )
+
+  const submit = useCallback(
+    (isOtherWay = false) => {
+      const view = viewRef.current
+      const key = latest.current.draftKey
+      const sendHere = () => {
+        if (viewRef.current === view && latest.current.draftKey === key) send(isOtherWay)
+      }
+      if (dictationRef.current) dictationRef.current.finish(() => onceComposed(sendHere))
+      else sendHere()
+      return true
+    },
+    [send, onceComposed]
   )
 
   const addImages = (added: Array<ComposerImage>, atCursor: boolean) => {
@@ -259,36 +294,46 @@ export const Composer = ({
     }
   }
 
-  const handleDictate = async () => {
+  const handleDictate = () => {
     const view = viewRef.current
-    if (!view || !onDictateStart || !onDictateStop) return
-    try {
-      if (dictationState === 'idle' || dictationState === 'downloading') {
-        await onDictateStart(() => void dictateRef.current())
-      } else if (dictationState === 'recording') {
-        const text = (await onDictateStop()).trim()
-        // The thread can change while the model works, by a new composer or a new draft in this one.
-        if (viewRef.current === view && latest.current.draftKey === draftKey) {
-          if (text) insertAtCursor(view, text)
-          view.focus()
-        } else if (text && draftKey !== undefined) {
-          addToDraft(draftKey, text)
-        } else if (text) {
-          toast(t`The composer was closed before the dictation was ready`, {
-            description: text,
-            duration: Infinity,
-            closeButton: true,
-            action: { label: t`Copy`, onClick: () => void copyToClipboard(text, t`Dictation`) }
-          })
-        }
-      }
-    } catch (error) {
-      showMicrophoneError(error)
+    if (!view || !dictation || dictation.state === 'transcribing') return
+    if (isMicrophoneOn) {
+      dictation.stop()
+      view.focus()
+      return
     }
+    // The thread can change while the model works, by a new composer or a new draft in this one.
+    const isShown = () => viewRef.current === view && latest.current.draftKey === draftKey
+    view.dispatch(beginDictation(view.state))
+    if (dictation.state === 'idle') view.focus()
+    void dictation.start({
+      onPiece: (piece) =>
+        onceComposed(() => {
+          if (isShown() && view.state.field(dictatedText)) view.dispatch(addDictated(view.state, piece))
+          else if (draftKey !== undefined && piece.text !== '') addToDraft(draftKey, piece.text)
+        }),
+      onEnd: (text) =>
+        onceComposed(() => {
+          if (isShown()) view.dispatch(endDictation())
+          else if (draftKey === undefined && text !== '') showLostDictation(text)
+        })
+    })
+  }
+
+  const handleCancelDictation = () => {
+    const view = viewRef.current
+    if (!view || !dictation || !isDictating) return false
+    if (dictation.abandonFinish()) return true
+    composing.clear()
+    view.dispatch(removeDictated(view.state))
+    dictation.cancel()
+    return true
   }
 
   useLayoutEffect(() => {
     latest.current = {
+      offerPrompts,
+      isDictating: isDictating || isFinishing,
       onSubmit,
       isRunning,
       onChange,
@@ -300,7 +345,9 @@ export const Composer = ({
       messageLabel,
       autoFocus
     }
-    dictateRef.current = () => void handleDictate()
+    dictateRef.current = handleDictate
+    cancelDictationRef.current = handleCancelDictation
+    dictationRef.current = dictation
     addPathsRef.current = addPaths
     pickRef.current = handlePick
     openImageRef.current = (id) => {
@@ -312,11 +359,20 @@ export const Composer = ({
   useEffect(() => {
     if (!hostRef.current) return
     const initial = latest.current
+    const suggestions = suggestionMenu(
+      () => (latest.current.isDictating ? null : (latest.current.offerPrompts ?? null)),
+      setIsThinking
+    )
     const view = new EditorView({
       parent: hostRef.current,
       state: EditorState.create({
         extensions: [
           history(),
+          dictatedText,
+          EditorView.domEventHandlers({
+            // The editor itself hears of the end after this handler.
+            compositionend: () => void setTimeout(() => composing.flush(viewRef.current?.compositionStarted ?? false))
+          }),
           drawSelection(),
           EditorView.lineWrapping,
           promptExtensions,
@@ -336,12 +392,14 @@ export const Composer = ({
             maxRenderedOptions: 80,
             addToOptions: [{ render: renderCompletionDescription, position: 90 }]
           }),
+          suggestions.extension,
           colorScheme(),
           placeholderCompartment.current.of(placeholderText(initial.placeholder)),
           labelCompartment.current.of(composerAttributes(initial.messageLabel)),
           keymap.of([
             { key: 'Tab', run: acceptCompletion },
             { key: 'Tab', run: indentInBlock, shift: dedentInBlock },
+            { key: 'Tab', run: suggestions.open },
             // With ⌘Enter to send, the thread.send shortcut sends and Enter is a plain new line.
             {
               key: 'Enter',
@@ -350,6 +408,7 @@ export const Composer = ({
                 () => submit()
               )
             },
+            { key: 'Escape', run: () => cancelDictationRef.current() },
             { key: 'Alt-Enter', run: () => latest.current.isRunning && submit(true) },
             { key: 'Shift-Enter', run: markdownNewline },
             {
@@ -393,23 +452,35 @@ export const Composer = ({
     const unregister = registerComposer(view.contentDOM, {
       submit,
       dictate: () => dictateRef.current(),
+      cancelDictation: () => cancelDictationRef.current(),
       insert: (text) => {
         insertAtCursor(view, text)
         view.focus()
-      }
+      },
+      insertDictated: (text) => onceComposed(() => view.dispatch(insertDictated(view.state, text)))
     })
     if (initial.autoFocus) view.focus()
     return () => {
       unregister()
       view.destroy()
       viewRef.current = null
+      composing.flush(false)
     }
     // Every dependency is stable, so the view is created once; props reach it through `latest` and the compartments.
-  }, [getFiles, submit, recallOlder, recallNewer])
+  }, [getFiles, submit, recallOlder, recallNewer, composing, onceComposed])
 
   useEffect(() => {
-    if (isHidden && dictationState === 'recording') dictateRef.current()
-  }, [isHidden, dictationState])
+    if (isHidden && isMicrophoneOn) dictateRef.current()
+  }, [isHidden, isMicrophoneOn])
+
+  // Leaving ends the dictation: its last words go into the draft, or into a notice when there is none.
+  useEffect(
+    () => () => {
+      dictationRef.current?.abandonFinish()
+      dictationRef.current?.stop()
+    },
+    [draftKey]
+  )
 
   const shownDraftKey = useRef(draftKey)
   useEffect(() => {
@@ -417,6 +488,7 @@ export const Composer = ({
     if (!view || shownDraftKey.current === draftKey) return
     shownDraftKey.current = draftKey
     replaceDoc(view, draftKey === undefined ? '' : (composerDrafts.get(draftKey) ?? ''))
+    view.dispatch(endDictation())
   }, [draftKey])
 
   useEffect(() => {
@@ -431,6 +503,10 @@ export const Composer = ({
   useEffect(() => {
     viewRef.current?.dispatch({ effects: labelCompartment.current.reconfigure(composerAttributes(messageLabel)) })
   }, [messageLabel])
+
+  useEffect(() => {
+    if (viewRef.current) closeSuggestions(viewRef.current)
+  }, [draftKey, isRunning, isDictating, isFinishing, isHidden])
 
   const commandKey = (commands ?? []).map(commandName).join('\n')
   useEffect(() => {
@@ -506,7 +582,7 @@ export const Composer = ({
         view.focus()
       },
       clear: () => clear(),
-      submit: () => void submit(),
+      submit: (isOtherWay) => void submit(isOtherWay),
       attach: (kind) => void pickRef.current(kind)
     }),
     [clear, submit, setAttached, registerImages]
@@ -555,7 +631,7 @@ export const Composer = ({
     viewRef.current?.focus()
   }
 
-  const canSend = hasText || images.length > 0
+  const canSend = hasText || images.length > 0 || isDictating
   const showStop = isRunning && !canSend
 
   return (
@@ -569,7 +645,10 @@ export const Composer = ({
         className
       )}
     >
-      {onDictateStart && <DictationNotice />}
+      <div role='status' className='sr-only'>
+        {isThinking && <Trans>Thinking of a prompt…</Trans>}
+      </div>
+      {dictation && <DictationNotice />}
       {images.length > 0 && (
         <ImageThumbnails images={images} className='pt-2.5 pl-5' onOpen={setViewerIndex} onRemove={handleRemoveImage} />
       )}
@@ -608,8 +687,14 @@ export const Composer = ({
             </DropdownMenuContent>
           </DropdownMenu>
           {modelSlot}
-          {onDictateStart && onDictateStop && (
-            <DictationButton state={dictationState} progress={dictationProgress} onClick={() => void handleDictate()} />
+          {dictation && (
+            <DictationButton
+              state={dictation.state}
+              progress={dictation.progress}
+              onClick={handleDictate}
+              onCancel={handleCancelDictation}
+              isFinishing={isFinishing}
+            />
           )}
           {showStop ? (
             <IconTooltip label={t`Stop`} command='thread.stop' side='top'>
@@ -619,7 +704,7 @@ export const Composer = ({
             </IconTooltip>
           ) : (
             <IconTooltip
-              label={isRunning && !sendsNow ? t`Queue` : t`Send`}
+              label={isFinishing ? t`Sending after the last words…` : isRunning && !sendsNow ? t`Queue` : t`Send`}
               command={sendWith === 'modEnter' ? 'thread.send' : undefined}
               combo={sendWith === 'enter' ? ENTER : undefined}
               side='top'
@@ -630,10 +715,11 @@ export const Composer = ({
                   type='button'
                   size='icon-sm'
                   aria-label={isRunning && !sendsNow ? t`Queue message` : t`Send`}
-                  disabled={!canSend}
+                  aria-busy={isFinishing}
+                  disabled={!canSend || isFinishing}
                   onClick={() => submit()}
                 >
-                  <ArrowUpIcon />
+                  {isFinishing ? <Spinner /> : <ArrowUpIcon />}
                 </Button>
               </span>
             </IconTooltip>

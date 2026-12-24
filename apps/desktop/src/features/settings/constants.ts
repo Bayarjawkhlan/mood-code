@@ -7,6 +7,7 @@ import {
   BellIcon,
   BracesIcon,
   BrainIcon,
+  CableIcon,
   ChartColumnIcon,
   CodeXmlIcon,
   FileDiffIcon,
@@ -78,14 +79,20 @@ export const AGENT_OPTIONS = [
   { id: 'custom', label: 'Custom agent' }
 ] as const
 
-// Only these kinds write commit messages (git.rs refuses the others).
+// Only these kinds write commit messages (git/mod.rs refuses the others).
 export const COMMIT_AGENT_OPTIONS = [
   { id: 'default', label: msg`Default agent` },
   { id: 'claude', label: 'Claude' },
   { id: 'codex', label: 'Codex' }
 ] as const
 
-// Mirrors CLAUDE_CHEAP_MODEL and CODEX_CHEAP_MODEL in src-tauri/src/git.rs.
+export const TITLE_AGENT_OPTIONS = [
+  { id: 'default', label: msg`The thread’s own account` },
+  { id: 'claude', label: 'Claude' },
+  { id: 'codex', label: 'Codex' }
+] as const
+
+// Mirrors CLAUDE_CHEAP_MODEL and CODEX_CHEAP_MODEL in src-tauri/src/agents/ask.rs.
 export const CHEAPEST_MODEL = { claude: 'haiku', codex: 'gpt-6-luna' } as const
 
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
@@ -502,10 +509,51 @@ export const SETTINGS_SECTIONS = [
         group: msg`New threads`
       },
       {
+        field: 'threadTitles',
+        title: msg`Write thread titles`,
+        description: msg`A small model names a thread from your first prompt, or from the first answer when the prompt says too little. Off, the title is the prompt’s first line.`,
+        group: msg`Titles`
+      },
+      {
+        field: 'titleAgent',
+        title: msg`Title agent`,
+        description: msg`The account that writes the titles. Only Claude and Codex can: a thread on another agent keeps its first line until you pick one here.`,
+        group: msg`Titles`,
+        dependsOn: 'threadTitles'
+      },
+      {
+        field: 'titleModel',
+        title: msg`Title model`,
+        description: msg`Cheapest is fast and low-cost. Pick an account above to choose another model.`,
+        group: msg`Titles`,
+        dependsOn: 'threadTitles'
+      },
+      {
         field: 'htmlPages',
         title: msg`HTML pages`,
         description: msg`A page an agent makes shows in the thread itself, or as one line you can open.`,
         group: msg`In a thread`
+      },
+      {
+        field: 'suggestPrompts',
+        title: msg`Suggest prompts with Tab`,
+        description: msg`Tab in an empty message box offers what to send next: the agent’s guess and texts from its last reply. Claude and Codex use a little of your usage limit for the guess.`,
+        group: msg`In a thread`,
+        keywords: msg`suggestion next prompt autocomplete`
+      },
+      {
+        field: 'jobReviewer',
+        title: msg`Jobs are reviewed by`,
+        description: msg`Who reads a job’s changes before they come to you. No other account is ever tried on its own. A recipe with its own reviewer keeps it.`,
+        group: msg`Jobs`,
+        keywords: msg`review reviewer account connection`
+      },
+      {
+        field: 'jobReviewerModel',
+        title: msg`Reviewer’s model`,
+        description: msg`Pick an account above to choose its model.`,
+        group: msg`Jobs`,
+        keywords: msg`review reviewer job`
       },
       {
         field: 'snoozePresets',
@@ -575,7 +623,7 @@ export const SETTINGS_SECTIONS = [
         group: msg`Settling`
       }
     ],
-    keywords: msg`threads sidebar group worktree branch new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
+    keywords: msg`threads sidebar group worktree branch new thread default agent title titles name small model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
   },
   {
     id: 'orchestration',
@@ -1511,7 +1559,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'voice',
     label: msg`Voice`,
-    description: msg`Dictation on this computer: the speech model, the microphone and the language.`,
+    description: msg`Dictation on this computer: the speech model, the language, the microphone and your own words.`,
     group: msg`App`,
     icon: MicIcon,
     rows: [
@@ -1519,6 +1567,17 @@ export const SETTINGS_SECTIONS = [
         field: 'voiceLanguage',
         title: msg`Language`,
         description: msg`The language you dictate in. Detecting it works, but naming it is faster and more accurate.`
+      },
+      {
+        field: 'voiceRemoveFillers',
+        title: msg`Remove filler words`,
+        description: msg`Leaves out “um”, “uh” and a short word you stumbled over.`
+      },
+      {
+        field: 'voiceDictionary',
+        title: msg`Dictionary`,
+        description: msg`Names and terms dictation should spell your way. Project names are in already, except those made of everyday words. Under “Sounds like”, write what it heard instead, separated by commas.`,
+        stacked: true
       },
       {
         field: 'voiceMicrophone',
@@ -1529,6 +1588,19 @@ export const SETTINGS_SECTIONS = [
         field: 'voiceSilenceStop',
         title: msg`Stop after silence`,
         description: msg`Dictation stops and transcribes on its own after this much quiet.`
+      },
+      {
+        field: 'voiceAnywhere',
+        title: msg`Dictate anywhere`,
+        description: msg`Hold one key in any app, speak and let go. The text goes into the input you are in. It works while Mood Code runs, also with its window closed.`,
+        group: msg`Dictate anywhere`
+      },
+      {
+        field: 'voiceAnywhereKey',
+        title: msg`Key`,
+        description: msg`Hold it to talk, let go to paste. Tap it twice to talk hands-free, and once more to end. Any other key pressed while you hold it cancels and types as normal.`,
+        group: msg`Dictate anywhere`,
+        dependsOn: 'voiceAnywhere'
       },
       {
         field: 'voiceUseGpu',
@@ -1544,7 +1616,17 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'voice',
-    keywords: msg`dictation microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
+    keywords: msg`dictate anywhere other apps global key hotkey push to talk hands-free pill paste dictation dictionary words terms spelling filler um microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
+  },
+  {
+    id: 'services',
+    label: msg`Services`,
+    description: msg`Outside services Mood Code reads and writes for you.`,
+    group: msg`Connections`,
+    icon: CableIcon,
+    rows: [],
+    component: 'services',
+    keywords: msg`services connections connect github linear issues api key token sign in signed test disconnect tracker`
   },
   {
     id: 'devices',

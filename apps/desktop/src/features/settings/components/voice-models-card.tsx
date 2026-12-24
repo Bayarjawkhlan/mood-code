@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
-import { canHear, downloadFraction, downloadOf, languageCode } from '@/features/voice/download'
+import { canHear, downloadFraction, downloadOf } from '@/features/voice/download'
 import { useVoice } from '@/features/voice/store'
 import {
   cancelVoiceDownload,
@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 import { DownloadIcon, Trash2Icon } from 'lucide-react'
 import { DEFAULT_VOICE_MODEL, VOICE_MODELS } from '../constants'
 import { useSettings } from '../store'
-import { formatMegabytes, voiceLanguageTag } from '../utils'
+import { formatMegabytes, voiceLanguageCode } from '../utils'
 
 export const VoiceModelsCard = () => {
   const { t } = useLingui()
@@ -52,7 +52,7 @@ export const VoiceModelsCard = () => {
     }
   }
 
-  const code = languageCode(voiceLanguageTag(voiceLanguage))
+  const code = voiceLanguageCode(voiceLanguage)
   const languageName = code ? (new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code) : ''
   return (
     <section aria-label={t`Speech models`} className='flex flex-col gap-2'>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { InboxConnections } from '@/features/connections/components/inbox-connections'
 import { useEnvironments } from '@/features/environments/store'
 import { InboxDetail } from '@/features/inbox/components/inbox-detail'
 import { InboxHeader } from '@/features/inbox/components/inbox-header'
@@ -39,7 +40,12 @@ function Page() {
   return (
     <div className='flex h-full min-w-0 flex-col bg-background'>
       <InboxHeader summary={inboxSummary(shown)} scope={scope} onScopeChange={setPickedScope} />
-      {scope.kind === 'computer' && scope.environmentId !== null ? null : <InboxJobs now={now} />}
+      {scope.kind === 'computer' && scope.environmentId !== null ? null : (
+        <>
+          <InboxConnections />
+          <InboxJobs now={now} />
+        </>
+      )}
       <div className='flex min-h-0 flex-1'>
         <InboxList
           inbox={shown}

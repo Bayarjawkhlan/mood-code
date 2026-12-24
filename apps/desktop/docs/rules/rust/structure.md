@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, triggers, checks, always-allow rules, limit_resume
-  agents/  bots/  cli_history/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
+  agents/  bots/  cli_history/  connections/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  user_plugins/  voice/
 ```
 
@@ -59,6 +59,10 @@ src/
   - `shell_env.rs`: copies the login shell's `PATH` at startup.
   - `power.rs`: `power_keep_awake`.
   - `permissions.rs`: Settings → Permissions; each OS's statuses, prompts and settings links in its own `os` module.
+  - `keys.rs`: the one store for secrets Mood Code keeps itself: the macOS keychain, a private file elsewhere and
+    under `MOOD_CODE_DATA_DIR`. The pairing keys and the connections' keys go through it.
+  - `guarded.rs`: reading and copying a file for the web view, the phone or a project. It refuses the key files whatever
+    path or link leads to them, so a path from outside is never opened with `std::fs` directly.
   - `load.rs`: free memory, CPUs and load average, answered to `desktopLoad`.
   - `activity/`: the Activity monitor and Open ports (spec `desktop/0060`). `tree.rs` (each process counted toward
     the nearest Mood Code root above it: a thread's agent, a shared agent server, a terminal, or the app; the Stop
@@ -186,6 +190,11 @@ src/
   folder: a row per session, FTS5 over title, prompts and replies, files by size and modified time), `mod.rs`
   (`CliHistory` state: the batched background refresh, the folder watcher while the dialog is open, the
   `cli_history_*` commands, `cli-history-changed`). Fixtures are in `tests/fixtures/cli_history/`.
+- `connections/`: outside services with a key (spec `_root/0095`, part E). `mod.rs` (`Connections` state, each service's
+  key slots, `ask_linear`, the gate every request passes: a refused key or a running limit stops it there, and the
+  `connection*` commands; no command hands a key back), `record.rs` (`connections.json`: the account and its state, never
+  a key), `linear/`: `api.rs` (one GraphQL request, its errors and limits, the key taken out of every message) and
+  `mod.rs` (teams, issue lists and texts, the check of links and keys, the `linear_*` commands).
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`
@@ -221,8 +230,16 @@ src/
   `scaffold.rs` (Create a plugin, from `examples/plugins/`), `mod.rs` (the `user_plugin*` commands and
   `plugin_host_call`).
 - `voice/`: `models.rs` (the speech model catalog: Whisper on whisper.cpp, Parakeet on ONNX Runtime), `download.rs`
-  (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `mod.rs` (the `voice_*`
-  commands and on-device transcription with an unload timer).
+  (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `dictation.rs`
+  (one recording at a time, from the first sound to the last word, without knowing about the web view), `microphone.rs`
+  (cpal), `resample.rs` (16 kHz mono), `speech.rs` (Silero, or the sound level on Intel Macs, cuts at pauses), `engine.rs`
+  (the only file that knows the library running the models; loads and unloads them), `text.rs` (filler words, the
+  dictionary), `mod.rs` (the `voice_*` commands).
+  - `anywhere/`: dictate anywhere, run by one thread and no web view. `key.rs` (hold, tap and double tap), `flow.rs` (one
+    dictation from the key to the paste, and what the pill shows) and `paste.rs` (paste, copy or keep the text, when the
+    clipboard comes back) decide and know no system. `<system>_keys.rs` hear the key, `<system>_desk.rs` know the app in front, its
+    field and the clipboard, `portal.rs` is Wayland's global shortcut portal. `pill.rs` is the pill's window
+    (`pill.html`); `guard` closes every app command but five to it.
 
 ## State and commands
 

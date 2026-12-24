@@ -11,6 +11,8 @@ import { SoundVolumeSlider } from '@/features/notifications/components/sound-vol
 import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
 import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
+import { DictateAnywhereSwitch } from '@/features/voice/components/dictate-anywhere-switch'
+import { TriggerKeyRecorder } from '@/features/voice/components/trigger-key-recorder'
 import { WorktreeLocationInput } from '@/features/worktrees/components/worktree-location-input'
 import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
@@ -77,10 +79,14 @@ import { CommitModelSelect } from './commit-model-select'
 import { DefaultAgentSelect, DefaultEffortSelect, DefaultModelSelect } from './default-agent-select'
 import { FallbackChainEditor } from './fallback-chain-editor'
 import { FontPicker } from './font-picker'
+import { JobReviewerModelSelect, JobReviewerSelect } from './job-reviewer-select'
 import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
 import { SidebarDialogButton } from './sidebar-dialog-button'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
+import { TitleAgentSelect } from './title-agent-select'
+import { TitleModelSelect } from './title-model-select'
+import { VoiceDictionaryEditor } from './voice-dictionary-editor'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
 
@@ -204,6 +210,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <MicrophoneSelect id={id} describedBy={describedBy} />
     case 'diffColors':
       return <DiffColorsSelect id={id} describedBy={describedBy} />
+    case 'voiceDictionary':
+      return <VoiceDictionaryEditor id={id} describedBy={describedBy} />
     case 'snoozePresets':
       return <SnoozePresetsEditor id={id} describedBy={describedBy} />
     case 'newThreadProject':
@@ -369,6 +377,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'diffHideWhitespace':
     case 'diffWordWrap':
     case 'diffLineNumbers':
+    case 'suggestPrompts':
+    case 'threadTitles':
     case 'resumeAfterLimit':
     case 'snoozeUntilLimitReset':
     case 'autoSettleKeepUnread':
@@ -427,6 +437,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'terminalOsc52':
     case 'terminalBoldBright':
     case 'voiceUseGpu':
+    case 'voiceRemoveFillers':
     case 'autoCheckUpdates':
       return (
         <Switch
@@ -436,6 +447,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           onCheckedChange={(checked) => settings.update({ [field]: checked })}
         />
       )
+    case 'voiceAnywhere':
+      return <DictateAnywhereSwitch id={id} describedBy={describedBy} />
+    case 'voiceAnywhereKey':
+      return <TriggerKeyRecorder id={id} describedBy={describedBy} />
     case 'agentsUseSimulators':
       return <AgentsSimulatorSwitch id={id} describedBy={describedBy} />
     case 'voiceLanguage': {
@@ -474,6 +489,14 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <CommitAgentSelect id={id} describedBy={describedBy} />
     case 'commitModel':
       return <CommitModelSelect id={id} describedBy={describedBy} />
+    case 'titleAgent':
+      return <TitleAgentSelect id={id} describedBy={describedBy} />
+    case 'titleModel':
+      return <TitleModelSelect id={id} describedBy={describedBy} />
+    case 'jobReviewer':
+      return <JobReviewerSelect id={id} describedBy={describedBy} />
+    case 'jobReviewerModel':
+      return <JobReviewerModelSelect id={id} describedBy={describedBy} />
     case 'terminalShell':
       return (
         <Input

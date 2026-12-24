@@ -79,7 +79,7 @@ fn shown_line(line: &str) -> Option<String> {
 fn start_of(path: &Path, chars: usize) -> Option<String> {
     let limit = chars * 4;
     let mut bytes = Vec::new();
-    std::fs::File::open(path)
+    crate::system::guarded::open(path)
         .ok()?
         .take(limit as u64)
         .read_to_end(&mut bytes)

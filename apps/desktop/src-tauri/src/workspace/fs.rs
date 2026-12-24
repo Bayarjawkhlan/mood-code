@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, Window, WindowEvent};
 
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
+use crate::system::guarded;
 
 use super::text::{self, Expected, Format, TextFile, Unreadable, WriteOutcome};
 
@@ -429,7 +430,7 @@ fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
 
 #[cfg(not(unix))]
 fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::copy(from, to).map(|_| ())
+    guarded::copy(from, to).map(|_| ())
 }
 
 // Symlinks are copied as links, so a link to a parent folder cannot make the copy recurse forever.
@@ -445,7 +446,7 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     } else if kind.is_symlink() {
         copy_link(from, to)
     } else {
-        std::fs::copy(from, to).map(|_| ())
+        guarded::copy(from, to).map(|_| ())
     }
 }
 
@@ -466,6 +467,7 @@ fn copy_item(from: &Path, to: &Path) -> AppResult<()> {
 }
 
 fn move_item(from: &Path, to: &Path) -> AppResult<()> {
+    guarded::refuse_move(from)?;
     match std::fs::rename(from, to) {
         Err(error) if error.kind() == ErrorKind::CrossesDevices => {
             copy_item(from, to)?;
@@ -622,6 +624,7 @@ pub(crate) fn rename_item(item: &Path, name: &str) -> AppResult<PathBuf> {
             "{name} already exists here. Choose another name."
         )));
     }
+    guarded::refuse_move(item)?;
     std::fs::rename(item, &destination)?;
     Ok(destination)
 }
@@ -661,6 +664,9 @@ pub async fn fs_trash(app: AppHandle, paths: Vec<String>) -> AppResult<()> {
             .iter()
             .map(|path| checked_item(Path::new(path), &roots))
             .collect::<AppResult<Vec<_>>>()?;
+        for item in &items {
+            guarded::refuse_move(item)?;
+        }
         trash_context()
             .delete_all(&items)
             .map_err(|error| AppError::msg(format!("Could not move to the Trash: {error}")))

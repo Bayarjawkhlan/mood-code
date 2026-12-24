@@ -5,12 +5,14 @@ import { Segmented } from '@/components/segmented'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Switch } from '@/components/ui/switch'
+import { useSettings } from '@/features/settings/store'
 import { useTranslate } from '@/lib/i18n'
 import { RotateCcwIcon, SearchIcon } from 'lucide-react'
 import { CATEGORY_LABELS, COMMAND_CATEGORIES, SECOND_STEP_MS } from '../constants'
 import { useShortcuts } from '../store'
 import type { CommandCategory, KeyBinding } from '../types'
 import {
+  SUGGEST_PROMPTS_COMMAND,
   comboFromEvent,
   heldModifiers,
   hintText,
@@ -36,6 +38,7 @@ export const KeybindingsSection = () => {
   const overrides = useShortcuts((state) => state.overrides)
   const recorderKind = useShortcuts((state) => state.recorder.kind)
   const resetAll = useShortcuts((state) => state.resetAll)
+  const hasSuggestions = useSettings((state) => state.suggestPrompts)
 
   const { t } = useLingui()
   const translate = useTranslate()
@@ -132,9 +135,12 @@ export const KeybindingsSection = () => {
     })
   }
 
-  const visible = Object.values(commands).filter(
+  const listed = [
+    ...Object.values(commands).filter((command) => command.rebindable !== false),
+    ...(hasSuggestions ? [SUGGEST_PROMPTS_COMMAND] : [])
+  ]
+  const visible = listed.filter(
     (command) =>
-      command.rebindable !== false &&
       matchesQuery(command, overrides, query) &&
       (category === 'all' || command.category === category) &&
       (!isChangedOnly || isOverridden(command, overrides))

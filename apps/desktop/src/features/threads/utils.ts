@@ -16,15 +16,13 @@ import {
 } from '@/features/bots/caps'
 import { isLook, isOnBotPage } from '@/features/bots/chats'
 import { noticeOf } from '@/features/bots/notices'
-import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
+import type { ComposerImage, ComposerSubmission } from '@/features/composer/types'
 import {
-  WHISPER_SAMPLE_RATE,
   attachmentMention,
   commandName,
   isGrantableDir,
   outsideDirs,
-  replaceAttachmentTokens,
-  useMicrophoneCapture
+  replaceAttachmentTokens
 } from '@/features/composer/utils'
 import {
   answerApprovalOnEnvironment,
@@ -46,8 +44,9 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
+import { canBeReadOnly } from '@/features/jobs/helpers'
 import { areJobsGoing } from '@/features/jobs/rest'
-import { isHeldByJob, isKeptFromPushing, jobOfThread, useJobs } from '@/features/jobs/store'
+import { isHeldByJob, isKeptFromPushing, isReadOnlyJob, jobOfThread, readsWeb, useJobs } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -68,11 +67,9 @@ import { linkPullRequests, onPullRequestsMerged } from '@/features/pull-requests
 import { activeAutomationOf, rulesAutomationOf } from '@/features/schedules/active'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
-import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
+import { commitInstanceOf } from '@/features/settings/utils'
 import { isThreadShown } from '@/features/splits/utils'
-import { canHear, downloadFraction, isMicWaiting, languageCode } from '@/features/voice/download'
-import { useVoice } from '@/features/voice/store'
-import { loadVoiceModels, startVoiceDownload, voiceModelName } from '@/features/voice/utils'
+import { forgetGuess, getsSuggestedPrompts, noteGuess } from '@/features/suggested-prompts/utils'
 import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
@@ -95,8 +92,9 @@ import type {
 } from '@/features/workspace/types'
 import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
 import { onWorktreeLeft, removalOf } from '@/features/worktrees/removal'
-import { runningSharer } from '@/features/worktrees/targets'
+import { removedAt, runningSharer, targetOf } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
+import { checkUsage, noticeEdit } from '@/features/worktrees/unused'
 import {
   createThreadWorktree,
   deleteWorktreeOfDeletedThread,
@@ -104,7 +102,6 @@ import {
   restoreWorktree
 } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
-import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -143,9 +140,10 @@ import {
 } from './fallback'
 import { answeredQuestions } from './questions'
 import { isIdle, mergedVerdict } from './settle'
-import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
+import { firstPromptOf, snapshotRefOf, snapshotTurnOf, withoutFileSnapshots } from './snapshots'
 import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
+import { writeTitleOfAnswer, writeTitleOfPrompt } from './titles'
 import { editCounts } from './tool-runs'
 import type { PromptRailItem, RailView } from './types'
 
@@ -244,15 +242,16 @@ const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
 
 const optionsOf = (
   { model, effort, fast, ultracode, access }: ModelChoice,
-  extraDirs: Array<string>
+  thread: Thread | undefined
 ): SessionOptions => ({
   model,
   effort,
   fast,
   ultracode,
   access,
-  extraDirs,
-  leaveOutCredits: useSettings.getState().agentCredits === 'leaveOut'
+  extraDirs: thread?.extraDirs ?? [],
+  leaveOutCredits: useSettings.getState().agentCredits === 'leaveOut',
+  suggestPrompts: thread !== undefined && getsSuggestedPrompts(thread)
 })
 
 export const isRunning = (thread: Thread) => thread.turnStartedAt !== null
@@ -613,6 +612,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
         }
         return thread
       })
+      noticeEdit(threadId)
       return
     case 'thinking':
       liveState(threadId).streaming.delete(targetKey(event.parentToolUseId))
@@ -650,6 +650,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       endTurn(threadId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
       return
     }
+    case 'promptSuggestion':
+      noteGuess(threadId, event.text)
+      return
     case 'usage':
       useProviders.getState().recordUsage(event.account, event.windows)
       return
@@ -712,7 +715,7 @@ const resolveCwd = async (asked: Thread) => {
     if (thread.worktree) return createThreadWorktree(thread, project)
     if (!thread.removedWorktree) return project.path
     const { path, notice } = await restoreWorktree(thread.id, project, thread.removedWorktree)
-    appendNotice(thread.id, notice, 'info')
+    if (notice !== null) appendNotice(thread.id, notice, 'info')
     return path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
@@ -740,6 +743,7 @@ export const deleteThread = (threadId: string) => {
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   const workspace = useWorkspace.getState()
   const stopped = interruptsBeforeClose.get(threadId)
+  forgetGuess(threadId)
   workspace.deleteThread(threadId)
   if (thread.worktree) void deleteWorktreeOfDeletedThread(thread, stopped)
   const { scratchPath } = thread
@@ -749,6 +753,8 @@ export const deleteThread = (threadId: string) => {
     .scratchRemove(scratchOwnerId(thread))
     .catch((error: unknown) => console.error('Could not remove the scratch folder', error))
 }
+
+export const isSessionOpen = (threadId: string) => opened.has(threadId)
 
 // Ends the agent's process; the next prompt opens the same conversation again.
 export const closeSession = async (threadId: string) => {
@@ -764,7 +770,7 @@ const askedProject = (projectId: ProjectId) => {
   return project
 }
 
-const openThread = async (threadId: string) => {
+const openThread = async (threadId: string, wasReadOnly: boolean) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
@@ -772,8 +778,11 @@ const openThread = async (threadId: string) => {
   const automation = rulesAutomationOf(thread)
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   const noPush = isPushOff(thread)
+  const isReadOnly = isReadOnlyJob(threadId)
+  // An open session never gets back a way to write, so it has to end first.
+  if (wasReadOnly && !isReadOnly) await ipc.sessionClose(threadId)
   const asked = thread.asks && askedProject(thread.asks.projectId)
-  openedIn.set(threadId, { folder: cwd, noPush })
+  openedIn.set(threadId, { folder: cwd, noPush, isReadOnly, suggests: getsSuggestedPrompts(thread) })
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
@@ -781,11 +790,12 @@ const openThread = async (threadId: string) => {
       cwd,
       resumeId: thread.externalId,
       pendingStart: thread.pendingStart,
-      options: optionsOf(choice, thread.extraDirs ?? []),
+      options: optionsOf(choice, thread),
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
       ...(thread.helper && { helper: thread.helper.role }),
+      ...(isReadOnly && { helper: 'research', web: readsWeb(threadId) }),
       ...(asked && { asks: { name: asked.name, path: asked.path } }),
       noPush,
       ...(automation && { automation: automation.id }),
@@ -799,7 +809,7 @@ const openThread = async (threadId: string) => {
   applyInfo(threadId, info)
 }
 
-const openedIn = new Map<string, { folder: string; noPush: boolean }>()
+const openedIn = new Map<string, { folder: string; noPush: boolean; isReadOnly: boolean; suggests: boolean }>()
 
 const isPushOff = ({ id, bot, items }: Thread) => {
   const last = items.findLast((item): item is UserItem => item.kind === 'user')
@@ -810,7 +820,8 @@ const isOpenOtherwise = (threadId: string) => {
   const thread = findThread(threadId)
   const open = openedIn.get(threadId)
   if (!thread || open === undefined) return false
-  if (open.noPush !== isPushOff(thread)) return true
+  if (open.noPush !== isPushOff(thread) || open.isReadOnly !== isReadOnlyJob(threadId)) return true
+  if (open.suggests !== getsSuggestedPrompts(thread)) return true
   if (thread.projectId === null) return false
   const { folder } = open
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
@@ -824,8 +835,9 @@ const ensureOpen = (threadId: string): Promise<void> => {
   if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
   if (existing && !isOpenOtherwise(threadId)) return existing
+  const wasReadOnly = openedIn.get(threadId)?.isReadOnly === true
   openedIn.delete(threadId)
-  const opening = openThread(threadId).catch((error: unknown) => {
+  const opening = openThread(threadId, wasReadOnly).catch((error: unknown) => {
     opened.delete(threadId)
     throw error
   })
@@ -884,6 +896,8 @@ const skippedNote = (skipped: TakenSnapshot['skipped']) => {
 }
 
 const takeFileSnapshot = async (cwd: string, threadId: string, userItemId: string): Promise<FileSnapshot> => {
+  // It changes nothing, so going back to before its turn could only undo what the user did meanwhile.
+  if (isReadOnlyJob(threadId)) return { kind: 'none' }
   const turn = snapshotTurnOf(findThread(threadId)?.items ?? [], userItemId)
   try {
     const taken = await ipc.snapshotTake(cwd, threadId, turn)
@@ -969,6 +983,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
   live.lastError = null
   live.limit = null
   live.streaming.clear()
+  forgetGuess(threadId)
   if (switchedBack) live.continuation = { interruptedId: userItem.id }
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   change(threadId, (current) => ({
@@ -989,6 +1004,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
+  if (!thread.items.some((item) => item.kind === 'user')) writeTitleOfPrompt(threadId, prompt.text)
   const unsent = unsentPrompts(thread.items).filter((item) => isSameAsker(worksForOf(thread.bot, item), prompt))
   const agentText = [...unsent.map((item) => item.text), automatePrompt(prompt.text) ?? prompt.text].join('\n\n')
   const images = [...unsent.flatMap((item) => item.images), ...prompt.images]
@@ -1009,7 +1025,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
       const current = findThread(threadId) ?? thread
       const choice = threadChoice(current)
       const access = cap === null ? choice.access : lowerAccess(choice.access, cap)
-      await ipc.sessionSetOptions(threadId, optionsOf({ ...choice, access }, current.extraDirs ?? []))
+      await ipc.sessionSetOptions(threadId, optionsOf({ ...choice, access }, current))
       live.dirsChanged = false
       live.accessCapped = access !== choice.access
     }
@@ -1117,7 +1133,7 @@ export const continueInProjectFolder = (threadId: string) => {
   if (last?.kind !== 'user') return
   change(threadId, ({ removedWorktree: _gone, ...rest }) => ({
     ...rest,
-    items: rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item)))
+    items: withoutFileSnapshots(rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item))))
   }))
   sendAgain(thread, last)
 }
@@ -1161,6 +1177,7 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
       )
     }
   })
+  writeTitleOfAnswer(threadId, status)
   const limit = live.limit
   const continuation = live.continuation
   live.continuation = null
@@ -1207,7 +1224,12 @@ export const startThread = (
   const choice = usableChoice(picked)
   useProviders.getState().setLastChoice(choice)
   const worktree = projectId === null ? undefined : worktreeFor(workspace, submission.text)
-  const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice, worktree)
+  // The picked worktree may have been removed as unused while the dialog was open.
+  const removedWorktree = worktree && removedAt(useWorkspace.getState().threads, worktree)
+  const thread = useWorkspace
+    .getState()
+    .createThread(projectId, choiceProvider(choice), choice, removedWorktree ? undefined : worktree)
+  if (removedWorktree) useWorkspace.getState().updateThread(thread.id, { removedWorktree })
   submitPrompt(thread.id, submission)
   return thread
 }
@@ -1522,6 +1544,9 @@ const restoreSnapshot = async (thread: Thread, item: UserItem) => {
   const cwd = await resolveCwd(thread)
   if (thread.worktree && !findThread(thread.id)?.worktree) throw new Error(t`The thread’s worktree was removed.`)
   await ipc.snapshotRestore(cwd, thread.id, snapshot)
+  const { threads } = useWorkspace.getState()
+  const target = targetOf(threads, findThread(thread.id) ?? thread)
+  if (target !== null) void checkUsage(target)
 }
 
 const promptToChange = (threadId: string, itemId: string) => {
@@ -1559,6 +1584,7 @@ export const rewindToPrompt = async (threadId: string, itemId: string, restoreFi
     toast.error(t`Could not rewind: ${reason}`)
     return null
   }
+  forgetGuess(threadId)
   change(threadId, (current) => {
     const items = current.items.slice(0, index)
     return { ...current, items, subThreads: subThreadsShownIn(items, current.subThreads) }
@@ -1644,11 +1670,11 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     const now = Date.now()
     const sourceTitle = source.title
     // The source's worktree may have been removed during the calls above.
-    const { worktree, cwd: folder } = findThread(threadId) ?? source
+    const { worktree, removedWorktree, cwd: folder } = findThread(threadId) ?? source
     useWorkspace.getState().addThread({
       ...source,
       worktree,
-      removedWorktree: undefined,
+      removedWorktree,
       cwd: folder,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
@@ -1716,7 +1742,7 @@ export const changeChoice = async (threadId: string, next: ModelChoice) => {
   if (!opened.has(threadId)) return
   // A capped turn keeps its cap; the next turn sends the new options.
   if (liveState(threadId).accessCapped && isRunning(thread)) return
-  ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? [])).catch((error: unknown) => {
+  ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId))).catch((error: unknown) => {
     const reason = String(error)
     toast.error(t`Could not apply the model options: ${reason}`)
   })
@@ -1812,20 +1838,6 @@ const notifyLimitResumed = (threadId: string) => {
   })
 }
 
-const pcmToBase64 = (samples: Float32Array) => {
-  const view = new DataView(new ArrayBuffer(samples.length * 2))
-  samples.forEach((sample, index) => {
-    const clamped = Math.max(-1, Math.min(1, sample))
-    view.setInt16(index * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true)
-  })
-  const bytes = new Uint8Array(view.buffer)
-  let binary = ''
-  for (let start = 0; start < bytes.length; start += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
-  }
-  return btoa(binary)
-}
-
 // Slash commands come from the instance's catalog, which the model picker would otherwise load only when opened.
 export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
   const catalog = useProviders((state) => state.catalogs[instanceId])
@@ -1840,77 +1852,6 @@ export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
   return (isLocal ? (catalog?.commands ?? []) : []).filter(
     (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
   )
-}
-
-const isSilent = (samples: Float32Array) => samples.every((sample) => Math.abs(sample) < 0.0005)
-
-export const useDictation = () => {
-  const microphone = useMicrophoneCapture()
-
-  const selected = useSettings((state) => state.voiceModel)
-  const isWaiting = useVoice((state) => isMicWaiting(state.download, state.models, selected))
-  const progress = useVoice((state) => downloadFraction(state.download))
-  const [activity, setActivity] = useState<Exclude<DictationState, 'downloading'>>('idle')
-
-  const start = async (onEnd: () => void) => {
-    if (isWaiting) {
-      useVoice.setState((state) => ({ isNoticeOpen: !state.isNoticeOpen }))
-      return
-    }
-    const settings = useSettings.getState()
-    const model = (await loadVoiceModels()).find((entry) => entry.id === settings.voiceModel)
-    if (!model?.installed) {
-      useVoice.setState({ isNoticeOpen: true })
-      await startVoiceDownload(settings.voiceModel)
-      return
-    }
-    const code = languageCode(voiceLanguageTag(settings.voiceLanguage))
-    if (code !== null && !canHear(model, code)) {
-      const name = voiceModelName(model.id)
-      const language = new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code
-      throw new Error(t`${name} can’t hear ${language}. Pick another model or language in Settings → Voice.`)
-    }
-    const silence = settings.voiceSilenceStop
-    const { isStarted, fellBack } = await microphone.start({
-      deviceId: settings.voiceMicrophone,
-      silenceMs: silence === 'never' ? null : Number(silence) * 1000,
-      onEnd
-    })
-    if (!isStarted) return
-    if (fellBack) toast(t`Your chosen microphone is not connected. Recording from the system default.`)
-    setActivity('recording')
-  }
-
-  const stop = async () => {
-    setActivity('transcribing')
-    try {
-      const samples = await microphone.stop()
-      if (samples.length === 0) {
-        toast(t`The recording was too short. Click the microphone, speak, then click it again.`)
-        return ''
-      }
-      if (isSilent(samples)) {
-        toast.error(t`The microphone recorded no sound`, {
-          description: t`Check that it is not muted, or pick another one in Settings → Voice.`
-        })
-        return ''
-      }
-      const settings = useSettings.getState()
-      const text = await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
-        model: settings.voiceModel,
-        language: voiceLanguageTag(settings.voiceLanguage),
-        useGpu: settings.voiceUseGpu,
-        keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded)
-      })
-      if (text === '') toast(t`No speech was heard.`)
-      return text
-    } finally {
-      setActivity('idle')
-    }
-  }
-
-  const state: DictationState = activity === 'idle' && isWaiting ? 'downloading' : activity
-  return { state, progress, start, stop }
 }
 
 // How often a job planned for later is looked at again; no store changes when its time comes near.
@@ -2160,7 +2101,7 @@ const moveSession = async (threadId: string, target: MoveTarget) => {
     applyInfo(threadId, await ipc.sessionMoveAccount(threadId, refOf(target.instance)))
   }
   useWorkspace.getState().updateThread(threadId, { choice: target.choice, fallback: target.fallback })
-  if (opened.has(threadId)) await ipc.sessionSetOptions(threadId, optionsOf(target.choice, thread.extraDirs ?? []))
+  if (opened.has(threadId)) await ipc.sessionSetOptions(threadId, optionsOf(target.choice, thread))
   appendNotice(threadId, switchLine(fromName, target), 'info', target.fallback ? { kind: 'switchBack' } : undefined)
   return true
 }
@@ -2267,8 +2208,9 @@ const switchOnLimit = async (threadId: string, reported: number | null) => {
   const resetsAt = reported ?? exhaustedReset(thread, now)
   const fallback = recordLimit(thread.fallback, { choice: current, agent: thread.agent }, current.instanceId, resetsAt)
   const { instances, usage, statuses } = useProviders.getState()
+  const mustOnlyRead = isReadOnlyJob(threadId)
   const usable = instances.filter(
-    (instance) => statuses[instance.id] === undefined || isSignedIn(statuses[instance.id])
+    ({ id, kind }) => (statuses[id] === undefined || isSignedIn(statuses[id])) && (!mustOnlyRead || canBeReadOnly(kind))
   )
   const next = nextFallback(fallbackChain, current.instanceId, usable, { usage, limits: fallback.limits, now })
   if (!next) {

@@ -538,7 +538,7 @@ fn attach(files: &[String], dir: &Path) -> AppResult<Vec<String>> {
         }
         std::fs::create_dir_all(&into)?;
         let to = into.join(format!("{}-{}", index + 1, name_of(file)));
-        std::fs::copy(from, &to)?;
+        crate::system::guarded::copy(from, &to)?;
         attached.push(to.to_string_lossy().into_owned());
     }
     Ok(attached)

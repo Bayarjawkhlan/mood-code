@@ -1,18 +1,14 @@
 use std::time::Duration;
 
-use crate::agents::acp_kinds;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::draft::Evidence;
 use super::soul::{self, Parts};
 use super::vault::{Change, ProjectRef, Vault, is_soul, note_body};
-use crate::agents::AgentKind;
+use crate::agents::ask::{ask, can_ask};
 use crate::agents::provider::Runtime;
 use crate::error::{AppError, AppResult};
-use crate::git::{
-    CLAUDE_CHEAP_MODEL, CODEX_CHEAP_MODEL, CODEX_TOOLS_OFF, failure, is_safe_model, output,
-};
 
 const MAX_CHANGES: usize = 3;
 const TRANSCRIPT_CHARS: usize = 16_000;
@@ -216,73 +212,12 @@ pub async fn run(
     system_prompt: &str,
     input: &str,
 ) -> AppResult<String> {
-    let kind = runtime.kind();
-    if let Some(model) = model
-        && !is_safe_model(model)
-    {
-        return Err(AppError::msg(format!("{model} is not a valid model name")));
+    if !can_ask(runtime.kind()) {
+        return Err(AppError::msg(
+            "The memory curator needs a Claude or Codex instance for now",
+        ));
     }
-    let cwd = tempfile::tempdir()?;
-    let output_file = cwd.path().join("answer.json");
-    let (mut command, input) = match kind {
-        AgentKind::Claude => {
-            let mut command = runtime.command();
-            command.args([
-                "-p",
-                "--model",
-                model.unwrap_or(CLAUDE_CHEAP_MODEL),
-                "--output-format",
-                "text",
-                "--max-turns",
-                "1",
-                "--tools",
-                "",
-                "--no-session-persistence",
-                "--strict-mcp-config",
-                "--disable-slash-commands",
-                "--setting-sources",
-                "project",
-                "--system-prompt",
-                system_prompt,
-            ]);
-            (command, input.to_string())
-        }
-        AgentKind::Codex => {
-            let mut command = runtime.command_with(&["exec"]);
-            command
-                .args([
-                    "--ephemeral",
-                    "--skip-git-repo-check",
-                    "--ignore-user-config",
-                    "--ignore-rules",
-                    "--sandbox",
-                    "read-only",
-                    "-m",
-                    model.unwrap_or(CODEX_CHEAP_MODEL),
-                    "-c",
-                    "model_reasoning_effort=\"low\"",
-                ])
-                .args(CODEX_TOOLS_OFF.iter().flat_map(|setting| ["-c", setting]))
-                .arg("-o")
-                .arg(&output_file)
-                .arg("-");
-            (command, format!("{system_prompt}\n\n{input}"))
-        }
-        AgentKind::OpenCode | AgentKind::Ollama | acp_kinds!() => {
-            return Err(AppError::msg(
-                "The memory curator needs a Claude or Codex instance for now",
-            ));
-        }
-    };
-    command.current_dir(cwd.path()).kill_on_drop(true);
-    let result = output(command, Some(&input), TIMEOUT).await?;
-    if !result.status.success() {
-        return Err(failure(&result, "The memory curator could not run"));
-    }
-    match kind {
-        AgentKind::Codex => Ok(tokio::fs::read_to_string(&output_file).await?),
-        _ => Ok(String::from_utf8_lossy(&result.stdout).into_owned()),
-    }
+    ask(runtime, model, system_prompt, input, TIMEOUT).await
 }
 
 #[cfg(test)]

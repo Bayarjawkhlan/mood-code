@@ -35,6 +35,8 @@ export type JobsWorld = {
   limits: FactoryLimits
   // Projects without Git: their jobs share one folder.
   sharedProjects: ReadonlySet<string>
+  // The job's agent cannot write, or will not be able to once it starts.
+  readsOnly: (job: Job) => boolean
   // The provider account the job's agent runs on, or would start on.
   accountOf: (job: Job) => string | null
   recipeOf: (job: Job) => Recipe
@@ -52,7 +54,8 @@ export type JobsWorld = {
   checksAtOnce: number
   // What could review the job without being able to write, the best first.
   reviewersOf: (job: Job) => ReadonlyArray<ModelChoice>
-  signedOutReviewers: ReadonlyArray<string>
+  // Said when there is none.
+  noReviewerFor: (job: Job) => JobReason
 }
 
 type ThreadIndex = {
@@ -294,6 +297,9 @@ export const waitsForPlan = (job: Pick<Job, 'plan'>, recipe: Recipe) =>
 
 const placeAfterThread = (job: Job, thread: Thread, state: TreeState, world: JobsWorld): Placed => {
   if (isPutAway(thread)) return finished('settled')
+  // However that turn ended, unless the user stopped it or the account has no room for another.
+  if (job.move !== null && thread.lastTurnStatus !== 'stopped' && !thread.limit)
+    return { ...implementing({ kind: 'moving' }), isOpen: state.isOpen }
   if (hasHandedIn(job, thread)) return placeInGate(job, state, world)
   switch (thread.lastTurnStatus) {
     case 'failed':
@@ -496,8 +502,9 @@ const blockedReason = (job: Job, blockers: ReadonlyArray<Blocker>): JobReason =>
   return { kind: isAllToReview ? 'review' : 'blocked', count, wave, title }
 }
 
-// Two jobs with the same key would change the same files at the same time.
-const folderKey = (job: Job, world: Pick<JobsWorld, 'threads' | 'sharedProjects'>) => {
+// Two jobs with the same key would change the same files at the same time. One that only reads is in nobody's way.
+const folderKey = (job: Job, world: Pick<JobsWorld, 'threads' | 'sharedProjects' | 'readsOnly'>) => {
+  if (world.readsOnly(job) && (job.move === null || !world.sharedProjects.has(job.projectId ?? ''))) return null
   const thread = job.threadId === null ? undefined : indexOf(world.threads).byId.get(job.threadId)
   if (thread) return thread.worktree ? thread.worktree.path : (thread.cwd ?? thread.projectId)
   return job.projectId !== null && world.sharedProjects.has(job.projectId) ? job.projectId : null
@@ -586,6 +593,17 @@ const accountReason = (job: Job, world: JobsWorld, { holds }: Capacity): JobReas
   return high && { kind: 'usageHigh', ...high }
 }
 
+// Where there is no Git, a job that starts to write needs the folder for itself.
+const folderTaken = (job: Job, world: JobsWorld, views: ReadonlyMap<string, JobView>): JobReason | null => {
+  const key = folderKey(job, world)
+  const holder = world.jobs.find((other) => {
+    const view = views.get(other.id)
+    if (key === null || other.id === job.id || !view) return false
+    return (view.holdsSlot || view.isOpen) && folderKey(other, world) === key
+  })
+  return holder ? { kind: 'folderBusy', title: holder.title } : null
+}
+
 const roomFor = (job: Job, world: JobsWorld, capacity: Capacity): JobReason | null => {
   const key = folderKey(job, world)
   const holder = key === null ? undefined : capacity.folders.get(key)
@@ -649,16 +667,12 @@ const admit = (world: JobsWorld, views: Map<string, JobView>, gates: ReadonlyMap
     )
     const candidates = others.length > 0 ? others : all
     if (candidates.length === 0) {
-      say(
-        job,
-        { kind: 'noReviewer', signedOut: world.signedOutReviewers },
-        {
-          column: 'waiting',
-          group: 'needsYou',
-          isOpen: false,
-          holdsSlot: false
-        }
-      )
+      say(job, world.noReviewerFor(job), {
+        column: 'waiting',
+        group: 'needsYou',
+        isOpen: false,
+        holdsSlot: false
+      })
       continue
     }
     const free = candidates.find((choice) => {
@@ -715,11 +729,12 @@ export const boardOf = (world: JobsWorld): Board => {
   for (const job of world.jobs.toSorted(byTurn)) {
     if (isInterrupted(job, views.get(job.id)) && !world.isPaused && roomFor(job, world, capacity) === null) take(job)
   }
-  // A round of fixes is a new start for the account, so it waits too.
+  // A round of fixes is a new start for the account, so it waits too, and so does a fresh session in a worktree.
   for (const job of world.jobs) {
     const view = views.get(job.id)
-    if (gates.get(job.id)?.kind !== 'sendBack' || !view) continue
-    const reason = accountReason(job, world, capacity)
+    const isMoving = view?.reason?.kind === 'moving'
+    if (!view || (gates.get(job.id)?.kind !== 'sendBack' && !isMoving)) continue
+    const reason = accountReason(job, world, capacity) ?? (isMoving ? folderTaken(job, world, views) : null)
     if (reason === null) continue
     views.set(job.id, { ...view, column: 'waiting', group: 'planned', isOpen: false, holdsSlot: false, reason })
     gates.delete(job.id)
@@ -779,6 +794,7 @@ export type JobStep =
   | { type: 'start'; jobId: string }
   | { type: 'goOn'; jobId: string }
   | { type: 'askHandIn'; jobId: string }
+  | { type: 'move'; jobId: string }
   | { type: 'overLimit'; jobId: string; what: LimitKind }
   | { type: 'handedIn'; jobId: string }
   | { type: 'look'; jobId: string }
@@ -816,7 +832,7 @@ const gateStep = (job: Job, world: JobsWorld, board: Board): JobStep | null => {
 const isAgentsTurn = (view: JobView, state: TreeState, gate: Gate | undefined) =>
   (state.isOpen && (state.request === null || state.worksBeside)) ||
   gate?.kind === 'sendBack' ||
-  (!state.isOpen && !state.isSettling && view.reason?.kind === 'handingIn')
+  (!state.isOpen && !state.isSettling && (view.reason?.kind === 'handingIn' || view.reason?.kind === 'moving'))
 
 export type NextSteps = { steps: Array<JobStep>; wakeAt: number | null }
 
@@ -862,6 +878,7 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
     if (phase.kind === 'running' && !state.isOpen && !state.isSettling && state.resumesAt === null) {
       const next = gateStep(job, world, board)
       if (next) steps.push(next)
+      else if (view.reason?.kind === 'moving') steps.push({ type: 'move', jobId: job.id })
       else if (view.reason?.kind === 'handingIn' && job.handInAskedAt === null)
         steps.push({ type: 'askHandIn', jobId: job.id })
     }

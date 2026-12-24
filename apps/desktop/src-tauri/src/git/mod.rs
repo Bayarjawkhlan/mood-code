@@ -8,9 +8,9 @@ pub mod lines;
 pub mod pull_requests;
 pub mod snapshots;
 pub mod source_control;
+mod unused;
 pub mod worktrees;
 
-use crate::agents::acp_kinds;
 use std::path::{Component, Path};
 use std::process::Stdio;
 use std::time::Duration;
@@ -20,10 +20,12 @@ use tauri::State;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
-use crate::agents::{AccountRef, AgentKind};
-use crate::error::{AppError, AppResult};
+use crate::agents::AccountRef;
+use crate::agents::ask::{ask, can_ask, is_safe_model};
+use crate::agents::provider::Runtime;
+use crate::error::{AppError, AppResult, blocking};
 use crate::git::source_control::GitProbe;
-use crate::system::process;
+use crate::system::{guarded, process};
 use crate::workspace::fs::MAX_FILE_BYTES;
 use crate::workspace::text::{TextFile, Unreadable};
 
@@ -40,24 +42,6 @@ const UNTRACKED_READ_BYTES: u64 = 4 * DIFF_BUDGET as u64;
 const UNTRACKED_FILE_BYTES: u64 = 64 * 1024;
 // One file's diff for the phone; the reply frame is 4 MiB and the phone renders every line.
 const PATCH_LIMIT: usize = 512 * 1024;
-pub(crate) const CLAUDE_CHEAP_MODEL: &str = "haiku";
-// The cheapest model the Codex CLI lists ("Fast and affordable model for easier tasks").
-pub(crate) const CODEX_CHEAP_MODEL: &str = "gpt-6-luna";
-// The staged diff can carry a prompt injection, and `--sandbox read-only` still lets shell commands read any file.
-// `-c features.*` rather than `--disable`, which fails on a key an older CLI does not know.
-pub(crate) const CODEX_TOOLS_OFF: [&str; 11] = [
-    "features.shell_tool=false",
-    "features.unified_exec=false",
-    "features.code_mode_host=false",
-    "features.multi_agent=false",
-    "features.apps=false",
-    "features.plugins=false",
-    "features.browser_use=false",
-    "features.computer_use=false",
-    "features.view_image=false",
-    "features.hooks=false",
-    "web_search=\"disabled\"",
-];
 const NOISY_FILES: [&str; 6] = [
     "pnpm-lock.yaml",
     "package-lock.json",
@@ -703,6 +687,7 @@ pub async fn git_file_patch(
 ) -> AppResult<FilePatch> {
     probe.require().await?;
     check_paths(std::slice::from_ref(&path))?;
+    guarded::refuse_key(&Path::new(&root).join(&path))?;
     // A staged deletion is gone from the index and still in the last commit.
     let tracked = succeeds(&root, &["ls-files", "--error-unmatch", "--", &path]).await
         || succeeds(&root, &["cat-file", "-e", &format!("HEAD:./{path}")]).await;
@@ -896,7 +881,9 @@ pub async fn git_file_versions(
     let file = Path::new(&root).join(&path);
     let modified = match tokio::fs::metadata(&file).await {
         Ok(meta) if meta.len() > MAX_FILE_BYTES => return Err(too_large()),
-        Ok(_) => Some(text_version(&tokio::fs::read(&file).await?)?),
+        Ok(_) => Some(text_version(
+            &blocking(move || Ok(guarded::read(&file)?)).await?,
+        )?),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
@@ -1164,91 +1151,6 @@ fn clean_message(raw: &str) -> Option<String> {
     (!message.trim().is_empty()).then_some(message)
 }
 
-// The model name becomes a CLI argument, so it must not read as a flag.
-pub(crate) fn is_safe_model(model: &str) -> bool {
-    !model.is_empty()
-        && !model.starts_with('-')
-        && model.chars().all(|c| {
-            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':' | '/' | '[' | ']' | '@')
-        })
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum MessageCli {
-    Claude,
-    Codex,
-}
-
-impl MessageCli {
-    fn of(kind: AgentKind) -> Option<Self> {
-        match kind {
-            AgentKind::Claude => Some(Self::Claude),
-            AgentKind::Codex => Some(Self::Codex),
-            AgentKind::OpenCode | AgentKind::Ollama | acp_kinds!() => None,
-        }
-    }
-}
-
-fn message_command(
-    cli: MessageCli,
-    config_dir: Option<&str>,
-    model: Option<&str>,
-    system_prompt: &str,
-    cwd: &Path,
-    output_file: &Path,
-) -> Command {
-    let (program, env) = match cli {
-        MessageCli::Claude => ("claude", "CLAUDE_CONFIG_DIR"),
-        MessageCli::Codex => ("codex", "CODEX_HOME"),
-    };
-    let mut command = Command::new(program);
-    match cli {
-        // Only project settings load, and the cwd is an empty folder, so no CLAUDE.md reaches the model.
-        MessageCli::Claude => command.args([
-            "-p",
-            "--model",
-            model.unwrap_or(CLAUDE_CHEAP_MODEL),
-            "--output-format",
-            "text",
-            "--max-turns",
-            "1",
-            "--tools",
-            "",
-            "--no-session-persistence",
-            "--strict-mcp-config",
-            "--disable-slash-commands",
-            "--setting-sources",
-            "project",
-            "--system-prompt",
-            system_prompt,
-        ]),
-        MessageCli::Codex => command
-            .args([
-                "exec",
-                "--ephemeral",
-                "--skip-git-repo-check",
-                "--ignore-user-config",
-                "--ignore-rules",
-                "--sandbox",
-                "read-only",
-                "-m",
-                model.unwrap_or(CODEX_CHEAP_MODEL),
-                "-c",
-                "model_reasoning_effort=\"low\"",
-            ])
-            .args(CODEX_TOOLS_OFF.iter().flat_map(|setting| ["-c", setting]))
-            .arg("-o")
-            .arg(output_file)
-            .arg("-"),
-    };
-    match config_dir {
-        Some(dir) => command.env(env, dir),
-        None => command.env_remove(env),
-    };
-    command.current_dir(cwd).kill_on_drop(true);
-    command
-}
-
 struct Changes {
     heading: &'static str,
     stat: String,
@@ -1309,7 +1211,9 @@ async fn unstaged_changes(root: &str) -> AppResult<Changes> {
         // symlink_metadata: an untracked link to a file outside the repo is never read.
         let bytes = match tokio::fs::symlink_metadata(&full).await {
             Ok(meta) if meta.is_file() && meta.len() <= UNTRACKED_FILE_BYTES => {
-                tokio::fs::read(&full).await.unwrap_or_default()
+                blocking(move || Ok(guarded::read(&full)?))
+                    .await
+                    .unwrap_or_default()
             }
             _ => continue,
         };
@@ -1359,11 +1263,11 @@ pub async fn git_generate_commit_message(
     probe: State<'_, GitProbe>,
 ) -> AppResult<String> {
     probe.require().await?;
-    let Some(cli) = MessageCli::of(account.provider) else {
+    if !can_ask(account.provider) {
         return Err(AppError::msg(
             "Commit messages need a Claude or Codex instance for now",
         ));
-    };
+    }
     let model = model.filter(|name| !name.trim().is_empty());
     if let Some(name) = &model
         && !is_safe_model(name)
@@ -1377,47 +1281,26 @@ pub async fn git_generate_commit_message(
         &changes.diff,
         style_hint.as_deref().unwrap_or(""),
     );
-    let raw = ask_agent(
-        cli,
-        &account,
-        model.as_deref(),
-        MESSAGE_SYSTEM_PROMPT,
-        &input,
-    )
-    .await
-    .map_err(|error| AppError::msg(format!("Could not write the commit message: {error}")))?;
+    let raw = ask_agent(&account, model.as_deref(), MESSAGE_SYSTEM_PROMPT, &input)
+        .await
+        .map_err(|error| AppError::msg(format!("Could not write the commit message: {error}")))?;
     clean_message(&raw).ok_or_else(|| AppError::msg("The agent returned an empty commit message"))
 }
 
 async fn ask_agent(
-    cli: MessageCli,
     account: &AccountRef,
     model: Option<&str>,
     system_prompt: &str,
     input: &str,
 ) -> AppResult<String> {
-    let input = match cli {
-        MessageCli::Codex => format!("{system_prompt}\n\n{input}"),
-        MessageCli::Claude => input.to_string(),
-    };
-    let cwd = tempfile::tempdir()?;
-    let output_file = cwd.path().join("message.txt");
-    let command = message_command(
-        cli,
-        account.config_dir.as_deref(),
+    ask(
+        &Runtime::bare(account),
         model,
         system_prompt,
-        cwd.path(),
-        &output_file,
-    );
-    let result = output(command, Some(&input), MESSAGE_TIMEOUT).await?;
-    if !result.status.success() {
-        return Err(failure(&result, "The agent CLI could not answer"));
-    }
-    match cli {
-        MessageCli::Claude => Ok(String::from_utf8_lossy(&result.stdout).into_owned()),
-        MessageCli::Codex => Ok(tokio::fs::read_to_string(&output_file).await?),
-    }
+        input,
+        MESSAGE_TIMEOUT,
+    )
+    .await
 }
 
 fn gh_program(program: &str) -> Command {
@@ -1589,9 +1472,9 @@ fn parse_pr_text(raw: &str) -> Option<PrText> {
 }
 
 async fn describe_pr(root: &str, agent: &PrAgent, template: Option<&str>) -> AppResult<PrText> {
-    let Some(cli) = MessageCli::of(agent.account.provider) else {
+    if !can_ask(agent.account.provider) {
         return Err(AppError::msg("Pull request text needs Claude or Codex"));
-    };
+    }
     let model = agent.model.as_deref().filter(|name| is_safe_model(name));
     let base = pr_base(root).await;
     if base.starts_with('-') {
@@ -1633,7 +1516,7 @@ async fn describe_pr(root: &str, agent: &PrAgent, template: Option<&str>) -> App
         &diff,
         DIFF_BUDGET.saturating_sub(stat.len() + log.len()),
     ));
-    let raw = ask_agent(cli, &agent.account, model, PR_SYSTEM_PROMPT, &input).await?;
+    let raw = ask_agent(&agent.account, model, PR_SYSTEM_PROMPT, &input).await?;
     parse_pr_text(&raw).ok_or_else(|| AppError::msg("The agent returned no pull request title"))
 }
 
@@ -2033,16 +1916,6 @@ mod tests {
         assert!(out.contains("+y"));
         assert!(out.contains("[1 hunks omitted]"));
         assert!(out.contains("diff --git a/pnpm-lock.yaml"));
-    }
-
-    #[test]
-    fn model_names_cannot_become_flags() {
-        assert!(is_safe_model("haiku"));
-        assert!(is_safe_model("claude-haiku-4-5[1m]"));
-        assert!(is_safe_model("gpt-6-luna"));
-        assert!(!is_safe_model("--dangerously-skip-permissions"));
-        assert!(!is_safe_model("haiku extra"));
-        assert!(!is_safe_model(""));
     }
 
     #[tokio::test]

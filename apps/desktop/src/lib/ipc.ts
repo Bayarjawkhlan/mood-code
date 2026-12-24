@@ -195,7 +195,11 @@ export type PrOptions = {
   mention: { title: string; line: string } | null
 }
 
-export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
+// `start` is the commit the new branch was made at.
+export type CreatedWorktree = { path: string; root: string; branch: string; start: string; copied: Array<string> }
+
+// `worktree` is null when the commit it started from is gone.
+export type BroughtBackWorktree = { worktree: CreatedWorktree | null; branchTaken: boolean; folderTaken: boolean }
 
 // Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
 export type IgnoredFiles = { count: number; complete: boolean }
@@ -475,11 +479,21 @@ export type WorktreeEntry = {
 }
 
 // `merged` also needs the branch merged into the default one, `pushed` that no commit exists only here.
-export type WorktreeCleanupRule = 'clean' | 'merged' | 'pushed'
+// `unused` asks for the most, that nothing at all was done there, and takes the branch too.
+export type WorktreeCleanupRule = 'clean' | 'merged' | 'pushed' | { unused: { branch: string; start: string } }
+
+export type WorktreeUsage =
+  | { kind: 'unused' }
+  | { kind: 'used'; by: string }
+  // Neither on disk nor known to git.
+  | { kind: 'gone'; branchKept: boolean }
 
 export type WorktreeCleanup =
   | { kind: 'removed' | 'missing' | 'uncommitted' | 'notMerged' | 'unpushed' }
   | { kind: 'ignoredFiles'; ignored: IgnoredFiles }
+  // Removed, but its branch got a commit meanwhile and stays.
+  | { kind: 'branchKept' }
+  | Exclude<WorktreeUsage, { kind: 'unused' }>
 
 // `added` and `removed` are null for binary files.
 type GitFileStat = { path: string; added: number | null; removed: number | null }
@@ -578,6 +592,43 @@ export type IssueDetail = {
   body: string
   comments: Array<IssueComment>
 }
+
+export type ConnectionService = 'linear'
+// Rust never sends a key back. Times are Unix ms.
+export type ConnectionStatus = {
+  service: ConnectionService
+  account: { name: string; workspace: string }
+  lastContactAt: number | null
+  refusedAt: number | null
+  waitsUntil: number | null
+  problem: string | null
+}
+
+export type LinearTeam = { id: string; key: string; name: string }
+export type LinearStatusFilter = 'active' | 'backlog' | 'closed' | 'all'
+export type LinearQuery = {
+  teamId: string
+  search: string
+  status: LinearStatusFilter
+  assignedToMe: boolean
+  createdByMe: boolean
+  after: string | null
+}
+// `body` is empty in a list; `linearIssuesRead` fills it. `state` is the team's own name for its `stateType`.
+export type LinearIssue = {
+  id: string
+  key: string
+  title: string
+  url: string
+  updatedAt: string
+  state: string
+  stateType: string
+  author: string | null
+  isOwn: boolean
+  labels: Array<IssueLabel>
+  body: string
+}
+export type LinearPage = { issues: Array<LinearIssue>; nextCursor: string | null; leftOut: number }
 
 export type PrState = 'open' | 'draft' | 'merged' | 'closed'
 export type PrSort = 'updated' | 'created' | 'comments'
@@ -927,13 +978,81 @@ export type VoiceModelInfo = {
   partialBytes: number
   languages: Array<string> | null
 }
-// `keepLoadedMinutes` null keeps the model loaded until the app quits.
-export type VoiceTranscribeOptions = {
+export type DictationTerm = { term: string; soundsLike: Array<string> }
+export type DictationOptions = {
+  // The device's name, or '' for the system's default.
+  microphone: string
+  silenceSeconds: number | null
   model: string
+  // An ISO 639-1 code, or null to let the model find out.
   language: string | null
   useGpu: boolean
+  // Null keeps the model loaded until the app quits.
   keepLoadedMinutes: number | null
+  removeFillers: boolean
+  terms: Array<DictationTerm>
+  projects: Array<string>
 }
+export type DictationOutcome = 'text' | 'tooShort' | 'noSound' | 'noSpeech'
+// `revised` takes the place of everything since the last piece without one, this piece included.
+export type DictationPiece = { type: 'piece'; text: string; revised: string | null }
+export type DictationEvent =
+  // Comes before the microphone opens, so that stop and cancel work from the start.
+  | { type: 'starting'; id: number }
+  | DictationPiece
+  // The microphone is off; the last pieces are still on their way.
+  | { type: 'stopped' }
+  | { type: 'finished'; outcome: DictationOutcome }
+  | { type: 'failed'; message: string }
+export type RecordingRefusal = 'notAllowed' | 'noMicrophone' | 'microphoneBusy' | 'alreadyRecording'
+export type RecordingStart =
+  | { type: 'recording'; id: number; fellBack: boolean }
+  | { type: 'refused'; reason: RecordingRefusal }
+  // Stopped or cancelled before the microphone was open.
+  | { type: 'ended' }
+// `KeyboardEvent.code` of a modifier key.
+export type TriggerKey = 'ControlLeft' | 'ControlRight' | 'AltLeft' | 'AltRight' | 'MetaLeft' | 'MetaRight'
+export type AnywhereConfig = {
+  // Null takes the system's default.
+  key: TriggerKey | null
+  locale: string
+  reducedMotion: boolean
+  dictation: DictationOptions
+}
+type AnywhereStatus =
+  | { type: 'off' }
+  | { type: 'starting' }
+  | { type: 'on' }
+  | { type: 'notAllowed' }
+  // Wayland without the desktop's portal for global shortcuts.
+  | { type: 'noPortal' }
+  | { type: 'failed'; message: string }
+export type AnywhereInfo = {
+  status: AnywhereStatus
+  defaultKey: TriggerKey
+  // The desktop asks which keys to use, so the choice in Settings is only a proposal.
+  asksForKey: boolean
+  // False where the text only goes to the clipboard.
+  canPaste: boolean
+}
+export type PillTrouble =
+  | { type: 'microphoneNotAllowed' }
+  | { type: 'noMicrophone' }
+  | { type: 'microphoneBusy' }
+  | { type: 'alreadyRecording' }
+  | { type: 'noModel' }
+  | { type: 'other'; message: string }
+// Why Mood Code still holds the text.
+export type PillReason = { type: 'password' } | { type: 'changed' } | { type: 'failed'; message: string }
+export type PillView =
+  | { type: 'listening'; level: number }
+  | { type: 'writing' }
+  | { type: 'done' }
+  | { type: 'copied' }
+  | { type: 'nothingHeard' }
+  | { type: 'kept'; why: PillReason }
+  | { type: 'failed'; trouble: PillTrouble }
+export type PillState = { version: number; locale: string; reducedMotion: boolean; view: PillView | null }
 export type VoiceDownloadFailure =
   | { type: 'connection' }
   | { type: 'server'; status: number }
@@ -951,6 +1070,9 @@ export type VoiceDownload =
     }
   | { type: 'failed'; model: string; failure: VoiceDownloadFailure }
 
+// `stopped`: nobody waits for it any more, or its session was closed meanwhile.
+export type NextPromptGuess = { kind: 'text'; text: string } | { kind: 'nothing' } | { kind: 'stopped' }
+
 export type SessionOptions = {
   model: string | null
   effort: string | null
@@ -961,6 +1083,7 @@ export type SessionOptions = {
   extraDirs: Array<string>
   // Applied when the agent starts.
   leaveOutCredits: boolean
+  suggestPrompts: boolean
 }
 
 // Mirrors `claude::Start`: how a Claude session must start again until a prompt makes the CLI save it.
@@ -992,6 +1115,7 @@ export type SessionEvent =
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
   | { type: 'turnTokens'; tokens: number }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
+  | { type: 'promptSuggestion'; text: string }
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
   // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
   | { type: 'limitReached'; resetsAt: number | null }
@@ -1019,8 +1143,10 @@ export type OpenSessionRequest = {
   simulators: boolean
   // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
   threads: boolean
-  // Set on a job's reviewer or planner: Rust opens it with no way to write and one tool to answer with.
-  helper?: 'review' | 'plan'
+  // Set on a job's reviewer or planner and on a Research job: Rust opens it with no way to write and only its own tools.
+  helper?: 'review' | 'plan' | 'research'
+  // Only for a Research job: whether it may read the web.
+  web?: boolean
   // Set on a thread that answers a question about this project: Rust lets it read there and nowhere else.
   asks?: MemoryProject
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
@@ -1331,6 +1457,14 @@ export type MemoryBacklink = {
   title: string
   lines: Array<{ before: string; text: string; after: string }>
 }
+// `model` null is the provider's cheapest.
+export type TitleRequest = {
+  account: AccountRef
+  model: string | null
+  prompts: Array<string>
+  answer: string | null
+}
+
 export type CurateRequest = {
   threadId: string
   account: AccountRef
@@ -1412,6 +1546,7 @@ export type FormatterConfig = {
   disabled: Array<FormatterTool>
   useProject: boolean
   leftOut: Array<string>
+  mainFolder: string | null
 }
 export type FormatterRoute =
   | { source: 'project'; name: string }
@@ -1622,7 +1757,7 @@ export type LintDiagnostic = {
   message: string
   code: string | null
 }
-export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' }
+export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' } | { type: 'noPackages' }
 // `body` is one JSON-RPC message from the server, without its Content-Length header.
 export type LspEvent =
   | { type: 'message'; body: string }
@@ -2130,7 +2265,8 @@ export type TraySpec = {
 }
 
 // The files with unsaved text and the folders of busy terminals in one IDE window; a null key asks the windows for them.
-export type InUse = { windowKey: string | null; paths: Array<string> }
+// `paths` hold work that would be lost; `open` is only looked at.
+export type InUse = { windowKey: string | null; paths: Array<string>; open: Array<string> }
 export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
 
 export type FontFamily = { family: string; monospace: boolean }
@@ -2463,6 +2599,10 @@ export const ipc = {
   // Returns the worktrees removed; one with uncommitted changes is skipped, and branches are kept.
   worktreeCleanup: (root: string, path: string, rule: WorktreeCleanupRule) =>
     invoke<WorktreeCleanup>('worktree_cleanup', { root, path, rule }),
+  worktreeUsage: (root: string, path: string, branch: string, start: string) =>
+    invoke<WorktreeUsage>('worktree_usage', { root, path, branch, start }),
+  worktreeBringBack: (root: string, path: string, branch: string, start: string) =>
+    invoke<BroughtBackWorktree>('worktree_bring_back', { root, path, branch, start }),
   worktreeState: (root: string, path: string, base: string | null) =>
     invoke<WorktreeState>('worktree_state', { root, path, base }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
@@ -2501,6 +2641,16 @@ export const ipc = {
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),
+  connectionsList: () => invoke<Array<ConnectionStatus>>('connections_list'),
+  connectionConnect: (service: ConnectionService, keys: Record<string, string>) =>
+    invoke<void>('connection_connect', { service, keys }),
+  connectionTest: (service: ConnectionService) => invoke<void>('connection_test', { service }),
+  connectionDisconnect: (service: ConnectionService) => invoke<void>('connection_disconnect', { service }),
+  onConnectionsChanged: (handler: () => void) => listen<null>('connections-changed', () => handler()),
+  linearTeams: () => invoke<Array<LinearTeam>>('linear_teams'),
+  linearIssues: (query: LinearQuery) => invoke<LinearPage>('linear_issues', { query }),
+  // In the order of `ids`; one that is gone or out of reach is left out.
+  linearIssuesRead: (ids: Array<string>) => invoke<Array<LinearIssue>>('linear_issues_read', { ids }),
   // Every GitHub remote of the project, origin first.
   prRepos: (root: string) => invoke<Array<string>>('pr_repos', { root }),
   prList: (query: PrQuery) => invoke<PrPage>('pr_list', { query }),
@@ -2567,6 +2717,9 @@ export const ipc = {
     invoke<SessionInfo>('session_fork', { sessionId, newSessionId, upToMessageId }),
   sessionSideQuestion: (sessionId: string, question: string) =>
     invoke<string>('session_side_question', { sessionId, question }),
+  sessionGuessNextPrompt: (sessionId: string, messageId: string) =>
+    invoke<NextPromptGuess>('session_guess_next_prompt', { sessionId, messageId }),
+  sessionStopGuess: (sessionId: string) => invoke<void>('session_stop_guess', { sessionId }),
   // Fails while a turn runs. `sessionOpen` with another account moves the session the same way.
   handoffBuild: (request: HandoffRequest) => invoke<string>('handoff_build', { request }),
   sessionMoveAccount: (sessionId: string, account: AccountRef) =>
@@ -2624,9 +2777,39 @@ export const ipc = {
   onVoiceDownload: (handler: (download: VoiceDownload) => void) =>
     listen<VoiceDownload>('voice-download', (event) => handler(event.payload)),
   voiceModelRemove: (id: string) => invoke<VoiceModelInfo>('voice_model_remove', { id }),
-  // `pcm` is base64 of 16-bit little-endian mono samples; `options.language` a BCP 47 tag, or null for auto-detect.
-  voiceTranscribe: (pcm: string, sampleRate: number, options: VoiceTranscribeOptions) =>
-    invoke<string>('voice_transcribe', { pcm, sampleRate, options }),
+  voiceMicrophones: () => invoke<Array<string>>('voice_microphones'),
+  voiceMicrophoneTest: (microphone: string, onLevel: (level: number) => void) => {
+    const levels = new Channel<number>()
+    levels.onmessage = onLevel
+    return invoke<RecordingStart>('voice_microphone_test', { microphone, levels })
+  },
+  voiceDictationStart: (options: DictationOptions, onEvent: (event: DictationEvent) => void) => {
+    const events = new Channel<DictationEvent>()
+    events.onmessage = onEvent
+    return invoke<RecordingStart>('voice_dictation_start', { options, events })
+  },
+  voiceDictationStop: (id: number) => invoke<void>('voice_dictation_stop', { id }),
+  // Also ends a microphone test.
+  voiceDictationCancel: (id: number) => invoke<void>('voice_dictation_cancel', { id }),
+  // Null switches it off.
+  dictateAnywhereSet: (config: AnywhereConfig | null) => invoke<void>('dictate_anywhere_set', { config }),
+  dictateAnywhereInfo: () => invoke<AnywhereInfo>('dictate_anywhere_info'),
+  onDictateAnywhereStatus: (handler: () => void) => listenHere<null>('dictate-anywhere-status', () => handler()),
+  onDictateAnywhereNoModel: (handler: () => void) => listenHere<null>('dictate-anywhere-no-model', () => handler()),
+  // Rust waits a second for `dictatedTextTaken` and copies the text when no answer comes.
+  onDictatedText: (handler: (dictated: { id: number; text: string }) => void) =>
+    listenHere<{ id: number; text: string }>('dictated-text', (event) => handler(event.payload)),
+  dictatedTextTaken: (id: number, isTaken: boolean) => invoke<void>('dictated_text_taken', { id, isTaken }),
+  // The pill's page may call these five and nothing else (`voice/anywhere/pill.rs`).
+  voicePillWatch: (onState: (state: PillState) => void) => {
+    const states = new Channel<PillState>()
+    states.onmessage = onState
+    return invoke<void>('voice_pill_watch', { states })
+  },
+  voicePillSeen: (version: number) => invoke<void>('voice_pill_seen', { version }),
+  voicePillStop: () => invoke<void>('voice_pill_stop'),
+  voicePillCopy: () => invoke<void>('voice_pill_copy'),
+  voicePillCancel: () => invoke<void>('voice_pill_cancel'),
   // `cwd` null starts in the home folder; `shell` null or empty uses the login shell.
   terminalOpen: (
     cwd: string | null,
@@ -2759,10 +2942,14 @@ export const ipc = {
     invoke<PluginHostReply>('plugin_host_call', { plugin, call, args, root }),
   onUserPluginsChanged: (handler: () => void) => listen('user-plugins-changed', () => handler()),
   // `server` is `plugin/tool`, for example `go/gopls`; `user:plugin/server` for one of the user's own plugins.
-  lspStart: (root: string, file: string, server: string, onEvent: (event: LspEvent) => void) => {
+  lspStart: (
+    place: { root: string; file: string; mainFolder: string | null },
+    server: string,
+    onEvent: (event: LspEvent) => void
+  ) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent
-    return invoke<LspStart>('lsp_start', { root, file, server, onEvent: channel })
+    return invoke<LspStart>('lsp_start', { place, server, onEvent: channel })
   },
   lspSend: (root: string, server: string, messages: Array<string>) =>
     invoke<void>('lsp_send', { root, server, messages }),
@@ -2876,6 +3063,9 @@ export const ipc = {
     invoke<JobCommitted>('job_commit', { worktree, branch, message }),
   jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
   jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
+  jobReportSave: (jobId: string, text: string) => invoke<void>('job_report_save', { jobId, text }),
+  jobReportRead: (jobId: string) => invoke<string>('job_report_read', { jobId }),
+  jobReportRemove: (jobId: string) => invoke<void>('job_report_remove', { jobId }),
   // `base` is the branch a landing branch goes into; null when the target is no landing branch.
   jobLandLook: (
     root: string,
@@ -2997,6 +3187,7 @@ export const ipc = {
   memoryChanges: () => invoke<Array<MemoryRecentChange>>('memory_changes'),
   // Resolves to the undone change's undo record, so the thread's line can show it as undone too.
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
+  threadTitle: (request: TitleRequest) => invoke<string>('thread_title', { request }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
   memoryDraftSoul: (request: SoulDraftRequest) => invoke<MemoryChange | null>('memory_draft_soul', { request }),

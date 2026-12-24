@@ -207,7 +207,7 @@ pub fn check(home: &Path, agents: &[&AgentDef]) -> SyncReport {
         }
         if let Some(file) = def.instruction_files(home).first() {
             instruction_ratio.of += 1;
-            let text = std::fs::read_to_string(file).unwrap_or_default();
+            let text = crate::system::guarded::read_to_string(file).unwrap_or_default();
             if mentions_main(&text) {
                 instruction_ratio.using += 1;
             } else if main_exists {
@@ -219,7 +219,7 @@ pub fn check(home: &Path, agents: &[&AgentDef]) -> SyncReport {
         let hook_files = def.hook_files(home);
         let existing: Vec<String> = hook_files
             .iter()
-            .filter_map(|(path, _)| std::fs::read_to_string(path).ok())
+            .filter_map(|(path, _)| crate::system::guarded::read_to_string(path).ok())
             .collect();
         if def.supports_hooks() && !existing.is_empty() {
             hook_ratio.of += 1;
@@ -461,7 +461,7 @@ pub fn mcp_op(home: &Path, def: &AgentDef, server: &McpServer) -> Result<Op, Str
         .ok_or_else(|| "This agent has no MCP config.".to_owned())?;
     let path = home.join(path);
     let format = format_for(&path);
-    let before = std::fs::read_to_string(&path).ok();
+    let before = crate::system::guarded::read_to_string(&path).ok();
     let after = mcp::insert(before.as_deref().unwrap_or(""), format, dialect, server)
         .map_err(|error| error.to_string())?;
     Ok(match before {
@@ -491,7 +491,7 @@ pub fn plan(home: &Path, agents: &[&AgentDef], kinds: &[ProblemKind]) -> Plan {
         if problem.kind == ProblemKind::SharedInstructionsMissing {
             let main = home.join(SHARED_MAIN);
             let text = instruction_source(home, agents)
-                .and_then(|(_, path)| std::fs::read_to_string(path).ok())
+                .and_then(|(_, path)| crate::system::guarded::read_to_string(path).ok())
                 .unwrap_or_else(|| MAIN_TEMPLATE.to_owned());
             plan.ops.push(create_op(&main, text, None));
             continue;
@@ -525,7 +525,7 @@ pub fn plan(home: &Path, agents: &[&AgentDef], kinds: &[ProblemKind]) -> Plan {
                     let Some(file) = def.instruction_files(home).into_iter().next() else {
                         continue;
                     };
-                    let before = std::fs::read_to_string(&file).ok();
+                    let before = crate::system::guarded::read_to_string(&file).ok();
                     let after = append_line(before.as_deref().unwrap_or(""), &pointer_line(def));
                     plan.ops.push(match before {
                         Some(before) => edit_op(&file, &before, after, Some(def.id)),

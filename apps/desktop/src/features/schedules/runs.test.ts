@@ -1,21 +1,32 @@
 import '@/lib/page-stub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aPrompt, aThread } from '@/features/orchestration/fixtures'
 import { sendPrompt } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
+import type { Project, ProjectId } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
 import type { AutomationEvent, SessionEvent } from '@/lib/ipc'
 import { PULSE_MS, SETTLE_DELAY_MS } from './constants'
 import { requestBy, requestRun, runNow, startRuns } from './runs'
 import { useSchedules } from './store'
 import type { Schedule, ScheduleDraft, ScheduleRun } from './types'
-import { draftOf, draftProblem, newDraft, saveEditor, saveSchedule, setAllPaused } from './utils'
+import {
+  draftOf,
+  draftProblem,
+  migrateScheduleThreads,
+  newDraft,
+  saveEditor,
+  saveSchedule,
+  setAllPaused
+} from './utils'
 
 const app = vi.hoisted(() => ({
   onEvents: null as (() => void) | null,
   waiting: [] as Array<unknown>,
   onEvent: new Map<string, (event: unknown) => void>(),
   // What happened to sessions, in order.
-  log: [] as Array<string>
+  log: [] as Array<string>,
+  cleanup: { kind: 'notMerged' }
 }))
 
 vi.mock('@/features/notifications/utils', () => ({ notify: () => Promise.resolve(false) }))
@@ -46,6 +57,12 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
     scheduleFiles: () => ({ instructions: 'Check it.', proposed: null }),
     scheduleDir: () => '/data/s',
     scratchDir: () => '/scratch',
+    gitBranches: () => ({ current: 'main', defaultBranch: 'main', branches: [] }),
+    worktreeCreate: (_root: string, _id: string, branch: string) => {
+      return { branch, path: '/w/run', root: '/w/run', start: 'a'.repeat(40), copied: [] }
+    },
+    worktreeCleanup: () => app.cleanup,
+    snapshotTake: () => ({ skipped: [] }),
     sessionOpen: (request: { sessionId: string; automation?: string }, onEvent: (event: SessionEvent) => void) => {
       app.onEvent.set(request.sessionId, onEvent as (event: unknown) => void)
       app.log.push(`open ${request.automation ?? 'without rules'}`)
@@ -241,6 +258,55 @@ describe('waiting runs', () => {
     await wait(61_000 + PULSE_MS)
     expect(newest().status).toBe('running')
   })
+})
+
+describe('a run in a worktree of its own', () => {
+  const run = async (kind: string) => {
+    app.cleanup = { kind }
+    await start({ workspace: 'worktree' })
+    runNow('s')
+    await wait()
+    const thread = () => useWorkspace.getState().threads.find(({ id }) => id === newest().threadId)
+    const made = thread()?.worktree
+    await endTurn()
+    await wait()
+    return { made, thread: thread() }
+  }
+
+  it('is never hidden as unused, because nothing could show or remove it later', async () => {
+    const { made, thread } = await run('notMerged')
+    expect(made).toMatchObject({ base: 'main', path: '/w/run', root: '/w/run' })
+    expect(made?.unused).toBeUndefined()
+    expect(thread?.worktree).toEqual(made)
+  })
+
+  it('leaves its file snapshots behind when it goes and the thread moves to the folder', async () => {
+    const { thread } = await run('removed')
+    expect(thread?.worktree).toBeUndefined()
+    expect(thread?.cwd).toBe('/work/cors')
+    const snapshots = thread?.items.flatMap((item) => (item.kind === 'user' ? [item.fileSnapshot.kind] : []))
+    expect(snapshots).toEqual(['none'])
+  })
+})
+
+it('takes an old run out of its worktree without the file snapshots', () => {
+  const items = [{ ...aPrompt('Check it.'), fileSnapshot: { kind: 'turn' as const, turn: 1 } }]
+  const worktree = { base: 'main', branch: 'mood/x', path: '/w/x', root: '/w/x' }
+  const projectId = 'p' as ProjectId
+  const old = { projectId, schedule: { scheduleId: 's', role: 'run' as const }, items }
+  useSchedules.setState({ schedules: [schedule()] })
+  useWorkspace.setState({
+    projects: [{ id: projectId, path: '/repo' } as Project],
+    threads: [aThread('moved', { ...old, worktree }), aThread('plain', old)]
+  })
+  migrateScheduleThreads()
+  const kinds = useWorkspace
+    .getState()
+    .threads.map(({ cwd, items: [item] }) => [cwd, item?.kind === 'user' && item.fileSnapshot.kind])
+  expect(kinds).toEqual([
+    ['/repo', 'none'],
+    ['/repo', 'turn']
+  ])
 })
 
 describe('a cron pattern', () => {

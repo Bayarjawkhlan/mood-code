@@ -72,9 +72,15 @@ export type ThreadWorktree = {
   root: string | null
   // Set on one made again after a cleanup: the time of the commit its branch was on then.
   remadeAt?: number
+  // The commit its branch was made at. Missing when Mood Code did not make the branch, or made it before it kept this;
+  // such a worktree never counts as unused.
+  start?: string
+  // Nothing was done in it yet, so lists leave it out.
+  unused?: true
 }
 
-export type RemovedWorktree = Pick<ThreadWorktree, 'base' | 'branch'>
+// With `exact` its branch went with it, and both come back as they were.
+export type RemovedWorktree = Pick<ThreadWorktree, 'base' | 'branch'> & { exact?: { root: string; start: string } }
 
 export type MadeWorktree = ThreadWorktree & { path: string }
 

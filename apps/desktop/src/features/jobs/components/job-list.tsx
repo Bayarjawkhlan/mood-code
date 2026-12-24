@@ -8,9 +8,11 @@ import { cardLabel, groupLabel } from '../labels'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { usePick } from '../use-pick'
+import { AddFromButton } from './add-from-button'
 import { HeldBack } from './held-back'
 import { JobContextMenu, JobMenuButton, JobNotes, JobProject, JobState } from './job-card'
 import { JobFactsLine } from './job-facts'
+import { JobKindMark } from './kind-flip'
 import { QuickAdd } from './quick-add'
 import { StartBar } from './start-bar'
 import { ThreadCards } from './thread-cards'
@@ -25,7 +27,10 @@ export const JobList = ({ columns, now }: JobListProps) => {
     <div className='@container min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-10'>
       <div className='flex flex-col gap-2'>
         <QuickAdd onLeave={() => undefined} />
-        <StartBar pending={columns.find(({ column }) => column === 'pending')} />
+        <div className='flex flex-wrap items-center gap-1.5'>
+          <AddFromButton />
+          <StartBar pending={columns.find(({ column }) => column === 'pending')} />
+        </div>
       </div>
       {columns.map(({ column, count, groups }) => (
         <section
@@ -118,6 +123,7 @@ const JobRow = memo(({ job, view, now, isOpen }: JobRowProps) => {
         <span className='max-w-40 shrink-0 overflow-hidden @4xl:max-w-none'>
           <JobNotes isInRow job={job} view={view} />
         </span>
+        <JobKindMark job={job} className='font-mono text-[11px] text-muted-foreground' />
         <JobFactsLine job={job} view={view} className='pointer-events-none shrink-0 justify-end' />
         <JobMenuButton job={job} view={view} isTabStop />
       </li>

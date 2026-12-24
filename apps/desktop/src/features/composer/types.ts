@@ -1,4 +1,6 @@
 import type { ReactNode, Ref } from 'react'
+import type { OfferPrompts } from '@/features/suggested-prompts/types'
+import type { Dictation } from '@/features/voice/dictation'
 import type { Label } from '@/lib/i18n'
 
 export type ComposerImage = {
@@ -31,14 +33,12 @@ export type ComposerSubmission = {
   attachments: Array<ComposerAttachment>
 }
 
-export type DictationState = 'idle' | 'downloading' | 'recording' | 'transcribing'
-
 export type ComposerHandle = {
   focus: () => void
   setText: (text: string, images?: Array<ComposerImage>) => void
   insertText: (text: string) => void
   clear: () => void
-  submit: () => void
+  submit: (isOtherWay?: boolean) => void
   attach: (kind: AttachKind) => void
 }
 
@@ -58,17 +58,15 @@ export type ComposerProps = {
   modelSlot?: ReactNode
   // Set while the host hides the composer; a running dictation stops and its text goes into the draft.
   isHidden?: boolean
-  dictationState?: DictationState
-  dictationProgress?: number
+  dictation?: Dictation
+  offerPrompts?: OfferPrompts
   className?: string
   // `isOtherWay` while the agent works: ⌥Enter, which queues or sends right away, whichever Enter does not.
+  // In the new thread dialog: the thread starts and the dialog's opener stays in view.
   onSubmit: (submission: ComposerSubmission, isOtherWay: boolean) => boolean | void
   // While the agent works, sending stops the turn instead of queueing.
   sendsNow?: boolean
   onStop?: () => void
   onChange?: (text: string) => void
   listFiles?: () => Promise<Array<string>>
-  // `onEnd` stops dictation the way a second click would.
-  onDictateStart?: (onEnd: () => void) => Promise<void>
-  onDictateStop?: () => Promise<string>
 }

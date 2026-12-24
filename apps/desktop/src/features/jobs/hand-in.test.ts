@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readJobArgs, readPlanArgs, readReviewArgs } from './hand-in'
+import { MAX_FINDINGS_CHARS, MAX_REPORT_CHARS } from './constants'
+import { readHandInArgs, readJobArgs, readKindArgs, readPlanArgs, readReviewArgs } from './hand-in'
 
 const doneWhen = [
   { id: 'c1', text: 'Works' },
@@ -64,5 +65,27 @@ describe('jobs told by an agent', () => {
       ['Late', 3, true]
     ])
     expect(readPlanArgs({ jobs: [] }, newId)).toHaveProperty('refusal')
+  })
+})
+
+describe('a report', () => {
+  const reader = { doneWhen: [], isReadOnly: true }
+
+  it('is all a job that can only read has to hand in, so it must be there', () => {
+    expect(readHandInArgs({ summary: 'Yes' }, reader, 1)).toMatchObject({
+      refusal: expect.stringContaining('report') as string
+    })
+    expect(readHandInArgs({ summary: 'Yes', report: ' # Yes ' }, reader, 1)).toMatchObject({ report: '# Yes' })
+    expect(readHandInArgs({ summary: 'Built it' }, { ...reader, isReadOnly: false }, 1)).toMatchObject({ report: '' })
+  })
+
+  it('is refused rather than cut when it is too long, and so are findings', () => {
+    const report = 'x'.repeat(MAX_REPORT_CHARS)
+    expect(readHandInArgs({ summary: 'Yes', report }, reader, 1)).toHaveProperty('handIn')
+    expect(readHandInArgs({ summary: 'Yes', report: `${report}x` }, reader, 1)).toHaveProperty('refusal')
+    const findings = 'x'.repeat(MAX_FINDINGS_CHARS)
+    expect(readKindArgs({ kind: 'code', findings })).toEqual({ kind: 'code', findings })
+    expect(readKindArgs({ kind: 'code', findings: `${findings}x` })).toHaveProperty('refusal')
+    expect(readKindArgs({ kind: 'huge' })).toBeNull()
   })
 })

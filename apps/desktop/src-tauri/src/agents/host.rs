@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
+use tokio::sync::oneshot;
 
 use super::acp::{self, AcpLaunch, AcpProcess};
 use super::approval;
@@ -21,8 +22,8 @@ use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
 use super::{
     Access, AccountRef, AgentKind, ApprovalDecision, ApprovalFacts, Catalog, EventSink,
-    IDLE_CLOSE_AFTER, ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id,
-    scratch_cwd,
+    IDLE_CLOSE_AFTER, ImageInput, NextPromptGuess, SessionEvent, SessionInfo, SessionOptions,
+    SinkSlot, is_safe_id, scratch_cwd,
 };
 use crate::automation::events::Automations;
 use crate::automation::rules::Reach;
@@ -121,6 +122,8 @@ struct Session {
     sink: SinkSlot,
     ledger: SharedLedger,
     state: tokio::sync::Mutex<SessionState>,
+    // Dropping it ends the Codex request that guesses the next prompt.
+    guess: Mutex<Option<oneshot::Sender<()>>>,
 }
 
 impl Session {
@@ -136,7 +139,14 @@ impl Session {
             sink,
             ledger,
             state: tokio::sync::Mutex::new(state),
+            guess: Mutex::default(),
         })
+    }
+
+    fn replace_guess(&self, next: Option<oneshot::Sender<()>>) {
+        if let Ok(mut guess) = self.guess.lock() {
+            *guess = next;
+        }
     }
 
     fn provider(&self) -> AppResult<String> {
@@ -198,9 +208,12 @@ pub struct OpenRequest {
     // Set while the thread is a run of this automation, so what its owner always allows applies.
     #[serde(default)]
     pub automation: Option<String>,
-    // The thread reads for a job: no way to write, and one tool to answer with.
+    // The thread reads for a job: no way to write, and only the tools of its role.
     #[serde(default)]
     pub helper: Option<HelperRole>,
+    // Whether a research job may read the web.
+    #[serde(default)]
+    pub web: bool,
     // The thread answers another project's question about this one: it only reads, and only here.
     #[serde(default)]
     pub asks: Option<ProjectInput>,
@@ -683,6 +696,10 @@ impl SessionHost {
                 } else {
                     options
                 };
+                let options = SessionOptions {
+                    suggest_prompts: options.suggest_prompts && may_suggest(session, state),
+                    ..options
+                };
                 let provider_id = session.ledger.lock().provider_id.clone();
                 let start = match (&state.claude_start, provider_id) {
                     (Some(start), _) => start.clone(),
@@ -749,8 +766,10 @@ impl SessionHost {
                 let server = self.codex_server(&runtime).await?;
                 let resume = session.ledger.lock().provider_id.clone();
                 let mut config = state.tools.as_ref().map(ToolServer::codex_config);
+                let hides_keys = state.options.reads_web && !limited;
                 if state.options.read_only {
-                    config = Some(codex::lock_down(&state.account, config)?);
+                    let own = codex::own_servers(&server, &state.cwd).await?;
+                    config = Some(codex::lock_down(config, &own, hides_keys)?);
                 }
                 if state.no_push {
                     let addresses = push_addresses(&state.cwd).await;
@@ -775,6 +794,7 @@ impl SessionHost {
                         } else {
                             codex::own_servers(&server, &state.cwd).await?
                         },
+                        hides_keys,
                     })
                 } else {
                     None
@@ -900,6 +920,7 @@ impl SessionHost {
         image_dir: PathBuf,
     ) -> AppResult<()> {
         let session = self.session(session_id)?;
+        session.replace_guess(None);
         let mut state = session.state.lock().await;
         if session.ledger.lock().is_running() {
             return Err(AppError::msg(
@@ -922,10 +943,15 @@ impl SessionHost {
         } else {
             state.options.clone()
         };
+        let options = SessionOptions {
+            suggest_prompts: options.suggest_prompts && may_suggest(&session, &state),
+            ..options
+        };
         let restart = state.live.is_some() && state.live_limited != limited
             || match &state.live {
                 Some(Live::Claude(process)) => {
                     process.launched_dirs() != options.extra_dirs.as_slice()
+                        || process.asked_for_suggestions() != options.suggest_prompts
                 }
                 Some(Live::Acp(process)) => process.needs_restart(&options),
                 _ => false,
@@ -1301,12 +1327,46 @@ impl SessionHost {
         control.side_question(question).await
     }
 
+    pub async fn guess_next_prompt(
+        &self,
+        session_id: &str,
+        message_id: &str,
+    ) -> AppResult<NextPromptGuess> {
+        let session = self.session(session_id)?;
+        let (stop, stopped) = oneshot::channel();
+        session.replace_guess(Some(stop));
+        let (server, thread_id) = {
+            let mut state = session.state.lock().await;
+            if state.account.provider != AgentKind::Codex
+                || !may_suggest(&session, &state)
+                || session.ledger.lock().is_running()
+            {
+                return Ok(NextPromptGuess::Stopped);
+            }
+            // The reaper would close a session that was idle until now, and end the request with it.
+            session.ledger.lock().last_activity = Instant::now();
+            self.ensure_live(&session, &mut state).await?;
+            match &state.live {
+                Some(Live::Codex { server, thread_id }) => (server.clone(), thread_id.clone()),
+                _ => return Ok(NextPromptGuess::Stopped),
+            }
+        };
+        let turn_id = codex_turn(&session, &server, &thread_id, message_id).await?;
+        codex::sample_next_prompt(&server, &thread_id, &turn_id, stopped).await
+    }
+
+    pub fn stop_guess(&self, session_id: &str) -> AppResult<()> {
+        self.session(session_id)?.replace_guess(None);
+        Ok(())
+    }
+
     pub async fn rewind(
         &self,
         session_id: &str,
         before_message_id: &str,
     ) -> AppResult<SessionInfo> {
         let session = self.session(session_id)?;
+        session.replace_guess(None);
         let mut state = session.state.lock().await;
         if session.ledger.lock().is_running() {
             return Err(AppError::msg("Stop the current turn before editing"));
@@ -1625,6 +1685,20 @@ enum LiveRef {
     Acp(acp::Interrupter),
 }
 
+// What the host can see of a thread that gets no suggested prompts. Finished jobs and sub-threads look like any other
+// thread from here: the page leaves those out (`getsSuggestedPrompts`).
+fn may_suggest(session: &Session, state: &SessionState) -> bool {
+    let ledger = session.ledger.lock();
+    matches!(state.account.provider, AgentKind::Claude | AgentKind::Codex)
+        && !state.options.read_only
+        && !state.no_push
+        && state.bot.is_none()
+        && ledger.automation.is_none()
+        && ledger.asks.is_none()
+        && !ledger.is_limited
+        && !ledger.is_shared
+}
+
 fn is_look(bot: &SessionBot) -> bool {
     bot.role == BotRole::Look
 }
@@ -1648,7 +1722,10 @@ async fn apply_options(
     limited: bool,
 ) -> AppResult<()> {
     let options = match state.bot.as_ref().and_then(look_reach) {
-        _ if state.options.read_only => options.locked(),
+        _ if state.options.read_only => SessionOptions {
+            reads_web: state.options.reads_web,
+            ..options.locked()
+        },
         Some(reach) => SessionOptions {
             access: Access::Supervised,
             extra_dirs: reach
@@ -1698,7 +1775,7 @@ fn check_options(options: &SessionOptions) -> AppResult<()> {
         return Err(AppError::msg("Extra folders must be absolute paths"));
     }
     if let Some(model) = options.model.as_deref()
-        && !crate::git::is_safe_model(model)
+        && !crate::agents::ask::is_safe_model(model)
     {
         return Err(AppError::msg(format!("{model} is not a valid model id")));
     }
@@ -1723,6 +1800,7 @@ async fn push_addresses(cwd: &str) -> no_push::Addresses {
 }
 
 async fn retire(session: &Session, state: &mut SessionState) {
+    session.replace_guess(None);
     let Some(live) = state.live.take() else {
         return;
     };
@@ -1917,7 +1995,10 @@ pub async fn session_open(
         request.standing = app.state::<Automations>().rules(&app, automation)?;
     }
     if let Some(role) = request.helper {
-        request.options = request.options.locked();
+        request.options = SessionOptions {
+            reads_web: role == HelperRole::Research && request.web,
+            ..request.options.locked()
+        };
         request.bot = None;
         let link = orchestration
             .link(&request.session_id)
@@ -2070,6 +2151,20 @@ pub async fn session_side_question(
 }
 
 #[tauri::command]
+pub async fn session_guess_next_prompt(
+    host: State<'_, SessionHost>,
+    session_id: String,
+    message_id: String,
+) -> AppResult<NextPromptGuess> {
+    host.guess_next_prompt(&session_id, &message_id).await
+}
+
+#[tauri::command]
+pub fn session_stop_guess(host: State<'_, SessionHost>, session_id: String) -> AppResult<()> {
+    host.stop_guess(&session_id)
+}
+
+#[tauri::command]
 pub async fn session_move_account(
     host: State<'_, SessionHost>,
     session_id: String,
@@ -2127,6 +2222,7 @@ mod tests {
                 no_push: false,
                 automation: None,
                 helper: None,
+                web: false,
                 asks: Some(project.clone()),
                 standing: Vec::new(),
             };
@@ -2335,6 +2431,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        web: false,
                         asks: None,
                         standing: Vec::new(),
                     },
@@ -2490,6 +2587,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2614,6 +2712,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2676,6 +2775,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2784,6 +2884,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        web: false,
                         asks: None,
                         standing: Vec::new(),
                     },
@@ -2863,6 +2964,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2957,6 +3059,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        web: false,
                         asks: None,
                         standing: Vec::new(),
                     },
@@ -2999,6 +3102,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -3011,5 +3115,105 @@ mod tests {
             println!("resumed: {:?}", &events.lock().unwrap()[from..]);
             host.close("m2").await.unwrap();
         });
+    }
+
+    #[tokio::test]
+    async fn the_host_refuses_suggested_prompts_where_it_can_see_a_reason() {
+        let open = |change: fn(&mut SessionState), mark: fn(&mut crate::agents::ledger::Ledger)| {
+            let mut state = SessionState {
+                account: AccountRef::new(AgentKind::Claude, None),
+                cwd: "/p".into(),
+                options: SessionOptions::default(),
+                live: None,
+                claude_start: None,
+                memory: None,
+                tools: None,
+                memory_due: false,
+                bot: None,
+                bot_sent: None,
+                live_limited: false,
+                no_push: false,
+            };
+            change(&mut state);
+            let session = Session::new(state, None, no_sink());
+            mark(&mut session.ledger.lock());
+            let state = session.state.try_lock().unwrap();
+            may_suggest(&session, &state)
+        };
+        let codex = |state: &mut SessionState| {
+            state.account = AccountRef::new(AgentKind::Codex, None);
+        };
+        assert!(open(|_| {}, |_| {}) && open(codex, |_| {}));
+        assert!(!open(
+            |state| state.account = AccountRef::new(AgentKind::Ollama, None),
+            |_| {}
+        ));
+        assert!(!open(
+            |state| state.options = state.options.clone().locked(),
+            |_| {}
+        ));
+        assert!(!open(|state| state.no_push = true, |_| {}));
+        assert!(!open(|_| {}, |ledger| ledger.automation = Some("a".into())));
+        assert!(!open(|_| {}, |ledger| ledger.is_limited = true));
+        assert!(!open(|_| {}, |ledger| ledger.is_shared = true));
+        assert!(!open(
+            |_| {},
+            |ledger| ledger.asks = Some(ProjectInput {
+                name: "Teka".into(),
+                path: "/p/teka".into(),
+            })
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_reaper_leaves_a_thread_alone_while_codex_guesses() {
+        let dir = tempfile::tempdir().unwrap();
+        let account = AccountRef::new(AgentKind::Codex, None);
+        let host = SessionHost::default();
+        host.0
+            .codex_servers
+            .lock()
+            .await
+            .insert(account.clone(), codex::tests::fake_server(dir.path()).await);
+        let state = SessionState {
+            account,
+            cwd: dir.path().to_string_lossy().into_owned(),
+            options: SessionOptions::default(),
+            live: None,
+            claude_start: None,
+            memory: None,
+            tools: None,
+            memory_due: false,
+            bot: None,
+            bot_sent: None,
+            live_limited: false,
+            no_push: false,
+        };
+        let session = Session::new(state, Some("slow".into()), no_sink());
+        {
+            let mut ledger = session.ledger.lock();
+            ledger.last_activity = Instant::now().checked_sub(Duration::from_secs(60)).unwrap();
+            ledger.anchors.insert(
+                "m".into(),
+                Anchor::Codex {
+                    turn_id: "turn-1".into(),
+                },
+            );
+        }
+        host.insert("s", session).unwrap();
+        let reaping = async {
+            for _ in 0..10 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                host.reap_idle(Duration::from_secs(30)).await;
+            }
+        };
+        let (guess, ()) = tokio::join!(host.guess_next_prompt("s", "m"), reaping);
+        assert_eq!(
+            guess.unwrap(),
+            NextPromptGuess::Text {
+                text: "run the tests".into()
+            }
+        );
     }
 }

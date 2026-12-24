@@ -4,6 +4,7 @@ mod appearance;
 mod automation;
 mod bots;
 mod cli_history;
+mod connections;
 mod environments;
 mod error;
 mod formatter;
@@ -30,6 +31,7 @@ pub fn run() {
     let cli_updates = providers::updates::CliUpdates::default();
     let remote = remote::Remote::default();
     let environments = environments::Environments::default();
+    let connections = connections::Connections::default();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -52,6 +54,7 @@ pub fn run() {
         .manage(user_plugins::UserPlugins::default())
         .register_asynchronous_uri_scheme_protocol(user_plugins::SCHEME, user_plugins::handle)
         .manage(voice::VoiceState::default())
+        .manage(voice::anywhere::Anywhere::default())
         .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
         .manage(lsp::check::Checks::default())
@@ -80,6 +83,7 @@ pub fn run() {
         .manage(app::window::IdeBounds::default())
         .manage(remote.clone())
         .manage(environments.clone())
+        .manage(connections.clone())
         .manage(orchestration::Orchestration::default())
         .manage(cli_history::CliHistory::default())
         .on_window_event(terminal::on_window_event)
@@ -89,7 +93,9 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             remote::on_page_load(webview, payload);
             orchestration::on_page_load(webview, payload);
+            voice::on_page_load(webview, payload);
         })
+        .on_window_event(voice::on_window_event)
         .on_window_event(app::tray::on_window_event)
         .setup(move |app| {
             user_plugins::init(app.handle());
@@ -104,8 +110,10 @@ pub fn run() {
             automation::scheduler::start(app.handle());
             automation::limit_resume::start(app.handle());
             git::source_control::warm_git_probe(app.handle());
+            system::guarded::protect(&app::store::data_dir(app.handle())?)?;
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
+            connections.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
             workspace::edits::init(app.handle());
@@ -125,7 +133,7 @@ pub fn run() {
         .menu(app::menu::app_menu)
         .on_menu_event(app::menu::on_menu_event);
     builder
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(voice::anywhere::guard(tauri::generate_handler![
             appearance::fonts::fonts_list,
             appearance::themes::themes_search,
             appearance::themes::themes_install,
@@ -224,6 +232,13 @@ pub fn run() {
             git::issues::issues_list,
             git::issues::issues_view,
             git::issues::issues_labels,
+            connections::connections_list,
+            connections::connection_connect,
+            connections::connection_test,
+            connections::connection_disconnect,
+            connections::linear::linear_teams,
+            connections::linear::linear_issues,
+            connections::linear::linear_issues_read,
             git::pull_requests::pr_repos,
             git::pull_requests::pr_list,
             git::pull_requests::pr_view,
@@ -282,6 +297,7 @@ pub fn run() {
             app::store::backup_state,
             app::store::keep_old_state,
             app::store::saved_prompts_export,
+            agents::title::thread_title,
             agents::oneshot::agent_run,
             agents::oneshot::agent_cancel,
             agents::host::session_open,
@@ -294,6 +310,8 @@ pub fn run() {
             agents::host::session_rewind,
             agents::host::session_fork,
             agents::host::session_side_question,
+            agents::host::session_guess_next_prompt,
+            agents::host::session_stop_guess,
             agents::host::session_move_account,
             agents::handoff::handoff_build,
             agents::host::session_close,
@@ -326,6 +344,8 @@ pub fn run() {
             git::worktrees::worktree_merge_into_parent,
             git::worktrees::worktree_unmerged,
             git::worktrees::worktree_cleanup,
+            git::worktrees::worktree_usage,
+            git::worktrees::worktree_bring_back,
             git::worktrees::worktree_state,
             git::worktrees::worktree_merge,
             git::worktrees::worktree_remove,
@@ -335,7 +355,19 @@ pub fn run() {
             voice::voice_model_download,
             voice::voice_download_status,
             voice::voice_download_cancel,
-            voice::voice_transcribe,
+            voice::voice_microphones,
+            voice::voice_microphone_test,
+            voice::voice_dictation_start,
+            voice::voice_dictation_stop,
+            voice::voice_dictation_cancel,
+            voice::anywhere::dictate_anywhere_set,
+            voice::anywhere::dictate_anywhere_info,
+            voice::anywhere::dictated_text_taken,
+            voice::anywhere::voice_pill_watch,
+            voice::anywhere::voice_pill_seen,
+            voice::anywhere::voice_pill_stop,
+            voice::anywhere::voice_pill_copy,
+            voice::anywhere::voice_pill_cancel,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,
@@ -387,6 +419,9 @@ pub fn run() {
             jobs::work::job_start,
             jobs::work::job_holds,
             jobs::risk::job_risk,
+            jobs::reports::job_report_save,
+            jobs::reports::job_report_read,
+            jobs::reports::job_report_remove,
             jobs::land::job_land_look,
             jobs::land::job_land_update,
             jobs::land::job_land_move,
@@ -530,12 +565,13 @@ pub fn run() {
             environments::environment_sync_back,
             environments::environment_sync_abandon,
             environments::environment_update,
-        ])
+        ]))
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                voice::anywhere::leave(app, std::time::Duration::ZERO);
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
                 app.state::<lsp::check::Checks>().kill_all_now();

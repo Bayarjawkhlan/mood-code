@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import type { ExternalToast } from 'sonner'
 import { worksFor } from '@/features/bots/caps'
 import type { ComposerSubmission } from '@/features/composer/types'
 import { replaceAttachmentTokens } from '@/features/composer/utils'
@@ -10,7 +11,7 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import { localProjects, paletteProjects, settleThread } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import type { IssueDetail } from '@/lib/ipc'
+import type { IssueDetail, LinearIssue } from '@/lib/ipc'
 import { boardColumns } from './board'
 import type { DropTarget } from './board'
 import { dropBreakdown } from './breakdown'
@@ -20,6 +21,8 @@ import { useJobDialogs } from './dialogs'
 import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
 import { pinStart } from './gatekeeper'
+import { isLinearOnBoard, issuesOnBoard } from './issues'
+import { canFlipKind, flippedKind, withKind } from './kinds'
 import { whenLabel } from './labels'
 import { landRulesOf } from './landing'
 import { planMove, reorder } from './moves'
@@ -31,6 +34,7 @@ import {
   boardNow,
   goOnJob,
   pauseJob,
+  readsOnly,
   refreshNow,
   sharedProjects,
   startJob,
@@ -40,7 +44,7 @@ import {
 import { canRunOnAuto, mayStopToAsk } from './several'
 import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, movedParts, useJobs, withEvent } from './store'
-import type { Job, JobColumn, JobDraft, JobPhase, LandMode, QueuePlan } from './types'
+import type { Job, JobColumn, JobDraft, JobEditor, JobPhase, JobSource, LandMode, QueuePlan } from './types'
 
 const store = () => useJobs.getState()
 
@@ -98,6 +102,9 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   doneWhen: [],
   projectId,
   recipe: DEFAULT_RECIPE,
+  kind: 'code',
+  kindBy: 'guess',
+  wantsReview: remembersReview(projectId),
   choice: null,
   limits: DEFAULT_JOB_LIMITS,
   source: null,
@@ -105,6 +112,9 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   textBy: null,
   touches: []
 })
+
+export const remembersReview = (projectId: ProjectId | null) =>
+  projectId === null || (store().reviews[projectId] ?? true)
 
 export const jobProjects = (projects: Array<Project>) => paletteProjects(localProjects(projects))
 
@@ -121,7 +131,7 @@ const cutTitle = (title: string) => {
 }
 
 const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
-  ...draft,
+  ...withKind(draft),
   id: newId(),
   title: cutTitle(draft.title),
   wave: null,
@@ -137,6 +147,9 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   startError: null,
   threadId: null,
   work: null,
+  isReadOnly: false,
+  move: null,
+  report: null,
   baseCommit: null,
   handIn: null,
   lastHandIn: null,
@@ -145,6 +158,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   check: null,
   review: null,
   tries: NO_TRIES,
+  hadObjection: false,
   landing: null,
   landed: null,
   risk: null,
@@ -194,9 +208,21 @@ export const addJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> => {
   return jobs
 }
 
-const tellAdded = (job: Job | undefined) => {
+// Whoever asked for the job, or wrote its text, stands behind what came out of it too.
+export const addFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
+  const { title: jobTitle, request, textBy } = job
+  const quote = { label: t`Follow-up of “${jobTitle}”`, url: null, text: '' }
+  const added = addJobs(
+    titles.map((title) => ({ ...emptyDraft(job.projectId ?? undefined), title, quote, request, textBy }))
+  )
+  if (added.length === 1) tellAdded(added[0])
+  else if (added.length > 1) toast(plural(added.length, { other: 'Added # jobs to Pending' }))
+}
+
+const tellAdded = (job: Job | undefined, options?: ExternalToast) => {
   if (job)
     toast(t`Added to Pending`, {
+      ...options,
       description: job.title,
       action: { label: t`Open`, onClick: () => openJobOnBoard(job.id) }
     })
@@ -211,6 +237,9 @@ const draftOfJob = (job: Job): JobDraft => ({
   doneWhen: job.doneWhen,
   projectId: job.projectId,
   recipe: job.recipe,
+  kind: job.kind,
+  kindBy: job.kindBy,
+  wantsReview: job.wantsReview,
   choice: job.choice,
   limits: job.limits,
   source: job.source,
@@ -244,6 +273,7 @@ export const saveJobEditor = (): Job | null => {
   if (jobId === null) {
     const [job] = addJobs([draft])
     if (job) openEditor(null)
+    if (job) rememberReview(editor)
     return job ?? null
   }
   const before = findJob(jobId)
@@ -257,9 +287,11 @@ export const saveJobEditor = (): Job | null => {
     })
     return null
   }
+  rememberReview(editor)
   change(jobId, (current) => ({
     ...current,
-    ...draft,
+    // Once it began, its agent and its files know the kind better than the text does.
+    ...(current.startedAt === null ? withKind(draft) : { ...draft, kind: current.kind, kindBy: current.kindBy }),
     // It may have changed while the editor was open, and nobody edits it there.
     request: current.request,
     textBy: current.textBy,
@@ -269,6 +301,17 @@ export const saveJobEditor = (): Job | null => {
   openEditor(null)
   refreshNow()
   return findJob(jobId) ?? null
+}
+
+// Only a switch the user moved is a choice worth keeping.
+const rememberReview = ({ jobId, draft, saved }: JobEditor) => {
+  const before = jobId === null ? remembersReview(draft.projectId) : saved.wantsReview
+  if (draft.projectId !== null && draft.wantsReview !== before) store().setReview(draft.projectId, draft.wantsReview)
+}
+
+export const flipKind = (jobId: string) => {
+  change(jobId, (job) => (canFlipKind(job) ? { ...job, kind: flippedKind(job.kind), kindBy: 'user' } : job))
+  refreshNow()
 }
 
 export const isEditorDirty = () => {
@@ -316,6 +359,8 @@ export const makeJobOfThread = (threadId: string) => {
       lastOrder(),
       now
     ),
+    // Its agent can write already, whatever the title asks.
+    kind: 'code',
     phase,
     threadId,
     work: worktree ? { base: worktree.base, branch: worktree.branch, path: worktree.path } : null,
@@ -332,16 +377,71 @@ export const makeJobOfThread = (threadId: string) => {
   })
 }
 
-const draftOfIssue = ({ number, url, title, body, author, isOwn }: IssueDetail, projectId: ProjectId): JobDraft => ({
+type FoundIssue = {
+  source: Extract<JobSource, { kind: 'issue' | 'task' }>
+  label: string
+  title: string
+  text: string
+  author: string | null
+  isOwn: boolean
+}
+
+const ofGithub = ({ number, url, title, body, author, isOwn }: IssueDetail): FoundIssue => ({
+  source: { kind: 'issue', number, url },
+  label: `GitHub issue #${number}`,
+  title,
+  text: body,
+  author,
+  isOwn
+})
+
+const ofLinear = ({ id, key, url, title, body, author, isOwn }: LinearIssue): FoundIssue => ({
+  source: { kind: 'task', tracker: 'linear', id, key, url },
+  label: `Linear issue ${key}`,
+  title,
+  text: body,
+  author,
+  isOwn
+})
+
+const draftOfIssue = ({ source, label, title, text, author, isOwn }: FoundIssue, projectId: ProjectId): JobDraft => ({
   ...emptyDraft(projectId),
   title,
-  quote: { label: `GitHub issue #${number}`, url, text: body },
-  source: { kind: 'issue', number, url },
+  quote: { label, url: source.url, text },
+  source,
   textBy: isOwn ? null : (author ?? t`someone else`)
 })
 
-export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) =>
-  tellAdded(addJobs([draftOfIssue(issue, projectId)])[0])
+const isOnBoard = ({ source }: FoundIssue) => {
+  const onBoard = issuesOnBoard(store().jobs)
+  return source.kind === 'task' ? isLinearOnBoard(onBoard, source) : onBoard.has(source.url)
+}
+
+// The issues dialog can stay open, and a toast in the corner covers its button to add jobs.
+const OVER_ISSUES: ExternalToast = { position: 'top-center' }
+
+const addIssues = (issues: ReadonlyArray<FoundIssue>, projectId: ProjectId): boolean => {
+  const fresh = issues.filter((issue) => !isOnBoard(issue))
+  if (fresh.length === 0) {
+    if (issues.length > 0) toast(t`Already on the board`, OVER_ISSUES)
+    return true
+  }
+  const added = addJobs(fresh.map((issue) => draftOfIssue(issue, projectId)))
+  if (added.length === 1) tellAdded(added[0], OVER_ISSUES)
+  else if (added.length > 1)
+    toast(plural(added.length, { other: 'Added # jobs to Pending' }), {
+      ...OVER_ISSUES,
+      action: { label: t`Open`, onClick: () => showPage('jobs') }
+    })
+  return added.length > 0
+}
+
+const tellUnread = (description?: string) =>
+  toast.error(t`Some issues could not be read`, { ...OVER_ISSUES, description })
+
+export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) => addIssues([ofGithub(issue)], projectId)
+
+export const makeJobOfLinear = (issue: LinearIssue, projectId: ProjectId) => addIssues([ofLinear(issue)], projectId)
 
 const ISSUES_AT_ONCE = 6
 
@@ -358,15 +458,28 @@ export const makeJobsOfIssues = async (root: string, numbers: ReadonlyArray<numb
       else problem = errorText(result.reason)
     }
   }
-  const added = addJobs(issues.map((issue) => draftOfIssue(issue, projectId)))
-  if (added.length === 1) tellAdded(added[0])
-  else if (added.length > 1)
-    toast(plural(added.length, { other: 'Added # jobs to Pending' }), {
-      action: { label: t`Open`, onClick: () => showPage('jobs') }
-    })
-  if (problem !== null) toast.error(t`Some issues could not be read`, { description: problem })
-  const done = new Set(added.length === 0 ? [] : issues.map(({ number }) => number))
+  const areAdded = addIssues(issues.map(ofGithub), projectId)
+  if (problem !== null) tellUnread(problem)
+  const done = new Set(areAdded ? issues.map(({ number }) => number) : [])
   return numbers.filter((number) => !done.has(number))
+}
+
+// By id, as the picker has them. Without a project nothing is added.
+export const addGithubIssues = async (root: string, ids: ReadonlyArray<string>, projectId: ProjectId | null) =>
+  projectId === null ? ids : (await makeJobsOfIssues(root, ids.map(Number), projectId)).map(String)
+
+export const makeJobsOfLinear = async (ids: ReadonlyArray<string>, projectId: ProjectId) => {
+  let issues: Array<LinearIssue>
+  try {
+    issues = await ipc.linearIssuesRead([...ids])
+  } catch (error) {
+    tellUnread(errorText(error))
+    return [...ids]
+  }
+  const areAdded = addIssues(issues.map(ofLinear), projectId)
+  if (issues.length < ids.length) tellUnread()
+  const done = new Set(areAdded ? issues.map(({ id }) => id) : [])
+  return ids.filter((id) => !done.has(id))
 }
 
 export const projectOfThread = (threadId: string | undefined) =>
@@ -407,10 +520,23 @@ export const copyJob = (jobId: string): Job | null => {
   return addJobs([{ ...draftOfJob(job), source }])[0] ?? null
 }
 
+// The file is gone, so unlike without a report there is no undo.
+export const deleteJobAndReport = (jobId: string) => {
+  if (!findJob(jobId) || store().views.get(jobId)?.isOpen) return
+  const beside = neighboursOf(jobId)
+  store().remove(new Set([jobId]))
+  refreshNow()
+  useCarry.getState().want(beside)
+  ipc.jobReportRemove(jobId).catch((error: unknown) => {
+    toast.error(t`The job is gone, but its report could not be deleted`, { description: errorText(error) })
+  })
+}
+
 export const deleteJob = (jobId: string) => {
   const before = store().jobs
   const job = findJob(jobId)
   if (!job || store().views.get(jobId)?.isOpen) return
+  if (job.report) return useJobDialogs.getState().setAsk({ kind: 'delete', jobId })
   const linked = before.filter((other) => other.after.includes(jobId)).map((other) => other.id)
   const beside = neighboursOf(jobId)
   store().remove(new Set([jobId]))
@@ -508,6 +634,7 @@ export const severalWorld = ({
   sharedProjects: sharedProjects(),
   rulesOf: landRulesOf,
   accessOf,
+  readsOnly,
   openWaveOf: (projectId) => openWave(projectId, jobs, views)
 })
 
@@ -645,7 +772,7 @@ const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
 }
 
 // Closes the question with what was picked. Null puts the job back where it came from.
-export const offersAuto = (job: Job) => mayStopToAsk(accessOf(job)) && canRunOnAuto(job)
+export const offersAuto = (job: Job) => !readsOnly(job) && mayStopToAsk(accessOf(job)) && canRunOnAuto(job)
 
 export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) => {
   const { ask, setAsk } = useJobDialogs.getState()

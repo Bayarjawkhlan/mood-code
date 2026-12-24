@@ -39,6 +39,9 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   doneWhen: [],
   projectId: P1,
   recipe: 'quick',
+  kind: 'code',
+  kindBy: 'guess',
+  wantsReview: true,
   choice: null,
   wave: null,
   after: [],
@@ -54,6 +57,9 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   startError: null,
   threadId: null,
   work: null,
+  isReadOnly: false,
+  move: null,
+  report: null,
   baseCommit: null,
   handIn: null,
   lastHandIn: null,
@@ -62,6 +68,7 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   check: null,
   review: null,
   tries: NO_TRIES,
+  hadObjection: false,
   landing: null,
   landed: null,
   risk: null,
@@ -147,6 +154,7 @@ export const aChange = (patch: Partial<JobChange> = {}): JobChange => ({
   snapshot: 'commit-1',
   notCommitted: null,
   isOnBase: false,
+  kind: null,
   ...patch
 })
 
@@ -204,7 +212,8 @@ export const aWorld = (patch: Partial<JobsWorld> = {}): JobsWorld => ({
   landing: new Set(),
   checksAtOnce: 2,
   reviewersOf: () => [aChoice('codex:default'), aChoice('claude:default')],
-  signedOutReviewers: [],
+  readsOnly: (job) => job.isReadOnly,
+  noReviewerFor: () => ({ kind: 'noReviewer', why: 'canWrite', by: 'Gemini' }),
   ...patch
 })
 

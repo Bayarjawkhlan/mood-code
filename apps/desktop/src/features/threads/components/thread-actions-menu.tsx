@@ -104,7 +104,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
     isRepo,
     isGithubOn,
     hasSummary: summary !== null,
-    isWorktree: worktree !== undefined,
+    isWorktree: worktree !== undefined && !worktree.unused,
     canCloseSplit: splitCount > 1 && splitIndex !== -1
   })
 

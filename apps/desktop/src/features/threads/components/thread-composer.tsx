@@ -15,14 +15,17 @@ import { useCapabilities } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { takeAutomate } from '@/features/schedules/utils'
 import { useSettings } from '@/features/settings/store'
+import type { OfferPrompts } from '@/features/suggested-prompts/types'
+import { offerPrompts } from '@/features/suggested-prompts/utils'
 import { PluginStatusItems } from '@/features/user-plugins/components/plugin-status-items'
 import { usePluginPrompts } from '@/features/user-plugins/prompts'
+import { useDictation } from '@/features/voice/dictation'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { EyeIcon, FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
 import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, JOB_ENTRY, SIDE_QUESTION_ENTRY } from '../constants'
-import { choiceProvider, useCatalogCommands, useDictation, useIsFolderBusy } from '../utils'
+import { choiceProvider, isSessionOpen, useCatalogCommands, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
 import { StatuslineCell, TurnStats } from './statusline'
 
@@ -119,6 +122,9 @@ export const ThreadComposer = ({
     return (isLocal && takeAutomate(submission.text, hasTools, projectPath)) || onSubmit(submission, isOtherWay)
   }
 
+  const handleOffer: OfferPrompts = (onChange) =>
+    threadId === undefined ? null : offerPrompts(threadId, isSessionOpen(threadId), onChange)
+
   const runningPlaceholder = sendsNow
     ? t`${sendKey} stops the turn and sends right away`
     : t`Queue a follow-up. ${sendKey} adds it to the list`
@@ -138,10 +144,8 @@ export const ThreadComposer = ({
           placeholder={isRunning ? runningPlaceholder : placeholder}
           sendsNow={sendsNow}
           isHidden={isHidden}
-          dictationState={dictation.state}
-          dictationProgress={dictation.progress}
-          onDictateStart={dictation.start}
-          onDictateStop={dictation.stop}
+          dictation={dictation}
+          offerPrompts={handleOffer}
           onSubmit={handleSubmit}
           onStop={onStop}
         />

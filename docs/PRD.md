@@ -186,7 +186,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Snoozed group per project; ⌘1–⌘9 go to thread tabs. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with whether it needs input or approval, the sub-thread's
   account and why it was picked, the project, branch, model, running subagents and the linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
-  settings, Mark as unread (or read), Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
+  settings, Mark as unread (or read), Pin, Write a new title, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
@@ -211,6 +211,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
   prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
   back" (spec `desktop/0069`).
+- **Thread titles** (spec 0095): a thread starts with its first prompt's first line, and a small model's title (one line,
+  at most 60 characters, in the prompt's language) replaces it once. A prompt under four words, or only a link or an
+  attachment, waits for the first answer. **Write a new title** in the right-click menu asks again, from the first and
+  the last two prompts. A name given meanwhile wins, a failure keeps the first line without a message, and jobs, bot
+  chats, sub-threads, automation runs, imported threads and threads that run on another computer keep their titles.
 - **Thread orchestration** (specs `desktop/0071`, `desktop/0086`): a thread's agent can start, message, read, stop and
   wait on its own sub-threads through Mood Code's built-in MCP server (Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread
   listed under its parent in the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
@@ -468,6 +473,29 @@ Chromium runtimes. One Tauri app cuts that memory.
   and Submit (⌘↩) once every question has one; approvals offer Allow once, Allow for this thread or Deny, and typed
   text denies with that reason. The thread row shows Needs input; the transcript keeps a card of the answers, or says
   the questions went unanswered when the turn stopped (spec `desktop/0029`).
+- **Dictation**: the mic button or its shortcut records in Rust, one recording at a time across windows, for at most 10
+  minutes. The text comes in while you talk: every pause of 0.6 s sends a piece to the speech model, and it lands where the
+  dictation started, also when you type or move the cursor elsewhere. The model hears a stretch of up to 29 s again with
+  each new piece and corrects its text, unless you edited it. Esc or the cross beside the button cancels and takes
+  out only what the dictation wrote. A second press before the microphone is open ends it too. Sending while you
+  dictate closes the microphone, waits for the last words and then sends the message with them; Esc during that wait
+  keeps the text unsent, and nothing is sent when the engine fails. Leaving the thread ends it and the last words go
+  into that thread's draft; closing the new thread dialog shows what was said in a notice with Copy. Closing the main
+  window closes the microphone.
+- **Dictate anywhere** (Settings → Voice, off by default): while Mood Code runs, also with its window closed, one key works
+  in every app. Hold it for more than 250 ms to talk and let go to paste; two taps within 400 ms talk hands-free until one more
+  tap; any other key or a mouse button pressed while holding cancels and does what it always does. The key is Right Option on macOS and Right Ctrl
+  on Windows and Linux, or another single Ctrl, Alt or Command key. The **voice pill** shows at the bottom centre of the
+  screen with the focused window, above full-screen apps and without taking the focus: X, sound bars and stop while it
+  listens, then a spinner, then a check mark, "Copied. Press ⌘V", "Nothing heard" or the reason of an error. Escape does the
+  same as X (not on Wayland), until the paste keys go out. The text is pasted into the app the dictation started in, marked so that clipboard managers
+  leave it alone and with its line breaks as spaces, and the old clipboard comes back with all its formats 5 s after the app
+  has read the text, or before Mood Code quits. The text stays on the clipboard instead when another app is in front, no
+  input or a password field has the focus, the system does not say which, the old clipboard could not be put back, or the app
+  did not read the text within 2 s. A clipboard that a password manager marked is never replaced or saved, nor is something
+  copied during the delivery: then the pill says so and keeps the text until **Copy text** or X. In a Mood Code message box it goes
+  in at the cursor. A lock, sleep, a changed user or a pill that does not show turn the microphone off. macOS needs the
+  Accessibility permission. On Wayland the key comes from the desktop's global shortcut portal, and the text is only copied.
 - **Composer**: a `›` prompt line with attach, dictation and send (stop while a turn runs) at its end, the queued
   prompts listed above it ("QUEUED 2", edit, reorder, Send now, remove), and "Working · 0:43 · ⌘. to stop" at the end
   of the ledger while a turn runs. Under it a 26 px mono statusline (spec `desktop/0077`): the agent and model menu,
@@ -487,6 +515,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
   Settings → Chat → Prompt cache, with a sentence on why the cache matters, turns it off (specs `desktop/0054`,
   `desktop/0059`).
+- **Suggested prompts** (spec 0095): Tab in the empty composer of an idle thread, whose last turn ended well, opens a menu
+  like the / and @ menus with up to five texts to send next. The agent's guess comes first (Claude writes it after a
+  turn, Codex only when Tab is pressed, with a row that says it is thinking), then texts from the last reply found by
+  rules: blocks of plain text, phrases the reply asks for ("reply “go ahead”") and the options of its last question. Code,
+  commands, data and output are left out. Tab or ↩ puts one into the composer and never sends it, Escape closes the menu,
+  and with nothing to offer Tab moves the focus. Nothing on the screen tells of them before Tab. Jobs, bot chats,
+  automations, sub-threads, threads on another computer and the phone have none. Settings → Threads → Suggest prompts with
+  Tab (on) turns it off, and then nothing is asked for.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Cursor, Qwen Code, MiniMax
@@ -719,19 +755,38 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Hand-in**: the agent hands in with the `job_hand_in` tool, saying for each done-when point whether it is met and
     how it knows. A turn that ends without a hand-in is asked for one once. The job then goes through the stages of its
     recipe, waits under To review, and only the user finishes it.
-  - **Recipes**: Quick (build), Standard (build, check, review, fix; the default), Factory (plan first, may split the
-    work over sub-threads, then the same) and the user's own: stages on or off, a plan that waits for a yes, extra
-    instructions and the reviewer's account. The card shows the stages and where the job stands.
+  - **Recipes**: Auto (follows the kind of the job; the default), Quick (build), Standard (build, check, review, fix),
+    Factory (plan first, may split the work over sub-threads, then the same) and the user's own: stages on or off, a plan
+    that waits for a yes, extra instructions and the reviewer's account. A recipe the user picked wins over the kind. The
+    card shows the stages and where the job stands.
+  - **Kinds** (spec 0095, with Auto): Research (build; ends in a report), Small change (build, check) and Code (build,
+    check, review, fix). The title and description give a first guess, Research or Code, without a model call; the card,
+    the editor and the line at the top of Pending show it, and one click flips it before the start. The agent may name
+    another kind, but the changed files decide at the hand-in: none is Research, at most 50 lines in 3 files without a
+    risk is a Small change, everything else is Code. A change a reviewer objected to stays Code, also after **Check
+    again**. Without Git the files cannot say, so work by an agent that can write is always Code.
+  - **Research jobs** start in the project folder with an agent that can only read, so they take no worktree and what the
+    user edits there is never theirs. An agent that cannot be kept from writing (all but Claude Code, Codex and Ollama)
+    gets a worktree. It may search and read the web when the job and its text are the user's own; then key and credential
+    files (such as `*.pem`, `.npmrc` and `secrets.*`) are closed to it as `.env` is. It hands in a report,
+    Markdown up to 200,000 characters, kept as a file in the app's data folder and shown on the job with **Save to
+    project…**, **Copy** and **Add as jobs** for its follow-ups. An agent that ends without one is asked once, its last message
+    counts when it has the content, and otherwise the job needs the user. No check and no review. Deleting the job asks
+    first and deletes the report. When a file has to change, the job moves to a worktree (without Git it goes on in the
+    folder): the same thread, a fresh session with the job and what was found, as Code. A job the user set to Research stays read only until they ask for changes.
   - **Check**: Mood Code runs the project's check command in a clean copy of the job's commit, so nothing that is only in
     the agent's folder helps it pass. Dependency folders and the files in `.worktreeinclude` come from the user's own
     checkout. It suggests commands from `package.json`, `Cargo.toml`, a Makefile and the like, and the user confirms one
     per project. The text is kept in the app's state and never read from the repo. It has a time limit, a clean
     environment and its whole process group is stopped with it. The card says when a job changed scripts, settings or
     tests the check depends on; without a review such a job needs the user. With no command it says Not checked.
-  - **Review**: a new thread, on another provider when there is one, reads the job, the diff and the done-when list. It
-    has no way to write, so only Claude Code, Codex and Ollama can review. The account that built the job can always
-    review it; when nobody can, the card names the accounts to sign in to and offers Take it unreviewed. It never sees the builder's chat. When the
-    files keep changing, three reviews in a row are the most; then the job needs the user.
+  - **Review**: a new thread reads the job, the diff and the done-when list. It is on the account and model that built the
+    job, or on the one picked in the recipe or in Settings → Threads → **Jobs are reviewed by**; no other account is ever
+    tried (`docs/adr/0030`). It has no way to write, so only Claude Code, Codex and Ollama can review. When it cannot
+    run, the job needs the user, and the card says why and offers Take it unreviewed. It never sees the builder's chat.
+    When the files keep changing, three reviews in a row are the most; then the job needs the user. With Auto, a
+    **Review** switch in the editor and the quick line leaves it out; it remembers the last choice per project. No rule
+    merges a job that was not reviewed, small changes included.
   - **Fix**: a failed check and serious findings go back to the agent, at most two times each, then the job needs the
     user, who can check again, ask for changes or take it as it is. Results count only for the commit they were made
     from; work left without a commit is committed at hand-in or goes back. A job without a change and without a reason
@@ -777,8 +832,14 @@ Chromium runtimes. One Tauri app cuts that memory.
     agent may stop to ask before a command, and offers Auto for that job. The answer is kept for the next jobs of that
     project until the app quits, and a planned card says when its agent may stop to ask.
   - **How the jobs went**: finished per week, the share that passed first time, working time and cost, by recipe and agent.
-  - **From issues**: pick issues in the Issues dialog, or from the board's menu, to add them as jobs. The automation
-    template **Fill the board from new issues** has an agent write them.
+  - **From issues** (spec `_root/0095`, part E): **Add from…** at the top of Pending opens one picker with a GitHub and a
+    Linear tab, search in the service itself, filters, pages of 50 and several picked at once. They land in Pending in
+    the order shown, and nothing starts. What is picked is listed by number or key and stays picked over a change of tab,
+    project or team; each issue goes to the project of its own repository or team. Title, text, link and author come over; text by somebody else is marked as
+    theirs. An issue whose job is not finished yet is marked and cannot be added twice, also after it moved to another Linear team. The first import from a Linear
+    team asks which project it belongs to; the picker remembers it and can change it. The Issues dialog of the Git tab
+    adds GitHub issues too. Mood Code changes nothing in GitHub or Linear. The automation template **Fill the board from
+    new issues** has an agent write jobs.
   - Without Git a job works in the project folder, one at a time. **Show every thread** also lists threads that are not
     jobs.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
@@ -796,7 +857,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   save: a project's own Prettier, Biome or Oxfmt (the nearest folder with a formatter's config decides; when that formatter
   is not installed the file stays as it is, never restyled by another one), else the user's custom formatters, else the language plugin's formatter
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt, RuboCop,
-  PHP CS Fixer, dart format, StyLua, mix format, zig fmt, scalafmt, Ormolu, sql-formatter, Taplo, terraform fmt), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
+  PHP CS Fixer, dart format, StyLua, mix format, zig fmt, scalafmt, Ormolu, sql-formatter, Taplo, terraform fmt), used whenever it is found; a missing one's toast offers Install…. Format Document
+  always says why a file was not formatted. A file outside every project is formatted on save only by a custom formatter. A thread's
+  worktree counts as a project everywhere in the editor; without `node_modules` it uses the formatter installed in the project's own
+  folder, and its TypeScript server waits until the packages are installed. Each installed language plugin's
   language server runs per project (TypeScript uses the project's own TypeScript, else a pinned, checksummed copy;
   spec `desktop/0034`), with its linter as a server (ESLint, Ruff, clangd's clang-tidy, ShellCheck) or run on save
   (golangci-lint, ktlint, SwiftLint, PHPStan, Credo, TFLint, hadolint), each diagnostic labelled with its source: a hover card with
@@ -833,7 +897,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Settings** (specs `desktop/0059`, `desktop/0077`): a closable page tab (⌘, opens it and focuses Search settings)
   with its own column: Search settings, then five groups, Agents (Threads, Providers, Usage, Memory, Permissions),
   Workspace (Projects, Worktrees, Source control, Archive), Editing (Editor, Snippets, Diffs, Terminal, Simulators), App
-  (General, Appearance, Chat, Notifications, Keybindings, Voice) and Connections (Devices, Environments), and About on
+  (General, Appearance, Chat, Notifications, Keybindings, Voice) and Connections (Services, Devices, Environments), and About on
   its own. Each section has a title, a one-line description and hairline rows under small uppercase group headings;
   short choices are segmented controls, the access level is four cards with notch glyphs, Projects lists the projects
   beside the picked one's settings, Notifications is a table of events with their rings, Appearance a grid of theme
@@ -848,14 +912,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   continues where it stopped, and the disk is checked first) or removed on its row, with the same progress and Cancel in
   the composer when dictation has no model yet: Whisper Base (existing
   users keep it), Small and Large v3 Turbo on whisper.cpp, and Parakeet TDT v2 (English) and v3 (25 European
-  languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus a microphone picker with a
-  Test level meter (a missing device falls back to the system default with a notice; unplugging it keeps what was said), Stop after silence (Never to 2
+  languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus the dictation
+  language (English by default, never the system's), Remove filler words (on; English and German "um" and "ähm", and a
+  short word stuttered in those two languages, "the the"; a word that is often doubled on purpose stays), a Dictionary of names and terms with optional "sounds like" words (project names are in
+  without an entry, unless they are made of ordinary words like "landing-page"; Whisper reads the terms first, and every model's text is corrected by spelling and, in English, by
+  sound, except a capitalised name inside a sentence), a microphone picker with a
+  Test level meter of up to 15 seconds (a missing device falls back to the system default with a notice; unplugging it keeps what was said), Stop after silence (Never to 2
   minutes, 1 minute by default), and Advanced: Use GPU for Whisper and Keep model loaded (5, 15, 60 minutes or
   Always);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or automation run is in a turn, released when all are idle or on quit, also a switch in the
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
-  model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
+  model, effort, access, project), Write thread titles (on) with the account and model that write them (the thread's own
+  account and its small model; only Claude and Codex can), who reviews jobs (the builder's own model, or an account and
+  model), Suggest prompts with Tab (on), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
   the first one with room), usage limit resume and auto-settle (days, keep unread threads, keep threads with an open
   pull request, on by default) and Settle threads whose pull request was merged (off; only a merge seen happening
@@ -872,7 +942,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Changed settings** (spec `desktop/0092`): a dot marks a setting that differs from its default and resets it, with
   Undo. **Changed** at the top of the settings list shows only those, and Reset all… lists them first. General →
   Export settings… and Import settings… write and read a JSON file without accounts, paths, devices, custom themes, the
-  commit message style and the branch prefix; the import shows what will change and skips values it does not know.
+  dictation dictionary, dictate anywhere and its key, the commit message style and the branch prefix; the import shows what will change and skips values it does not know.
 - **More choices** (spec `desktop/0092`): Appearance has Contrast (System follows macOS Increase contrast), Motion, a
   terminal font and wrapping of long code lines in chat. Chat has what Enter does while the agent works (⌥Enter does
   the other) and where a thread opens. Diffs has which files start closed. Terminal has the cursor's shape, its blink
@@ -887,6 +957,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   macOS blocks Mood Code, says so with a button to System Settings. Clicking a notification brings the window back
   and opens its thread or terminal. The Dock icon counts threads waiting for approval or an answer (switchable), and
   the in-app toast still covers the focused window. Settings from the old single mode carry over.
+- **Services** (spec `_root/0095`, part E): Settings → Services shows GitHub and Linear: who is signed in, the last
+  contact, what uses the connection and Test. GitHub signs in through `gh`, and its row links to Source control. Linear
+  takes a personal API key, which is tested before it is kept in the macOS keychain, or on Windows and Linux in a file
+  only the user can read. The key never comes back to the window and goes to no agent, and no command that opens, copies or
+  searches files touches a key file. Replace key and Disconnect are on
+  the row, and Disconnect names what stops. A key Linear no longer accepts shows there and once in the Inbox, and nothing
+  is asked until it is replaced. When Linear asks Mood Code to wait, it waits that long. Slack and bot triggers come next.
 - **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider
@@ -1071,6 +1148,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   folder, apart from generated folders (`node_modules`, `target`, `dist` and the like), `.DS_Store`, `*.log` and
   `*.tsbuildinfo`. The list, the delete and the merge dialog say how many. A message sent to a thread while its
   worktree is being removed waits, then runs where the thread works by then.
+- **Unused worktrees** (spec `_root/0095`, part C): a worktree that Mood Code made and nobody changed (no changed or new
+  file, no commit) is left out of the sidebar, its branch rows, Settings → Worktrees, the thread's header and menus, and
+  the pickers. It shows up at the first edit, or once a turn, a command in its terminal or the Git tab finds a change.
+  Work done there by hand is found at launch or within the hour, also when something keeps the worktree from being
+  removed. When all its threads were idle for 30 minutes, or at once when the last one is settled, archived or deleted,
+  Mood Code removes it with its branch and says nothing. It stays while a turn runs or waits, a sub-thread may still
+  merge into it, a job holds it, it or a thread in it is pinned, or a terminal, an open file, an IDE window or a language
+  server uses it, or any program runs in its folder other than the agent itself. It also stays, and shows again, when it
+  has a stash, a pushed or renamed branch, a merge or rebase under way, a commit that no other branch holds, ignored
+  files that would be lost, or an answer from Git that is not clear. All of that is checked again right before the
+  removal, and the branch goes only while it points at the commit it was made from. The next prompt, from the desktop or
+  the phone, brings the worktree back: same folder, same branch name, same commit, with the `.worktreeinclude` files, and
+  the setup command runs again. The turn waits and shows **Bringing the worktree back**. When the branch name or the
+  folder is taken by then, it gets a new one and the thread says so. Turn snapshots stay, so files can still be rolled
+  back. A thread that goes on in the project folder instead leaves its snapshots behind. Worktrees from before this was
+  added, those of automation runs, and those made by hand or by another tool, are never hidden or removed by it.
 
 - **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
   entry, palette command, terminal tab item or Save as prompt. On the first launch after the update, anyone who had

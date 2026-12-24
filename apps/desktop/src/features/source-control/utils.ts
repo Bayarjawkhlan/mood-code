@@ -19,7 +19,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const isUsable = (status: ScmProviderStatus) => status.state.type !== 'missing' && status.state.type !== 'needsSetup'
 
-const loadProvider = async (provider: ScmProvider) => {
+export const loadProvider = async (provider: ScmProvider) => {
   try {
     const status = await ipc.scmProviderStatus(provider)
     useSourceControl.getState().setProvider(status)

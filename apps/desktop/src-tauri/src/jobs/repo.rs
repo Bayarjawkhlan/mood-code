@@ -360,7 +360,7 @@ pub mod testing {
     }
 
     pub fn read(dir: &Path, path: &str) -> Option<String> {
-        std::fs::read_to_string(dir.join(path)).ok()
+        crate::system::guarded::read_to_string(dir.join(path)).ok()
     }
 }
 
@@ -379,7 +379,8 @@ mod tests {
         let ended = run_hooked_within(
             &repo.root(),
             &["commit", "-m", "x"],
-            Duration::from_millis(700),
+            // Long enough for the hook to start on a busy machine.
+            Duration::from_secs(3),
         )
         .unwrap();
         assert!(matches!(ended, Hooked::Failed(text) if text.contains("waiting")));

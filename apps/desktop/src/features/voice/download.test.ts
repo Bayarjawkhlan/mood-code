@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { VoiceDownload, VoiceModelInfo } from '@/lib/ipc'
-import { canHear, downloadFraction, downloadOf, downloadResult, isMicWaiting, languageCode } from './download'
+import { canHear, downloadFraction, downloadOf, downloadResult, isMicWaiting } from './download'
 import { useVoice } from './store'
 
 const model = (id: string, installed: boolean, languages: Array<string> | null = null): VoiceModelInfo => ({
@@ -57,9 +57,9 @@ describe('downloadResult', () => {
 describe('canHear', () => {
   it('compares the primary language and lets auto-detect through', () => {
     const english = model('v2', true, ['en'])
-    expect(canHear(english, languageCode('en-US'))).toBe(true)
-    expect(canHear(english, languageCode('mn_MN'))).toBe(false)
-    expect(canHear(english, languageCode(null))).toBe(true)
+    expect(canHear(english, 'en')).toBe(true)
+    expect(canHear(english, 'mn')).toBe(false)
+    expect(canHear(english, null)).toBe(true)
     expect(canHear(model('base', true), 'mn')).toBe(true)
   })
 })

@@ -17,6 +17,7 @@ import { useJobs } from '../store'
 import type { JobColumn } from '../types'
 import { useCarryKeys } from '../use-carry-keys'
 import { useCarryPointer } from '../use-carry-pointer'
+import { AddFromButton } from './add-from-button'
 import { ColumnGuide } from './column-guide'
 import { HeldBack } from './held-back'
 import { JobCard, JobProject } from './job-card'
@@ -70,7 +71,10 @@ export const Board = ({ columns, now, isFiltered }: BoardProps) => {
           {column.column === 'pending' ? (
             <div className='flex shrink-0 flex-col gap-1.5'>
               <QuickAdd ref={quickAddRef} onLeave={handleLeaveQuickAdd} />
-              <StartBar pending={column} />
+              <div className='flex flex-wrap items-center gap-1.5'>
+                <AddFromButton />
+                <StartBar pending={column} />
+              </div>
             </div>
           ) : null}
           {column.groups.map((group) => (

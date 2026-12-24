@@ -19,6 +19,7 @@ import { useBots } from '@/features/bots/store'
 import { pickBotProject } from '@/features/bots/views'
 import { READ_ONLY_AGENTS } from '@/features/jobs/constants'
 import { canBeReadOnly } from '@/features/jobs/helpers'
+import { isReadOnlyJob } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { accessSaved, memoryRequestFor } from '@/features/memory/utils'
 import { useProviders } from '@/features/models/store'
@@ -66,7 +67,14 @@ import { setThreadArchived, titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { removalOf } from '@/features/worktrees/removal'
 import { settleKeepingWorktree } from '@/features/worktrees/settled'
-import { defaultBase, effectiveWorkspace, newThreadWorktree, projectBranches } from '@/features/worktrees/utils'
+import { checkUsage } from '@/features/worktrees/unused'
+import {
+  defaultBase,
+  effectiveWorkspace,
+  newThreadWorktree,
+  projectBranches,
+  restoreWorktree
+} from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -438,7 +446,8 @@ const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor, isOwne
         worktreeLocation.trim() === '' ? null : worktreeLocation
       )
       .catch((error: unknown) => refuse(errorText(error)))
-    placement = { worktree: { base: made.base, branch: made.branch, path: made.path, root: made.root } }
+    const { base, path, root, start } = made
+    placement = { worktree: { base, branch: made.branch, path, root, start } }
   }
   if (!findThread(caller.id)) return refuse('This thread was deleted.')
   if (caller.bot?.role === 'worker') {
@@ -480,6 +489,7 @@ const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor, isOwne
     ...placement
   })
   useWorkspace.getState().addThread(thread)
+  if (placement.worktree?.root) void checkUsage(placement.worktree.root)
   if (caller.bot?.role === 'chat') linkWorker(caller.bot.botId, id, { itemId, title, asker: turn })
   // The slots are counted again here: another sub-thread may have started while the worktree was made.
   takeNextSteps()
@@ -1272,7 +1282,7 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
   }
 }
 
-type JobToolHandler = (caller: Thread, tool: JobToolName, args: Json) => ThreadToolReply
+type JobToolHandler = (caller: Thread, tool: JobToolName, args: Json) => ThreadToolReply | Promise<ThreadToolReply>
 
 let jobTools: JobToolHandler | null = null
 
@@ -1308,6 +1318,9 @@ const CHECK_THREAD = 'settings-check'
 
 const HELPER_TOOLS = { review: 'job_review', plan: 'job_plan' } as const
 
+// Mirrors RESEARCH_TOOLS in src-tauri/src/orchestration/tools.rs.
+const RESEARCH_TOOLS: ReadonlyArray<string> = ['job_hand_in', 'job_update', 'job_list', 'job_create']
+
 const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
   const parsed = argsOf(args)
   const reply = async (): Promise<ThreadToolReply> => {
@@ -1316,6 +1329,7 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
     // Its CLI is offered only its own tool; this holds even when it finds another way to call one.
     if (caller.asks) return refuse('This thread only reads.')
     if (caller.helper && tool !== HELPER_TOOLS[caller.helper.role]) return refuse('This thread only reads.')
+    if (isReadOnlyJob(caller.id) && !RESEARCH_TOOLS.includes(tool)) return refuse('This job only reads.')
     if (isLook(caller) && tool !== 'bot_item_list' && tool !== 'bot_suggest')
       return refuse(`Looking around is read-only, so ${tool} is not available.`)
     switch (tool) {
@@ -1837,9 +1851,13 @@ export const mergeIntoParent = async (threadId: string) => {
     toast.error(t`Stop the agents first`, { description: t`Both the sub-thread and its parent must be idle to merge.` })
     return
   }
-  const root = threadRootIn(useWorkspace.getState().projects, parent)
-  if (!root) return
+  const { projects } = useWorkspace.getState()
+  const project = projects.find((candidate) => candidate.id === parent.projectId)
   try {
+    // Without its worktree the parent's folder would be the project's own, where nobody asked to merge.
+    if (parent.removedWorktree && project) await restoreWorktree(parent.id, project, parent.removedWorktree)
+    const root = threadRootIn(projects, findThread(parent.id) ?? parent)
+    if (!root) return
     const { files } = await ipc.worktreeMergeIntoParent(root, path, sub.id)
     void countUnmerged(sub)
     const title = parent.title

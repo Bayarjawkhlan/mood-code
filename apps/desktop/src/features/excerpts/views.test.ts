@@ -43,7 +43,7 @@ vi.mock('@/features/language-server/utils', () => ({
 }))
 const formatDocument = vi.fn(() => Promise.resolve<string | null>(null))
 vi.mock('@/features/formatter/utils', () => ({ formatDocument }))
-vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => '/p' }))
+vi.mock('@/features/workspace/project-root', () => ({ mainFolderOf: () => null, projectRootOf: () => '/p' }))
 vi.mock('@/features/navigation/peek', () => ({ closePeekAround: () => false }))
 vi.mock('@/features/sidebar/utils', () => ({ copyToClipboard: () => undefined }))
 vi.mock('@/features/files/utils', () => ({ revealInFinder: () => undefined }))

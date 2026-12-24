@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useShallow } from 'zustand/react/shallow'
 import { useCallback, useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,7 @@ import { ipc } from '@/lib/ipc'
 import type { WorktreeEntry } from '@/lib/ipc'
 import { FolderGit2Icon, FolderOpenIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { formatSize } from '../names'
-import { idleTargets } from '../targets'
+import { idleTargets, unusedTargets } from '../targets'
 import { deleteListedWorktree, ignoredLabel, isStaleWorktree, uncommittedLabel } from '../utils'
 
 type ProjectWorktreesGroupProps = { project: Project }
@@ -24,16 +25,19 @@ export const ProjectWorktreesGroup = ({ project }: ProjectWorktreesGroupProps) =
   const updateProject = useWorkspace((state) => state.updateProject)
   const location = useSettings((state) => state.worktreeLocation)
 
-  const [entries, setEntries] = useState<Array<WorktreeEntry> | null>(null)
+  const hidden = useWorkspace(useShallow((state) => unusedTargets(state.threads)))
+
+  const [all, setAll] = useState<Array<WorktreeEntry> | null>(null)
 
   const load = useCallback(() => {
-    ipc.worktreeList(project.path, location, true).then(setEntries, () => setEntries([]))
+    ipc.worktreeList(project.path, location, true).then(setAll, () => setAll([]))
   }, [project.path, location])
 
   useEffect(() => {
     load()
   }, [load])
 
+  const entries = all?.filter((entry) => !hidden.includes(entry.path)) ?? null
   const id = (name: string) => `project-worktree-${name}`
   return (
     <section className='flex flex-col gap-2'>

@@ -25,8 +25,8 @@ export const switchesWith = (folder: string, branches: GitBranches) => {
 }
 
 // The default branch first, then the newest. Git allows a branch in one checkout at a time.
-export const branchOptions = ({ branches, defaultBranch }: GitBranches) =>
+export const branchOptions = ({ branches, defaultBranch }: GitBranches, hidden: ReadonlySet<string> = new Set()) =>
   branches
-    .filter((branch) => !branch.isRemote)
+    .filter((branch) => !branch.isRemote && !hidden.has(branch.name))
     .toSorted((a, b) => Number(b.name === defaultBranch) - Number(a.name === defaultBranch))
     .map(({ name, isCurrent, worktreePath }) => ({ name, isElsewhere: !isCurrent && worktreePath !== null }))

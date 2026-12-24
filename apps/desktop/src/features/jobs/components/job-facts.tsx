@@ -30,6 +30,9 @@ export const JobFactsLine = ({ job, view, className }: JobFactsLineProps) => {
   )
 
   const isInFolder = agent !== undefined && job.work === null
+  const folderHint = job.isReadOnly
+    ? t`It reads in the project folder and cannot change a file.`
+    : t`It works in the project folder itself, without a worktree of its own.`
   const kind = agent ?? instance?.kind
   const { subThreads } = view
   const hasLines = facts !== null && facts.added + facts.removed > 0
@@ -49,8 +52,8 @@ export const JobFactsLine = ({ job, view, className }: JobFactsLineProps) => {
         </span>
       ) : null}
       {isInFolder ? (
-        <span title={t`It works in the project folder itself, without a worktree of its own.`}>
-          <Trans>project folder</Trans>
+        <span title={folderHint}>
+          {job.isReadOnly ? <Trans>project folder, read only</Trans> : <Trans>project folder</Trans>}
         </span>
       ) : null}
       {hasTime ? <span>{workedLabel(facts.workedMs)}</span> : null}

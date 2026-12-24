@@ -32,6 +32,7 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, setThreadUnread, settleThread } from '@/features/workspace/utils'
+import { shownWorktree } from '@/features/worktrees/targets'
 import { timeAgo, useDateFormat } from '@/lib/dates'
 import type { ApprovalDecision } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -80,7 +81,7 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
   const question = reason === 'question' ? questions[0] : undefined
   const ring = threadRingState(thread, reason === 'approval' || reason === 'question')
   const agent = PROVIDERS.find((provider) => provider.id === thread.agent)?.label ?? thread.agent
-  const branch = thread.worktree?.branch
+  const branch = shownWorktree(thread)?.branch
   const status = reasonLabel(reason)
   const title = thread.title
   return (

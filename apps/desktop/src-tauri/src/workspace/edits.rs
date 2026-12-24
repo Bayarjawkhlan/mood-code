@@ -475,7 +475,7 @@ fn record_of(ready: &Ready, is_open: bool) -> Result<Record, Refusal> {
             Way::Open { splices: back },
         )
     } else if format.line_ending == LineEnding::Mixed {
-        let bytes = std::fs::read(&ready.real).map_err(Unreadable::from)?;
+        let bytes = crate::system::guarded::read(&ready.real).map_err(Unreadable::from)?;
         let (text, _) = decode_characters(&bytes)?;
         let after = version_of(&encode(&ready.after, format, Some(&bytes)));
         (after, Way::Whole { text })

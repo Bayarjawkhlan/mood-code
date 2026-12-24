@@ -1,11 +1,13 @@
 import { t } from '@lingui/core/macro'
 import type { CheckInput } from '@/lib/ipc'
-import { hasStage } from './recipes'
+import { hasStage, isAuto } from './recipes'
 import type { Job, Recipe } from './types'
 
 export type ResultState = 'passed' | 'failed' | 'missing' | 'old'
 
 type Judged = Pick<Job, 'change' | 'check' | 'review' | 'handIn'>
+
+type Handed = Judged & Pick<Job, 'isReadOnly' | 'report'>
 
 const isOld = (result: { at: number; tree: string | null }, { change, handIn }: Judged) =>
   (change !== null && change.tree !== result.tree) || (handIn !== null && result.at < handIn.at)
@@ -54,7 +56,14 @@ const reviewLine = (job: Judged, recipe: Recipe): ResultLine => {
 }
 
 // What stands behind work that waits for the user, in a few words each.
-export const resultLines = (job: Judged, recipe: Recipe) => [checkLine(job, recipe), reviewLine(job, recipe)]
+export const resultLines = (job: Handed, recipe: Recipe): Array<ResultLine> => {
+  // With no changed file there is nothing to check or review, and a line about it would read like something is missing.
+  const isAnswer = job.isReadOnly || (job.change?.kind === 'research' && isAuto(recipe))
+  return [
+    ...(job.report === null ? [] : [{ id: 'report', text: t`Report`, isProblem: false }]),
+    ...(isAnswer ? [] : [checkLine(job, recipe), reviewLine(job, recipe)])
+  ]
+}
 
 export const inputLabel = ({ why }: CheckInput) => {
   switch (why) {

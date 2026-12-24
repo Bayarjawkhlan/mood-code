@@ -8,7 +8,9 @@ import { useSettings } from '@/features/settings/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import {
   choiceProvider,
+  closeSession,
   deleteThread,
+  newThreadChoice,
   projectThreadChoice,
   removeQueued,
   sendPrompt,
@@ -18,7 +20,13 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread, ThreadWorktree } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
-import { createThreadWorktree, defaultBase, deleteThreadWorktree, hasHadWorktree } from '@/features/worktrees/utils'
+import {
+  createThreadWorktree,
+  defaultBase,
+  deleteThreadWorktree,
+  hasHadWorktree,
+  restoreWorktree
+} from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import { worksForJob } from './asker'
 import { forgetRest, watchRest } from './at-rest'
@@ -29,7 +37,7 @@ import { accountOfThread, boardOf, factoryState, hasHandedIn, jobTree, nextSteps
 import type { Board, JobStep, JobsWorld } from './engine'
 import { jobFacts, withReviews } from './facts'
 import { cancelStale, forgetGateWork, gateWork, pinStart, readChange, takeGateStep } from './gatekeeper'
-import { dropHelperThreads, reviewersFor, signedOutReviewers } from './helpers'
+import { canBeReadOnly, dropHelperThreads, noReviewer, reviewersFor, usualChoice } from './helpers'
 import { whyNotAlone } from './land'
 import { forgetLanes, landRulesOf, landingBase, landingNow, runLanes } from './landing'
 import { highUsage, overLimit, spentOf } from './limits'
@@ -58,14 +66,15 @@ import {
   planFromReply,
   planReturnedPrompt,
   reopenPrompt,
+  reportFromReply,
   wrapUpPrompt
 } from './prompts'
-import { recipeOf } from './recipes'
+import { isAuto, recipeOf } from './recipes'
 import { isCoveredBy, readRemains } from './remains'
 import type { JobRemains } from './remains'
 import { watchPrMentions } from './ship'
-import { useJobs, withEvent } from './store'
-import type { Job, JobFacts, JobRequest, JobView, Recipe } from './types'
+import { readsWeb, useJobs, withEvent } from './store'
+import type { HandIn, Job, JobFacts, JobRequest, JobView, Recipe } from './types'
 
 // The engine says what is and what comes next; this file does it. Every start goes through `begin`, which is the only
 // place a job gets an agent.
@@ -154,13 +163,35 @@ const readUsage = (views: ReadonlyMap<string, JobView>) => {
   }
 }
 
-const reviewersOf = (job: Job, recipes: ReadonlyArray<Recipe>) => {
-  const { instances, statuses } = useProviders.getState()
-  return reviewersFor(
-    { builderId: accountOf(job), preferred: recipeOf(job, recipes).reviewer },
-    { instances, statuses }
-  )
+// Whether a job that starts now gets an agent that can only read, in the project folder. Any other agent could write
+// there whatever it is told, so it gets a worktree even for research.
+const startsReadOnly = (job: Pick<Job, 'recipe' | 'kind'>, choice: ModelChoice | null) =>
+  isAuto({ id: job.recipe }) && job.kind === 'research' && choice !== null && canBeReadOnly(choiceProvider(choice))
+
+export const readsOnly = (job: Job) =>
+  job.isReadOnly || (findThread(job.threadId) === undefined && startsReadOnly(job, startChoiceOf(job)))
+
+const builderOf = (job: Job): ModelChoice | null => {
+  const thread = findThread(job.threadId)
+  if (!thread) return startChoiceOf(job)
+  const instance = useProviders.getState().instances.find(({ id }) => id === accountOfThread(thread))
+  return thread.choice ?? (instance ? usualChoice(instance) : null)
 }
+
+// Theirs in the recipe goes before the one for all jobs.
+const pickedReviewer = (recipe: Recipe): ModelChoice | null => {
+  if (recipe.reviewer) return recipe.reviewer
+  const { jobReviewer, jobReviewerModel } = useSettings.getState()
+  if (jobReviewer === '') return null
+  const instance = useProviders.getState().instances.find(({ id }) => id === jobReviewer)
+  const usual = instance ? usualChoice(instance) : { ...newThreadChoice(), instanceId: jobReviewer }
+  return jobReviewerModel === '' ? usual : { ...usual, model: jobReviewerModel, effort: null }
+}
+
+const reviewersOf = (job: Job, recipes: ReadonlyArray<Recipe>) => ({
+  builder: builderOf(job),
+  picked: pickedReviewer(recipeOf(job, recipes))
+})
 
 const worldNow = (): JobsWorld => {
   const now = Date.now()
@@ -175,6 +206,7 @@ const worldNow = (): JobsWorld => {
     isPaused,
     limits,
     accountOf,
+    readsOnly,
     recipeOf: (job) => recipeOf(job, recipes),
     commandOf: (job) => (job.projectId === null ? null : (checks[job.projectId]?.command ?? null)),
     overLimitOf: (job) => overLimit(job, factsOf(job, now) ?? job.facts),
@@ -186,8 +218,8 @@ const worldNow = (): JobsWorld => {
     ...gateWork(),
     landing: landingNow(),
     checksAtOnce,
-    reviewersOf: (job) => reviewersOf(job, recipes),
-    signedOutReviewers: signedOutReviewers(useProviders.getState()),
+    reviewersOf: (job) => reviewersFor(reviewersOf(job, recipes), useProviders.getState()),
+    noReviewerFor: (job) => noReviewer(reviewersOf(job, recipes), useProviders.getState()),
     sharedProjects: sharedProjects()
   }
 }
@@ -344,7 +376,8 @@ const NO_RESULTS = {
   review: null,
   plan: null,
   note: null,
-  ...freshTries
+  ...freshTries,
+  hadObjection: false
 }
 
 class FolderBusyError extends Error {}
@@ -356,17 +389,10 @@ const openThread = async (job: Job): Promise<string | null> => {
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId)
   if (!project) throw new Error(t`Its project was removed. Give the job another one.`)
   const isRepo = await askGit(project)
-  if (!isRepo && boardNow().world.jobs.some((other) => other.id !== job.id && usesFolderOf(project.id, other)))
-    throw new FolderBusyError(t`Another job works in this project’s folder, and without Git they would share it.`)
   const choice = usableChoice(job.choice ?? projectThreadChoice(project, Date.now()))
-  const worktree = isRepo
-    ? {
-        base: await baseOf(project),
-        branch: jobBranch(useSettings.getState().worktreeBranchPrefix, job.title, newId()),
-        path: null,
-        root: null
-      }
-    : null
+  const isReadOnly = startsReadOnly(job, choice)
+  if (!isRepo && !isReadOnly) refuseIfShared(project, job)
+  const worktree = isRepo && !isReadOnly ? await freshWorktree(project, job) : null
   if (!isWanted(job.id)) return null
   const thread = newThread(job, project, choice, worktree)
   useWorkspace.getState().addThread(thread)
@@ -377,23 +403,61 @@ const openThread = async (job: Job): Promise<string | null> => {
     baseCommit: null,
     bringsOthers: false,
     readSpent: null,
-    work: worktree && {
-      base: worktree.base,
-      branch: worktree.branch,
-      path: null
-    }
+    isReadOnly,
+    work: worktree && workIn(worktree)
   }))
   try {
     if (worktree) await makeWorktree(job.id, thread, project)
   } catch (error) {
     deleteThread(thread.id)
-    change(job.id, (current) => ({ ...current, threadId: null, work: null }))
+    change(job.id, (current) => ({ ...current, ...NO_THREAD }))
     throw error
   }
   if (isWanted(job.id)) return thread.id
   deleteThread(thread.id)
-  change(job.id, (current) => ({ ...current, threadId: null, work: null }))
+  change(job.id, (current) => ({ ...current, ...NO_THREAD }))
   return null
+}
+
+const NO_THREAD = { threadId: null, work: null, isReadOnly: false }
+
+const freshWorktree = async (project: Project, job: Job): Promise<ThreadWorktree> => ({
+  base: await baseOf(project),
+  branch: jobBranch(useSettings.getState().worktreeBranchPrefix, job.title, newId()),
+  path: null,
+  root: null
+})
+
+const workIn = ({ base, branch }: ThreadWorktree) => ({ base, branch, path: null })
+
+const refuseIfShared = (project: Project, job: Job) => {
+  if (boardNow().world.jobs.some((other) => other.id !== job.id && usesFolderOf(project.id, other)))
+    throw new FolderBusyError(t`Another job works in this project’s folder, and without Git they would share it.`)
+}
+
+// The thread stays, and with it what was read, spent and said. Only its session is new, because a session belongs to the
+// folder it began in. Each step can be taken again after a quit, and `move` stays until the new session has its prompt.
+const leaveProjectFolder = async (job: Job, thread: Thread) => {
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId)
+  if (!project) throw new Error(t`Its project was removed. Give the job another one.`)
+  const { updateThread } = useWorkspace.getState()
+  await closeSession(thread.id)
+  if (thread.worktree?.path == null) {
+    if (await askGit(project)) {
+      const worktree = await freshWorktree(project, job)
+      updateThread(thread.id, { worktree })
+      change(job.id, (current) => ({ ...current, baseCommit: null, work: workIn(worktree) }))
+      try {
+        await makeWorktree(job.id, { ...thread, worktree }, project)
+      } catch (error) {
+        updateThread(thread.id, { worktree: undefined })
+        change(job.id, (current) => ({ ...current, work: null }))
+        throw error
+      }
+    } else refuseIfShared(project, job)
+  }
+  updateThread(thread.id, { externalId: null, pendingStart: null })
+  change(job.id, (current) => ({ ...current, isReadOnly: false }))
 }
 
 const usesFolderOf = (projectId: string, job: Job) => {
@@ -402,6 +466,7 @@ const usesFolderOf = (projectId: string, job: Job) => {
     job.projectId === projectId &&
     thread !== undefined &&
     thread.worktree === undefined &&
+    !job.isReadOnly &&
     store().views.get(job.id)?.isOpen === true
   )
 }
@@ -435,6 +500,12 @@ const ensureWorktree = async (job: Job, thread: Thread) => {
   const { work } = job
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId)
   if (!work || !project || thread.worktree?.path != null) return
+  if (thread.removedWorktree?.exact) {
+    const { path } = await restoreWorktree(thread.id, project, thread.removedWorktree)
+    const branch = findThread(thread.id)?.worktree?.branch ?? work.branch
+    change(job.id, (current) => ({ ...current, work: { ...work, branch, path } }))
+    return
+  }
   const branches = await ipc.gitBranches(project.path)
   const from = branches.branches.some((branch) => branch.name === work.branch) ? work.branch : work.base
   const branch = jobBranch(useSettings.getState().worktreeBranchPrefix, job.title, newId())
@@ -459,7 +530,8 @@ const rulesOf = (job: Job) => {
 
 const placeOf = (thread: Thread) => ({
   branch: thread.worktree?.branch ?? null,
-  base: thread.worktree?.base ?? null
+  base: thread.worktree?.base ?? null,
+  readsWeb: readsWeb(thread.id)
 })
 
 const relativeTo = (path: string, folder: string) =>
@@ -478,7 +550,7 @@ type Begin = {
   event: {
     kind: 'started' | 'wentOn' | 'reopened' | 'planApproved' | 'planReturned'
     text: string | null
-  }
+  } | null
   clearsHandIn: boolean
   // By the user's word it gets all its rounds of fixes again.
   isByHand: boolean
@@ -486,6 +558,10 @@ type Begin = {
 
 // By the user's word its agent gets all its rounds, its time and its tokens again.
 const newGrant = (job: Job) => ({ ...freshTries, granted: spentOf(factsOf(job, Date.now()) ?? job.facts) })
+
+// What the user asks for now is newer than the Research they once picked, so its agent may ask for a worktree.
+const freeKind = ({ isReadOnly, kindBy }: Job): Partial<Job> =>
+  isReadOnly && kindBy === 'user' ? { kindBy: 'guess' } : {}
 
 const isBusy = (jobId: string) => launching.has(jobId) || boardNow().board.views.get(jobId)?.isOpen === true
 
@@ -495,37 +571,39 @@ const begin = async (jobId: string, { text, event, clearsHandIn, isByHand }: Beg
   if (!before || isBusy(jobId)) return false
   launching.add(jobId)
   const now = Date.now()
-  change(jobId, (job) =>
-    withEvent(
-      {
-        ...job,
-        phase: { kind: 'running', at: now },
-        wave: job.wave ?? (job.startAt === null ? runningWave(job) : null),
-        startError: null,
-        handInAskedAt: null,
-        ...(clearsHandIn && outdated(job)),
-        ...(isByHand && newGrant(job)),
-        interruptions: event.kind === 'wentOn' ? job.interruptions : 0,
-        startedAt: job.startedAt ?? now,
-        endedAt: null
-      },
-      event.kind,
-      now,
-      event.text
-    )
-  )
+  change(jobId, (job) => {
+    const next: Job = {
+      ...job,
+      phase: { kind: 'running', at: now },
+      wave: job.wave ?? (job.startAt === null ? runningWave(job) : null),
+      startError: null,
+      handInAskedAt: null,
+      ...(clearsHandIn && outdated(job)),
+      ...(event?.kind === 'reopened' && freeKind(job)),
+      ...(isByHand && newGrant(job)),
+      interruptions: event === null || event.kind === 'wentOn' ? job.interruptions : 0,
+      startedAt: job.startedAt ?? now,
+      endedAt: null
+    }
+    return event ? withEvent(next, event.kind, now, event.text) : next
+  })
   refreshNow()
   await save()
   try {
     const kept = findThread(before.threadId)
     const threadId = kept ? kept.id : await openThread(before)
     if (threadId === null) return false
-    if (kept) await ensureWorktree(before, kept)
+    if (kept && before.move) await leaveProjectFolder(before, kept)
+    else if (kept) await ensureWorktree(before, kept)
     await save()
     const job = findJob(jobId)
     const thread = findThread(threadId)
     if (!job || !thread || !isWanted(jobId)) return false
-    const knowsJob = before.startedAt !== null && thread.items.some((item) => item.kind === 'user')
+    const knowsJob =
+      before.move === null && before.startedAt !== null && thread.items.some((item) => item.kind === 'user')
+    // In the same step as the prompt, so what is on the disk has either the findings or the prompt that holds them.
+    const { move } = job
+    if (move) change(jobId, (current) => withEvent({ ...current, move: null }, 'moved', Date.now(), move.why))
     sendPrompt(thread.id, {
       text: knowsJob && text !== null ? text : withFiles(jobPrompt(job, placeOf(thread), rulesOf(job)), job),
       images: knowsJob ? [] : job.images,
@@ -596,6 +674,9 @@ export const startJob = (jobId: string) =>
     clearsHandIn: true,
     isByHand: true
   })
+
+// It is told once the new session has its prompt, whichever start gets that far after a quit.
+const moveJobOut = (jobId: string) => begin(jobId, { text: null, event: null, clearsHandIn: false, isByHand: false })
 
 // The work is handed in and only the check or the review is missing, so its agent has nothing to do.
 export const checkAgain = (jobId: string) => {
@@ -840,8 +921,8 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains, { alsoBran
   if (alsoBranch && projectId != null) await deleteBranch(projectId, shown)
   change(jobId, (job) => ({
     ...job,
-    threadId: null,
-    work: null,
+    ...NO_THREAD,
+    move: null,
     baseCommit: null,
     bringsOthers: false,
     readSpent: null,
@@ -936,6 +1017,33 @@ const askOnce = (jobId: string) => {
   })
 }
 
+const savingReports = new Set<string>()
+
+// The turn whose reply was tried last. One that could not be saved is not tried for ever: its agent is asked instead.
+const triedReplies = new Map<string, number>()
+
+// Without a report there would be nothing to read, so such a hand-in is none and the agent is asked for one.
+const handInWithReport = (jobId: string, handIn: HandIn, report: string | null) => {
+  if (report === null || triedReplies.get(jobId) === handIn.at) return
+  triedReplies.set(jobId, handIn.at)
+  savingReports.add(jobId)
+  ipc
+    .jobReportSave(jobId, report)
+    .then(
+      () =>
+        change(jobId, (job) =>
+          job.handIn === null && job.phase.kind === 'running'
+            ? withEvent({ ...job, handIn, report: { at: handIn.at, chars: report.length } }, 'handedIn', handIn.at)
+            : job
+        ),
+      (error: unknown) => toast.error(t`Could not save the report`, { description: errorText(error) })
+    )
+    .finally(() => {
+      savingReports.delete(jobId)
+      refreshSoon()
+    })
+}
+
 // An agent without Mood Code's tools hands in, or sends its plan, with its words.
 const readReply = (view: JobView | undefined, job: Job): ((job: Job) => Job) | null => {
   const isIdle = view?.isOpen === false && job.phase.kind === 'running' && job.handIn === null
@@ -948,6 +1056,10 @@ const readReply = (view: JobView | undefined, job: Job): ((job: Job) => Job) | n
     return text === null ? null : (current) => withPlan(current, text, at)
   }
   const handIn = handInFromReply(reply, at)
+  if (handIn && job.isReadOnly) {
+    handInWithReport(job.id, handIn, reportFromReply(reply))
+    return null
+  }
   return handIn && ((current) => withEvent({ ...current, handIn }, 'handedIn', at))
 }
 
@@ -974,7 +1086,7 @@ const take = (step: JobStep) => {
             phase: { kind: 'running', at: step.at },
             ...(current.handIn && current.handIn.at < step.at && outdated(current)),
             // Written to by the user after it had ended: a new order.
-            ...(current.phase.kind !== 'running' && newGrant(current)),
+            ...(current.phase.kind !== 'running' && { ...newGrant(current), ...freeKind(current) }),
             mayPush: current.phase.kind === 'finished' || current.mayPush,
             startError: null,
             handInAskedAt: null,
@@ -990,15 +1102,17 @@ const take = (step: JobStep) => {
       change(job.id, (current) => ({ ...current, isDue: true }))
       return
     case 'start':
+    case 'move':
     case 'goOn':
       if (!areAccountsReady() || isAskedAbout(job.id)) return
       // Two jobs could start side by side in one folder before Git has said whether the project has any.
       if (job.projectId !== null && !isSharedByProject.has(job.projectId)) return
-      if (step.type === 'start') void (findThread(job.threadId) ? goOnJob(job.id) : startJob(job.id))
+      if (step.type === 'move') void moveJobOut(job.id)
+      else if (step.type === 'start') void (findThread(job.threadId) ? goOnJob(job.id) : startJob(job.id))
       else void goOnJob(job.id, { isByHand: false })
       return
     case 'askHandIn':
-      if (areAccountsReady()) askOnce(job.id)
+      if (areAccountsReady() && !savingReports.has(job.id)) askOnce(job.id)
       return
     case 'overLimit':
       stopAtLimit(job.id, step.what)

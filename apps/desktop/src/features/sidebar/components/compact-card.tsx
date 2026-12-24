@@ -14,6 +14,7 @@ import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { activityTime, lastActivityAt, setThreadPinned, settleThread } from '@/features/workspace/utils'
+import { shownWorktree } from '@/features/worktrees/targets'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { CheckIcon, FolderIcon, GitBranchIcon, HouseIcon, PinOffIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
@@ -41,7 +42,7 @@ export const CompactCard = memo(({ thread, now, spot }: CompactCardProps) => {
   const sharedBranch = useWorkspace((state) =>
     thread.cwd === undefined
       ? null
-      : (state.threads.find((other) => other.worktree?.path === thread.cwd)?.worktree?.branch ?? null)
+      : (state.threads.find((other) => shownWorktree(other)?.path === thread.cwd)?.worktree?.branch ?? null)
   )
   const environments = useEnvironments((state) => state.environments)
   const threadTimes = useSettings((state) => state.threadTimes)
@@ -68,9 +69,10 @@ export const CompactCard = memo(({ thread, now, spot }: CompactCardProps) => {
     isRemote && !isConnected(environments.find((environment) => environment.id === thread.environmentId)?.status)
 
   const placeOf = (): Place => {
-    const branch = thread.worktree?.branch ?? sharedBranch
+    const branch = shownWorktree(thread)?.branch ?? sharedBranch
     if (branch !== null) return { kind: 'worktree', name: branch }
-    if (thread.removedWorktree) return { kind: 'removed', name: thread.removedWorktree.branch }
+    if (thread.removedWorktree && !thread.removedWorktree.exact)
+      return { kind: 'removed', name: thread.removedWorktree.branch }
     return { kind: project ? 'project' : 'scratch', name: projectName }
   }
   const place = placeOf()

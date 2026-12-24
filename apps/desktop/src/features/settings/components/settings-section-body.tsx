@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '@/components/ui/button'
+import { ServicesSection } from '@/features/connections/components/services-section'
 import { EnvironmentsSection } from '@/features/environments/components/environments-section'
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
@@ -14,6 +15,7 @@ import { ClearHistoryButton } from '@/features/terminal/components/clear-history
 import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { AboutSection } from '@/features/updates/components/about-section'
 import { openUsageDashboard } from '@/features/usage/utils'
+import { DictateAnywhereStatus } from '@/features/voice/components/dictate-anywhere-status'
 import { WorktreeList } from '@/features/worktrees/components/worktree-list'
 import { ChartAreaIcon } from 'lucide-react'
 import { NOTIFICATION_RINGS } from '../constants'
@@ -37,6 +39,8 @@ type SettingsSectionBodyProps = {
 
 const isEventRow = (row: SettingsRowDef) => NOTIFICATION_RINGS.some((entry) => entry.field === row.field)
 
+const isAnywhereRow = (row: SettingsRowDef) => row.field === 'voiceAnywhere' || row.field === 'voiceAnywhereKey'
+
 export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps) => {
   const { t } = useLingui()
 
@@ -51,7 +55,11 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return (
         <div className='flex flex-col gap-8'>
           <VoiceModelsCard />
-          <SettingsCard rows={section.rows} />
+          <SettingsCard rows={section.rows.filter((row) => !row.group)} />
+          <SettingsCard rows={section.rows.filter(isAnywhereRow)}>
+            <DictateAnywhereStatus />
+          </SettingsCard>
+          <SettingsCard rows={section.rows.filter((row) => row.group && !isAnywhereRow(row))} />
         </div>
       )
     case 'keybindings':
@@ -76,6 +84,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <SimulatorsSection rows={section.rows} />
     case 'permissions':
       return <PermissionsSection />
+    case 'services':
+      return <ServicesSection />
     case 'devices':
       return <DevicesSection />
     case 'environments':

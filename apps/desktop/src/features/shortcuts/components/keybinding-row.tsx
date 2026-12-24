@@ -152,23 +152,29 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
               </Button>
             </IconTooltip>
           ) : null}
-          <Button
-            variant='ghost'
-            size='xs'
-            data-keys-for={command.id}
-            aria-label={
-              isRecording
-                ? t`Recording a shortcut for ${title}`
-                : spokenKeys
-                  ? t`Change the shortcut for ${title}, now ${spokenKeys}`
-                  : t`Change the shortcut for ${title}, now none`
-            }
-            onClick={handleKeysClick}
-            onBlur={handleBlur}
-            className={cn('text-[12.5px] text-fg2 hover:text-foreground', isRecording && 'text-foreground')}
-          >
-            {isRecording ? <Trans>Cancel</Trans> : combo ? <Trans>Change</Trans> : <Trans>Record</Trans>}
-          </Button>
+          {command.rebindable === false ? (
+            <span className='px-2 text-[12.5px] text-muted-foreground'>
+              <Trans context='key'>Fixed</Trans>
+            </span>
+          ) : (
+            <Button
+              variant='ghost'
+              size='xs'
+              data-keys-for={command.id}
+              aria-label={
+                isRecording
+                  ? t`Recording a shortcut for ${title}`
+                  : spokenKeys
+                    ? t`Change the shortcut for ${title}, now ${spokenKeys}`
+                    : t`Change the shortcut for ${title}, now none`
+              }
+              onClick={handleKeysClick}
+              onBlur={handleBlur}
+              className={cn('text-[12.5px] text-fg2 hover:text-foreground', isRecording && 'text-foreground')}
+            >
+              {isRecording ? <Trans>Cancel</Trans> : combo ? <Trans>Change</Trans> : <Trans>Record</Trans>}
+            </Button>
+          )}
         </span>
       </div>
 

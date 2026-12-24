@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { FORMATTER_CATALOG } from '@/features/formatter/constants'
+import { useProviders } from '@/features/models/store'
 import { NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import {
   CARD_LINE_LABELS,
@@ -13,6 +14,7 @@ import { ROW_LINES, presetOf } from '@/features/sidebar/row-layout'
 import type { RowSlot } from '@/features/sidebar/row-layout'
 import { PROVIDER_INFO } from '@/features/source-control/constants'
 import { customThemes, themeLabel } from '@/features/themes/utils'
+import { parseTriggerKey, triggerKeyText } from '@/features/voice/trigger-key'
 import { durationLabel, snoozeDayLabel } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
@@ -54,6 +56,7 @@ import {
   THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
+  TITLE_AGENT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
   VOICE_MODELS,
@@ -67,6 +70,7 @@ const FIELD_OPTIONS: Partial<Record<SettingsField, ReadonlyArray<{ id: string; l
   access: ACCESS_OPTIONS,
   defaultAgent: AGENT_OPTIONS,
   commitAgent: COMMIT_AGENT_OPTIONS,
+  titleAgent: TITLE_AGENT_OPTIONS,
   quitMode: QUIT_OPTIONS,
   rowSpacing: ROW_SPACING_OPTIONS,
   threadTimes: THREAD_TIME_OPTIONS,
@@ -109,6 +113,11 @@ const FIELD_OPTIONS: Partial<Record<SettingsField, ReadonlyArray<{ id: string; l
 const projectText = (value: string) => {
   if (value === NEW_THREAD_PROJECT.active) return t`Active project`
   return value === NEW_THREAD_PROJECT.none ? t`No project` : t`One project`
+}
+
+const reviewerText = (value: string) => {
+  if (!value) return t`The builder’s own model`
+  return useProviders.getState().instances.find(({ id }) => id === value)?.displayName ?? t`A connection that is gone`
 }
 
 const TAB_LABELS: Record<string, MessageDescriptor> = {
@@ -175,6 +184,8 @@ const listText = (settings: Settings, field: SettingsField): string | null => {
       return settings.hiddenTabs.map((id) => translate(TAB_LABELS[id] ?? id)).join(', ') || t`None`
     case 'scmProviders':
       return settings.scmProviders.map((id) => PROVIDER_INFO[id].name).join(', ') || t`None`
+    case 'voiceDictionary':
+      return settings.voiceDictionary.map((entry) => entry.term).join(', ') || t`None`
     case 'disabledFormatters':
       return settings.disabledFormatters.map((id) => FORMATTER_CATALOG[id].name).join(', ') || t`None`
     default:
@@ -194,12 +205,17 @@ export const settingValueText = (settings: Settings, field: SettingsField): stri
   if (option) {
     const label = translate(option.label)
     const hasAccount =
-      (field === 'defaultAgent' && settings.defaultInstance) || (field === 'commitAgent' && settings.commitInstance)
+      (field === 'defaultAgent' && settings.defaultInstance) ||
+      (field === 'commitAgent' && settings.commitInstance) ||
+      (field === 'titleAgent' && settings.titleInstance)
     return hasAccount ? t`${label}, with a chosen account` : label
   }
   if (field === 'theme') return themeLabel(value, customThemes(settings))
   if (field === 'newThreadProject') return projectText(value)
+  if (field === 'jobReviewer') return reviewerText(value)
+  if (field === 'jobReviewerModel') return value || t`Its usual model`
   if (field === 'voiceLanguage') return voiceLanguageOptions().find((choice) => choice.id === value)?.label ?? value
+  if (field === 'voiceAnywhereKey') return value === 'default' ? t`Default` : triggerKeyText(parseTriggerKey(value))
   if (field === 'terminalFontFamily') return value ? firstFamily(value) : t`Same as code`
   if (field === 'codeFontFamily' || field === 'interfaceFontFamily') return firstFamily(value)
   return value.trim() || t`Not set`

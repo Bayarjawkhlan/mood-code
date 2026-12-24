@@ -9,6 +9,7 @@ use mood_protocol::{
 };
 
 use crate::error::AppError;
+use crate::system::guarded;
 use crate::workspace::fs::{self as local, Transfer};
 #[cfg(unix)]
 use crate::workspace::text::Place;
@@ -111,7 +112,9 @@ fn open_inside(root: &Path, target: &Path) -> Result<File, ProtocolError> {
     if !file.metadata().map_err(|error| io_error(&error))?.is_file() {
         return Err(not_a_file());
     }
-    if opened_path(&file).is_some_and(|real| !real.starts_with(root)) {
+    if opened_path(&file).is_some_and(|real| !real.starts_with(root))
+        || guarded::refuse_open_key(target, &file).is_err()
+    {
         return Err(forbidden());
     }
     Ok(file)
@@ -519,6 +522,9 @@ pub fn trash(root: &Path, paths: &[String]) -> FileResult {
         .collect::<Result<Vec<_>, _>>()?;
     if items.is_empty() {
         return Ok(CommandResult::FileTrash);
+    }
+    if items.iter().any(|item| guarded::refuse_move(item).is_err()) {
+        return Err(forbidden());
     }
     local::trash_context().delete_all(&items).map_err(|error| {
         ProtocolError::new(

@@ -17,13 +17,14 @@ import { cardLabel, cardReasonLabel, notAloneLabel, overlapText, reasonLabel } f
 import { whyNotAlone } from '../land'
 import { recipeOf } from '../recipes'
 import { resultLines } from '../results'
-import { accessOf } from '../runner'
+import { accessOf, readsOnly } from '../runner'
 import { mayStopToAsk } from '../several'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { usePick } from '../use-pick'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
+import { JobKindMark } from './kind-flip'
 import { leaveFocusToAsk } from './menu-parts'
 import { StageSteps } from './stage-steps'
 
@@ -76,7 +77,10 @@ export const JobCard = memo(({ job, view, now, isTabStop, isCarried, isOpen }: J
         <JobMenuButton job={job} view={view} isTabStop={isTabStop} className='absolute top-1.5 right-1.5 bg-raise' />
         <JobState job={job} view={view} now={now} />
         <JobNotes job={job} view={view} />
-        <JobFactsLine job={job} view={view} className='pointer-events-none' />
+        <div className='pointer-events-none flex flex-wrap items-center gap-x-2 gap-y-0.5'>
+          <JobKindMark isInCard job={job} className='font-mono text-[11px] text-muted-foreground' />
+          <JobFactsLine job={job} view={view} />
+        </div>
       </li>
     </JobContextMenu>
   )
@@ -141,7 +145,7 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
   const isPlain = view.reason?.kind === 'finished' && view.reason.how === 'accepted'
   const reason = view.reason && !isPlain ? cardReasonLabel(view.reason, now) : null
   const action = view.reason?.kind === 'heldBack' ? null : mainAction(job, view)
-  const mayAsk = useSettings(() => view.reason?.kind === 'planned' && mayStopToAsk(accessOf(job)))
+  const mayAsk = useSettings(() => view.reason?.kind === 'planned' && !readsOnly(job) && mayStopToAsk(accessOf(job)))
   if (view.column === 'implementing') {
     const text = reason ?? job.note?.text ?? null
     return (

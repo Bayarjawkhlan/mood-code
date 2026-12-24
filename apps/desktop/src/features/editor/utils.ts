@@ -18,7 +18,7 @@ import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { copyToClipboard } from '@/features/sidebar/utils'
-import { projectRootOf } from '@/features/workspace/utils'
+import { projectRootOf } from '@/features/workspace/project-root'
 import type { DropSide } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
 import { isIdeWindow } from '@/lib/window'
@@ -277,7 +277,7 @@ const withActiveTab = (action: (tab: EditorTab, ref: TabRef) => unknown) => () =
 const peekedPath = (target: Element | null) =>
   target?.closest<HTMLElement>('[data-peek-path]')?.dataset.peekPath ?? null
 
-const formatFile = ({ id, path }: FileRef) => (isRemotePath(path) ? refuseOnRemote() : formatTab(id))
+const formatFile = ({ id, path }: FileRef) => (isRemotePath(path) ? refuseOnRemote() : formatTab(id, { isAsked: true }))
 
 export const formatIn = (view: EditorView) => {
   const tabId = view.dom.closest<HTMLElement>('[data-excerpts]')?.dataset.excerpts

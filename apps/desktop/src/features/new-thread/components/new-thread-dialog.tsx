@@ -6,8 +6,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
+import { cancelDictationAt } from '@/features/composer/utils'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
 import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { isConnected, remoteStart } from '@/features/environments/utils'
@@ -27,9 +29,9 @@ import {
   startThread,
   toPrompt,
   useCatalogCommands,
-  useDictation,
   useThreadNavigator
 } from '@/features/threads/utils'
+import { useDictation } from '@/features/voice/dictation'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
@@ -95,13 +97,11 @@ export const NewThreadDialog = () => {
     )
   }
 
-  // Escape closes the composer's completion list first.
+  // Escape closes the composer's completion list first, then cancels a dictation.
   const handleEscapeKeyDown = (event: KeyboardEvent) => {
-    if (
-      event.target instanceof Element &&
-      event.target.closest('.cm-editor')?.querySelector('.cm-tooltip-autocomplete')
-    )
-      event.preventDefault()
+    if (!(event.target instanceof Element)) return
+    const hasCompletions = event.target.closest('.cm-editor')?.querySelector('.cm-tooltip-autocomplete')
+    if (hasCompletions || cancelDictationAt(event.target)) event.preventDefault()
   }
 
   return (
@@ -148,7 +148,6 @@ const NewThreadForm = ({ isSwitchingRef, onStarted }: NewThreadFormProps) => {
   const remoteProviders = useEnvironments((state) => (environmentId ? state.providers[environmentId] : undefined))
 
   const composerRef = useRef<ComposerHandle>(null)
-  const stayRef = useRef(false)
   const projectId = project?.id ?? null
   // A thread from a GitHub issue starts on the default agent rather than the last pick.
   const [picked, setPicked] = useState<ModelChoice | null>(() =>
@@ -222,8 +221,7 @@ const NewThreadForm = ({ isSwitchingRef, onStarted }: NewThreadFormProps) => {
   }
 
   // A start that can still fail, on another computer or after a branch switch, keeps the prompt in the composer.
-  const handleSubmit = (submission: ComposerSubmission) => {
-    const stay = stayRef.current
+  const handleSubmit = (submission: ComposerSubmission, stay: boolean) => {
     if (isStarting || isSwitching || isOffline) return false
     if (project && environmentId !== undefined) {
       void handleRemoteStart(project, submission, stay)
@@ -245,12 +243,6 @@ const NewThreadForm = ({ isSwitchingRef, onStarted }: NewThreadFormProps) => {
     const thread = startThread(projectId, choice, submission, workspace)
     handleStarted(thread.id, stay)
     return true
-  }
-
-  const handleStart = (stay: boolean) => {
-    stayRef.current = stay
-    composerRef.current?.submit()
-    stayRef.current = false
   }
 
   const handleQueryChange = (next: string) => {
@@ -288,7 +280,9 @@ const NewThreadForm = ({ isSwitchingRef, onStarted }: NewThreadFormProps) => {
   const selected = project?.id ?? NO_PROJECT
   const remoteChoice = picked ?? remoteProviders?.lastChoice ?? null
   const isOffline = environmentId !== undefined && !isConnected(environment?.status)
-  const canStart = text.trim() !== '' && !isStarting && !isSwitching && !isOffline && switchBlock === null
+  const hasPrompt = text.trim() !== '' || (dictation.state !== 'idle' && dictation.state !== 'downloading')
+  const canStart =
+    hasPrompt && !dictation.isFinishing && !isStarting && !isSwitching && !isOffline && switchBlock === null
   const sendKey = sendWith === 'enter' ? '↵' : '⌘↵'
   const filesRoot = workspace.kind === 'existing' ? workspace.worktree.path : project?.path
   const listFiles = isLocalProject && filesRoot !== undefined ? () => ipc.listFiles(filesRoot) : undefined
@@ -316,10 +310,7 @@ const NewThreadForm = ({ isSwitchingRef, onStarted }: NewThreadFormProps) => {
           commands={environmentId === undefined ? [AUTOMATE_ENTRY, JOB_ENTRY, ...cliCommands] : cliCommands}
           listFiles={listFiles}
           className='min-h-28'
-          dictationState={dictation.state}
-          dictationProgress={dictation.progress}
-          onDictateStart={dictation.start}
-          onDictateStop={dictation.stop}
+          dictation={dictation}
           onChange={setText}
           onSubmit={handleSubmit}
         />
@@ -372,10 +363,11 @@ const NewThreadForm = ({ isSwitchingRef, onStarted }: NewThreadFormProps) => {
           </DropdownMenuContent>
         </DropdownMenu>
         <div className='flex-1' />
-        <Button variant='outline' size='sm' disabled={!canStart} onClick={() => handleStart(true)}>
+        <Button variant='outline' size='sm' disabled={!canStart} onClick={() => composerRef.current?.submit(true)}>
           <Trans>Start and stay here</Trans>
         </Button>
-        <Button size='sm' disabled={!canStart} onClick={() => handleStart(false)}>
+        <Button size='sm' disabled={!canStart} onClick={() => composerRef.current?.submit()}>
+          {dictation.isFinishing ? <Spinner /> : null}
           <Trans>Start thread</Trans>
           <span className='font-mono text-[11px] opacity-60'>{sendKey}</span>
         </Button>

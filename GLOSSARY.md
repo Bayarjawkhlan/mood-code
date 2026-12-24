@@ -21,6 +21,9 @@ agent's changes stay apart from the project folder and from other threads. Sever
 a thread, against **Main folder** (the project folder itself, on the branch it is on or one
 you pick, which the folder then switches to).
 
+**Unused worktree**: a worktree Mood Code made for a thread in which no file was changed and nothing was committed. Lists
+leave it out, and it is removed with its branch once the thread is quiet. The next prompt brings it back.
+
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI), Muse
 Code, one of the other ACP agents, Ollama, or a custom agent. A configured copy of one (its own config folder, path, models)
 is a **provider instance**.
@@ -48,13 +51,23 @@ and lets running jobs finish.
 **Hand-in**: what an agent reports when it thinks its job is done, point by point. The user, never the agent, finishes
 a job.
 
-**Recipe**: the stages a job goes through between its start and the user's review: Plan, Build, Check, Review, Fix.
+**Recipe**: the stages a job goes through between its start and the user's review. **Auto**, the default, follows the job
+kind.
+
+**Job kind**: what sort of work a job is: Research, Small change or Code. It decides the job's stages when its recipe is
+Auto. Avoid: job type, category.
+
+**Stage**: one step of a job: Plan, Build, Check, Review or Fix. Avoid: phase, step.
+
+**Builder**: the agent that does a job's work. Avoid: worker (a bot's sub-thread), implementer.
+
+**Report**: the Markdown text a Research job hands in. Avoid: document, output.
 
 **Check command**: the one command per project that Mood Code runs after a hand-in. The user confirms it; agents cannot
 change it.
 
-**Reviewer**: the agent that reads a handed-in change and cannot write. It is another provider than the builder's when
-there is one.
+**Reviewer**: a fresh agent that reads a handed-in change, cannot write, and answers pass or changes. It runs on the
+builder's own account unless the user picked another. Avoid: judge, checker.
 
 **Landing branch**: a local branch that collects the finished jobs of one project and night, until the user merges it.
 
@@ -63,6 +76,12 @@ there is one.
 **Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
 only the provider CLI's own session, which a thread keeps open and resumes by its id.
+
+**Title**: a thread's name in the rail, its tab and on the phone. The first prompt's first line, until a small model
+writes a better one. Avoid: thread name, summary.
+
+**Small model**: the cheapest model of an account, for short jobs such as titles and commit messages: Haiku on Claude,
+Luna on Codex.
 
 **Turn**: one prompt from the user and everything the agent does in reply until it finishes, fails or is stopped.
 
@@ -85,6 +104,9 @@ under, leaving the final reply open. A turn that failed or asked the user someth
 stays warm after the last turn, while a reply rereads the thread at the cached price.
 
 **Queue** (waiting list): prompts the user sent while a turn was running; they are sent one by one as turns end.
+
+**Suggested prompt**: a ready text for the composer that Tab offers when it is empty: the agent's guess of the next message,
+or a text from its last reply. It is never sent by itself. Avoid: completion, autocomplete, follow-up.
 
 **Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
 **parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
@@ -346,6 +368,17 @@ Not a **Device**: that word is kept for pairing a real phone.
 **Speech model**: the on-device model dictation transcribes with, picked in Settings → Voice: Whisper Base, Small or
 Large v3 Turbo, or Parakeet TDT v2 or v3. Avoid: voice model, dictation model.
 
+**Dictate anywhere**: dictation that works in any app while Mood Code runs, started with one key and pasted into the
+focused input. Avoid: global voice, system dictation.
+
+**Voice pill**: the floating capsule that shows a dictation started from anywhere, with cancel, sound bars and stop. It
+keeps a text that could not be copied until **Copy text**. Avoid: overlay, HUD, widget.
+
+**Dictionary**: the names and terms in Settings → Voice that dictation spells the user's way, each with optional **sounds
+like** words: what the speech model wrote instead. Avoid: vocabulary, custom words, glossary.
+
+**Filler word**: "um", "uh", "ähm" and the like, left out of dictated text. Avoid: disfluency, hesitation.
+
 **Permissions page**: Settings → Permissions, listing the operating system permissions Mood Code and the tools it
 runs may need, with each one's status and a button to grant it. Avoid: privacy page, macOS permissions.
 
@@ -358,6 +391,10 @@ others are **remote environments**, added over SSH or by a remote link. Mainly a
 thread of a project on this Mac can run its turns there, on a mirror of the project, and the changed files come back
 (the thread **runs on** that environment). A remote environment's own projects, with their threads, terminals and
 files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
+
+**Connection**: a signed-in outside service (GitHub, Linear) that Mood Code itself can read, listed in Settings →
+**Services**. Its key belongs to Mood Code and reaches no agent. Not an agent's MCP server, and not a **Paired device**
+or an **Environment**, although they share the settings group Connections. Avoid: connector, integration.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
 terminals and project files, and shows the desktop's **Inbox** and **Automations** as tabs. "Native" names only its

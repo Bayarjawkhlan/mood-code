@@ -206,9 +206,16 @@ const parseProject = (raw: unknown): Project | null => {
   }
 }
 
+const isCommit = (raw: unknown): raw is string => typeof raw === 'string' && /^[0-9a-f]{40,64}$/.test(raw)
+
+const parseExact = (raw: unknown): Pick<RemovedWorktree, 'exact'> =>
+  isRecord(raw) && typeof raw.root === 'string' && raw.root.startsWith('/') && isCommit(raw.start)
+    ? { exact: { root: raw.root, start: raw.start } }
+    : {}
+
 const parseRemovedWorktree = (raw: unknown): { removedWorktree?: RemovedWorktree } =>
   isRecord(raw) && typeof raw.base === 'string' && typeof raw.branch === 'string'
-    ? { removedWorktree: { base: raw.base, branch: raw.branch } }
+    ? { removedWorktree: { base: raw.base, branch: raw.branch, ...parseExact(raw.exact) } }
     : {}
 
 const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
@@ -221,7 +228,8 @@ const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
       branch: raw.branch,
       path: isAbsolute ? path : null,
       root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null,
-      ...(typeof raw.remadeAt === 'number' && { remadeAt: raw.remadeAt })
+      ...(typeof raw.remadeAt === 'number' && { remadeAt: raw.remadeAt }),
+      ...(isCommit(raw.start) && { start: raw.start, ...(raw.unused === true && { unused: true as const }) })
     }
   }
 }

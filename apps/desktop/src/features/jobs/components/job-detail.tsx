@@ -19,14 +19,16 @@ import { accessLabel, eventLabel, reasonLabel, whenLabel } from '../labels'
 import { builtInLabel, recipeOf } from '../recipes'
 import { useJobs } from '../store'
 import type { HandInCheck, Job, JobView } from '../types'
-import { addJobs, emptyDraft, openJobEditor } from '../utils'
+import { addFollowUps, openJobEditor } from '../utils'
 import { DetailActions } from './detail-actions'
 import { DetailPart, TextButton } from './detail-part'
 import { CheckPart, OverlapPart, PlanPart, ReviewPart } from './gate-parts'
 import { JobProject } from './job-card'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
+import { JobKindMark } from './kind-flip'
 import { leaveFocusToAsk } from './menu-parts'
+import { ReportPart } from './report-part'
 import { OutputText } from './run-output'
 import { StageSteps } from './stage-steps'
 import { ChangesPart, CommitsPart, PreviewsPart, SubThreadsPart } from './work-parts'
@@ -105,6 +107,7 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
         </div>
         <div className='flex flex-wrap items-baseline gap-x-2.5 gap-y-1'>
           <RecipeName job={job} />
+          <JobKindMark job={job} className='text-[12.5px]' />
           <StageSteps job={job} view={view} />
         </div>
         <p className='text-[12.5px] text-fg2 select-text'>
@@ -130,6 +133,7 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
         {isPlanWaiting ? <PlanPart job={job} /> : null}
         <LandPart job={job} />
         <HandInPart job={job} />
+        <ReportPart job={job} />
         <PreviewsPart job={job} />
         <ChangesPart job={job} />
         <HookPart job={job} />
@@ -207,8 +211,6 @@ const HandInPart = ({ job }: { job: Job }) => {
   const handIn = job.handIn ?? job.lastHandIn
   if (!handIn) return null
   const { summary, followUps, noChange } = handIn
-  const { title: jobTitle } = job
-  const followUpOf = { label: t`Follow-up of “${jobTitle}”`, url: null, text: '' }
   return (
     <DetailPart title={job.handIn ? t`Hand-in` : t`Handed in before the last change`}>
       <IssueMarkdown text={summary} />
@@ -225,20 +227,7 @@ const HandInPart = ({ job }: { job: Job }) => {
           {followUps.map((title, index) => (
             <li key={index} className='flex items-baseline gap-2 border-b border-line py-1.5'>
               <span className='min-w-0 flex-1 wrap-anywhere text-fg2'>{title}</span>
-              <TextButton
-                label={t`Make a job of ${title}`}
-                onClick={() =>
-                  addJobs([
-                    {
-                      ...emptyDraft(job.projectId ?? undefined),
-                      title,
-                      quote: followUpOf,
-                      request: job.request,
-                      textBy: job.textBy
-                    }
-                  ])
-                }
-              >
+              <TextButton label={t`Make a job of ${title}`} onClick={() => addFollowUps(job, [title])}>
                 <Trans>Make a job</Trans>
               </TextButton>
             </li>
@@ -407,7 +396,11 @@ const WorkPart = ({ job, view }: { job: Job; view: JobView }) => {
         </button>
       ) : (
         <p className='text-[12px] text-muted-foreground'>
-          <Trans>It works in the project folder itself, without a worktree of its own.</Trans>
+          {job.isReadOnly ? (
+            <Trans>It reads in the project folder and cannot change a file.</Trans>
+          ) : (
+            <Trans>It works in the project folder itself, without a worktree of its own.</Trans>
+          )}
         </p>
       )}
       {work && job.change?.isOnBase ? <OnBaseLine base={work.base} /> : null}

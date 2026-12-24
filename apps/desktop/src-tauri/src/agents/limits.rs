@@ -58,6 +58,23 @@ pub async fn git_reads(roots: &[PathBuf], answers: bool) -> Vec<PathBuf> {
     git_dirs(roots).await
 }
 
+// Files that hold keys or a sign-in, by name at any depth. `.env` files are closed to every guarded session anyway.
+pub const KEY_FILES: [&str; 13] = [
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "id_rsa*",
+    "id_ed25519*",
+    ".npmrc",
+    ".netrc",
+    "credentials",
+    "credentials*.json",
+    "secrets.*",
+    ".aws/**",
+    ".ssh/**",
+    ".git-credentials",
+];
+
 // Ignored files count too. A folder git cannot list counts as holding one when its top level does.
 pub async fn holds_secrets(roots: &[PathBuf]) -> bool {
     let args = [

@@ -15,6 +15,7 @@ import { editedFiles } from './facts'
 import { currentCheck, objections } from './gate'
 import type { Verdict } from './hand-in'
 import { addHelperThread, dropHelperThreads } from './helpers'
+import { isShort, kindOfFiles } from './kinds'
 import {
   changeJob,
   errorText,
@@ -29,6 +30,7 @@ import {
   threadsNow
 } from './now'
 import { checkFailedPrompt, emptyPrompt, notCommittedPrompt, reviewPrompt, reviewerPrompt } from './prompts'
+import { isAuto } from './recipes'
 import { useJobs, withEvent } from './store'
 import type { CheckRun, Job, JobChange, NotCommitted, ReviewRun } from './types'
 
@@ -80,7 +82,8 @@ const NOTHING = {
   inputs: [],
   snapshot: null,
   notCommitted: null,
-  isOnBase: false
+  isOnBase: false,
+  kind: null
 }
 
 const READ_TRIES = 3
@@ -147,9 +150,26 @@ const isOnBase = async (job: Job, { folder, base }: Place, start: string) =>
     ? false
     : ipc.jobIsOnBase(folder, base, start).catch(() => false)
 
+// A rule that could not be asked leaves the change to a reviewer.
+const riskOf = (job: Job, start: string, commit: string) => {
+  const root = projectOf(job)?.path
+  return root === undefined ? null : ipc.jobRisk(root, start, commit).catch(() => null)
+}
+
+const kindOf = async (job: Job, change: Omit<JobChange, 'kind'>, start: string | null): Promise<JobChange> => {
+  if (!isAuto({ id: job.recipe })) return { ...change, kind: null }
+  // Without Git a file that a command wrote is seen by nobody, so "nothing changed" cannot be told from work.
+  if (start === null) return { ...change, kind: 'code' }
+  const mayBeSmall = change.fileCount > 0 && isShort(change) && change.snapshot !== null
+  const found = mayBeSmall && change.snapshot !== null ? await riskOf(job, start, change.snapshot) : null
+  return { ...change, kind: kindOfFiles(change, { found, hadObjection: job.hadObjection }) }
+}
+
 // `settles` commits what is left first. Without it the folder is only looked at.
 export const readChange = async (job: Job, { settles = false } = {}): Promise<JobChange> => {
   const at = Date.now()
+  // What changes in the project folder meanwhile is the user's.
+  if (job.isReadOnly) return { at, ...NOTHING, kind: 'research', problem: null }
   const place = placeOfWork(findThread(job.threadId), job)
   if (!place) return { at, ...NOTHING, problem: t`Its folder is gone.` }
   try {
@@ -158,14 +178,18 @@ export const readChange = async (job: Job, { settles = false } = {}): Promise<Jo
       // Without Git the only witness is what the agents' edit tools reported.
       const { added, removed, files } = editedFiles(jobTree(threadsNow(), job.threadId), job.startedAt ?? 0)
       const inFolder = files.map((path) => path.replace(`${place.folder}/`, ''))
-      return { at, ...NOTHING, added, removed, fileCount: files.length, files: inFolder, problem: null }
+      return kindOf(
+        job,
+        { at, ...NOTHING, added, removed, fileCount: files.length, files: inFolder, problem: null },
+        null
+      )
     }
     const notCommitted = settles ? await again(() => commitRest(job, place, start)) : null
     const reading = !settles ? 'live' : place.branch !== null && notCommitted === null ? 'committed' : 'folder'
     const read = await again(() => ipc.jobChanges(place.folder, start, reading, commandOf(job)))
     const { tree, added, removed, fileCount, files, inputs, snapshot, skipped } = read
     const large = skipped.length > 0 ? { kind: 'tooLarge' as const, text: skipped.slice(0, 20).join(', ') } : null
-    return {
+    const change = {
       at,
       tree,
       added,
@@ -178,10 +202,17 @@ export const readChange = async (job: Job, { settles = false } = {}): Promise<Jo
       isOnBase: await isOnBase(job, place, start),
       problem: null
     }
+    // What was said about the kind holds for the files it was said about.
+    return settles
+      ? await kindOf(job, change, start)
+      : { ...change, kind: tree === job.change?.tree ? (job.change.kind ?? null) : null }
   } catch (error) {
     return { at, ...NOTHING, problem: errorText(error) }
   }
 }
+
+const withKindOfFiles = (job: Job, { kind }: JobChange): Job =>
+  kind === null || kind === job.kind || !isAuto({ id: job.recipe }) ? job : { ...job, kind, kindBy: 'files' }
 
 // Tool calls miss what a command wrote, so the count of handed-in work comes from Git.
 const withChange = (job: Job, change: JobChange): Job => {
@@ -199,7 +230,7 @@ const look = async (jobId: string) => {
   looking.add(jobId)
   try {
     const change = await readChange(job, { settles: true })
-    if (isStillAbout(job)) changeJob(jobId, (current) => withChange(current, change))
+    if (isStillAbout(job)) changeJob(jobId, (current) => withKindOfFiles(withChange(current, change), change))
   } finally {
     looking.delete(jobId)
     refresh()
@@ -368,7 +399,12 @@ export const takeVerdict = (jobId: string, verdict: Verdict) => {
     job.review === null
       ? job
       : withEvent(
-          { ...job, review: { ...job.review, ...verdict }, change: lookOnceMore(job.change) },
+          {
+            ...job,
+            review: { ...job.review, ...verdict },
+            hadObjection: job.hadObjection || verdict.verdict === 'changes',
+            change: lookOnceMore(job.change)
+          },
           verdict.verdict === 'pass' ? 'reviewPassed' : 'reviewChanges',
           Date.now(),
           verdict.verdict === 'pass' ? job.review.by : String(objections(verdict))

@@ -9,38 +9,42 @@ import { ipc } from '@/lib/ipc'
 import { READ_ONLY_AGENTS } from './constants'
 import { withReviews } from './facts'
 import { changeJob, threadsNow } from './now'
+import type { JobReason } from './types'
 
 export const canBeReadOnly = (kind: AgentKind) => READ_ONLY_AGENTS.some((able) => able === kind)
 
-type Reviewers = { builderId: string | null; preferred: ModelChoice | null }
+type Reviewers = { builder: ModelChoice | null; picked: ModelChoice | null }
 
 type Known = Pick<ReturnType<typeof useProviders.getState>, 'instances' | 'statuses'>
 
-// Who could review, the best first: the recipe's own pick, then another provider than the builder's, then the builder's.
-export const reviewersFor = (
-  { builderId, preferred }: Reviewers,
-  { instances, statuses }: Known,
-  choiceOf: (instance: ProviderInstance) => ModelChoice = usualChoice
-): Array<ModelChoice> => {
+const whyNot = (
+  { instanceId }: ModelChoice,
+  { builder }: Reviewers,
+  { instances, statuses }: Known
+): Extract<JobReason, { kind: 'noReviewer' }>['why'] | null => {
+  const instance = instances.find(({ id }) => id === instanceId)
+  if (!instance?.enabled) return 'gone'
+  if (!canBeReadOnly(instance.kind)) return 'canWrite'
   // The builder's account has just done the work, whatever its status says.
-  const able = instances.filter(
-    ({ id, kind, enabled }) =>
-      enabled && canBeReadOnly(kind) && (id === builderId || statuses[id] === undefined || isSignedIn(statuses[id]))
-  )
-  const builderKind = instances.find(({ id }) => id === builderId)?.kind
-  // A small local model is a poor judge, so it comes last unless the user picked it.
-  const rank = ({ id, kind }: ProviderInstance) =>
-    id === preferred?.instanceId ? 0 : kind === 'ollama' ? 4 : kind !== builderKind ? 1 : id !== builderId ? 2 : 3
-  return able
-    .toSorted((a, b) => rank(a) - rank(b))
-    .map((instance) => (preferred && instance.id === preferred.instanceId ? preferred : choiceOf(instance)))
+  const isReady = instanceId === builder?.instanceId || !statuses[instanceId] || isSignedIn(statuses[instanceId])
+  return isReady ? null : 'signedOut'
 }
 
-// Accounts that could review if they were signed in.
-export const signedOutReviewers = ({ instances, statuses }: Known): Array<string> =>
-  instances.flatMap(({ id, kind, enabled, displayName }) =>
-    enabled && canBeReadOnly(kind) && statuses[id] !== undefined && !isSignedIn(statuses[id]) ? [displayName] : []
-  )
+// The user's pick, then the builder's own account and model. An account nobody picked would spend a limit they may need.
+export const reviewersFor = (who: Reviewers, known: Known): Array<ModelChoice> => {
+  const { picked, builder } = who
+  const others = builder && builder.instanceId !== picked?.instanceId ? [builder] : []
+  return [...(picked ? [picked] : []), ...others].filter((choice) => whyNot(choice, who, known) === null)
+}
+
+export const noReviewer = (who: Reviewers, known: Known): JobReason => {
+  const choice = who.picked ?? who.builder
+  return {
+    kind: 'noReviewer',
+    why: (choice && whyNot(choice, who, known)) ?? 'gone',
+    by: known.instances.find(({ id }) => id === choice?.instanceId)?.displayName ?? ''
+  }
+}
 
 export const usualChoice = (instance: ProviderInstance): ModelChoice => ({
   ...defaultChoice(instance.kind),

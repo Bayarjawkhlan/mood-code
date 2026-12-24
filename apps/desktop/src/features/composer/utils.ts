@@ -5,11 +5,10 @@ import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { t } from '@lingui/core/macro'
-import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { codeTokenStyles } from '@/features/editor/constants'
+import { copyToClipboard } from '@/features/sidebar/utils'
 import { translate } from '@/lib/i18n'
-import { ipc } from '@/lib/ipc'
 import type { ImageInput } from '@/lib/ipc'
 import {
   codeBlocks,
@@ -23,8 +22,6 @@ import {
 import type { CodeBlock, InlineStyle } from './markdown'
 import { appendText, imageToken, imageTokenRanges } from './prompt-text'
 import type { ComposerAttachment, ComposerCommand, ComposerImage } from './types'
-
-export const WHISPER_SAMPLE_RATE = 16_000
 
 export const recallAnnotation = Annotation.define<boolean>()
 
@@ -158,6 +155,16 @@ const composerTheme = EditorView.theme({
     backgroundColor: 'var(--accent)',
     color: 'var(--accent-foreground)'
   },
+  '.cm-suggestion': { minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  '.cm-suggestions-thinking': {
+    minWidth: '20rem',
+    padding: '8px 12px 4px',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '13px',
+    lineHeight: '1.5',
+    color: 'var(--muted-foreground)'
+  },
+  '.cm-suggestions-thinking:last-child': { paddingBottom: '8px' },
   '.cm-completionLabel': { whiteSpace: 'nowrap' },
   '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--code-function)' },
   '.cm-completionDetail': { marginLeft: '0', fontStyle: 'normal', color: 'var(--muted-foreground)' },
@@ -828,6 +835,15 @@ export const addToDraft = (key: string, text: string) => {
   else composerDrafts.set(key, appendText(composerDrafts.get(key) ?? '', text))
 }
 
+export const showLostDictation = (text: string) => {
+  toast(t`The composer was closed before the dictation was ready`, {
+    description: text,
+    duration: Infinity,
+    closeButton: true,
+    action: { label: t`Copy`, onClick: () => void copyToClipboard(text, t`Dictation`) }
+  })
+}
+
 const readAsBase64 = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -895,209 +911,15 @@ export const isGrantableDir = (dir: string, home: string | null) => {
   return !path.slice(homePath.length + 1).startsWith('.')
 }
 
-const toWhisperPcm = async (encoded: ArrayBuffer) => {
-  if (encoded.byteLength === 0) return new Float32Array(0)
-  const context = new AudioContext()
-  try {
-    const decoded = await context.decodeAudioData(encoded)
-    const length = Math.ceil(decoded.duration * WHISPER_SAMPLE_RATE)
-    if (length === 0) return new Float32Array(0)
-    // A one-channel destination makes the renderer down-mix stereo input to mono.
-    const offline = new OfflineAudioContext(1, length, WHISPER_SAMPLE_RATE)
-    const source = offline.createBufferSource()
-    source.buffer = decoded
-    source.connect(offline.destination)
-    source.start()
-    const rendered = await offline.startRendering()
-    return rendered.getChannelData(0)
-  } finally {
-    void context.close()
-  }
-}
-
-type Recording = {
-  recorder: MediaRecorder
-  stream: MediaStream
-  chunks: Array<Blob>
-  stopped: Promise<void>
-  stopWatching: () => void
-}
-
-const openMicrophoneSettings = () => {
-  ipc
-    .permissionOpenSettings('microphone')
-    .catch((error: unknown) => toast.error(t`Could not open the system settings`, { description: String(error) }))
-}
-
-const stopStream = (stream: MediaStream) => {
-  for (const track of stream.getTracks()) track.stop()
-}
-
-const LEVEL_INTERVAL_MS = 100
-// Speech RMS sits around 0.05 to 0.3; the gain spreads it over a 0 to 1 meter.
-const LEVEL_GAIN = 4
-const SILENCE_LEVEL = 0.04
-// Without a timeslice WebKit throws the whole recording away when the microphone is unplugged.
-const CHUNK_MS = 500
-// The backend refuses recordings over 10 minutes, so this stops just before and keeps what was said.
-const MAX_RECORDING_MS = 10 * 60 * 1000 - 5000
-
-// `fellBack` is true when the chosen input is gone and the system default records instead.
-export const openMicrophone = async (deviceId: string) => {
-  const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true }
-  if (deviceId !== '') {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: deviceId } } })
-      return { stream, fellBack: false }
-    } catch (error) {
-      const isMissing =
-        error instanceof DOMException && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError')
-      if (!isMissing) throw error
-    }
-  }
-  return { stream: await navigator.mediaDevices.getUserMedia({ audio }), fellBack: deviceId !== '' }
-}
-
-export const showMicrophoneError = (error: unknown) => {
-  const name = error instanceof DOMException ? error.name : null
-  if (name === 'NotAllowedError' || name === 'SecurityError') {
-    toast.error(t`Mood Code is not allowed to use the microphone`, {
-      description: t`Allow it in the system settings, then try again.`,
-      action: { label: t`Open settings`, onClick: openMicrophoneSettings }
-    })
-    return
-  }
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-    toast.error(t`No microphone is connected`, { description: t`Connect one, then try again.` })
-    return
-  }
-  if (name === 'NotReadableError' || name === 'AbortError') {
-    toast.error(t`Could not open the microphone`, {
-      description: t`Another app may be using it. Close that app or pick another microphone in Settings → Voice.`
-    })
-    return
-  }
-  const reason = error instanceof Error ? error.message : String(error)
-  toast.error(t`Dictation failed: ${reason}`)
-}
-
-export const watchLevel = (stream: MediaStream, onLevel: (level: number) => void) => {
-  const context = new AudioContext()
-  const source = context.createMediaStreamSource(stream)
-  const analyser = context.createAnalyser()
-  analyser.fftSize = 2048
-  source.connect(analyser)
-  const samples = new Float32Array(analyser.fftSize)
-  const timer = window.setInterval(() => {
-    // A suspended context reads as silence, which would stop a recording in the middle of a sentence.
-    if (context.state !== 'running') {
-      void context.resume()
-      return
-    }
-    analyser.getFloatTimeDomainData(samples)
-    let sum = 0
-    for (const sample of samples) sum += sample * sample
-    onLevel(Math.min(1, Math.sqrt(sum / samples.length) * LEVEL_GAIN))
-  }, LEVEL_INTERVAL_MS)
-  return () => {
-    window.clearInterval(timer)
-    source.disconnect()
-    void context.close()
-  }
-}
-
-type CaptureOptions = { deviceId: string; silenceMs: number | null; onEnd: () => void }
-
-export const useMicrophoneCapture = () => {
-  const recording = useRef<Recording | null>(null)
-  const isOpening = useRef(false)
-  const isMounted = useRef(true)
-
-  const release = useCallback(() => {
-    const current = recording.current
-    if (!current) return
-    recording.current = null
-    if (current.recorder.state !== 'inactive') current.recorder.stop()
-    current.stopWatching()
-    stopStream(current.stream)
-  }, [])
-
-  useEffect(() => {
-    isMounted.current = true
-    return () => {
-      isMounted.current = false
-      release()
-    }
-  }, [release])
-
-  const start = useCallback(async ({ deviceId, silenceMs, onEnd }: CaptureOptions) => {
-    if (recording.current || isOpening.current) return { isStarted: false, fellBack: false }
-    isOpening.current = true
-    const { stream, fellBack } = await openMicrophone(deviceId).finally(() => {
-      isOpening.current = false
-    })
-    // The permission prompt can outlive the composer, and nothing would turn this stream off again.
-    if (!isMounted.current) {
-      stopStream(stream)
-      return { isStarted: false, fellBack: false }
-    }
-    let recorder: MediaRecorder
-    try {
-      recorder = new MediaRecorder(stream)
-      recorder.start(CHUNK_MS)
-    } catch (error) {
-      stopStream(stream)
-      throw error
-    }
-    const chunks: Array<Blob> = []
-    recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data)
-    }
-    let isEnded = false
-    const end = () => {
-      if (isEnded || recording.current?.recorder !== recorder) return
-      isEnded = true
-      onEnd()
-    }
-    // Unplugging the microphone stops the recorder by itself, so waiting for `stop` later would never finish.
-    const stopped = new Promise<void>((resolve) => {
-      recorder.onstop = () => {
-        resolve()
-        end()
-      }
-    })
-    let lastSound = Date.now()
-    const stopLevel =
-      silenceMs === null
-        ? () => {}
-        : watchLevel(stream, (level) => {
-            const now = Date.now()
-            if (level >= SILENCE_LEVEL) lastSound = now
-            else if (now - lastSound >= silenceMs) end()
-          })
-    const limit = window.setTimeout(end, MAX_RECORDING_MS)
-    const stopWatching = () => {
-      window.clearTimeout(limit)
-      stopLevel()
-    }
-    recording.current = { recorder, stream, chunks, stopped, stopWatching }
-    return { isStarted: true, fellBack }
-  }, [])
-
-  const stop = useCallback(async () => {
-    const current = recording.current
-    if (!current) return new Float32Array(0)
-    release()
-    await current.stopped
-    const blob = new Blob(current.chunks, { type: current.recorder.mimeType })
-    return toWhisperPcm(await blob.arrayBuffer())
-  }, [release])
-
-  return { start, stop }
-}
-
 // Each mounted composer's actions, by its input element, so the shortcut registry can act on whichever is focused.
-type ComposerActions = { submit: () => void; dictate: () => void; insert: (text: string) => void }
+type ComposerActions = {
+  submit: () => void
+  dictate: () => void
+  // False when no dictation was running.
+  cancelDictation: () => boolean
+  insert: (text: string) => void
+  insertDictated: (text: string) => void
+}
 
 const composers = new WeakMap<Element, ComposerActions>()
 
@@ -1116,6 +938,16 @@ const composerAt = (target: Element | null) => {
 export const submitComposerAt = (target: Element | null) => composerAt(target)?.submit()
 
 export const dictateAt = (target: Element | null) => composerAt(target)?.dictate()
+
+export const cancelDictationAt = (target: Element | null) => composerAt(target)?.cancelDictation() ?? false
+
+// Only the message box that holds `target`: words dictated from anywhere go where the user is, and nowhere else.
+export const insertDictatedAt = (target: Element | null, text: string) => {
+  const input = target?.closest('[data-composer-input]')
+  const composer = input ? composers.get(input) : undefined
+  composer?.insertDictated(text)
+  return composer !== undefined
+}
 
 // A plugin or a command puts text in the focused split's message box, else in the first one.
 export const insertIntoComposer = (text: string) => {

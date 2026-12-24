@@ -8,6 +8,7 @@ import { startLooking } from '@/features/bots/look-runner'
 import { startBotTools } from '@/features/bots/tools'
 import { startTriggerRuns } from '@/features/bots/trigger-runs'
 import { botPath, watchBots, watchChannels } from '@/features/bots/utils'
+import { watchConnections } from '@/features/connections/utils'
 import { BookmarkList } from '@/features/editor/components/bookmark-list'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
@@ -69,11 +70,13 @@ import {
 import { watchUpdates } from '@/features/updates/utils'
 import { UserPluginDialogs } from '@/features/user-plugins/components/user-plugin-dialogs'
 import { watchUserPlugins } from '@/features/user-plugins/utils'
+import { watchDictateAnywhere } from '@/features/voice/anywhere'
 import { watchVoiceDownload } from '@/features/voice/utils'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
 import { watchInUseElsewhere } from '@/features/worktrees/in-use'
 import { watchSettledWorktrees } from '@/features/worktrees/settled'
+import { watchUnusedWorktrees } from '@/features/worktrees/unused'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
 import { saveStateNow, watchSavedPromptsExport } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
@@ -124,9 +127,11 @@ function Page() {
   useEffect(() => watchInUseElsewhere(), [])
   useEffect(() => watchWorktreeCleanup(), [])
   useEffect(() => watchSettledWorktrees(), [])
+  useEffect(() => watchUnusedWorktrees(), [])
   useEffect(() => watchUpdates(), [])
   useEffect(() => watchCliUpdates(), [])
   useEffect(() => watchVoiceDownload(), [])
+  useEffect(() => watchDictateAnywhere(), [])
 
   useEffect(() => watchLimitResumes(), [])
   useEffect(() => watchHandoffs(), [])
@@ -158,6 +163,8 @@ function Page() {
   useEffect(() => watchMemory(), [])
 
   useEffect(() => watchUserPlugins(), [])
+
+  useEffect(() => watchConnections(), [])
 
   useEffect(() => watchBots(), [])
   useEffect(() => watchChannels(), [])

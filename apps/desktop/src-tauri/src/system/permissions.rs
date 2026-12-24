@@ -41,6 +41,10 @@ fn unknown_permission(id: &str) -> AppError {
     AppError::msg(format!("No permission is called {id}."))
 }
 
+pub async fn allow_microphone() -> bool {
+    os::allow_microphone().await
+}
+
 #[cfg(target_os = "macos")]
 mod os {
     use std::ffi::c_void;
@@ -215,6 +219,13 @@ mod os {
         Ok(())
     }
 
+    pub async fn allow_microphone() -> bool {
+        if media_status("microphone") == PermissionStatus::NotAsked {
+            let _ = request_media("microphone").await;
+        }
+        media_status("microphone") == PermissionStatus::Granted
+    }
+
     pub async fn request(id: &str) -> AppResult<()> {
         match id {
             "microphone" | "camera" => request_media(id).await,
@@ -341,6 +352,11 @@ mod os {
         ]
     }
 
+    // Opening the microphone asks, and fails when the answer is no.
+    pub async fn allow_microphone() -> bool {
+        true
+    }
+
     pub async fn request(_id: &str) -> AppResult<()> {
         Err(AppError::msg(
             "This permission can only be granted in Windows Settings.",
@@ -417,6 +433,11 @@ mod os {
                 can_request: false,
             },
         ]
+    }
+
+    // Opening the microphone asks, and fails when the answer is no.
+    pub async fn allow_microphone() -> bool {
+        true
     }
 
     pub async fn request(_id: &str) -> AppResult<()> {

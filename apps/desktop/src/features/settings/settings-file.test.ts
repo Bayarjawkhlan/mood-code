@@ -43,6 +43,7 @@ describe('settings file', () => {
         voiceMicrophone: 'secret’s iPhone',
         newThreadProject: 'secret-project',
         theme: 'user-secret',
+        voiceDictionary: [{ term: 'secret client', soundsLike: [] }],
         customFormatters: [{ id: 'secret' } as unknown as Settings['customFormatters'][number]],
         keepAwake: true
       })
@@ -61,6 +62,13 @@ describe('settings file', () => {
   it('refuses a file from a newer version', () => {
     const text = JSON.stringify({ kind: 'mood-code-settings', version: 2, settings: { keepAwake: true } })
     expect(readSettingsFile(text, DEFAULT_SETTINGS)).toEqual({ kind: 'newer' })
+  })
+
+  it('never lets a file switch on the key that works in every app', () => {
+    const own = { voiceAnywhere: true, voiceAnywhereKey: 'MetaRight' as const }
+    expect(JSON.parse(settingsFileText(settings(own)))).toMatchObject({ settings: {} })
+    expect(settingsFileText(settings(own))).not.toContain('voiceAnywhere')
+    expect(read(file(own))).toMatchObject({ changes: {}, skipped: Object.keys(own) })
   })
 
   it('keeps the message style and branch prefix out of the file, but reads them from one', () => {
@@ -138,7 +146,8 @@ describe('settings file', () => {
       { defaultModel: 'opus', defaultEffort: 'high' },
       { defaultModel: 'sonnet', defaultEffort: 'high' }
     ],
-    [{ commitModel: 'opus' }, { commitAgent: 'codex', commitModel: 'gpt-5', commitInstance: 'codex-2' }]
+    [{ commitModel: 'opus' }, { commitAgent: 'codex', commitModel: 'gpt-5', commitInstance: 'codex-2' }],
+    [{ titleModel: 'opus' }, { titleAgent: 'codex', titleModel: 'gpt-5', titleInstance: 'codex-2' }]
   ] satisfies Array<[Partial<Settings>, Partial<Settings>]>)(
     'brings the agent with its model and effort: %j over %j',
     (exported, other) => {

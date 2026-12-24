@@ -21,6 +21,8 @@ const MAX_DRAFTS_BYTES: u64 = 256 * 1024 * 1024;
 const FLUSH_TIME: Duration = Duration::from_millis(500);
 // A text of 50 MB takes most of a second to write.
 const WRITE_TIME: Duration = Duration::from_secs(5);
+// `RunEvent::Exit` is too late for this: the main thread has stopped, and on macOS it hands out the clipboard's text.
+const DICTATION_TIME: Duration = Duration::from_millis(1500);
 const FLUSH_POLL: Duration = Duration::from_millis(10);
 
 // `saved_text` is what the edits started from, left out of big files; `version` is null for a file that was deleted.
@@ -257,7 +259,9 @@ impl QuitFlush {
 }
 
 fn flush_windows<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
-    let windows: Vec<String> = app.webview_windows().into_keys().collect();
+    let mut windows: Vec<String> = app.webview_windows().into_keys().collect();
+    // It has no editor and would never answer.
+    windows.retain(|label| label != crate::voice::anywhere::PILL_WINDOW);
     app.state::<QuitFlush>().run(&windows, || {
         let _ = app.emit("editor-flush", ());
     })
@@ -284,6 +288,7 @@ fn leave<R: Runtime>(app: &AppHandle<R>, leaving: Leaving) {
         let _ = app.emit_to(label.as_str(), "editor-unkept", ());
         return;
     }
+    crate::voice::anywhere::leave(app, DICTATION_TIME);
     match leaving {
         Leaving::Quit(code) => app.exit(code),
         Leaving::Restart => app.request_restart(),
@@ -304,8 +309,15 @@ pub async fn flush_before_installer<R: Runtime>(app: AppHandle<R>) -> AppResult<
     if !cfg!(windows) {
         return Ok(());
     }
-    match blocking(move || Ok(flush_windows(&app))).await? {
-        None => Ok(()),
+    let flushed = app.clone();
+    match blocking(move || Ok(flush_windows(&flushed))).await? {
+        None => {
+            blocking(move || {
+                crate::voice::anywhere::settle(&app, DICTATION_TIME);
+                Ok(())
+            })
+            .await
+        }
         Some(_) => Err(AppError::msg(
             "Some unsaved text could not be kept. Save it, then install the update.",
         )),

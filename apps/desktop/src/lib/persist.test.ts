@@ -2,6 +2,7 @@ import './page-stub'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { PERSISTED_BOTS_KEYS, botsSnapshot, useBots } from '@/features/bots/store'
 import { useLayout } from '@/features/shell/store'
+import { useWorkspace } from '@/features/workspace/store'
 import type * as Ipc from './ipc'
 import { hydrate, saveStateNow } from './persist'
 
@@ -57,4 +58,31 @@ it('saves the bots whichever part of them changes', async () => {
     expect([key, disk.calls]).toEqual([key, ['save']])
   }
   vi.useRealTimers()
+})
+
+it('reads where an unused worktree goes back to, and drops what it cannot trust', async () => {
+  const start = 'a'.repeat(40)
+  const worktree = { base: 'main', branch: 'mood/x', path: '/w/x', root: '/w/x' }
+  const removed = { base: 'main', branch: 'mood/x' }
+  const exact = { root: '/w/x', start }
+  const threads = [
+    { worktree: { ...worktree, start, unused: true } },
+    { worktree },
+    { worktree: { ...worktree, start: '--force', unused: true } },
+    { removedWorktree: { ...removed, exact } },
+    { removedWorktree: removed },
+    { removedWorktree: { ...removed, exact: { root: 'w/x', start } } }
+  ].map((fields, index) => ({ id: `t${index}`, projectId: 'p', title: 't', agent: 'claude', items: [], ...fields }))
+  disk.isFull = false
+  disk.state = { version: 7, workspace: { projects: [{ id: 'p', name: 'p', path: '/repo' }], threads } }
+  await hydrate()
+  const read = useWorkspace.getState().threads
+  expect(read.map(({ worktree: made, removedWorktree }) => made ?? removedWorktree)).toEqual([
+    { ...worktree, start, unused: true },
+    worktree,
+    worktree,
+    { ...removed, exact },
+    removed,
+    removed
+  ])
 })

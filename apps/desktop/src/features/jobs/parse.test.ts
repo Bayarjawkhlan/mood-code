@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { P1, T0, aHandIn, aJob, aRequest, ended, queued, running } from './fixtures'
+import { P1, T0, aHandIn, aJob, aRequest, aReview, ended, queued, running } from './fixtures'
 import {
   markInterrupted,
   parseBreakdown,
@@ -7,7 +7,9 @@ import {
   parseFactoryLimits,
   parseJobs,
   parseProjectChecks,
-  parseRecipes
+  parseRecipes,
+  parseReviews,
+  parseTeamProjects
 } from './parse'
 
 vi.mock('@/lib/i18n', () => ({
@@ -32,6 +34,10 @@ describe('parseJobs', () => {
   it('reads back what it saved', () => {
     const jobs = [
       queued('a', 1, {
+        recipe: 'auto',
+        kind: 'research',
+        kindBy: 'user',
+        wantsReview: false,
         doneWhen: [{ id: 'c', text: 'It works' }],
         quote: {
           label: 'issue #4',
@@ -52,6 +58,9 @@ describe('parseJobs', () => {
         after: ['a'],
         without: ['a'],
         handIn: aHandIn(),
+        isReadOnly: true,
+        report: { at: T0, chars: 12 },
+        move: { at: T0, why: 'A route is missing', findings: 'See auth.ts' },
         risk: { commit: 'c1', found: [{ rule: 'ci', path: '.github/x.yml', count: 1 }] },
         work: { base: 'main', branch: 'job/b', path: '/wt/b' },
         facts: {
@@ -65,6 +74,65 @@ describe('parseJobs', () => {
       })
     ]
     expect(parse(JSON.parse(JSON.stringify(jobs)))).toEqual(jobs)
+  })
+
+  it('reads a Linear issue back, and keeps the job when its source is one it cannot trust or does not know', () => {
+    const task = { kind: 'task', tracker: 'linear', key: 'ENG-12', url: 'https://linear.app/acme/issue/ENG-12/fix-it' }
+    const sourceOf = (source: unknown) => {
+      const [job] = parse([{ ...aJob('a'), source }])
+      expect(job?.title).toBe(aJob('a').title)
+      return job?.source
+    }
+    expect(sourceOf(task)).toEqual(task)
+    expect(sourceOf({ ...task, id: 'u12' })).toEqual({ ...task, id: 'u12' })
+    expect(sourceOf({ ...task, id: 12 })).toEqual(task)
+    for (const wrong of [
+      { ...task, tracker: 'jira' },
+      { ...task, kind: 'message' },
+      { ...task, key: 'ENG-13' },
+      { ...task, key: '$(id)-1', url: 'https://linear.app/acme/issue/$(id)-1' },
+      { ...task, url: 'https://linear.app.evil.dev/acme/issue/ENG-12' },
+      { ...task, url: 'https://evil.dev/ENG-12' },
+      { ...task, url: undefined }
+    ]) {
+      expect(sourceOf(wrong)).toBeNull()
+    }
+  })
+
+  it('forgets the project of a team when the project is gone', () => {
+    expect(parseTeamProjects({ t1: P1, t2: 'gone', t3: 4 }, known)).toEqual({ t1: P1 })
+    expect(parseTeamProjects(undefined, known)).toEqual({})
+  })
+
+  it('keeps jobs from before the kinds on the way they were on', () => {
+    const {
+      kind: _kind,
+      kindBy: _by,
+      wantsReview: _review,
+      isReadOnly: _reads,
+      move: _move,
+      report: _report,
+      ...old
+    } = queued('a', 1, { recipe: 'standard' })
+    const [job] = parse([old])
+    expect(job).toEqual(queued('a', 1, { recipe: 'standard' }))
+    expect(parse([{ ...old, recipe: 'factory' }])[0]?.recipe).toBe('factory')
+    // One without any recipe was made before Auto, too.
+    expect(parse([{ ...old, recipe: undefined }])[0]?.recipe).toBe('standard')
+  })
+
+  it('remembers an objection that was saved before it had a field of its own', () => {
+    const { hadObjection: _had, ...old } = running('a', { handIn: aHandIn() })
+    expect(parse([old])[0]?.hadObjection).toBe(false)
+    expect(parse([{ ...old, review: aReview('changes') }])[0]?.hadObjection).toBe(true)
+    expect(parse([{ ...old, tries: { reviewFixes: 1 } }])[0]?.hadObjection).toBe(true)
+    expect(parse([{ ...old, hadObjection: true }])[0]?.hadObjection).toBe(true)
+  })
+
+  it('takes nothing for a report, a move or a kind that is none', () => {
+    const [job] = parse([{ ...aJob('a'), kind: 'huge', kindBy: 'me', report: 'x', move: 'x', isReadOnly: 'yes' }])
+    expect(job).toMatchObject({ kind: 'code', kindBy: 'guess', report: null, move: null, isReadOnly: false })
+    expect(parseReviews({ [P1]: false, gone: true, x: 'on' }, known)).toEqual({ [P1]: false })
   })
 
   it('drops what is no job and repairs the rest', () => {

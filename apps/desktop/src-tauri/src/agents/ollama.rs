@@ -247,7 +247,7 @@ pub fn parse_tags(body: &[u8]) -> AppResult<Vec<CatalogModel>> {
     Ok(tags
         .models
         .into_iter()
-        .filter(|tag| crate::git::is_safe_model(&tag.name))
+        .filter(|tag| crate::agents::ask::is_safe_model(&tag.name))
         .map(|tag| {
             let details = tag.details.as_ref();
             let description = [

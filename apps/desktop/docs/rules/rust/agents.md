@@ -20,6 +20,8 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors, approvals |
 | `approval.rs`          | Pending approvals, their prepared answers, Claude's "for this session" rules, card details   |
 | `question.rs`          | Agent questions (Claude `AskUserQuestion`, Codex `request_user_input`): parsing and answers  |
+| `ask.rs`               | One question to Claude or Codex without tools or project files (commit messages, pull request text, titles, the memory curator), the cheap models, the model name check |
+| `title.rs`             | `thread_title`: the prompt for a thread's title, the texts marked as data, the answer cleaned to one plain line |
 | `attachments.rs`       | `agent_inspect_paths`: whether attached paths are folders, and small images as base64       |
 | `claude/protocol.rs`   | Launch arguments, control envelopes, user messages, `initialize` → `Catalog`                 |
 | `claude/parse.rs`      | stream-json lines → `SessionEvent`s                                                          |
@@ -67,8 +69,17 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
    or own text); every one ends with `questionResolved { requestId, answers }`, `answers` null when it went
    unanswered. Claude gets them back as `updatedInput.answers` keyed by question text, Codex as `answers` keyed by
    question id; the `AskUserQuestion` tool call and its result never reach the transcript.
-7. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
-8. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
+7. **Suggested prompts.** With `options.suggestPrompts`, Claude Code starts with `--prompt-suggestions true` and sends a
+   `prompt_suggestion` line about a second after `result`, from the second reply on; it becomes `promptSuggestion` and
+   is dropped once the next turn runs. A CLI ends at a flag it does not know, so `ClaudeProcess::spawn` looks for it in
+   `--help` first. Codex is asked with `ipc.sessionGuessNextPrompt(sessionId, messageId)` (`thread/sample`, from 0.164),
+   and `sessionStopGuess`, the next prompt or closing the session cancels it. It answers `text`, `nothing` or `stopped`;
+   only `stopped` is asked again for the same turn. The page picks the threads (`getsSuggestedPrompts`): no jobs,
+   sub-threads, bots, automations, helpers, answers to another project or other computers. `may_suggest` in `host.rs`
+   refuses again what it can see: a read-only session, an unfinished job's `no_push`, a bot, an automation, an answer, and
+   a limited or shared turn. It cannot see a sub-thread or a finished job.
+8. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
+9. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
    resumes it there (`sessionOpen` with another account does the same). It fails while a turn runs.
 
 ## Providers
@@ -142,8 +153,17 @@ would ask arrives as a `can_use_tool` control request; Codex asks with `item/com
 | `auto`       | `edit` allow, the rest OpenCode's defaults     | `autoEdit`        | `onRequest`                            |
 | `full`       | `*` allow                                      | `yolo`            | `allowAll` + `--disable-sandbox`       |
 
-A Codex thread that may only read (reviewers, planners, capped bot turns) gets the `mood-code-read` permission profile
+A Codex thread that may only read (reviewers, planners, Research jobs, capped bot turns) gets the `mood-code-read` permission profile
 instead of a sandbox: with `read-only`, an allow rule in `~/.codex/rules` still runs its command outside the sandbox.
+`lock_down` also switches off every MCP server Codex would load for that folder, the project's `.codex/config.toml`
+included. It refuses to start when one is named `mood-code`: Codex merges the tables, so it could change our own server.
+
+A Research job's thread (`HelperRole::Research`) is locked like a reviewer's, but works in the project folder and has four
+job tools. `SessionOptions.reads_web` gives it `WebSearch` and `WebFetch` on Claude and `web_search = "live"` on Codex. The
+page asks for that only when the job and its text are the owner's own, and a limited session never gets it. A session
+that reads the web cannot read `KEY_FILES` (`limits.rs`) and, on Claude, loads no settings, since an allow rule there
+could open files outside the folder. A sign-in kept in `~/.claude/settings.json` (`apiKeyHelper`, `env`) is lost with it.
+On Codex, Git history and the tool folders stay readable.
 
 Extra folders become OpenCode `external_directory` allow rules and ACP `additionalDirectories` (when the agent offers
 them). OpenCode asks with `permission.asked` and is answered with `POST /permission/{id}/reply` (`once` / `reject`);

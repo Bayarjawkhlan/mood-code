@@ -1,10 +1,13 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useShallow } from 'zustand/react/shallow'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useWorkspace } from '@/features/workspace/store'
+import { hiddenBranches } from '@/features/worktrees/targets'
 import type { GitBranch } from '@/lib/ipc'
 import { ArrowLeftIcon, CheckIcon, CloudIcon, GitBranchPlusIcon } from 'lucide-react'
 import { branchPlace } from '../branches'
@@ -18,6 +21,7 @@ export const BranchPicker = ({ root, projectFolder, isWorktree, onDone }: Branch
   const { t } = useLingui()
   const branches = useGit((state) => state.branches)
   const busy = useGit((state) => state.busy)
+  const hidden = useWorkspace(useShallow((state) => hiddenBranches(state.threads)))
 
   const [search, setSearch] = useState('')
   const [newName, setNewName] = useState<string | null>(null)
@@ -70,7 +74,8 @@ export const BranchPicker = ({ root, projectFolder, isWorktree, onDone }: Branch
   }
 
   const current = branches?.current ?? null
-  const local = branches?.branches.filter((branch) => !branch.isRemote) ?? []
+  const local =
+    branches?.branches.filter((branch) => !branch.isRemote && (branch.isCurrent || !hidden.has(branch.name))) ?? []
   const localNames = new Set(local.map((branch) => branch.name))
   // A remote branch that already has a local twin adds nothing to the list.
   const remote = branches?.branches.filter((branch) => branch.isRemote && !localNames.has(localName(branch))) ?? []

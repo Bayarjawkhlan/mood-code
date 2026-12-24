@@ -29,6 +29,7 @@ export type SeveralWorld = {
   sharedProjects: ReadonlySet<string>
   rulesOf: (job: Job) => LandRules
   accessOf: (job: Job) => Access
+  readsOnly: (job: Job) => boolean
   openWaveOf: (projectId: ProjectId) => number
 }
 
@@ -163,7 +164,10 @@ export const stoppersOf = (
   const stoppers: Array<Stopper> = world.isPaused ? [{ kind: 'paused' }] : []
   const picked = new Set(planned.map(({ job }) => job.id))
   const asking = planned.flatMap(({ job }) => {
-    return mayStopToAsk(world.accessOf(job)) && !(how.runsOnAuto && canRunOnAuto(job)) ? [job] : []
+    // An agent that only reads is refused instead of asking.
+    return mayStopToAsk(world.accessOf(job)) && !world.readsOnly(job) && !(how.runsOnAuto && canRunOnAuto(job))
+      ? [job]
+      : []
   })
   const usual = asking.filter((job) => job.textBy === null)
   const others = asking.filter((job) => job.textBy !== null)

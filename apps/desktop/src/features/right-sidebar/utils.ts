@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLayout } from '@/features/shell/store'
 import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
 import type { ActiveLocation, LocationKey, Project, Thread } from '@/features/workspace/types'
+import { shownWorktree } from '@/features/worktrees/targets'
 import { ipc } from '@/lib/ipc'
 import type { RightSidebarTabId } from './types'
 
@@ -30,7 +31,7 @@ export const projectWorktrees = (
   activeThreadId: string | null
 ): Array<ProjectWorktree> => {
   const ranked = threads
-    .filter((thread) => thread.projectId === project.id && thread.archivedAt === null && thread.worktree?.path)
+    .filter((thread) => thread.projectId === project.id && thread.archivedAt === null && shownWorktree(thread)?.path)
     .map((thread) => ({ thread, rank: thread.id === activeThreadId ? 0 : workerBot(thread) === null ? 1 : 2 }))
     .sort((a, b) => a.rank - b.rank || b.thread.updatedAt - a.thread.updatedAt)
   const seen = new Set<string>()

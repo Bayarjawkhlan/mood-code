@@ -1,8 +1,9 @@
 import { i18n } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
+import { aJob } from './fixtures'
 import { recipeOf } from './recipes'
 import { checkState, resultLines, reviewState } from './results'
-import type { CheckRun, JobChange, ReviewRun } from './types'
+import type { CheckRun, Job, JobChange, ReviewRun } from './types'
 
 const change = (tree: string | null): JobChange => ({
   at: 50,
@@ -11,6 +12,7 @@ const change = (tree: string | null): JobChange => ({
   removed: 0,
   fileCount: 1,
   files: ['a.ts'],
+  kind: null,
   inputs: [],
   problem: null,
   snapshot: null,
@@ -77,10 +79,28 @@ describe('what a result still says', () => {
 
   it('says that nothing ran, and never that it passed', () => {
     i18n.loadAndActivate({ locale: 'en', messages: {} })
-    const bare = { change: change('x'), check: null, review: null, handIn }
-    const lines = (recipe: string) => resultLines(bare, recipeOf({ recipe }, [])).map(({ isProblem }) => isProblem)
+    const bare = aJob('a', { change: change('x'), handIn })
+    const lines = (recipe: string) =>
+      resultLines(bare, recipeOf({ ...bare, recipe }, [])).map(({ isProblem }) => isProblem)
     expect(checkState(bare)).toBe('missing')
     expect(lines('standard')).toEqual([true, true])
     expect(lines('quick')).toEqual([false, false])
+  })
+
+  it('has only the report to show where there was nothing to check or review', () => {
+    i18n.loadAndActivate({ locale: 'en', messages: {} })
+    const report = { at: 10, chars: 5 }
+    const answered = aJob('a', {
+      recipe: 'auto',
+      change: { ...change('x'), fileCount: 0, kind: 'research' },
+      handIn,
+      report
+    })
+    const lines = (handed: Job) => resultLines(handed, recipeOf(handed, [])).map(({ id }) => id)
+    expect(lines(answered)).toEqual(['report'])
+    expect(lines({ ...answered, change: change('x') })).toEqual(['report', 'check', 'review'])
+    // Without Git no file is seen, which is no proof that none changed.
+    expect(lines({ ...answered, change: { ...change(null), fileCount: 0, kind: 'code' } })).toContain('check')
+    expect(lines({ ...answered, recipe: 'standard' })).toEqual(['report', 'check', 'review'])
   })
 })

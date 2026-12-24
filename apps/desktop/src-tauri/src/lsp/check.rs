@@ -472,7 +472,14 @@ async fn run(
             follow(node, &args, folder, stop, MAX_OUTPUT, take, take_err).await
         }
         (Plan::Cargo { .. }, _) => {
-            let args = ["check", "--workspace", "--message-format=json"].map(str::to_owned);
+            // `take_err` looks for `error:`, which CARGO_TERM_COLOR=always would wrap in color codes.
+            let args = [
+                "check",
+                "--workspace",
+                "--message-format=json",
+                "--color=never",
+            ]
+            .map(str::to_owned);
             let cargo = Path::new("cargo");
             let take = |line: &str| reports.take_cargo(line, folder);
             let take_err = |line: &str| err.take(line);
@@ -798,6 +805,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_compiler_that_came_with_the_clone_is_not_run() {
         crate::git::source_control::assume_git_ready();

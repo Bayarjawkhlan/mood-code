@@ -116,43 +116,82 @@ const documentsAt = ({ groupId, tabId }: TabRef) => {
   return tab ? documentsIn(tab) : []
 }
 
+const isAmong = (targets: ReadonlyArray<TabRef>, groupId: string, tabId: string) =>
+  targets.some((target) => target.groupId === groupId && target.tabId === tabId)
+
 // Only the last open copy of a dirty document asks; a copy closing while another stays open never does.
-const requestClose = (targets: ReadonlyArray<TabRef>) => {
-  const { groups, dirty, diskChanges, removeTabs, setClosing } = useEditor.getState()
-  const isTarget = (groupId: string, tabId: string) =>
-    targets.some((target) => target.groupId === groupId && target.tabId === tabId)
+const lostWith = (targets: ReadonlyArray<TabRef>) => {
+  const { groups, dirty } = useEditor.getState()
   const documentsOf = (isClosing: boolean) =>
     openDocuments(
-      groups.map((group) => ({ ...group, tabs: group.tabs.filter((tab) => isTarget(group.id, tab.id) === isClosing) }))
+      groups.map(({ id, tabs }) => ({ tabs: tabs.filter((tab) => isAmong(targets, id, tab.id) === isClosing) }))
     )
   const kept = new Set(documentsOf(false).map((tab) => tab.id))
-  const unsaved = documentsOf(true).filter((tab) => dirty[tab.id] && !kept.has(tab.id))
-  const isAutoSaved = useSettings.getState().autoSave !== 'off'
+  return documentsOf(true).filter((tab) => dirty[tab.id] && !kept.has(tab.id))
+}
+
+const holding = (targets: ReadonlyArray<TabRef>, documents: ReadonlyArray<DocumentTab>) => {
+  const ids = new Set(documents.map((tab) => tab.id))
+  return targets.filter((target) => documentsAt(target).some((tab) => ids.has(tab.id)))
+}
+
+const removeAllBut = (targets: ReadonlyArray<TabRef>, kept: ReadonlyArray<TabRef>) =>
+  useEditor.getState().removeTabs(targets.filter((target) => !kept.includes(target)))
+
+const askAbout = (targets: ReadonlyArray<TabRef>) => {
+  // Another close may be asking right now, and its question must not change under the pointer.
+  if (useEditor.getState().closing !== null) {
+    const stop = useEditor.subscribe(({ closing }) => {
+      if (closing !== null) return
+      stop()
+      askAbout(targets)
+    })
+    return
+  }
+  const unsaved = lostWith(targets)
+  const left = holding(targets, unsaved)
+  removeAllBut(targets, left)
+  if (unsaved.length > 0) useEditor.getState().setClosing({ targets: left, unsaved })
+}
+
+const saveQuietly = async (targets: ReadonlyArray<TabRef>, documents: ReadonlyArray<DocumentTab>) => {
+  await Promise.all(documents.map(saveTab))
+  askAbout(targets)
+}
+
+const requestClose = (targets: ReadonlyArray<TabRef>) => {
+  const { diskChanges, removeTabs, setClosing } = useEditor.getState()
+  const unsaved = lostWith(targets)
+  if (unsaved.length === 0) {
+    removeTabs(targets)
+    return
+  }
   // Auto save never decides about a file that is different on disk, or gone.
-  const asked = unsaved.filter((tab) => !isAutoSaved || diskChanges[tab.id])
-  const askedIds = new Set(asked.map((tab) => tab.id))
-  const isAsked = (ref: TabRef) => documentsAt(ref).some((tab) => askedIds.has(tab.id))
-  const quiet = targets.filter((target) => !isAsked(target))
-  const saving = unsaved.filter((tab) => !asked.includes(tab))
-  if (saving.length > 0) void saveAndClose({ targets: quiet, unsaved: saving })
-  else if (asked.length === 0) removeTabs(targets)
-  if (asked.length > 0)
-    setClosing({ targets: saving.length > 0 ? targets.filter(isAsked) : [...targets], unsaved: asked })
+  const isQuiet = (tab: DocumentTab) => useSettings.getState().autoSave !== 'off' && !diskChanges[tab.id]
+  const quiet = unsaved.filter(isQuiet)
+  if (quiet.length > 0) void saveQuietly(targets, quiet)
+  else setClosing({ targets: [...targets], unsaved })
+}
+
+// Text that became unsaved after the question was asked is nobody's to drop, so it asks again.
+const closeDecided = ({ targets, unsaved: named }: CloseRequest, isDiscarded: boolean) => {
+  const decided = new Set(named.map((tab) => tab.id))
+  const unsaved = lostWith(targets)
+  const unnamed = unsaved.filter((tab) => !decided.has(tab.id))
+  removeAllBut(targets, holding(targets, isDiscarded ? unnamed : unsaved))
+  if (unnamed.length > 0) askAbout(holding(targets, unnamed))
 }
 
 export const discardAndClose = (request: CloseRequest) => {
   useEditor.getState().setClosing(null)
-  useEditor.getState().removeTabs(request.targets)
+  closeDecided(request, true)
 }
 
-// A save that fails, or typing during it, leaves its tab open. A dirty copy the dialog never asked about still closes.
+// A save that fails, or typing during it, leaves its tab open.
 export const saveAndClose = async (request: CloseRequest) => {
   useEditor.getState().setClosing(null)
   await Promise.all(request.unsaved.map(saveTab))
-  const { dirty, removeTabs } = useEditor.getState()
-  const asked = new Set(request.unsaved.map((tab) => tab.id))
-  const isLeft = (tab: DocumentTab) => asked.has(tab.id) && dirty[tab.id]
-  removeTabs(request.targets.filter((target) => !documentsAt(target).some(isLeft)))
+  closeDecided(request, false)
 }
 
 export const closeTab = (ref: TabRef) => requestClose([ref])

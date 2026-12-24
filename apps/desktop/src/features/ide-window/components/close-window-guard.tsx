@@ -7,6 +7,8 @@ import { useSettings } from '@/features/settings/store'
 import { releaseInUse } from '@/features/worktrees/in-use'
 import { ipc } from '@/lib/ipc'
 
+const tabsToAskAbout = () => (useSettings.getState().askBeforeClosing ? unsavedTabs() : unkeptTabs())
+
 const closeWindow = () =>
   ipc.windowDestroy().catch((error: unknown) => console.error('Could not close the IDE window', error))
 
@@ -21,7 +23,7 @@ export const CloseWindowGuard = () => {
   useEffect(() => {
     const stop = ipc.onWindowCloseRequested(async (event) => {
       await flushEditor()
-      const tabs = useSettings.getState().askBeforeClosing ? unsavedTabs() : unkeptTabs()
+      const tabs = tabsToAskAbout()
       if (tabs.length > 0) {
         event.preventDefault()
         setUnsaved(tabs)
@@ -42,6 +44,13 @@ export const CloseWindowGuard = () => {
   const handleSave = async () => {
     setUnsaved([])
     if (!(await saveTabs(unsavedTabs()))) return
+    // The user may have typed in another file while these were written.
+    await flushEditor()
+    const typed = tabsToAskAbout()
+    if (typed.length > 0) {
+      setUnsaved(typed)
+      return
+    }
     await leave()
     await closeWindow()
   }

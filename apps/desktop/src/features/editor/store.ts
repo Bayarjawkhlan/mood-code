@@ -252,14 +252,22 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       )
       return { ...settle(groups, state.focusedGroupId), ...withoutClosed(state, groups) }
     }),
-  setExcerptFiles: (tabId, files) =>
+  setExcerptFiles: (tabId, files) => {
+    const { groups: before, dirty, openBehind } = get()
+    const isIt = (tab: EditorTab) => tab.id === tabId
+    const held = openDocuments(before.map((group) => ({ tabs: group.tabs.filter(isIt) })))
+    const others = openDocuments(before.map((group) => ({ tabs: group.tabs.filter((tab) => !isIt(tab)) })))
+    // The tab may be all that holds the unsaved text of a file it will not show.
+    for (const { id, path } of held)
+      if (dirty[id] && !files.includes(path) && !others.some((tab) => tab.id === id)) openBehind(path)
     set((state) => {
       const groups = state.groups.map((group) => ({
         ...group,
         tabs: group.tabs.map((tab) => (tab.id === tabId && tab.kind === 'excerpts' ? { ...tab, files } : tab))
       }))
       return { groups, ...withoutClosed(state, groups) }
-    }),
+    })
+  },
   keepTab: ({ groupId, tabId }) =>
     set((state) => ({
       groups: state.groups.map((group) =>

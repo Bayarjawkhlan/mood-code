@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ipc } from '@/lib/ipc'
-import { dropDrafts, unkeptTabs } from '../session'
+import { dropDrafts, flushEditor, unkeptTabs } from '../session'
 import type { DocumentTab } from '../types'
 import { saveTabs } from '../utils'
 import { UnkeptDialog } from './unkept-dialog'
@@ -23,7 +23,12 @@ export const QuitGuard = () => {
 
   const handleSave = async () => {
     setTabs([])
-    if (await saveTabs(tabs)) await leave()
+    if (!(await saveTabs(tabs))) return
+    // The user may have typed in another file while these were written.
+    await flushEditor()
+    const typed = unkeptTabs()
+    if (typed.length > 0) setTabs(typed)
+    else await leave()
   }
 
   return (

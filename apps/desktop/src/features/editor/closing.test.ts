@@ -8,6 +8,7 @@ vi.mock('./buffers', () => ({
   saveAnyway: () => Promise.resolve(),
   saveTab: (tab: EditorTab) => {
     saved.push(tab.id)
+    useEditor.getState().setDirty(tab.id, false)
     return Promise.resolve()
   }
 }))
@@ -46,7 +47,7 @@ describe('closing with auto save on', () => {
     expect(useEditor.getState().closing?.unsaved.map((tab) => tab.id)).toEqual([PATH])
   })
 
-  it('asks about the changed files only when several close', () => {
+  it('asks about the changed files only when several close', async () => {
     useEditor.getState().openFile('/p/b.ts')
     useEditor.getState().setDirty('/p/b.ts', true)
     useEditor
@@ -54,6 +55,6 @@ describe('closing with auto save on', () => {
       .setDiskChange(PATH, { kind: 'gone', author: null, canMerge: false, isComparing: false, saves: 0 })
     closeAll(ref().groupId)
     expect(saved).toEqual(['/p/b.ts'])
-    expect(useEditor.getState().closing?.targets).toEqual([ref()])
+    await vi.waitFor(() => expect(useEditor.getState().closing?.targets).toEqual([ref()]))
   })
 })

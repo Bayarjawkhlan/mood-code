@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
 
 const disk = new Map<string, { text: string; format: TextFormat }>()
+const unwritable = new Set<string>()
+let reading: Promise<void> | null = null
 const LF: TextFormat = { encoding: 'utf8', lineEnding: 'lf' }
 const CRLF_BOM: TextFormat = { encoding: 'utf8Bom', lineEnding: 'crlf' }
 
@@ -14,11 +16,13 @@ const versionOf = (path: string) => {
 }
 
 vi.mock('@/features/environments/utils', () => ({
-  readFileAt: (path: string): Promise<FileRead> => {
+  readFileAt: async (path: string): Promise<FileRead> => {
+    await reading
     const file = disk.get(path)
-    return Promise.resolve(file ? { type: 'text', ...file, version: versionOf(path) ?? '' } : { type: 'missing' })
+    return file ? { type: 'text', ...file, version: versionOf(path) ?? '' } : { type: 'missing' }
   },
   writeFileAt: (path: string, text: string, format: TextFormat, expected: ExpectedFile): Promise<FileWrite> => {
+    if (unwritable.has(path)) return Promise.reject(new Error('no permission'))
     const version = versionOf(path)
     const isExpected =
       expected.type === 'any' || (expected.type === 'missing' ? version === null : version === expected.version)
@@ -40,18 +44,24 @@ vi.mock('@/features/language-server/utils', () => ({
 const formatDocument = vi.fn(() => Promise.resolve<string | null>(null))
 vi.mock('@/features/formatter/utils', () => ({ formatDocument }))
 vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => '/p' }))
-vi.mock('@/features/editor/utils', () => ({ displayPath: (path: string) => path }))
+vi.mock('@/features/navigation/peek', () => ({ closePeekAround: () => false }))
+vi.mock('@/features/sidebar/utils', () => ({ copyToClipboard: () => undefined }))
+vi.mock('@/features/files/utils', () => ({ revealInFinder: () => undefined }))
 const info = vi.fn()
 const warning = vi.fn()
 vi.mock('sonner', () => ({ toast: { info, warning, error: vi.fn() } }))
 
+const { ipc } = await import('@/lib/ipc')
+vi.spyOn(ipc, 'homeDir').mockResolvedValue('/Users/me')
 const { useSettings } = await import('@/features/settings/store')
 const { useEditor } = await import('@/features/editor/store')
 const { openDocuments } = await import('@/features/editor/tabs')
 const buffers = await import('@/features/editor/buffers')
+const { useStatus } = await import('@/features/editor/status')
 const { useExcerpts } = await import('./store')
 const { attachExcerpts, detachExcerpts, openExcerpts, redoEdit, undoEdit } = await import('./views')
 const { saveFiles } = await import('./save')
+const { closeAll, closeTab, discardAndClose, saveAndClose } = await import('@/features/editor/utils')
 
 const A = '/p/a.ts'
 const B = '/p/b.ts'
@@ -120,7 +130,10 @@ beforeEach(() => {
   formatDocument.mockReset().mockResolvedValue(null)
   info.mockReset()
   warning.mockReset()
-  useSettings.setState({ formatOnSave: false })
+  useSettings.setState({ formatOnSave: false, autoSave: 'off' })
+  useEditor.setState({ closing: null })
+  unwritable.clear()
+  reading = null
   const { groups, removeTabs } = useEditor.getState()
   removeTabs(groups.flatMap((group) => group.tabs.map((tab) => ({ groupId: group.id, tabId: tab.id }))))
   disk.clear()
@@ -321,5 +334,167 @@ describe('what is shown', () => {
     for (const path of paths) disk.set(path, { text: numbered('x'), format: LF })
     await open(paths)
     expect(useExcerpts.getState().byTab[tabId()]).toMatchObject({ count: 300, hidden: 20 })
+  })
+})
+
+describe('closing with unsaved text', () => {
+  const groupId = () => useEditor.getState().focusedGroupId
+  const ref = (id = tabId()) => ({ groupId: groupId(), tabId: id })
+  const asked = () =>
+    useEditor
+      .getState()
+      .closing?.unsaved.map(({ id }) => id)
+      .toSorted() ?? null
+  const request = async () => {
+    await vi.waitFor(() => expect(useEditor.getState().closing).not.toBeNull())
+    const { closing } = useEditor.getState()
+    if (!closing) throw new Error('nothing asked')
+    return closing
+  }
+  const tabs = () => useEditor.getState().groups.flatMap((group) => group.tabs.map(({ id }) => id))
+  const gate = () => {
+    let open = () => {}
+    const wait = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    return { wait, open: () => open() }
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+  it('asks about every file and saves them all', async () => {
+    const view = await open()
+    type(view, ['a10;', 'X'], ['b10;', 'Y'])
+    closeTab(ref())
+    expect(asked()).toEqual([A, B])
+    await saveAndClose(await request())
+    expect(tabs()).toEqual([])
+    expect(disk.get(A)?.text).toContain('Xa10;')
+    expect(disk.get(B)?.text).toContain('Yb10;')
+  })
+
+  it('leaves out a file that another tab still shows, unless that closes too', async () => {
+    const view = await open()
+    type(view, ['a10;', 'X'], ['b10;', 'Y'])
+    useEditor.getState().openFile(A)
+    closeTab(ref())
+    expect(asked()).toEqual([B])
+    useEditor.getState().setClosing(null)
+    closeAll(groupId())
+    expect(asked()).toEqual([A, B])
+    discardAndClose(await request())
+    expect(tabs()).toEqual([])
+    expect(disk.get(A)?.text).toBe(numbered('a'))
+  })
+
+  it.each(['deleted', 'changed'])('names a file auto save could not write beside one that was %s', async (kind) => {
+    const view = await open()
+    type(view, ['a10;', 'X'], ['b10;', 'Y'])
+    useSettings.setState({ autoSave: 'delay' })
+    if (kind === 'deleted') disk.delete(B)
+    else disk.set(B, { text: 'theirs', format: LF })
+    await buffers.syncWithDisk(B)
+    unwritable.add(A)
+    closeTab(ref())
+    const closing = await request()
+    expect(asked()).toEqual([A, B])
+    await saveAndClose(closing)
+    expect(fileText(A)).toContain('Xa10;')
+    expect(tabs()).toHaveLength(1)
+  })
+
+  it('waits for a slow save before it asks about the rest', async () => {
+    const view = await open()
+    type(view, ['a10;', 'X'], ['b10;', 'Y'])
+    useSettings.setState({ autoSave: 'delay', formatOnSave: true })
+    disk.set(B, { text: 'theirs', format: LF })
+    await buffers.syncWithDisk(B)
+    const slow = gate()
+    formatDocument.mockImplementation(async () => {
+      await slow.wait
+      return null
+    })
+    closeTab(ref())
+    await settle()
+    expect(asked()).toBeNull()
+    slow.open()
+    const closing = await request()
+    expect(asked()).toEqual([B])
+    discardAndClose(closing)
+    expect(tabs()).toEqual([])
+    expect(disk.get(A)?.text).toContain('Xa10;')
+  })
+
+  it('asks again about what was typed in another file while it saved', async () => {
+    useSettings.setState({ formatOnSave: true })
+    const view = await open()
+    type(view, ['a10;', 'X'])
+    const slow = gate()
+    formatDocument.mockImplementationOnce(async () => {
+      await slow.wait
+      return null
+    })
+    closeTab(ref())
+    const saving = saveAndClose(await request())
+    await settle()
+    type(view, ['b10;', 'Y'])
+    slow.open()
+    await saving
+    expect(disk.get(A)?.text).toContain('Xa10;')
+    expect(fileText(B)).toContain('Yb10;')
+    expect(asked()).toEqual([B])
+  })
+
+  it('does the same for plain tabs that close together', async () => {
+    useSettings.setState({ formatOnSave: true })
+    for (const path of [B, A]) {
+      useEditor.getState().openFile(path)
+      await buffers.loadBuffer(path, groupId(), 13, false)
+    }
+    buffers.editDoc(A, { from: 0, insert: 'X' })
+    const slow = gate()
+    formatDocument.mockImplementationOnce(async () => {
+      await slow.wait
+      return null
+    })
+    closeAll(groupId())
+    const saving = saveAndClose(await request())
+    await settle()
+    buffers.editDoc(B, { from: 0, insert: 'Y' })
+    slow.open()
+    await saving
+    expect(tabs()).toEqual([B])
+    expect(fileText(B)).toMatch(/^Yb1;/)
+    expect(asked()).toEqual([B])
+  })
+
+  it('keeps what became unsaved behind the question', async () => {
+    const view = await open()
+    type(view, ['a10;', 'X'])
+    closeTab(ref())
+    const closing = await request()
+    buffers.editDoc(B, { from: 0, insert: 'Y' })
+    discardAndClose(closing)
+    expect(fileText(B)).toMatch(/^Yb1;/)
+    expect(asked()).toEqual([A, B])
+  })
+
+  it('opens a tab for an unsaved file that the excerpts leave out', async () => {
+    useEditor.getState().openFile(A)
+    await buffers.loadBuffer(A, groupId(), 13, false)
+    buffers.editDoc(A, { from: 0, insert: `X${'long '.repeat(500_000)}` })
+    useStatus.getState().setLarge(A, { cutFrom: null })
+    const slow = gate()
+    reading = slow.wait
+    const opening = openExcerpts(
+      'Search: x',
+      [A, B].map((path) => ({ path, places: [{ first: 10, last: 10 }] }))
+    )
+    closeTab(ref(A))
+    expect(asked()).toBeNull()
+    slow.open()
+    await opening
+    expect(tabs()).toContain(A)
+    expect(fileText(A)).toMatch(/^Xlong/)
+    expect(dirty()).toEqual([A])
   })
 })

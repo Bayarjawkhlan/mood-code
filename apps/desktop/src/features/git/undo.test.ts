@@ -1,7 +1,10 @@
 import '@/lib/page-stub'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ipc } from '@/lib/ipc'
+import { useGit } from './store'
 import { offerUndo, undoLast } from './undo'
+import { discardPaths } from './utils'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }))
 
@@ -44,5 +47,17 @@ describe('undoing a discard', () => {
     offerUndo('Discarded', undo)
     await Promise.all([undoLast(), undoLast()])
     expect(undo).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the files that stayed discarded when discarding stopped', async () => {
+    vi.spyOn(useGit.getState(), 'refresh').mockResolvedValue()
+    const items = [{ path: 'src/a.txt', before: null, after: null }]
+    vi.spyOn(ipc, 'gitDiscard').mockResolvedValue({ items, problem: 'no space' })
+    const undo = vi.spyOn(ipc, 'gitDiscardUndo').mockResolvedValue([])
+    await discardPaths('/p', ['src/a.txt', 'b.txt'])
+    expect(toast.error).toHaveBeenCalledWith(expect.any(String), { description: 'no space' })
+    expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toContain('src/a.txt')
+    await undoLast()
+    expect(undo).toHaveBeenCalledWith('/p', items)
   })
 })

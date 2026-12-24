@@ -22,7 +22,7 @@ use crate::workspace::text::{
 )]
 pub enum Content {
     Missing,
-    File { blob: String, is_executable: bool },
+    File { blob: String, mode: Option<u32> },
     Link { target: String },
 }
 
@@ -51,25 +51,24 @@ fn version_at(path: &Path) -> AppResult<Option<String>> {
 }
 
 #[cfg(unix)]
-fn is_executable(path: &Path) -> bool {
+fn mode_of(path: &Path) -> Option<u32> {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
+    Some(std::fs::metadata(path).ok()?.permissions().mode() & 0o7777)
 }
 
 #[cfg(not(unix))]
-fn is_executable(_path: &Path) -> bool {
-    false
+fn mode_of(_path: &Path) -> Option<u32> {
+    None
 }
 
 #[cfg(unix)]
-fn make_executable(path: &Path) -> std::io::Result<()> {
+fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    let mode = std::fs::metadata(path)?.permissions().mode();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode | 0o111))
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
 }
 
 #[cfg(not(unix))]
-fn make_executable(_path: &Path) -> std::io::Result<()> {
+fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
     Ok(())
 }
 
@@ -101,6 +100,13 @@ fn check_place(root: &str, path: &str) -> AppResult<()> {
     Ok(())
 }
 
+// `problem` is why discarding stopped, when `items` could not all be put back after it.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct Outcome {
+    items: Vec<Discarded>,
+    problem: Option<String>,
+}
+
 struct Kept {
     item: Discarded,
     version: Option<String>,
@@ -120,14 +126,8 @@ async fn content_of(root: &str, path: &str) -> AppResult<(Content, Option<String
     let blob = id.trim().to_owned();
     // Read back from Git, so the version is the one of the bytes that were kept.
     let version = version_of(&blob_bytes(root, &blob).await?);
-    let is_executable = is_executable(&full);
-    Ok((
-        Content::File {
-            blob,
-            is_executable,
-        },
-        Some(version),
-    ))
+    let mode = mode_of(&full);
+    Ok((Content::File { blob, mode }, Some(version)))
 }
 
 // What `git restore` is going to write. A later look at the disk could take somebody else's text for it.
@@ -197,11 +197,12 @@ fn check_unchanged(root: &str, kept: &Kept) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::msg(format!(
-        "{path} changed at the same moment, so nothing was discarded. Look at it and try again"
+        "{path} changed at the same moment. Look at it and try again"
     )))
 }
 
-async fn take_out(root: &str, kept: &[Kept]) -> AppResult<()> {
+// `taken` gets what may be gone from the disk, also when this fails halfway.
+async fn take_out<'a>(root: &str, kept: &'a [Kept], taken: &mut Vec<&'a Kept>) -> AppResult<()> {
     let tracked: Vec<String> = kept
         .iter()
         .filter(|kept| !kept.is_untracked)
@@ -211,33 +212,65 @@ async fn take_out(root: &str, kept: &[Kept]) -> AppResult<()> {
         check_unchanged(root, one)?;
     }
     if !tracked.is_empty() {
+        taken.extend(kept.iter().filter(|kept| !kept.is_untracked));
         run_on_paths(root, &["restore", "--worktree"], &tracked).await?;
     }
     for one in kept.iter().filter(|kept| kept.is_untracked) {
         check_unchanged(root, one)?;
         tokio::fs::remove_file(Path::new(root).join(&one.item.path)).await?;
+        taken.push(one);
     }
     Ok(())
 }
 
-// Every file is kept before the first one is touched, and all of them come back when one cannot be discarded.
-pub(super) async fn discard(root: &str, paths: Vec<String>) -> AppResult<Vec<Discarded>> {
-    check_paths(&paths)?;
-    if paths.is_empty() {
-        return Ok(Vec::new());
-    }
-    let kept = keep(root, paths).await?;
-    let taken = take_out(root, &kept).await;
-    let items = kept.into_iter().map(|kept| kept.item).collect();
-    if let Err(error) = taken {
-        undo(root, items).await?;
+async fn back_out(root: &str, taken: Vec<&Kept>, error: AppError) -> AppResult<Outcome> {
+    let items = taken.iter().map(|kept| kept.item.clone()).collect();
+    let undone = undo(root, items).await;
+    let lost: Vec<Discarded> = taken
+        .into_iter()
+        .filter(|kept| {
+            let now = version_at(&Path::new(root).join(&kept.item.path));
+            !now.is_ok_and(|version| version == kept.version)
+        })
+        .map(|kept| kept.item.clone())
+        .collect();
+    if lost.is_empty() {
         return Err(error);
     }
-    Ok(items)
+    let problem = match undone {
+        Ok(_) => error.to_string(),
+        Err(second) => format!("{error}\n{second}"),
+    };
+    Ok(Outcome {
+        items: lost,
+        problem: Some(problem),
+    })
 }
 
-fn put_back(path: &Path, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<bool> {
-    if version_at(path)? != item.after {
+// Every file is kept before the first one is touched, and all of them come back when one cannot be discarded.
+pub(super) async fn discard(root: &str, paths: Vec<String>) -> AppResult<Outcome> {
+    check_paths(&paths)?;
+    if paths.is_empty() {
+        return Ok(Outcome {
+            items: Vec::new(),
+            problem: None,
+        });
+    }
+    let kept = keep(root, paths).await?;
+    let mut taken = Vec::new();
+    if let Err(error) = take_out(root, &kept, &mut taken).await {
+        return back_out(root, taken, error).await;
+    }
+    Ok(Outcome {
+        items: kept.into_iter().map(|kept| kept.item).collect(),
+        problem: None,
+    })
+}
+
+fn put_back(root: &str, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<bool> {
+    let path = &Path::new(root).join(&item.path);
+    let is_free = check_place(root, &item.path).is_ok();
+    if !is_free || !version_at(path).is_ok_and(|version| version == item.after) {
         return Ok(false);
     }
     match &item.before {
@@ -263,7 +296,7 @@ fn put_back(path: &Path, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<
                 return Ok(false);
             }
         }
-        Content::File { is_executable, .. } => {
+        Content::File { mode, .. } => {
             let Some(bytes) = bytes else {
                 return Ok(false);
             };
@@ -286,8 +319,8 @@ fn put_back(path: &Path, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<
             if write_with(&place, &expected, |_| bytes)? == WriteOutcome::Changed {
                 return Ok(false);
             }
-            if *is_executable {
-                make_executable(path)?;
+            if let Some(mode) = mode {
+                set_mode(path, *mode)?;
             }
         }
     }
@@ -317,12 +350,12 @@ async fn undo(root: &str, items: Vec<Discarded>) -> AppResult<Vec<LeftAlone>> {
     }
     let mut left = Vec::new();
     for (item, bytes) in ready {
-        let full = Path::new(root).join(&item.path);
+        let folder = root.to_owned();
         let path = item.path.clone();
         let text = bytes
             .as_deref()
             .and_then(|bytes| Some(TextFile::from_bytes(bytes).ok()?.text));
-        if !blocking(move || put_back(&full, &item, bytes)).await? {
+        if !blocking(move || put_back(&folder, &item, bytes)).await? {
             left.push(LeftAlone { path, text });
         }
     }
@@ -367,7 +400,7 @@ mod tests {
             assert!(!Path::new(&repo.path("n\u{fc}/new file.bin")).exists());
 
             assert_eq!(
-                undo(&repo.root(), done).await.unwrap(),
+                undo(&repo.root(), done.items).await.unwrap(),
                 Vec::<LeftAlone>::new()
             );
             assert_eq!(fs::read(repo.path("a.txt")).unwrap(), edited);
@@ -393,7 +426,7 @@ mod tests {
         repo.write("a.txt", "an agent\n");
         repo.write("new.txt", "an agent\n");
         assert_eq!(
-            undo(&repo.root(), done).await.unwrap(),
+            undo(&repo.root(), done.items).await.unwrap(),
             ["a.txt", "new.txt"].map(|path| LeftAlone {
                 path: path.into(),
                 text: Some("mine\n".into())
@@ -404,26 +437,62 @@ mod tests {
         assert_eq!(fs::read(repo.path("b.txt")).unwrap(), b"mine\n");
     }
 
+    #[tokio::test]
+    async fn gives_the_text_back_when_the_place_is_taken() {
+        let repo = Repo::new("sha1");
+        repo.write("a.txt", "mine\n");
+        repo.write("dir/b.txt", "mine\n");
+        repo.write("c.txt", "mine\n");
+        let done = discard(&repo.root(), names(&["a.txt", "dir/b.txt", "c.txt"]))
+            .await
+            .unwrap();
+        repo.write("a.txt/inside", "new\n");
+        fs::remove_dir_all(repo.path("dir")).unwrap();
+        repo.write("dir", "new\n");
+        assert_eq!(
+            undo(&repo.root(), done.items).await.unwrap(),
+            ["a.txt", "dir/b.txt"].map(|path| LeftAlone {
+                path: path.into(),
+                text: Some("mine\n".into())
+            })
+        );
+        assert_eq!(fs::read(repo.path("a.txt/inside")).unwrap(), b"new\n");
+        assert_eq!(fs::read(repo.path("dir")).unwrap(), b"new\n");
+        assert_eq!(fs::read(repo.path("c.txt")).unwrap(), b"mine\n");
+    }
+
     #[cfg(unix)]
     #[tokio::test]
-    async fn brings_back_links_and_the_executable_bit() {
+    async fn brings_back_links_and_the_mode_a_file_had() {
         use std::os::unix::fs::{PermissionsExt, symlink};
         let repo = Repo::new("sha1");
         repo.commit("a.txt", "a\n");
         symlink("a.txt", repo.path("link")).unwrap();
         repo.write("run.sh", "x\n");
-        fs::set_permissions(repo.path("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
-        let done = discard(&repo.root(), names(&["link", "run.sh"]))
+        repo.write("tool.sh", "x\n");
+        let set_mode = |name: &str, mode| {
+            fs::set_permissions(repo.path(name), fs::Permissions::from_mode(mode)).unwrap();
+        };
+        let mode_of =
+            |name: &str| fs::metadata(repo.path(name)).unwrap().permissions().mode() & 0o7777;
+        set_mode("tool.sh", 0o755);
+        repo.git(&["add", "tool.sh"]);
+        repo.git(&["commit", "-qm", "tool"]);
+        repo.write("tool.sh", "mine\n");
+        set_mode("tool.sh", 0o640);
+        set_mode("run.sh", 0o750);
+        let done = discard(&repo.root(), names(&["link", "run.sh", "tool.sh"]))
             .await
             .unwrap();
         assert!(Path::new(&repo.path("link")).symlink_metadata().is_err());
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"a\n");
-        undo(&repo.root(), done).await.unwrap();
+        assert_eq!(mode_of("tool.sh") & 0o111, 0o111);
+        undo(&repo.root(), done.items).await.unwrap();
         assert_eq!(
             fs::read_link(repo.path("link")).unwrap(),
             Path::new("a.txt")
         );
-        assert!(is_executable(Path::new(&repo.path("run.sh"))));
+        assert_eq!([mode_of("run.sh"), mode_of("tool.sh")], [0o750, 0o640]);
     }
 
     #[tokio::test]
@@ -482,10 +551,45 @@ mod tests {
             .await
             .unwrap();
         repo.write("b.txt", "an agent\n");
-        assert!(take_out(&repo.root(), &kept).await.is_err());
+        let mut taken = Vec::new();
+        assert!(take_out(&repo.root(), &kept, &mut taken).await.is_err());
+        assert!(taken.is_empty());
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"mine\n");
         assert_eq!(fs::read(repo.path("b.txt")).unwrap(), b"an agent\n");
         assert_eq!(fs::read(repo.path("new.txt")).unwrap(), b"mine\n");
+    }
+
+    #[tokio::test]
+    async fn says_what_stayed_discarded_when_it_backs_out() {
+        let repo = Repo::new("sha1");
+        repo.commit("a.txt", "a\n");
+        repo.commit("b.txt", "b\n");
+        for has_agent in [false, true] {
+            repo.write("a.txt", "mine\n");
+            repo.write("b.txt", "mine\n");
+            repo.write("new.txt", "mine\n");
+            let root = repo.root();
+            let kept = keep(&root, names(&["a.txt", "b.txt", "new.txt"]))
+                .await
+                .unwrap();
+            let mut taken = Vec::new();
+            take_out(&root, &kept, &mut taken).await.unwrap();
+            if has_agent {
+                repo.write("a.txt", "an agent\n");
+            }
+            let outcome = back_out(&root, taken, AppError::msg("stopped")).await;
+            assert_eq!(fs::read(repo.path("b.txt")).unwrap(), b"mine\n");
+            assert_eq!(fs::read(repo.path("new.txt")).unwrap(), b"mine\n");
+            if has_agent {
+                let expected = Outcome {
+                    items: vec![kept[0].item.clone()],
+                    problem: Some("stopped".into()),
+                };
+                assert_eq!(outcome.unwrap(), expected);
+            } else {
+                assert_eq!(outcome.unwrap_err().to_string(), "stopped");
+            }
+        }
     }
 
     #[tokio::test]
@@ -498,7 +602,7 @@ mod tests {
         assert_eq!(kept[0].item.after, Some(version_of(b"a\r\nb\r\n")));
         let done = discard(&repo.root(), names(&["a.txt"])).await.unwrap();
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"a\r\nb\r\n");
-        assert_eq!(undo(&repo.root(), done).await.unwrap(), []);
+        assert_eq!(undo(&repo.root(), done.items).await.unwrap(), []);
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"mine\r\n");
     }
 }

@@ -76,6 +76,9 @@ export const ChangePanel = ({ id, path, view }: ChangePanelProps) => {
 
   if (!info) return null
   const { number, count, before, removed, added, isStaged } = info
+  const handleStage = withChange(
+    ({ changes, hunk }) => void stage({ path, docId: path }, changes, pickHunks([hunk]), !isStaged)
+  )
   const titled = (label: string, keys: typeof stageKeys) => (keys ? `${label} (${formatCombo(keys)})` : label)
   return (
     <div
@@ -114,9 +117,10 @@ export const ChangePanel = ({ id, path, view }: ChangePanelProps) => {
             isStaged ? t`Take this change out of the next commit` : t`Put this change in the next commit`,
             stageKeys
           )}
-          onClick={withChange(
-            ({ changes, hunk }) => void stage({ path, docId: path }, changes, pickHunks([hunk]), !isStaged)
-          )}
+          onClick={(event) => {
+            // The second click of a double-click would take back what the first one did.
+            if (event.detail < 2) handleStage()
+          }}
         >
           {isStaged ? <MinusIcon /> : <PlusIcon />}
           {isStaged ? <Trans>Unstage</Trans> : <Trans>Stage</Trans>}

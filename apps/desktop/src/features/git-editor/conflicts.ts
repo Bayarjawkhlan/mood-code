@@ -1,4 +1,5 @@
-import type { GitConflictFile } from '@/lib/ipc'
+import { joinPath } from '@/features/files/paths'
+import type { GitConflictFile, GitConflicts } from '@/lib/ipc'
 
 // Lines count from 0. `base` is the line of `|||||||`, which only some merge styles write.
 export type Conflict = {
@@ -14,17 +15,22 @@ export type Conflict = {
 
 export type Keep = 'ours' | 'theirs' | 'both'
 
-const SIZE = 7
+// Git's own, unless `.gitattributes` asks for another one.
+const MARKER_SIZE = 7
 
-const labelOf = (line: string, sign: string) => {
-  if (!line.startsWith(sign.repeat(SIZE))) return null
-  const rest = line.slice(SIZE)
+const labelOf = (line: string, marker: string) => {
+  if (!line.startsWith(marker)) return null
+  const rest = line.slice(marker.length)
   return rest === '' || rest.startsWith(' ') ? rest.trim() : null
 }
 
 // Only markers in their whole order count, so a heading underlined with `=======` is none. `hasLoose` says that a first or
 // last line of a conflict stands alone, as after an edit by hand.
-export const scanConflicts = (lines: Iterable<string>): { conflicts: Array<Conflict>; hasLoose: boolean } => {
+export const scanConflicts = (
+  lines: Iterable<string>,
+  size = MARKER_SIZE
+): { conflicts: Array<Conflict>; hasLoose: boolean } => {
+  const [upper, base, middle, lower] = ['<'.repeat(size), '|'.repeat(size), '='.repeat(size), '>'.repeat(size)]
   const conflicts: Array<Conflict> = []
   let open: (Pick<Conflict, 'start' | 'ours' | 'base' | 'isUnclear'> & { middle: number | null }) | null = null
   let [at, ends] = [-1, 0]
@@ -32,16 +38,16 @@ export const scanConflicts = (lines: Iterable<string>): { conflicts: Array<Confl
     at++
     const first = line[0]
     if (first !== '<' && first !== '|' && first !== '=' && first !== '>') continue
-    const [ours, theirs] = [labelOf(line, '<'), labelOf(line, '>')]
+    const [ours, theirs] = [labelOf(line, upper), labelOf(line, lower)]
     if (ours !== null || theirs !== null) ends++
     if (ours !== null) {
       open = { start: at, ours, base: null, middle: null, isUnclear: false }
       continue
     }
     if (!open) continue
-    const isMiddle = line === '='.repeat(SIZE)
+    const isMiddle = line === middle
     if (open.middle === null) {
-      if (open.base === null && labelOf(line, '|') !== null) open.base = at
+      if (open.base === null && labelOf(line, base) !== null) open.base = at
       else if (isMiddle) open.middle = at
       continue
     }
@@ -53,7 +59,10 @@ export const scanConflicts = (lines: Iterable<string>): { conflicts: Array<Confl
   return { conflicts, hasLoose: ends !== conflicts.length * 2 }
 }
 
-export const parseConflicts = (lines: Iterable<string>) => scanConflicts(lines).conflicts
+export const parseConflicts = (lines: Iterable<string>, size?: number) => scanConflicts(lines, size).conflicts
+
+export const markerSizeOf = (known: (GitConflicts & { root: string }) | null, path: string) =>
+  known?.files.find((file) => joinPath(known.root, file.path) === path)?.markerSize ?? MARKER_SIZE
 
 export type Seen = { count: number; hasLoose: boolean }
 

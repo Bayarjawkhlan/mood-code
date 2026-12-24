@@ -17,6 +17,7 @@ it('stages a file as solved only when no marker can be left in it', async () => 
     const file = {
       path: 'a.txt',
       kind: 'bothChanged' as const,
+      markerSize: 7,
       count: 0,
       hasMarkers: false,
       isBinary: false,

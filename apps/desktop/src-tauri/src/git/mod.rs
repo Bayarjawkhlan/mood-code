@@ -850,7 +850,7 @@ pub async fn git_discard(
     root: String,
     paths: Vec<String>,
     probe: State<'_, GitProbe>,
-) -> AppResult<Vec<discard::Discarded>> {
+) -> AppResult<discard::Outcome> {
     probe.require().await?;
     discard::discard(&root, paths).await
 }

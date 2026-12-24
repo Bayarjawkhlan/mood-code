@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -13,6 +13,10 @@ use crate::git::source_control::GitProbe;
 
 // Where Git looks for a NUL to tell that a file is no text.
 const BINARY_PROBE: usize = 8000;
+const MARKER_SIZE: usize = 7;
+const SIZE_ATTRIBUTE: &str = "conflict-marker-size";
+// So that the names of many files fit on one command line.
+const ASKED_AT_ONCE: usize = 500;
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +41,7 @@ pub struct Left {
 pub struct ConflictFile {
     path: String,
     kind: ConflictKind,
+    marker_size: usize,
     #[serde(flatten)]
     left: Left,
 }
@@ -55,9 +60,10 @@ pub struct Conflicts {
 }
 
 // The same rule as `scanConflicts` in the editor, on bytes, so it works in any encoding Git can merge.
-fn scan(mut text: impl BufRead) -> std::io::Result<Left> {
-    let is_marker = |line: &[u8], sign: &[u8]| {
-        line.strip_prefix(sign)
+fn scan(mut text: impl BufRead, marker_size: usize) -> std::io::Result<Left> {
+    let [first, middle, last] = b"<=>".map(|sign| vec![sign; marker_size]);
+    let is_marker = |line: &[u8], marker: &[u8]| {
+        line.strip_prefix(marker)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with(b" "))
     };
     let (mut count, mut has_markers, mut has_start, mut has_middle) = (0, false, false, false);
@@ -70,11 +76,11 @@ fn scan(mut text: impl BufRead) -> std::io::Result<Left> {
     while !is_binary && text.read_until(b'\n', &mut row)? > 0 {
         let line = row.strip_suffix(b"\n").unwrap_or(&row);
         let line = line.strip_suffix(b"\r").unwrap_or(line);
-        if is_marker(line, b"<<<<<<<") {
+        if is_marker(line, &first) {
             (has_markers, has_start, has_middle) = (true, true, false);
-        } else if has_start && !has_middle && line == b"=======" {
+        } else if has_start && !has_middle && line == middle {
             has_middle = true;
-        } else if is_marker(line, b">>>>>>>") {
+        } else if is_marker(line, &last) {
             has_markers = true;
             count += usize::from(has_middle);
             (has_start, has_middle) = (has_start && !has_middle, false);
@@ -89,7 +95,7 @@ fn scan(mut text: impl BufRead) -> std::io::Result<Left> {
     })
 }
 
-fn left_in(path: &Path) -> Left {
+fn left_in(path: &Path, marker_size: usize) -> Left {
     let Ok(meta) = path.symlink_metadata() else {
         return Left::default();
     };
@@ -104,7 +110,7 @@ fn left_in(path: &Path) -> Left {
         };
     }
     File::open(path)
-        .and_then(|file| scan(BufReader::with_capacity(BINARY_PROBE, file)))
+        .and_then(|file| scan(BufReader::with_capacity(BINARY_PROBE, file), marker_size))
         .unwrap_or(on_disk)
 }
 
@@ -172,6 +178,23 @@ async fn sides(root: &str) -> Sides {
     Sides { ours, theirs }
 }
 
+// Git writes markers of another size where `.gitattributes` asks for it, and seven signs for a size it cannot read.
+async fn marker_sizes(root: &str, paths: &[&str]) -> AppResult<HashMap<String, usize>> {
+    let mut sizes = HashMap::new();
+    for some in paths.chunks(ASKED_AT_ONCE) {
+        let args = [&["check-attr", "-z", SIZE_ATTRIBUTE, "--"], some].concat();
+        let bytes = quiet_run(root, &args).await?;
+        let text = String::from_utf8_lossy(&bytes);
+        let fields: Vec<&str> = text.split('\0').collect();
+        for [path, _, value] in fields.as_chunks::<3>().0 {
+            if let Some(size) = value.parse().ok().filter(|size| *size > 0) {
+                sizes.insert((*path).to_owned(), size);
+            }
+        }
+    }
+    Ok(sizes)
+}
+
 async fn conflicts(root: &str) -> AppResult<Conflicts> {
     let listed = quiet_run(root, &["ls-files", "-u", "-z"]).await?;
     let mut files: BTreeMap<String, [bool; 3]> = BTreeMap::new();
@@ -189,14 +212,20 @@ async fn conflicts(root: &str) -> AppResult<Conflicts> {
     } else {
         sides(root).await
     };
+    let paths: Vec<&str> = files.keys().map(String::as_str).collect();
+    let sizes = marker_sizes(root, &paths).await?;
     let root = root.to_owned();
     let files = blocking(move || {
         Ok(files
             .into_iter()
-            .map(|(path, stages)| ConflictFile {
-                left: left_in(&Path::new(&root).join(&path)),
-                kind: kind_of(stages),
-                path,
+            .map(|(path, stages)| {
+                let marker_size = sizes.get(&path).copied().unwrap_or(MARKER_SIZE);
+                ConflictFile {
+                    left: left_in(&Path::new(&root).join(&path), marker_size),
+                    kind: kind_of(stages),
+                    marker_size,
+                    path,
+                }
             })
             .collect())
     })
@@ -218,7 +247,7 @@ mod tests {
     use crate::git::lines::tests::Repo;
 
     fn left(text: &[u8]) -> (Option<usize>, bool) {
-        let left = scan(text).unwrap();
+        let left = scan(text, MARKER_SIZE).unwrap();
         (left.count, left.has_markers)
     }
 
@@ -286,6 +315,32 @@ mod tests {
         );
         let below = conflicts(&repo.path("sub")).await.unwrap();
         assert_eq!(below.files[0].path, "gone.txt");
+    }
+
+    #[tokio::test]
+    async fn finds_markers_of_the_size_the_repository_asks_for() {
+        let repo = Repo::new("sha1");
+        repo.commit(
+            ".gitattributes",
+            "*.txt conflict-marker-size=32\n*.md conflict-marker-size=x\n",
+        );
+        repo.commit("a.txt", "a\n");
+        repo.commit("a.md", "a\n");
+        repo.git(&["checkout", "-q", "-b", "side"]);
+        repo.commit("a.txt", "side\n");
+        repo.commit("a.md", "side\n");
+        repo.git(&["checkout", "-q", "main"]);
+        repo.commit("a.txt", "main\n");
+        repo.commit("a.md", "main\n");
+        assert!(!repo.git_raw(&["merge", "side"]).status.success());
+        let seen: Vec<_> = conflicts(&repo.root())
+            .await
+            .unwrap()
+            .files
+            .into_iter()
+            .map(|file| (file.marker_size, file.left.count, file.left.has_markers))
+            .collect();
+        assert_eq!(seen, [(7, Some(1), true), (32, Some(1), true)]);
     }
 
     #[tokio::test]

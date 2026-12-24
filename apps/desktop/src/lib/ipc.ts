@@ -159,6 +159,7 @@ export type GitConflictKind = 'bothChanged' | 'deletedByUs' | 'deletedByThem' | 
 export type GitConflictFile = {
   path: string
   kind: GitConflictKind
+  markerSize: number
   count: number | null
   hasMarkers: boolean
   isBinary: boolean
@@ -170,6 +171,8 @@ export type GitConflicts = {
 }
 // What `gitDiscardUndo` needs to put a file back.
 export type GitDiscarded = { path: string; before: unknown; after: string | null }
+// With a `problem`, discarding stopped, and `items` are the files that could not be put back after it.
+export type GitDiscardOutcome = { items: Array<GitDiscarded>; problem: string | null }
 export type GitLeftAlone = { path: string; text: string | null }
 export type GitCommitResult = { hash: string; summary: string }
 
@@ -2414,7 +2417,7 @@ export const ipc = {
   gitStage: (root: string, paths: Array<string>) => invoke<void>('git_stage', { root, paths }),
   gitUnstage: (root: string, paths: Array<string>) => invoke<void>('git_unstage', { root, paths }),
   // Restores tracked files from the index and deletes untracked ones.
-  gitDiscard: (root: string, paths: Array<string>) => invoke<Array<GitDiscarded>>('git_discard', { root, paths }),
+  gitDiscard: (root: string, paths: Array<string>) => invoke<GitDiscardOutcome>('git_discard', { root, paths }),
   // The paths left alone, because they changed after they were discarded.
   gitDiscardUndo: (root: string, items: Array<GitDiscarded>) =>
     invoke<Array<GitLeftAlone>>('git_discard_undo', { root, items }),

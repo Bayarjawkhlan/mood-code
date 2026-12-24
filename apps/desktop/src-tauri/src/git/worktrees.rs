@@ -5,12 +5,13 @@ use std::time::{Duration, Instant};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
 use crate::git::ignored_files::{self, IgnoredFiles};
 use crate::git::source_control::GitProbe;
+use crate::lsp::LanguageServers;
 
 const INCLUDE_FILE: &str = ".worktreeinclude";
 const DEFAULT_INCLUDE: &str = ".env*";
@@ -942,7 +943,17 @@ pub enum Cleanup {
 }
 
 // Every check runs right before the removal, and the branch is always kept.
+#[cfg(test)]
 fn cleanup(root: &Path, worktree: &Path, rule: CleanupRule) -> AppResult<Cleanup> {
+    cleanup_after(root, worktree, rule, || ())
+}
+
+fn cleanup_after(
+    root: &Path,
+    worktree: &Path,
+    rule: CleanupRule,
+    before_removal: impl FnOnce(),
+) -> AppResult<Cleanup> {
     let found = listed(root)?
         .into_iter()
         .skip(1)
@@ -972,6 +983,7 @@ fn cleanup(root: &Path, worktree: &Path, rule: CleanupRule) -> AppResult<Cleanup
     if !ignored.is_safe() {
         return Ok(Cleanup::IgnoredFiles { ignored });
     }
+    before_removal();
     remove_listed(root, worktree, false)?;
     Ok(Cleanup::Removed)
 }
@@ -1081,9 +1093,16 @@ pub async fn worktree_cleanup(
     path: String,
     rule: CleanupRule,
     probe: State<'_, GitProbe>,
+    app: AppHandle,
 ) -> AppResult<Cleanup> {
     probe.require().await?;
-    blocking(move || cleanup(Path::new(&root), Path::new(&path), rule)).await
+    blocking(move || {
+        let (root, path) = (Path::new(&root), Path::new(&path));
+        cleanup_after(root, path, rule, || {
+            app.state::<LanguageServers>().end_inside(path);
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1129,8 +1148,10 @@ pub async fn worktree_remove(
     base: Option<String>,
     force: bool,
     probe: State<'_, GitProbe>,
+    language_servers: State<'_, LanguageServers>,
 ) -> AppResult<RemoveResult> {
     probe.require().await?;
+    language_servers.end_inside(Path::new(&path));
     blocking(move || {
         remove(
             Path::new(&root),

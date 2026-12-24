@@ -796,7 +796,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   save: a project's own Prettier, Biome or Oxfmt (the nearest folder with a formatter's config decides; when that formatter
   is not installed the file stays as it is, never restyled by another one), else the user's custom formatters, else the language plugin's formatter
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt, RuboCop,
-  PHP CS Fixer, dart format, StyLua, mix format, zig fmt, scalafmt, Ormolu, sql-formatter, Taplo, terraform fmt), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
+  PHP CS Fixer, dart format, StyLua, mix format, zig fmt, scalafmt, Ormolu, sql-formatter, Taplo, terraform fmt), used whenever it is found; a missing one's toast offers Install…. Format Document
+  always says why a file was not formatted. A file outside every project is formatted on save only by a custom formatter. A thread's
+  worktree counts as a project everywhere in the editor; without `node_modules` it uses the formatter installed in the project's own
+  folder, and its TypeScript server waits until the packages are installed. Each installed language plugin's
   language server runs per project (TypeScript uses the project's own TypeScript, else a pinned, checksummed copy;
   spec `desktop/0034`), with its linter as a server (ESLint, Ruff, clangd's clang-tidy, ShellCheck) or run on save
   (golangci-lint, ktlint, SwiftLint, PHPStan, Credo, TFLint, hadolint), each diagnostic labelled with its source: a hover card with

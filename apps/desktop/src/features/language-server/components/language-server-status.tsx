@@ -50,6 +50,8 @@ const ServerDescription = ({ server }: { server: ServerState }) => {
       return (
         <Trans>Node.js was not found on the PATH or in Homebrew, nvm, fnm or Volta. Install it, then restart.</Trans>
       )
+    case 'noPackages':
+      return <Trans>This worktree has no node_modules. Install the project’s packages in it, then restart.</Trans>
     case 'failed':
       return <span className='break-words'>{server.message}</span>
   }

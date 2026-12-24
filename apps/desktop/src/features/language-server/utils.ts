@@ -10,7 +10,7 @@ import { useSettings } from '@/features/settings/store'
 import { PLUGIN_SERVER_PREFIX, languageServers, matchesFileType } from '@/features/user-plugins/contributions'
 import type { PluginServer } from '@/features/user-plugins/contributions'
 import { useUserPlugins } from '@/features/user-plugins/store'
-import { projectRootOf } from '@/features/workspace/utils'
+import { mainFolderOf, projectRootOf } from '@/features/workspace/project-root'
 import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
 import {
@@ -570,10 +570,10 @@ const startServer = async (root: string, server: string, path: string) => {
     }
   }
   try {
-    const started = await ipc.lspStart(root, path, server, handleEvent)
+    const started = await ipc.lspStart({ root, file: path, mainFolder: mainFolderOf(root) }, server, handleEvent)
     if (!isCurrent()) return
-    if (started.type === 'noNode') {
-      setServer(key, { kind: 'noNode' })
+    if (started.type !== 'started') {
+      setServer(key, { kind: started.type })
       return
     }
     connection.settings = started.server.settings

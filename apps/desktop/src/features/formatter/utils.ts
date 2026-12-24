@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { leftOutFormatterPlugins } from '@/features/plugins/filter'
 import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
+import { mainFolderOf } from '@/features/workspace/project-root'
 import { ipc } from '@/lib/ipc'
 import type { CustomFormatter, FormatError, FormatterConfig, FormatterTool } from '@/lib/ipc'
 import { FORMATTER_CATALOG, FORMATTER_TOOLS } from './constants'
@@ -37,16 +38,29 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
-const formatterConfig = (): FormatterConfig => {
+const formatterConfig = (root: string): FormatterConfig => {
   const { customFormatters, disabledFormatters, useProjectFormatter } = useSettings.getState()
   const leftOut = leftOutFormatterPlugins(usePlugins.getState().installed)
-  return { custom: customFormatters, disabled: disabledFormatters, useProject: useProjectFormatter, leftOut }
+  return {
+    custom: customFormatters,
+    disabled: disabledFormatters,
+    useProject: useProjectFormatter,
+    leftOut,
+    mainFolder: mainFolderOf(root)
+  }
 }
 
 // A missing tool is toasted once per run, so format on save does not toast on every save.
 const reportedMissing = new Set<FormatterTool>()
 
-const reportFailure = (path: string, error: unknown) => {
+const reportNoFormatter = (path: string) => {
+  const file = fileName(path)
+  toast.info(t`${file} was not formatted`, {
+    description: t`No formatter is installed and switched on for this kind of file.`
+  })
+}
+
+const reportFailure = (path: string, error: unknown, isAsked: boolean) => {
   const file = fileName(path)
   if (!isFormatError(error)) {
     toast.error(t`Could not format ${file}`, { description: errorText(error) })
@@ -54,9 +68,10 @@ const reportFailure = (path: string, error: unknown) => {
   }
   switch (error.type) {
     case 'unsupported':
+      if (isAsked) reportNoFormatter(path)
       return
     case 'missing': {
-      if (reportedMissing.has(error.tool)) return
+      if (!isAsked && reportedMissing.has(error.tool)) return
       reportedMissing.add(error.tool)
       const { name } = FORMATTER_CATALOG[error.tool]
       const { plugin } = error
@@ -83,9 +98,9 @@ const reportFailure = (path: string, error: unknown) => {
 
 const reportedProjects = new Set<string>()
 
-const reportNotInstalled = (root: string, path: string, name: string) => {
+const reportNotInstalled = (root: string, path: string, name: string, isAsked: boolean) => {
   const key = `${name}\n${root}`
-  if (reportedProjects.has(key)) return
+  if (!isAsked && reportedProjects.has(key)) return
   reportedProjects.add(key)
   const file = fileName(path)
   toast.warning(t`${file} was not formatted`, {
@@ -105,26 +120,39 @@ const formatWithBundledPrettier = async (root: string, path: string, text: strin
   }
 }
 
-export const formatDocument = async (root: string, path: string, text: string): Promise<string | null> => {
-  const config = formatterConfig()
+// `projectRoot` is null for a file outside every project. Nobody chose a style there, so a save only runs a formatter the
+// user wrote for its type.
+export const formatDocument = async (
+  projectRoot: string | null,
+  path: string,
+  text: string,
+  isAsked = false
+): Promise<string | null> => {
+  const root = projectRoot ?? ''
+  const config = formatterConfig(root)
   try {
     const route = await ipc.formatResolve(root, path, config)
+    if (projectRoot === null && !isAsked && route.source !== 'custom') return null
     switch (route.source) {
       case 'none':
+        if (isAsked) reportNoFormatter(path)
         return null
       case 'notInstalled':
-        reportNotInstalled(root, path, route.name)
+        reportNotInstalled(root, path, route.name, isAsked)
         return null
-      case 'builtin':
-        if (route.tool === 'prettier') return await formatWithBundledPrettier(root, path, text)
-        return await ipc.formatText(root, path, text, config)
+      case 'builtin': {
+        if (route.tool !== 'prettier') return await ipc.formatText(root, path, text, config)
+        const formatted = await formatWithBundledPrettier(root, path, text)
+        if (formatted === null && isAsked) reportNoFormatter(path)
+        return formatted
+      }
       case 'project':
       case 'custom':
       case 'plugin':
         return await ipc.formatText(root, path, text, config)
     }
   } catch (error) {
-    reportFailure(path, error)
+    reportFailure(path, error, isAsked)
     return null
   }
 }

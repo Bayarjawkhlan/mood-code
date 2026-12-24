@@ -24,8 +24,8 @@ import {
 } from '@/features/language-server/utils'
 import { stickyScroll } from '@/features/navigation/sticky-scroll'
 import { useSettings } from '@/features/settings/store'
+import { projectRootOf } from '@/features/workspace/project-root'
 import { useWorkspace } from '@/features/workspace/store'
-import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { ExpectedFile, FileRead, GitFileVersions, MovedPath, TextFormat } from '@/lib/ipc'
 import { authorOf } from './authors'
@@ -460,16 +460,20 @@ const rereadRules = async () => {
   }
 }
 
-export const formatTab = async (tabId: string) => {
+export const formatTab = async (tabId: string, { isAsked = false } = {}) => {
   const file = fileOf(tabId)
   if (!file) return
   const { path } = file
   const tab = documentsOf(useEditor.getState().groups).find((item) => item.id === tabId)
   const root = tab?.kind === 'diff' ? tab.root : projectRootOf(path)
   const before = currentDoc(tabId)
-  if (isRemotePath(path) || file.isReadOnly) return
-  if (!root || before === null) return
-  const formatted = await formatDocument(root, path, before.toString())
+  if (isRemotePath(path) || before === null) return
+  if (file.isReadOnly) {
+    const name = baseName(path)
+    if (isAsked) toast.info(t`${name} is read only`)
+    return
+  }
+  const formatted = await formatDocument(root, path, before.toString(), isAsked)
   // Typing during a slow formatter wins over its output.
   if (formatted === null || currentDoc(tabId)?.eq(before) !== true) return
   changeDoc(tabId, lineChanges(before, docText(formatted.replace(/\r\n?/g, '\n'))), true)

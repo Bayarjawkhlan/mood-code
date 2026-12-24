@@ -63,6 +63,18 @@ pub fn project_typescript(root: &Path, file: &Path) -> Option<ProjectTypescript>
         })
 }
 
+pub fn lacks_packages(root: &Path, file: &Path, main_folder: &Path) -> bool {
+    let has_packages = |root: &Path, file: &Path| {
+        file.ancestors()
+            .skip(1)
+            .take_while(|dir| dir.starts_with(root))
+            .any(|dir| dir.join("node_modules").is_dir())
+    };
+    file.strip_prefix(root).is_ok_and(|relative| {
+        !has_packages(root, file) && has_packages(main_folder, &main_folder.join(relative))
+    })
+}
+
 fn package_version(package: &Path) -> Option<String> {
     let text = std::fs::read_to_string(package.join("package.json")).ok()?;
     let json: serde_json::Value = serde_json::from_str(&text).ok()?;
@@ -251,5 +263,22 @@ mod tests {
             assert!(release.url.ends_with(&format!("-{}.tgz", release.version)));
             assert!(matches!(release.archive, Archive::NpmPackage));
         }
+    }
+
+    #[test]
+    fn a_worktree_lacks_packages_only_when_its_project_has_them() {
+        let temp = tempfile::tempdir().unwrap();
+        let (main, worktree) = (temp.path().join("main"), temp.path().join("worktree"));
+        let file = worktree.join("apps/web/src/a.ts");
+        assert!(!lacks_packages(&worktree, &file, &main));
+        std::fs::create_dir_all(main.join("apps/web/node_modules")).unwrap();
+        assert!(lacks_packages(&worktree, &file, &main));
+        assert!(!lacks_packages(
+            &worktree,
+            &worktree.join("docs/a.ts"),
+            &main
+        ));
+        std::fs::create_dir_all(worktree.join("node_modules")).unwrap();
+        assert!(!lacks_packages(&worktree, &file, &main));
     }
 }

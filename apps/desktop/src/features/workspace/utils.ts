@@ -23,6 +23,7 @@ import { ipc } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
 import { lastActivityAt, listOrderAt, threadBucket } from './order'
+import { projectRootOf } from './project-root'
 import { projectIdOfKey, useProjectIcons, useWorkspace, worktreeOfKey } from './store'
 import type {
   ActiveLocation,
@@ -526,9 +527,3 @@ export const removeProjectImage = async (project: Project) => {
     console.error('Could not remove the project image', error)
   }
 }
-
-export const projectRootOf = (path: string) =>
-  useWorkspace
-    .getState()
-    .projects.filter((project) => path.startsWith(`${project.path}/`))
-    .sort((a, b) => b.path.length - a.path.length)[0]?.path ?? null

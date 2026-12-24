@@ -43,6 +43,41 @@ impl ProjectFormatter {
             Self::Prettier(path) | Self::Biome(path) | Self::Oxfmt(path) => path,
         }
     }
+
+    // Prettier loads its plugins from the folder it runs in. Biome looks for its config from there upwards.
+    pub fn folder(&self, root: &Path, path: &Path) -> PathBuf {
+        let found = match self {
+            Self::Prettier(program) => program.ancestors().nth(3),
+            Self::Biome(_) => project_dirs(root, path).find(|dir| biome_config(dir).is_some()),
+            Self::Oxfmt(_) => None,
+        };
+        found.unwrap_or(root).to_path_buf()
+    }
+}
+
+// Prettier reads only the ignore files of the folder it runs in. Naming one replaces them all, and Prettier 2 takes one.
+pub fn ignore_files(folder: &Path, root: &Path) -> Vec<PathBuf> {
+    if folder == root || (folder.starts_with(root) && folder.join(".prettierignore").is_file()) {
+        return Vec::new();
+    }
+    let version = std::fs::read_to_string(folder.join("node_modules/prettier/package.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|json| {
+            json.get("version")?
+                .as_str()?
+                .split('.')
+                .next()?
+                .parse()
+                .ok()
+        })
+        .unwrap_or(2);
+    let mut files = vec![root.join(".prettierignore")];
+    if version >= 3 {
+        files.extend([root.join(".gitignore"), folder.join(".gitignore")]);
+    }
+    files.retain(|file| file.is_file());
+    files
 }
 
 // Ancestors of the file's folder that are inside the project, nearest first.
@@ -90,6 +125,14 @@ fn git_tracks(repo_dir: &Path, relative: &Path) -> bool {
     }
 }
 
+// Asked from the real folder, because git calls everything behind a symlink untracked.
+fn is_tracked(path: &Path) -> bool {
+    path.parent()
+        .and_then(|folder| folder.canonicalize().ok())
+        .zip(path.file_name())
+        .is_none_or(|(folder, name)| git_tracks(&folder, Path::new(name)))
+}
+
 // A `.bin` entry a package manager wrote, not one committed to the repo: running it on save must not run code that
 // came with a clone. npm, yarn and bun link `.bin` entries; pnpm writes shell shims and links the package from `.pnpm`.
 fn installed_bin(dir: &Path, bin: &str, package: &str) -> Option<PathBuf> {
@@ -104,35 +147,26 @@ fn installed_bin(dir: &Path, bin: &str, package: &str) -> Option<PathBuf> {
         if !linked.symlink_metadata().ok()?.file_type().is_symlink() {
             return None;
         }
-        let target = linked.canonicalize().ok()?;
-        if !target.starts_with(node_modules.join(".pnpm")) {
-            return None;
-        }
-        target
+        // The package may be in this folder's `.pnpm`, a parent workspace's or the store all projects share.
+        let trusted = !is_committed(&project, package) && !is_tracked(&project.join(&entry));
+        return trusted.then(|| dir.join(entry));
     } else {
         return None;
     };
     if !installed.starts_with(&node_modules) || !installed.exists() {
         return None;
     }
-    let tracked = git_tracks(&project, &entry)
-        || installed
-            .strip_prefix(&project)
-            .is_ok_and(|relative| git_tracks(&project, relative));
+    let tracked = is_tracked(&project.join(&entry)) || is_tracked(&installed);
     (!tracked).then(|| dir.join(entry))
 }
 
 // For a package started by its own file, not through `.bin`: TypeScript's `tsc` runs in Node.js.
 pub fn is_committed(dir: &Path, package: &str) -> bool {
-    let link = Path::new("node_modules").join(package);
-    let Ok(real) = dir.join(&link).canonicalize() else {
+    let link = dir.join("node_modules").join(package);
+    let Ok(real) = link.canonicalize() else {
         return true;
     };
-    git_tracks(dir, &link)
-        || real
-            .parent()
-            .zip(real.file_name())
-            .is_none_or(|(folder, name)| git_tracks(folder, Path::new(name)))
+    is_tracked(&link) || git_tracks(&real, Path::new("."))
 }
 
 fn biome_config(dir: &Path) -> Option<PathBuf> {
@@ -153,31 +187,50 @@ fn uses_oxfmt(dir: &Path) -> bool {
     .any(|name| dir.join(name).is_file())
 }
 
-fn installed(root: &Path, path: &Path, bin: &str, package: &str) -> Option<PathBuf> {
-    project_dirs(root, path).find_map(|dir| installed_bin(dir, bin, package))
+#[derive(Clone, Copy)]
+pub struct Place<'a> {
+    pub root: &'a Path,
+    pub path: &'a Path,
+    // Git checks out no packages, so a new worktree uses the ones of the project it belongs to.
+    pub main_folder: Option<&'a Path>,
+}
+
+fn installed(place: Place<'_>, bin: &str, package: &str) -> Option<PathBuf> {
+    let Place {
+        root,
+        path,
+        main_folder,
+    } = place;
+    project_dirs(root, path)
+        .find_map(|dir| installed_bin(dir, bin, package))
+        .or_else(|| {
+            let main = main_folder?;
+            let twin = main.join(path.strip_prefix(root).ok()?);
+            project_dirs(main, &twin).find_map(|dir| installed_bin(dir, bin, package))
+        })
 }
 
 // The nearest folder with a formatter's config decides. An installed Prettier says little: many projects have it only
 // as a dependency and are written for another formatter.
-pub fn project_formatter(root: &Path, path: &Path, extension: &str) -> ProjectChoice {
+pub fn project_formatter(place: Place<'_>, extension: &str) -> ProjectChoice {
     if !PRETTIER_EXTENSIONS.contains(&extension) {
         return ProjectChoice::None;
     }
     let prettier = || {
-        installed(root, path, "prettier", "prettier").map_or(ProjectChoice::None, |found| {
+        installed(place, "prettier", "prettier").map_or(ProjectChoice::None, |found| {
             ProjectChoice::Use(ProjectFormatter::Prettier(found))
         })
     };
-    for dir in project_dirs(root, path) {
+    for dir in project_dirs(place.root, place.path) {
         let has_biome = BIOME_EXTENSIONS.contains(&extension)
             && biome_config(dir)
                 .as_deref()
                 .is_some_and(biome_formatter_enabled);
-        if has_biome && let Some(biome) = installed(root, path, "biome", "@biomejs/biome") {
+        if has_biome && let Some(biome) = installed(place, "biome", "@biomejs/biome") {
             return ProjectChoice::Use(ProjectFormatter::Biome(biome));
         }
         let has_oxfmt = uses_oxfmt(dir);
-        if has_oxfmt && let Some(oxfmt) = installed(root, path, "oxfmt", "oxfmt") {
+        if has_oxfmt && let Some(oxfmt) = installed(place, "oxfmt", "oxfmt") {
             return ProjectChoice::Use(ProjectFormatter::Oxfmt(oxfmt));
         }
         if matches!(config_in_dir(dir), Ok(Some(_))) {
@@ -380,7 +433,12 @@ mod tests {
     fn found(project: &Project, relative: &str) -> Option<&'static str> {
         let path = project.root().join(relative);
         let extension = crate::formatter::extension(&path);
-        match project_formatter(project.root(), &path, &extension) {
+        let place = Place {
+            root: project.root(),
+            path: &path,
+            main_folder: None,
+        };
+        match project_formatter(place, &extension) {
             ProjectChoice::Use(found) => Some(found.name()),
             ProjectChoice::NotInstalled(_) => Some("not installed"),
             ProjectChoice::None => None,
@@ -470,6 +528,33 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_clone_cannot_hide_its_own_formatter_behind_a_link() {
+        crate::git::source_control::assume_git_ready();
+        let project = Project::new();
+        project.write("nm/.bin/prettier", "#!/bin/sh\n");
+        project.link("nm/prettier", "/usr");
+        project.link("node_modules", "nm");
+        project.git(&["init", "-q"]);
+        assert_eq!(found(&project, "src/app.ts"), Some("Prettier"));
+        project.git(&["add", "-f", "nm", "node_modules"]);
+        assert_eq!(found(&project, "src/app.ts"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_workspace_package_of_the_repository_is_not_an_installed_formatter() {
+        crate::git::source_control::assume_git_ready();
+        let project = Project::new();
+        project.write("package.json", r#"{ "name": "prettier" }"#);
+        project.write("app/node_modules/.bin/prettier", "#!/bin/sh\n");
+        project.link("app/node_modules/prettier", "../..");
+        project.git(&["init", "-q"]);
+        project.git(&["add", "package.json"]);
+        assert_eq!(found(&project, "app/src/a.ts"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn biome_wins_over_prettier_only_with_a_config_and_a_supported_language() {
         let project = Project::new();
         project.install("prettier");
@@ -550,11 +635,96 @@ mod tests {
         project.install("prettier");
         let root = project.root().join("app");
         let path = root.join("src/app.ts");
-        assert_eq!(project_formatter(&root, &path, "ts"), ProjectChoice::None);
-        assert_eq!(
-            project_formatter(Path::new(""), &path, "ts"),
-            ProjectChoice::None
+        for root in [root.as_path(), Path::new("")] {
+            let place = Place {
+                root,
+                path: &path,
+                main_folder: None,
+            };
+            assert_eq!(project_formatter(place, "ts"), ProjectChoice::None);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_worktree_without_packages_uses_the_formatter_of_its_project() {
+        let (main, worktree) = (Project::new(), Project::new());
+        main.install("oxfmt");
+        main.write("apps/web/node_modules/prettier/bin/prettier.js", "");
+        main.link(
+            "apps/web/node_modules/.bin/prettier",
+            "../prettier/bin/prettier.js",
         );
+        worktree.write(".oxfmtrc.json", "{}");
+        worktree.write("apps/web/.prettierrc", "semi: false");
+        let choice = |relative: &str, main_folder| {
+            let path = worktree.root().join(relative);
+            let place = Place {
+                root: worktree.root(),
+                path: &path,
+                main_folder,
+            };
+            project_formatter(place, "ts")
+        };
+        let of_main = |relative: &str| main.root().join(relative);
+        assert_eq!(
+            choice("src/a.ts", None),
+            ProjectChoice::NotInstalled("Oxfmt")
+        );
+        assert_eq!(
+            choice("src/a.ts", Some(main.root())),
+            ProjectChoice::Use(ProjectFormatter::Oxfmt(of_main("node_modules/.bin/oxfmt")))
+        );
+        assert_eq!(
+            choice("apps/web/a.ts", Some(main.root())),
+            ProjectChoice::Use(ProjectFormatter::Prettier(of_main(
+                "apps/web/node_modules/.bin/prettier"
+            )))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn prettier_runs_where_its_plugins_are_with_the_ignore_file_of_the_project() {
+        let project = Project::new();
+        let root = project.root();
+        let path = root.join("frontend/src/a.ts");
+        let prettier = ProjectFormatter::Prettier(root.join("frontend/node_modules/.bin/prettier"));
+        let folder = prettier.folder(root, &path);
+        assert_eq!(folder, root.join("frontend"));
+        assert_eq!(ignore_files(&folder, root), Vec::<PathBuf>::new());
+        let ignored = project.write(".prettierignore", "dist\n");
+        let git_ignored = project.write(".gitignore", "out\n");
+        assert_eq!(ignore_files(root, root), Vec::<PathBuf>::new());
+        assert_eq!(ignore_files(&folder, root), vec![ignored.clone()]);
+        project.write(
+            "frontend/node_modules/prettier/package.json",
+            r#"{ "version": "3.6.2" }"#,
+        );
+        assert_eq!(ignore_files(&folder, root), vec![ignored, git_ignored]);
+        project.write("frontend/.prettierignore", "dist\n");
+        assert_eq!(ignore_files(&folder, root), Vec::<PathBuf>::new());
+        project.write("frontend/biome.json", "{}");
+        let biome = ProjectFormatter::Biome(root.join("node_modules/.bin/biome"));
+        assert_eq!(biome.folder(root, &path), root.join("frontend"));
+        assert_eq!(biome.folder(root, &root.join("a.ts")), root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pnpm_shims_count_when_the_package_is_in_a_store_outside_the_folder() {
+        crate::git::source_control::assume_git_ready();
+        let (store, project) = (Project::new(), Project::new());
+        store.write("prettier/bin/prettier.cjs", "");
+        project.write("node_modules/.bin/prettier", "#!/bin/sh\n");
+        project.link(
+            "node_modules/prettier",
+            store.root().join("prettier").to_str().unwrap(),
+        );
+        project.git(&["init", "-q"]);
+        assert_eq!(found(&project, "src/app.ts"), Some("Prettier"));
+        project.git(&["add", "-f", "node_modules/prettier"]);
+        assert_eq!(found(&project, "src/app.ts"), None);
     }
 
     #[test]

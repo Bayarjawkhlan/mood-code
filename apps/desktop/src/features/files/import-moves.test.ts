@@ -57,7 +57,7 @@ const editsApply = vi.fn((_root: string, _label: unknown, files: PreparedEdits['
 vi.mock('sonner', () => ({ toast }))
 vi.mock('@/lib/ipc', () => ({ ipc: { editsPrepare, editsApply } }))
 vi.mock('@/features/environments/mirror', () => ({ isRemotePath: () => false }))
-vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => ROOT }))
+vi.mock('@/features/workspace/project-root', () => ({ mainFolderOf: () => null, projectRootOf: () => ROOT }))
 vi.mock('@/features/shell/store', () => ({ useLayout: { getState: () => ({ showRightSidebar: () => {} }) } }))
 vi.mock('@/features/editor/store', () => ({ useEditor: { getState: () => ({ activePath: null, groups: [] }) } }))
 vi.mock('@/features/settings/store', () => ({ useSettings: { getState: () => ({ updateImportsOnMove }) } }))

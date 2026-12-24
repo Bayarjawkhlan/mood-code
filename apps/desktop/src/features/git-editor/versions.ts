@@ -1,6 +1,6 @@
 import { useEditor } from '@/features/editor/store'
 import { isInside, parentFolder, relativeTo } from '@/features/files/paths'
-import { projectRootOf } from '@/features/workspace/utils'
+import { projectRootOf } from '@/features/workspace/project-root'
 
 export const shortId = (id: string) => id.slice(0, 7)
 

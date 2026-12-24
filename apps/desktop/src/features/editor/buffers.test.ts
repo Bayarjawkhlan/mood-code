@@ -3,6 +3,7 @@ import { Text } from '@codemirror/state'
 import type { StateCommand, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Thread } from '@/features/workspace/types'
 import type { EditorConfig, ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
 import type { Draft } from './buffers'
 import { joinLines, sortLinesUp } from './line-commands'
@@ -46,10 +47,10 @@ vi.mock('@/features/language-server/utils', () => ({
 }))
 const formatDocument = vi.fn(() => Promise.resolve<string | null>(null))
 vi.mock('@/features/formatter/utils', () => ({ formatDocument }))
-vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => '/p' }))
 
 const { ipc } = await import('@/lib/ipc')
 const { useSettings } = await import('@/features/settings/store')
+const { useWorkspace } = await import('@/features/workspace/store')
 const { useEditor } = await import('./store')
 const {
   closePeekGroup,
@@ -101,6 +102,11 @@ const edit = async (from: string, to: string) => {
   slot.state = slot.state.update({ changes: { from: at, to: at + from.length, insert: to } }).state
   useEditor.getState().setDirty(PATH, true)
 }
+
+// Every file here is in a thread's worktree, not in a project folder.
+useWorkspace.setState({
+  threads: [{ projectId: 'p', worktree: { path: '/p/' }, turnStartedAt: null }] as unknown as Array<Thread>
+})
 
 beforeEach(() => {
   vi.useRealTimers()
@@ -630,6 +636,12 @@ describe('a file shown in a Peek', () => {
     await syncWithDisk(PATH)
     expect(view.state.doc.toString()).toBe(BASE.replace('two', 'TWO'))
     expect(tabPaths()).toEqual([OTHER])
+  })
+
+  it('is formatted in a worktree, with the worktree as its project', async () => {
+    show(await peek())
+    await formatTab(PATH, { isAsked: true })
+    expect(formatDocument).toHaveBeenCalledWith('/p', PATH, BASE, true)
   })
 
   it('is formatted without a tab', async () => {

@@ -10,7 +10,7 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, State, Window, WindowEvent};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -79,6 +79,8 @@ pub struct ServerInfo {
 pub enum LspStart {
     Started { server: Box<ServerInfo> },
     NoNode,
+    // A worktree without the packages its project has: every import would be an error.
+    NoPackages,
 }
 
 struct Running {
@@ -163,6 +165,24 @@ impl LanguageServers {
                 .map_err(|_| AppError::msg("The language server has stopped."))?;
         }
         Ok(())
+    }
+
+    // Not marked as stopped, so a window with a file still open there hears that its server ended.
+    pub fn end_inside(&self, folder: &Path) {
+        let mut registry = self
+            .registry
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let is_inside =
+            |key: &str| split_key(key).is_some_and(|(root, _)| Path::new(root).starts_with(folder));
+        registry.latest.retain(|key, _| !is_inside(key));
+        registry.servers.retain(|key, running| {
+            let ends = is_inside(key);
+            if ends && !running.exited.load(Ordering::Acquire) {
+                kill_group(running.pid);
+            }
+            !ends
+        });
     }
 
     fn stop_window(&self, label: &str) {
@@ -362,23 +382,39 @@ fn spawn_server(
     Ok(running)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LspPlace {
+    root: String,
+    file: PathBuf,
+    main_folder: Option<PathBuf>,
+}
+
 async fn start_typescript(
     app: &AppHandle,
     servers: &LanguageServers,
     key: &str,
     id: u64,
-    root: String,
-    file: String,
+    place: LspPlace,
     on_event: Channel<LspEvent>,
 ) -> AppResult<LspStart> {
-    let (root_path, file_path) = (PathBuf::from(&root), PathBuf::from(&file));
-    let (project, node) = blocking(move || {
+    let LspPlace {
+        root,
+        file,
+        main_folder,
+    } = place;
+    let root_path = PathBuf::from(&root);
+    let (lacks_packages, project, node) = blocking(move || {
         Ok((
-            resolve::project_typescript(&root_path, &file_path),
+            main_folder.is_some_and(|main| resolve::lacks_packages(&root_path, &file, &main)),
+            resolve::project_typescript(&root_path, &file),
             resolve::find_node(),
         ))
     })
     .await?;
+    if lacks_packages {
+        return Ok(LspStart::NoPackages);
+    }
     let Some(node) = node else {
         return Ok(LspStart::NoNode);
     };
@@ -484,14 +520,13 @@ pub async fn lsp_start(
     app: AppHandle,
     window: Window,
     servers: State<'_, LanguageServers>,
-    root: String,
-    file: String,
+    place: LspPlace,
     server: String,
     on_event: Channel<LspEvent>,
 ) -> AppResult<LspStart> {
+    let key = server_key(window.label(), &place.root, &server);
     if let Some(yours) = server.strip_prefix(USER_PREFIX) {
-        let key = server_key(window.label(), &root, &server);
-        return start_of_plugin(&app, &servers, &key, yours, root, on_event).await;
+        return start_of_plugin(&app, &servers, &key, yours, place.root, on_event).await;
     }
     let (plugin_id, server_id) = server
         .split_once('/')
@@ -500,11 +535,11 @@ pub async fn lsp_start(
         .ok_or_else(|| AppError::msg(format!("Unknown plugin {plugin_id}.")))?;
     let tool = servers::tool_of(plugin, server_id)
         .ok_or_else(|| AppError::msg(format!("Unknown language server {server_id}.")))?;
-    let key = server_key(window.label(), &root, &server);
     let id = servers.begin(&key)?;
     if plugin.id == "typescript" && tool.id == "typescript-language-server" {
-        return start_typescript(&app, &servers, &key, id, root, file, on_event).await;
+        return start_typescript(&app, &servers, &key, id, place, on_event).await;
     }
+    let root = place.root;
     let locator = Locator::new(crate::plugins::plugins_dir(&app)?);
     let launch = match servers::plan(&locator, plugin, server_id, Path::new(&root)).await? {
         servers::Plan::Ready(launch) => *launch,

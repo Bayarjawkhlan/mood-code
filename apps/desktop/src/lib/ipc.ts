@@ -1412,6 +1412,7 @@ export type FormatterConfig = {
   disabled: Array<FormatterTool>
   useProject: boolean
   leftOut: Array<string>
+  mainFolder: string | null
 }
 export type FormatterRoute =
   | { source: 'project'; name: string }
@@ -1622,7 +1623,7 @@ export type LintDiagnostic = {
   message: string
   code: string | null
 }
-export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' }
+export type LspStart = { type: 'started'; server: LspServerInfo } | { type: 'noNode' } | { type: 'noPackages' }
 // `body` is one JSON-RPC message from the server, without its Content-Length header.
 export type LspEvent =
   | { type: 'message'; body: string }
@@ -2759,10 +2760,14 @@ export const ipc = {
     invoke<PluginHostReply>('plugin_host_call', { plugin, call, args, root }),
   onUserPluginsChanged: (handler: () => void) => listen('user-plugins-changed', () => handler()),
   // `server` is `plugin/tool`, for example `go/gopls`; `user:plugin/server` for one of the user's own plugins.
-  lspStart: (root: string, file: string, server: string, onEvent: (event: LspEvent) => void) => {
+  lspStart: (
+    place: { root: string; file: string; mainFolder: string | null },
+    server: string,
+    onEvent: (event: LspEvent) => void
+  ) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent
-    return invoke<LspStart>('lsp_start', { root, file, server, onEvent: channel })
+    return invoke<LspStart>('lsp_start', { place, server, onEvent: channel })
   },
   lspSend: (root: string, server: string, messages: Array<string>) =>
     invoke<void>('lsp_send', { root, server, messages }),

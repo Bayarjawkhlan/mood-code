@@ -12,10 +12,10 @@ export const LanguageServerNotice = ({ path }: { path: string }) => {
 
   const key = serverKeysFor(path).find((item) => {
     const kind = servers[item]?.kind
-    return !dismissed.includes(item) && (kind === 'noNode' || kind === 'failed')
+    return !dismissed.includes(item) && (kind === 'noNode' || kind === 'noPackages' || kind === 'failed')
   })
   const server = key ? servers[key] : undefined
-  if (!key || (server?.kind !== 'noNode' && server?.kind !== 'failed')) return null
+  if (!key || !server || server.kind === 'starting' || server.kind === 'running') return null
   const message = server.kind === 'failed' ? server.message : null
   const name = serverName(parseConnectionKey(key).server)
 
@@ -26,7 +26,12 @@ export const LanguageServerNotice = ({ path }: { path: string }) => {
     >
       <TriangleAlertIcon className='size-3.5 shrink-0 text-(--code-warning)' />
       <p className='min-w-0 flex-1 truncate' title={message ?? undefined}>
-        {message === null ? (
+        {server.kind === 'noPackages' ? (
+          <Trans>
+            Hover, errors and Go to Definition are off: this worktree has no node_modules. Install the project’s
+            packages in it, then restart the server.
+          </Trans>
+        ) : message === null ? (
           <Trans>
             Hover, errors and Go to Definition are off: {name} needs Node.js, which was not found. Install Node.js, then
             restart the server.

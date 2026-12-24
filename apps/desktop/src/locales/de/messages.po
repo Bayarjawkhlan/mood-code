@@ -653,31 +653,31 @@ msgstr "{agents, plural, one {Die Hooks von # Agent rufen die geteilten Skripte 
 msgid "{agents, plural, one {# agent's instructions don't point at the shared file} other {# agents' instructions don't point at the shared file}}"
 msgstr "{agents, plural, one {Die Anweisungen von # Agent verweisen nicht auf die geteilte Datei} other {Die Anweisungen von # Agenten verweisen nicht auf die geteilte Datei}}"
 
-#: src/features/workspace/utils.ts:210
+#: src/features/workspace/utils.ts:211
 msgid "{agents}, {threads}"
 msgstr "{agents}, {threads}"
 
-#: src/features/workspace/utils.ts:80
+#: src/features/workspace/utils.ts:81
 msgid "{amount, plural, one {day} other {days}}"
 msgstr "{amount, plural, one {Tag} other {Tage}}"
 
-#: src/features/workspace/utils.ts:78
+#: src/features/workspace/utils.ts:79
 msgid "{amount, plural, one {hour} other {hours}}"
 msgstr "{amount, plural, one {Stunde} other {Stunden}}"
 
-#: src/features/workspace/utils.ts:92
+#: src/features/workspace/utils.ts:93
 msgid "{amount, plural, one {In # day} other {In # days}}"
 msgstr "{amount, plural, one {In # Tag} other {In # Tagen}}"
 
-#: src/features/workspace/utils.ts:90
+#: src/features/workspace/utils.ts:91
 msgid "{amount, plural, one {In # hour} other {In # hours}}"
 msgstr "{amount, plural, one {In # Stunde} other {In # Stunden}}"
 
-#: src/features/workspace/utils.ts:88
+#: src/features/workspace/utils.ts:89
 msgid "{amount, plural, one {In # minute} other {In # minutes}}"
 msgstr "{amount, plural, one {In # Minute} other {In # Minuten}}"
 
-#: src/features/workspace/utils.ts:76
+#: src/features/workspace/utils.ts:77
 msgid "{amount, plural, one {minute} other {minutes}}"
 msgstr "{amount, plural, one {Minute} other {Minuten}}"
 
@@ -970,7 +970,7 @@ msgstr "{count, plural, one {# Snippet importiert} other {# Snippets importiert}
 msgid "{count, plural, one {# stopped} other {# stopped}}"
 msgstr "{count, plural, one {# gestoppt} other {# gestoppt}}"
 
-#: src/features/workspace/utils.ts:203
+#: src/features/workspace/utils.ts:204
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
 msgstr "{count, plural, one {# Subagent läuft} other {# Subagenten laufen}}"
 
@@ -1339,7 +1339,8 @@ msgstr "{failed} von {total} Checks fehlgeschlagen"
 msgid "{failed} of {total} failed"
 msgstr "{failed} von {total} fehlgeschlagen"
 
-#: src/features/formatter/utils.ts:91
+#: src/features/formatter/utils.ts:58
+#: src/features/formatter/utils.ts:106
 msgid "{file} was not formatted"
 msgstr "{file} wurde nicht formatiert"
 
@@ -1479,7 +1480,7 @@ msgid "{hours}h"
 msgstr "{hours} Std."
 
 #: src/features/models/utils.ts:284
-#: src/features/workspace/utils.ts:62
+#: src/features/workspace/utils.ts:63
 msgid "{hours}h {restMinutes}m"
 msgstr "{hours} Std. {restMinutes} Min."
 
@@ -1665,7 +1666,7 @@ msgstr "{minutes, plural, one {niemand hat eine Genehmigung innerhalb von # Minu
 msgid "{minutes}m"
 msgstr "{minutes} Min."
 
-#: src/features/workspace/utils.ts:59
+#: src/features/workspace/utils.ts:60
 msgid "{minutes}m {restSeconds}s"
 msgstr "{minutes} Min. {restSeconds} s"
 
@@ -1769,7 +1770,7 @@ msgstr "{name} verbunden"
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte und widerrufe diesen Computer."
 
-#: src/features/formatter/utils.ts:78
+#: src/features/formatter/utils.ts:93
 msgid "{name} could not format {file}"
 msgstr "{name} konnte {file} nicht formatieren"
 
@@ -1858,7 +1859,7 @@ msgstr "{name} sieht sich gerade um. Es ist immer nur ein Bot dran."
 msgid "{name} is not a snippet file"
 msgstr "{name} ist keine Snippet-Datei"
 
-#: src/features/formatter/utils.ts:63
+#: src/features/formatter/utils.ts:78
 msgid "{name} is not installed"
 msgstr "{name} ist nicht installiert"
 
@@ -1882,6 +1883,10 @@ msgstr "{name} ist geöffnet"
 #: src/features/bots/components/bot-triggers.tsx:60
 msgid "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 msgstr "{name} ist pausiert, deshalb lösen seine Auslöser nicht aus. Setze ihn in der Seitenleiste fort."
+
+#: src/features/editor/buffers.ts:473
+msgid "{name} is read only"
+msgstr "{name} ist schreibgeschützt"
 
 #: src/features/user-plugins/utils.ts:263
 msgid "{name} is reloaded"
@@ -1913,11 +1918,11 @@ msgstr "Das {name}-Plugin ist installiert"
 msgid "{name} still has conflict lines, such as <<<<<<< or >>>>>>>."
 msgstr "{name} hat noch Konfliktzeilen, zum Beispiel <<<<<<< oder >>>>>>>."
 
-#: src/features/language-server/components/language-server-notice.tsx:35
+#: src/features/language-server/components/language-server-notice.tsx:40
 msgid "{name} stopped: {message}"
 msgstr "{name} wurde beendet: {message}"
 
-#: src/features/formatter/utils.ts:71
+#: src/features/formatter/utils.ts:86
 msgid "{name} took too long"
 msgstr "{name} hat zu lange gebraucht"
 
@@ -2235,7 +2240,7 @@ msgstr "In der letzten Stunde sind {RUNS_PER_HOUR} Durchläufe gestartet, das is
 msgid "{seconds, plural, one {# second} other {# seconds}}"
 msgstr "{seconds, plural, one {# Sekunde} other {# Sekunden}}"
 
-#: src/features/workspace/utils.ts:56
+#: src/features/workspace/utils.ts:57
 msgid "{seconds}s"
 msgstr "{seconds} s"
 
@@ -2326,7 +2331,7 @@ msgstr "{state} · {at}"
 msgid "{STATS_DAYS, plural, one {Last # day} other {Last # days}}"
 msgstr "{STATS_DAYS, plural, one {Letzter Tag} other {Letzte # Tage}}"
 
-#: src/features/workspace/utils.ts:206
+#: src/features/workspace/utils.ts:207
 msgid "{subThreads, plural, one {# sub-thread running} other {# sub-threads running}}"
 msgstr "{subThreads, plural, one {# Sub-Thread läuft} other {# Sub-Threads laufen}}"
 
@@ -2453,7 +2458,7 @@ msgstr "{title}, ungelesen"
 msgid "{title}: {amount}, resets in {duration}"
 msgstr "{title}: {amount}, setzt sich in {duration} zurück"
 
-#: src/features/language-server/components/language-server-status.tsx:85
+#: src/features/language-server/components/language-server-status.tsx:87
 msgid "{title}: {name}"
 msgstr "{title}: {name}"
 
@@ -4042,7 +4047,7 @@ msgstr "Verweise hinzufügen…"
 msgid "Add project"
 msgstr "Projekt hinzufügen"
 
-#: src/features/workspace/utils.ts:478
+#: src/features/workspace/utils.ts:479
 msgid "Add project folder"
 msgstr "Projektordner hinzufügen"
 
@@ -7854,7 +7859,7 @@ msgstr "Die Definition wurde nicht gefunden: {reason}"
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
-#: src/features/formatter/utils.ts:52
+#: src/features/formatter/utils.ts:66
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
@@ -8145,8 +8150,8 @@ msgid "Could not save"
 msgstr "Speichern fehlgeschlagen"
 
 #: src/features/agent-hub/utils.ts:153
-#: src/features/editor/buffers.ts:703
-#: src/features/editor/buffers.ts:791
+#: src/features/editor/buffers.ts:707
+#: src/features/editor/buffers.ts:795
 msgid "Could not save {name}: {reason}"
 msgstr "{name} konnte nicht gespeichert werden: {reason}"
 
@@ -9230,7 +9235,7 @@ msgstr "Beim Verwerfen gehen deine Änderungen seit dem letzten Speichern verlor
 msgid "Disconnected microphone"
 msgstr "Getrenntes Mikrofon"
 
-#: src/features/language-server/components/language-server-notice.tsx:43
+#: src/features/language-server/components/language-server-notice.tsx:48
 #: src/features/search/components/report-card.tsx:71
 #: src/features/search/components/report-card.tsx:74
 #: src/features/threads/components/limit-notice.tsx:70
@@ -10854,7 +10859,7 @@ msgstr "Formatierer, die du auf der Plugins-Seite ausgeschaltet hast."
 msgid "Formatters, language servers and linters live on the Plugins page now, one plugin per language. Custom formatters are under Custom there."
 msgstr "Formatierer, Sprachserver und Linter sind jetzt auf der Plugins-Seite, ein Plugin pro Sprache. Eigene Formatierer stehen dort unter Benutzerdefiniert."
 
-#: src/features/formatter/utils.ts:72
+#: src/features/formatter/utils.ts:87
 msgid "Formatting {file} was stopped after {seconds} s."
 msgstr "Das Formatieren von {file} wurde nach {seconds} s abgebrochen."
 
@@ -11990,9 +11995,13 @@ msgstr "Tokens pro Stunde"
 msgid "Hover card"
 msgstr "Karte beim Überfahren"
 
-#: src/features/language-server/components/language-server-notice.tsx:30
+#: src/features/language-server/components/language-server-notice.tsx:35
 msgid "Hover, errors and Go to Definition are off: {name} needs Node.js, which was not found. Install Node.js, then restart the server."
 msgstr "Hover-Infos, Fehler und Gehe zu Definition sind aus: {name} braucht Node.js, das nicht gefunden wurde. Installiere Node.js und starte den Server dann neu."
+
+#: src/features/language-server/components/language-server-notice.tsx:30
+msgid "Hover, errors and Go to Definition are off: this worktree has no node_modules. Install the project’s packages in it, then restart the server."
+msgstr "Hover, Fehler und „Gehe zur Definition“ sind aus: Dieser Worktree hat kein node_modules. Installiere darin die Pakete des Projekts und starte dann den Server neu."
 
 #: src/features/themes/components/theme-preview.tsx:64
 msgid "Hovered row"
@@ -12223,11 +12232,11 @@ msgid "Image {position}"
 msgstr "Bild {position}"
 
 #. placeholder {0}: project.name
-#: src/features/workspace/utils.ts:507
+#: src/features/workspace/utils.ts:508
 msgid "Image for {0}"
 msgstr "Bild für {0}"
 
-#: src/features/workspace/utils.ts:509
+#: src/features/workspace/utils.ts:510
 msgid "Images"
 msgstr "Bilder"
 
@@ -12679,7 +12688,7 @@ msgstr "Git installieren"
 msgid "Install it in a terminal, then check again."
 msgstr "Installiere es in einem Terminal und prüfe dann erneut."
 
-#: src/features/formatter/utils.ts:64
+#: src/features/formatter/utils.ts:79
 msgid "Install it to format {file}."
 msgstr "Installiere es, um {file} zu formatieren."
 
@@ -12703,7 +12712,7 @@ msgstr "Mit Homebrew installieren"
 msgid "Install Xcode from the App Store and open it once to add its simulators."
 msgstr "Installiere Xcode aus dem App Store und öffne es einmal, um die Simulatoren hinzuzufügen."
 
-#: src/features/formatter/utils.ts:65
+#: src/features/formatter/utils.ts:80
 #: src/features/plugins/components/plugin-detail-dialog.tsx:122
 #: src/features/plugins/components/plugin-detail-dialog.tsx:327
 #: src/features/plugins/components/plugin-nudge.tsx:41
@@ -13585,7 +13594,7 @@ msgid "Keep local main up to date"
 msgstr "Lokalen main aktuell halten"
 
 #: src/features/agent-hub/components/hub-editor.tsx:153
-#: src/features/editor/buffers.ts:800
+#: src/features/editor/buffers.ts:804
 #: src/features/editor/components/disk-change-bar.tsx:97
 msgid "Keep mine"
 msgstr "Meine behalten"
@@ -13768,7 +13777,7 @@ msgstr "Sprachfunktionen"
 msgid "Language server"
 msgstr "Sprachserver"
 
-#: src/features/language-server/components/language-server-status.tsx:68
+#: src/features/language-server/components/language-server-status.tsx:70
 #: src/features/settings/constants.ts:984
 #: src/features/settings/constants.ts:991
 #: src/features/settings/constants.ts:999
@@ -15740,7 +15749,7 @@ msgstr "Neues Terminal"
 #: src/features/tabs/components/tab-strip.tsx:83
 #: src/features/tabs/components/tab-strip.tsx:86
 #: src/features/workspace/store.ts:141
-#: src/features/workspace/utils.ts:46
+#: src/features/workspace/utils.ts:47
 msgid "New thread"
 msgstr "Neuer Thread"
 
@@ -15840,7 +15849,7 @@ msgstr "Weiter"
 msgid "Next {next}"
 msgstr "Nächster Lauf {next}"
 
-#: src/features/workspace/utils.ts:120
+#: src/features/workspace/utils.ts:121
 msgid "Next {weekday}"
 msgstr "Nächsten {weekday}"
 
@@ -15898,7 +15907,7 @@ msgstr "Nächstes Terminal"
 msgid "Next Terminal"
 msgstr "Nächstes Terminal"
 
-#: src/features/workspace/utils.ts:118
+#: src/features/workspace/utils.ts:119
 msgid "Next week"
 msgstr "Nächste Woche"
 
@@ -16153,12 +16162,16 @@ msgstr "kein Ordner"
 msgid "No folders here."
 msgstr "Hier gibt es keine Ordner."
 
+#: src/features/formatter/utils.ts:59
+msgid "No formatter is installed and switched on for this kind of file."
+msgstr "Für diese Art von Datei ist kein Formatter installiert und eingeschaltet."
+
 #: src/features/agent-hub/components/hook-form.tsx:114
 msgid "No hooks in this file yet. Add one with Add hook."
 msgstr "Diese Datei hat noch keine Hooks. Füge einen mit Hook hinzufügen hinzu."
 
 #. placeholder {0}: project.name
-#: src/features/workspace/utils.ts:450
+#: src/features/workspace/utils.ts:451
 msgid "No icon found in {0}"
 msgstr "Kein Symbol in {0} gefunden"
 
@@ -16387,8 +16400,8 @@ msgstr "kein Projekt"
 #: src/features/splits/components/split-header.tsx:61
 #: src/features/splits/components/split-thread-picker.tsx:52
 #: src/features/splits/components/split-thread-picker.tsx:86
-#: src/features/workspace/utils.ts:345
-#: src/features/workspace/utils.ts:368
+#: src/features/workspace/utils.ts:346
+#: src/features/workspace/utils.ts:369
 msgid "No project"
 msgstr "Kein Projekt"
 
@@ -16695,7 +16708,7 @@ msgstr "Gerade keiner. Ein Server startet, wenn du eine Datei dieser Sprache öf
 msgid "None of these files can be shown here."
 msgstr "Keine dieser Dateien kann hier gezeigt werden."
 
-#: src/features/language-server/components/language-server-status.tsx:69
+#: src/features/language-server/components/language-server-status.tsx:71
 msgid "None running. One starts when you open a file of a language whose plugin is installed."
 msgstr "Keiner läuft. Einer startet, wenn du eine Datei einer Sprache öffnest, deren Plugin installiert ist."
 
@@ -17239,7 +17252,7 @@ msgstr "Benachrichtige mich, wenn"
 #: src/features/sidebar/components/compact-card.tsx:118
 #: src/features/sidebar/components/rail-thread-row.tsx:93
 #: src/features/sidebar/components/thread-row-preview.tsx:106
-#: src/features/workspace/utils.ts:50
+#: src/features/workspace/utils.ts:51
 msgid "now"
 msgstr "jetzt"
 
@@ -20436,8 +20449,8 @@ msgstr "Starte Mood Code neu, um das Update abzuschließen."
 msgid "Restart now"
 msgstr "Jetzt neu starten"
 
-#: src/features/language-server/components/language-server-notice.tsx:41
-#: src/features/language-server/components/language-server-status.tsx:96
+#: src/features/language-server/components/language-server-notice.tsx:46
+#: src/features/language-server/components/language-server-status.tsx:98
 msgid "Restart server"
 msgstr "Server neu starten"
 
@@ -23787,7 +23800,7 @@ msgstr "Aus der Auswahl nehmen"
 msgid "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 msgstr "Beim Speichern Leerzeichen und Tabs am Ende jeder Zeile entfernen. Markdown-Dateien behalten sie, und eine .editorconfig geht vor."
 
-#: src/features/editor/buffers.ts:800
+#: src/features/editor/buffers.ts:804
 #: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Take theirs"
 msgstr "Andere übernehmen"
@@ -25339,7 +25352,7 @@ msgstr "Dünne Linien an jeder Einrückungsebene. Die um den Cursor ist kräftig
 msgid "THINK"
 msgstr "DENKEN"
 
-#: src/features/workspace/utils.ts:116
+#: src/features/workspace/utils.ts:117
 msgid "This afternoon"
 msgstr "Heute Nachmittag"
 
@@ -25385,7 +25398,7 @@ msgstr "Schlüssel dieses Computers: <0>{0}</0>"
 msgid "This conflict has more than one ======= line, so solve it by hand."
 msgstr "Dieser Konflikt hat mehr als eine ======= Zeile. Löse ihn von Hand."
 
-#: src/features/workspace/utils.ts:116
+#: src/features/workspace/utils.ts:117
 msgid "This evening"
 msgstr "Heute Abend"
 
@@ -25447,7 +25460,7 @@ msgstr "Diese Datei ist kein UTF-8- oder UTF-16-Text"
 msgid "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 
-#: src/features/editor/buffers.ts:695
+#: src/features/editor/buffers.ts:699
 #: src/features/excerpts/state.ts:98
 #: src/features/git-editor/actions.ts:162
 #: src/features/git-editor/conflict-marks.ts:29
@@ -25556,7 +25569,7 @@ msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 msgid "This model has no reasoning levels."
 msgstr "Dieses Modell hat keine Reasoning-Stufen."
 
-#: src/features/workspace/utils.ts:116
+#: src/features/workspace/utils.ts:117
 msgid "This morning"
 msgstr "Heute Morgen"
 
@@ -25586,7 +25599,7 @@ msgstr "Dieses Projekt hat keinen Prüfbefehl, also läuft keine Prüfung und de
 msgid "This project has no check command, so no job goes by itself."
 msgstr "Dieses Projekt hat keinen Prüfbefehl, deshalb geht kein Job von selbst."
 
-#: src/features/formatter/utils.ts:92
+#: src/features/formatter/utils.ts:107
 msgid "This project is written for {name}, which is not in its node_modules. Install the project’s packages to format on save."
 msgstr "Dieses Projekt nutzt {name}, das nicht in seinen node_modules liegt. Installiere die Pakete des Projekts, um beim Speichern zu formatieren."
 
@@ -25677,6 +25690,10 @@ msgstr "Diese ganze Datei ist neu. Verwirf sie im Git-Tab, um sie zu löschen."
 #: src/features/git/components/branch-picker.tsx:82
 msgid "this worktree"
 msgstr "dieser Worktree"
+
+#: src/features/language-server/components/language-server-status.tsx:54
+msgid "This worktree has no node_modules. Install the project’s packages in it, then restart."
+msgstr "Dieser Worktree hat kein node_modules. Installiere darin die Pakete des Projekts und starte dann neu."
 
 #: src/features/threads/components/find-parts.tsx:59
 msgid "Thought"
@@ -25907,7 +25924,7 @@ msgstr "Zu prüfen"
 msgid "To share it, put the folder in a Git repository of its own, with `mood-plugin.json` at the root, and tag versions like `v1.0.0`. Others add it with `owner/repo`."
 msgstr "Zum Teilen legst du den Ordner in ein eigenes Git-Repository, mit `mood-plugin.json` ganz oben, und taggst Versionen wie `v1.0.0`. Andere fügen es mit `owner/repo` hinzu."
 
-#: src/features/workspace/utils.ts:101
+#: src/features/workspace/utils.ts:102
 msgid "Today"
 msgstr "Heute"
 
@@ -25986,8 +26003,8 @@ msgstr "Tom ist seit Dienstag blockiert: „rebase or merge?“ bei cors#210."
 msgid "TOML · checked when you save"
 msgstr "TOML · wird beim Speichern geprüft"
 
-#: src/features/workspace/utils.ts:102
-#: src/features/workspace/utils.ts:117
+#: src/features/workspace/utils.ts:103
+#: src/features/workspace/utils.ts:118
 msgid "Tomorrow"
 msgstr "Morgen"
 
@@ -26865,7 +26882,7 @@ msgid "Uses your {language} · Command"
 msgstr "Nutzt dein {language} · Befehl"
 
 #. placeholder {0}: found.path
-#: src/features/workspace/utils.ts:455
+#: src/features/workspace/utils.ts:456
 msgid "Using {0}"
 msgstr "{0} wird verwendet"
 

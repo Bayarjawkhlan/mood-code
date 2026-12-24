@@ -6,6 +6,9 @@ export const worktreeTarget = (worktree: ThreadWorktree) => worktree.root ?? wor
 export const isMade = (worktree: ThreadWorktree | undefined): worktree is MadeWorktree =>
   worktree !== undefined && worktree.path !== null
 
+// Undefined for one that nothing was done in, which every list leaves out.
+export const shownWorktree = ({ worktree }: Pick<Thread, 'worktree'>) => (worktree?.unused ? undefined : worktree)
+
 export const isInside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
 
 // A sub-thread that shares its parent's worktree has no worktree of its own, only the folder as its `cwd`.
@@ -20,6 +23,38 @@ export const threadsOn = (threads: ReadonlyArray<Thread>, target: string) =>
 
 export const idleTargets = (threads: ReadonlyArray<Thread>, targets: ReadonlyArray<string>) =>
   targets.filter((target) => !threads.some((thread) => thread.turnStartedAt !== null && worksIn(thread, target)))
+
+// The worktree a thread works in, its own or one it shares by folder.
+export const targetOf = (threads: ReadonlyArray<Thread>, thread: Thread) => {
+  if (thread.environmentId !== undefined) return null
+  if (thread.cwd === undefined) return thread.worktree ? worktreeTarget(thread.worktree) : null
+  const { cwd } = thread
+  const owner = threads.find(({ worktree }) => {
+    const target = worktree ? worktreeTarget(worktree) : null
+    return target !== null && isInside(cwd, target)
+  })
+  return owner?.worktree ? worktreeTarget(owner.worktree) : null
+}
+
+// What brings back a worktree that was removed as unused, when no thread is on it anymore.
+export const removedAt = (threads: ReadonlyArray<Thread>, worktree: ThreadWorktree) => {
+  const target = worktreeTarget(worktree)
+  if (target === null || threadsOn(threads, target).length > 0) return undefined
+  return threads.find((thread) => thread.removedWorktree?.exact?.root === target)?.removedWorktree
+}
+
+export const unusedTargets = (threads: ReadonlyArray<Thread>) => [
+  ...new Set(
+    threads.flatMap(({ worktree }) => {
+      const target = worktree?.unused ? worktreeTarget(worktree) : null
+      return target === null ? [] : [target]
+    })
+  )
+]
+
+// The branches no picker offers, because their worktree is not shown either.
+export const hiddenBranches = (threads: ReadonlyArray<Thread>) =>
+  new Set(threads.flatMap(({ worktree }) => (worktree?.unused ? [worktree.branch] : [])))
 
 // The other thread at work in this thread's worktree; null when it has none to share.
 export const runningSharer = (threads: ReadonlyArray<Thread>, thread: Thread, folder: string | null) => {
@@ -86,7 +121,8 @@ export const settledTargets = (threads: ReadonlyArray<Thread>) => {
 export const existingWorktrees = (threads: ReadonlyArray<Thread>, projectId: string): Array<MadeWorktree> => {
   const byPath = new Map<string, MadeWorktree>()
   for (const { projectId: owner, worktree } of threads.toSorted((a, b) => listOrderAt(b) - listOrderAt(a))) {
-    if (owner === projectId && isMade(worktree) && !byPath.has(worktree.path)) byPath.set(worktree.path, worktree)
+    if (owner === projectId && isMade(worktree) && !worktree.unused && !byPath.has(worktree.path))
+      byPath.set(worktree.path, worktree)
   }
   return [...byPath.values()]
 }

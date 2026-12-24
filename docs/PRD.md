@@ -1100,6 +1100,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   folder, apart from generated folders (`node_modules`, `target`, `dist` and the like), `.DS_Store`, `*.log` and
   `*.tsbuildinfo`. The list, the delete and the merge dialog say how many. A message sent to a thread while its
   worktree is being removed waits, then runs where the thread works by then.
+- **Unused worktrees** (spec `_root/0095`, part C): a worktree that Mood Code made and nobody changed (no changed or new
+  file, no commit) is left out of the sidebar, its branch rows, Settings → Worktrees, the thread's header and menus, and
+  the pickers. It shows up at the first edit, or once a turn, a command in its terminal or the Git tab finds a change.
+  Work done there by hand is found at launch or within the hour, also when something keeps the worktree from being
+  removed. When all its threads were idle for 30 minutes, or at once when the last one is settled, archived or deleted,
+  Mood Code removes it with its branch and says nothing. It stays while a turn runs or waits, a sub-thread may still
+  merge into it, a job holds it, it or a thread in it is pinned, or a terminal, an open file, an IDE window or a language
+  server uses it, or any program runs in its folder other than the agent itself. It also stays, and shows again, when it
+  has a stash, a pushed or renamed branch, a merge or rebase under way, a commit that no other branch holds, ignored
+  files that would be lost, or an answer from Git that is not clear. All of that is checked again right before the
+  removal, and the branch goes only while it points at the commit it was made from. The next prompt, from the desktop or
+  the phone, brings the worktree back: same folder, same branch name, same commit, with the `.worktreeinclude` files, and
+  the setup command runs again. The turn waits and shows **Bringing the worktree back**. When the branch name or the
+  folder is taken by then, it gets a new one and the thread says so. Turn snapshots stay, so files can still be rolled
+  back. A thread that goes on in the project folder instead leaves its snapshots behind. Worktrees from before this was
+  added, those of automation runs, and those made by hand or by another tool, are never hidden or removed by it.
 
 - **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
   entry, palette command, terminal tab item or Save as prompt. On the first launch after the update, anyone who had

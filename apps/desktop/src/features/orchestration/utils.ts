@@ -67,7 +67,14 @@ import { setThreadArchived, titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { removalOf } from '@/features/worktrees/removal'
 import { settleKeepingWorktree } from '@/features/worktrees/settled'
-import { defaultBase, effectiveWorkspace, newThreadWorktree, projectBranches } from '@/features/worktrees/utils'
+import { checkUsage } from '@/features/worktrees/unused'
+import {
+  defaultBase,
+  effectiveWorkspace,
+  newThreadWorktree,
+  projectBranches,
+  restoreWorktree
+} from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -439,7 +446,8 @@ const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor, isOwne
         worktreeLocation.trim() === '' ? null : worktreeLocation
       )
       .catch((error: unknown) => refuse(errorText(error)))
-    placement = { worktree: { base: made.base, branch: made.branch, path: made.path, root: made.root } }
+    const { base, path, root, start } = made
+    placement = { worktree: { base, branch: made.branch, path, root, start } }
   }
   if (!findThread(caller.id)) return refuse('This thread was deleted.')
   if (caller.bot?.role === 'worker') {
@@ -481,6 +489,7 @@ const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor, isOwne
     ...placement
   })
   useWorkspace.getState().addThread(thread)
+  if (placement.worktree?.root) void checkUsage(placement.worktree.root)
   if (caller.bot?.role === 'chat') linkWorker(caller.bot.botId, id, { itemId, title, asker: turn })
   // The slots are counted again here: another sub-thread may have started while the worktree was made.
   takeNextSteps()
@@ -1842,9 +1851,13 @@ export const mergeIntoParent = async (threadId: string) => {
     toast.error(t`Stop the agents first`, { description: t`Both the sub-thread and its parent must be idle to merge.` })
     return
   }
-  const root = threadRootIn(useWorkspace.getState().projects, parent)
-  if (!root) return
+  const { projects } = useWorkspace.getState()
+  const project = projects.find((candidate) => candidate.id === parent.projectId)
   try {
+    // Without its worktree the parent's folder would be the project's own, where nobody asked to merge.
+    if (parent.removedWorktree && project) await restoreWorktree(parent.id, project, parent.removedWorktree)
+    const root = threadRootIn(projects, findThread(parent.id) ?? parent)
+    if (!root) return
     const { files } = await ipc.worktreeMergeIntoParent(root, path, sub.id)
     void countUnmerged(sub)
     const title = parent.title

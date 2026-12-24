@@ -30,6 +30,10 @@ describe('projectWorktrees', () => {
       thread('folder', { updatedAt: 7 }),
       thread('unmade', { worktree: worktree(null, 'mood/unmade') }),
       thread('archived', { worktree: worktree('/w/archived', 'mood/archived'), archivedAt: 3 }),
+      thread('unused', {
+        worktree: { ...worktree('/w/unused', 'mood/unused'), start: 'c', unused: true },
+        updatedAt: 8
+      }),
       thread('elsewhere', { projectId: 'p2' as Thread['projectId'], worktree: worktree('/w/else', 'mood/else') })
     ]
     const keys = projectWorktrees(project, threads, 'active').map(({ key }) => key)

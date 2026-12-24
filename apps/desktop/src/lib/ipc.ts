@@ -195,7 +195,11 @@ export type PrOptions = {
   mention: { title: string; line: string } | null
 }
 
-export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
+// `start` is the commit the new branch was made at.
+export type CreatedWorktree = { path: string; root: string; branch: string; start: string; copied: Array<string> }
+
+// `worktree` is null when the commit it started from is gone.
+export type BroughtBackWorktree = { worktree: CreatedWorktree | null; branchTaken: boolean; folderTaken: boolean }
 
 // Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
 export type IgnoredFiles = { count: number; complete: boolean }
@@ -475,11 +479,21 @@ export type WorktreeEntry = {
 }
 
 // `merged` also needs the branch merged into the default one, `pushed` that no commit exists only here.
-export type WorktreeCleanupRule = 'clean' | 'merged' | 'pushed'
+// `unused` asks for the most, that nothing at all was done there, and takes the branch too.
+export type WorktreeCleanupRule = 'clean' | 'merged' | 'pushed' | { unused: { branch: string; start: string } }
+
+export type WorktreeUsage =
+  | { kind: 'unused' }
+  | { kind: 'used'; by: string }
+  // Neither on disk nor known to git.
+  | { kind: 'gone'; branchKept: boolean }
 
 export type WorktreeCleanup =
   | { kind: 'removed' | 'missing' | 'uncommitted' | 'notMerged' | 'unpushed' }
   | { kind: 'ignoredFiles'; ignored: IgnoredFiles }
+  // Removed, but its branch got a commit meanwhile and stays.
+  | { kind: 'branchKept' }
+  | Exclude<WorktreeUsage, { kind: 'unused' }>
 
 // `added` and `removed` are null for binary files.
 type GitFileStat = { path: string; added: number | null; removed: number | null }
@@ -2141,7 +2155,8 @@ export type TraySpec = {
 }
 
 // The files with unsaved text and the folders of busy terminals in one IDE window; a null key asks the windows for them.
-export type InUse = { windowKey: string | null; paths: Array<string> }
+// `paths` hold work that would be lost; `open` is only looked at.
+export type InUse = { windowKey: string | null; paths: Array<string>; open: Array<string> }
 export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
 
 export type FontFamily = { family: string; monospace: boolean }
@@ -2474,6 +2489,10 @@ export const ipc = {
   // Returns the worktrees removed; one with uncommitted changes is skipped, and branches are kept.
   worktreeCleanup: (root: string, path: string, rule: WorktreeCleanupRule) =>
     invoke<WorktreeCleanup>('worktree_cleanup', { root, path, rule }),
+  worktreeUsage: (root: string, path: string, branch: string, start: string) =>
+    invoke<WorktreeUsage>('worktree_usage', { root, path, branch, start }),
+  worktreeBringBack: (root: string, path: string, branch: string, start: string) =>
+    invoke<BroughtBackWorktree>('worktree_bring_back', { root, path, branch, start }),
   worktreeState: (root: string, path: string, base: string | null) =>
     invoke<WorktreeState>('worktree_state', { root, path, base }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.

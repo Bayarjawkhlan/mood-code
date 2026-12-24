@@ -20,7 +20,13 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread, ThreadWorktree } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
-import { createThreadWorktree, defaultBase, deleteThreadWorktree, hasHadWorktree } from '@/features/worktrees/utils'
+import {
+  createThreadWorktree,
+  defaultBase,
+  deleteThreadWorktree,
+  hasHadWorktree,
+  restoreWorktree
+} from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import { worksForJob } from './asker'
 import { forgetRest, watchRest } from './at-rest'
@@ -494,6 +500,12 @@ const ensureWorktree = async (job: Job, thread: Thread) => {
   const { work } = job
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId)
   if (!work || !project || thread.worktree?.path != null) return
+  if (thread.removedWorktree?.exact) {
+    const { path } = await restoreWorktree(thread.id, project, thread.removedWorktree)
+    const branch = findThread(thread.id)?.worktree?.branch ?? work.branch
+    change(job.id, (current) => ({ ...current, work: { ...work, branch, path } }))
+    return
+  }
   const branches = await ipc.gitBranches(project.path)
   const from = branches.branches.some((branch) => branch.name === work.branch) ? work.branch : work.base
   const branch = jobBranch(useSettings.getState().worktreeBranchPrefix, job.title, newId())

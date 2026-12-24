@@ -96,8 +96,9 @@ import type {
 } from '@/features/workspace/types'
 import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
 import { onWorktreeLeft, removalOf } from '@/features/worktrees/removal'
-import { runningSharer } from '@/features/worktrees/targets'
+import { removedAt, runningSharer, targetOf } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
+import { checkUsage, noticeEdit } from '@/features/worktrees/unused'
 import {
   createThreadWorktree,
   deleteWorktreeOfDeletedThread,
@@ -144,7 +145,7 @@ import {
 } from './fallback'
 import { answeredQuestions } from './questions'
 import { isIdle, mergedVerdict } from './settle'
-import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
+import { firstPromptOf, snapshotRefOf, snapshotTurnOf, withoutFileSnapshots } from './snapshots'
 import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import { writeTitleOfAnswer, writeTitleOfPrompt } from './titles'
@@ -615,6 +616,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
         }
         return thread
       })
+      noticeEdit(threadId)
       return
     case 'thinking':
       liveState(threadId).streaming.delete(targetKey(event.parentToolUseId))
@@ -714,7 +716,7 @@ const resolveCwd = async (asked: Thread) => {
     if (thread.worktree) return createThreadWorktree(thread, project)
     if (!thread.removedWorktree) return project.path
     const { path, notice } = await restoreWorktree(thread.id, project, thread.removedWorktree)
-    appendNotice(thread.id, notice, 'info')
+    if (notice !== null) appendNotice(thread.id, notice, 'info')
     return path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
@@ -1127,7 +1129,7 @@ export const continueInProjectFolder = (threadId: string) => {
   if (last?.kind !== 'user') return
   change(threadId, ({ removedWorktree: _gone, ...rest }) => ({
     ...rest,
-    items: rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item)))
+    items: withoutFileSnapshots(rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item))))
   }))
   sendAgain(thread, last)
 }
@@ -1218,7 +1220,12 @@ export const startThread = (
   const choice = usableChoice(picked)
   useProviders.getState().setLastChoice(choice)
   const worktree = projectId === null ? undefined : worktreeFor(workspace, submission.text)
-  const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice, worktree)
+  // The picked worktree may have been removed as unused while the dialog was open.
+  const removedWorktree = worktree && removedAt(useWorkspace.getState().threads, worktree)
+  const thread = useWorkspace
+    .getState()
+    .createThread(projectId, choiceProvider(choice), choice, removedWorktree ? undefined : worktree)
+  if (removedWorktree) useWorkspace.getState().updateThread(thread.id, { removedWorktree })
   submitPrompt(thread.id, submission)
   return thread
 }
@@ -1533,6 +1540,9 @@ const restoreSnapshot = async (thread: Thread, item: UserItem) => {
   const cwd = await resolveCwd(thread)
   if (thread.worktree && !findThread(thread.id)?.worktree) throw new Error(t`The thread’s worktree was removed.`)
   await ipc.snapshotRestore(cwd, thread.id, snapshot)
+  const { threads } = useWorkspace.getState()
+  const target = targetOf(threads, findThread(thread.id) ?? thread)
+  if (target !== null) void checkUsage(target)
 }
 
 const promptToChange = (threadId: string, itemId: string) => {
@@ -1655,11 +1665,11 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     const now = Date.now()
     const sourceTitle = source.title
     // The source's worktree may have been removed during the calls above.
-    const { worktree, cwd: folder } = findThread(threadId) ?? source
+    const { worktree, removedWorktree, cwd: folder } = findThread(threadId) ?? source
     useWorkspace.getState().addThread({
       ...source,
       worktree,
-      removedWorktree: undefined,
+      removedWorktree,
       cwd: folder,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,

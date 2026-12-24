@@ -327,6 +327,8 @@ pub fn run() {
             git::worktrees::worktree_merge_into_parent,
             git::worktrees::worktree_unmerged,
             git::worktrees::worktree_cleanup,
+            git::worktrees::worktree_usage,
+            git::worktrees::worktree_bring_back,
             git::worktrees::worktree_state,
             git::worktrees::worktree_merge,
             git::worktrees::worktree_remove,

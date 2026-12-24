@@ -42,6 +42,10 @@ const targetOf = (threadId: string): Target | Outcome => {
   if (thread.worktree && thread.worktree.path === null) {
     return refuse('invalidState', 'The worktree is made when the thread sends its first prompt.')
   }
+  // Its folder is the project's own by now, and a commit from the phone must not land there.
+  if (thread.removedWorktree) {
+    return refuse('invalidState', 'The worktree comes back when the thread gets its next prompt.')
+  }
   const root = threadRootIn(projects, thread)
   if (root === null) return refuse('notFound', 'This thread’s project was removed.')
   return { thread, root }

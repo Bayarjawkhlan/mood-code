@@ -1,24 +1,33 @@
 import { plural, t } from '@lingui/core/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { useGit } from '@/features/git/store'
 import { startCommit } from '@/features/git/utils'
 import { isHeldByJob, useJobs } from '@/features/jobs/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { isWorktreePinned, useRail } from '@/features/sidebar/store'
 import { commandInput, openCommandTab } from '@/features/terminal/utils'
+import { withoutFileSnapshots } from '@/features/threads/snapshots'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, RemovedWorktree, Thread, ThreadWorktree } from '@/features/workspace/types'
 import { lastActivityAt } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import type { GitBranches, IgnoredFiles, WorktreeCleanup, WorktreeCleanupRule, WorktreeEntry } from '@/lib/ipc'
-import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
-import { isInUse, onInUseChange } from './in-use'
+import type {
+  CreatedWorktree,
+  GitBranches,
+  IgnoredFiles,
+  WorktreeCleanup,
+  WorktreeCleanupRule,
+  WorktreeEntry
+} from '@/lib/ipc'
+import { CLEANUP_INTERVAL_MS, DAY_MS, UNUSED_IDLE_MS } from './constants'
+import { addSetupTab, closeSetupTabs, isInUse, isOpenIn, onInUseChange } from './in-use'
 import { startsInWorktree } from './migrate'
 import { worktreeSlug } from './names'
 import { holdTurnsWhile, isBeingRemoved, leftWorktree, removalOf } from './removal'
 import { useWorktreeDialog } from './store'
-import { isSettledTarget, settledSince, threadsOn, worksIn, worktreeTarget } from './targets'
+import { isInside, isSettledTarget, settledSince, threadsOn, unusedTargets, worksIn, worktreeTarget } from './targets'
 import type { UnusedWorktree, WorkspaceChoice } from './types'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -39,6 +48,20 @@ export const newThreadWorktree = (text: string, base: string): ThreadWorktree =>
 export const branchPreview = (prefix: string, text: string) =>
   `${prefix.trim()}${worktreeSlug(text, '').replace(/-$/, '')}`
 
+// It comes back at the same place, so its turns can still be rolled back, and a thread that only waited was not active.
+const leaveUnusedWorktree = (threadId: string, removedWorktree: RemovedWorktree) => {
+  useWorkspace.setState(({ threads }) => ({
+    threads: threads.map((thread) => {
+      if (thread.id !== threadId) return thread
+      const { worktree: _gone, cwd: _folder, ...rest } = thread
+      // Turns on another computer use the project folder, as in `leaveWorktree`.
+      if (rest.runsOn !== undefined) return { ...rest, items: withoutFileSnapshots(rest.items) }
+      return { ...rest, removedWorktree }
+    })
+  }))
+  return leftWorktree(threadId)
+}
+
 // Turn snapshots are of the worktree's files, so they go with it instead of being restored onto the project folder.
 const leaveWorktree = async (threadId: string, projectPath: string, removedWorktree?: RemovedWorktree) => {
   useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, cwd: _folder, ...rest }) => ({
@@ -46,11 +69,7 @@ const leaveWorktree = async (threadId: string, projectPath: string, removedWorkt
     // Turns on another computer use the project folder, so such a thread has no worktree to get back.
     ...(removedWorktree && rest.runsOn === undefined && { removedWorktree }),
     ...(rest.parent && { parent: { ...rest.parent, unmerged: undefined } }),
-    items: rest.items.map((item) =>
-      item.kind === 'user' && item.fileSnapshot.kind !== 'notGitRepo'
-        ? { ...item, fileSnapshot: { kind: 'none' } }
-        : item
-    )
+    items: withoutFileSnapshots(rest.items)
   }))
   await Promise.all([
     // The agent's process still sits in the deleted folder, also when the worktree is made again at the same path.
@@ -62,9 +81,18 @@ const leaveWorktree = async (threadId: string, projectPath: string, removedWorkt
 const runSetup = (project: Project, path: string, isShown: boolean) => {
   const command = project.worktreeSetup?.trim()
   if (!command) return
-  openCommandTab(t`Worktree setup`, path, path, commandInput(command))
+  const { tabId, paneId } = openCommandTab(t`Worktree setup`, path, path, commandInput(command))
+  addSetupTab(paneId, tabId, path)
   if (isShown) useLayout.getState().setTerminalOpen(true)
 }
+
+const freshWorktree = ({ branch, path, root, start }: CreatedWorktree) => ({
+  branch,
+  path,
+  root,
+  start,
+  unused: true as const
+})
 
 const creating = new Map<string, Promise<string>>()
 
@@ -88,7 +116,7 @@ export const createThreadWorktree = (
     })
     .then((made) => {
       useWorkspace.getState().updateThread(thread.id, {
-        worktree: { ...worktree, branch: made.branch, path: made.path, root: made.root }
+        worktree: { ...worktree, ...freshWorktree(made) }
       })
       useWorkspace.getState().updateProject(project.id, { hadWorktree: true })
       runSetup(project, made.path, isShown)
@@ -116,9 +144,34 @@ const defaultStart = ({ branches, defaultBranch }: GitBranches) => {
   return found ? { base: defaultBranch, from: found.name } : null
 }
 
+type Remade = {
+  worktree: ThreadWorktree & { path: string }
+  notice: string | null
+}
+
+const bringBackExactly = async (project: Project, removed: RemovedWorktree): Promise<Remade> => {
+  const { base, branch, exact } = removed
+  if (!exact) return checkOutAgain(project, removed)
+  const { worktree, branchTaken, folderTaken } = await ipc.worktreeBringBack(
+    project.path,
+    exact.root,
+    branch,
+    exact.start
+  )
+  if (worktree === null) return checkOutAgain(project, removed)
+  const { branch: name, root } = worktree
+  const notices = [
+    ...(branchTaken
+      ? [t`The worktree is back on the new branch ${name}, because the name ${branch} is taken now.`]
+      : []),
+    ...(folderTaken ? [t`The worktree is back in ${root}, because something else is in its old folder now.`] : [])
+  ]
+  return { worktree: { base, ...freshWorktree(worktree) }, notice: notices.length > 0 ? notices.join(' ') : null }
+}
+
 // `worktreeCreate` only makes new branches, so the worktree starts on a stand-in and then switches to its own branch.
 // The stand-in has the same last part, so the folder is the one the agent's session knows.
-const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree) => {
+const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree): Promise<Remade> => {
   const {
     worktreeLocation: location,
     worktreeFromRemote,
@@ -150,7 +203,7 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
     try {
       const { made, beside } = await createBeside(group, base, true)
       const notice = t`The worktree was removed and its branch ${branch} is gone. It is made again from ${base}.`
-      return { made, base, notice: notice + beside }
+      return { worktree: { base, ...freshWorktree(made) }, notice: notice + beside }
     } catch (error) {
       // The base can also be a commit, which no list of branches has, so it is tried first.
       const start = listed.branches.some((candidate) => candidate.name === base) ? null : defaultStart(listed)
@@ -158,14 +211,14 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
       const { made, beside } = await createBeside(group, start.from, true)
       const { from } = start
       const notice = t`The worktree was removed, and its branch ${branch} and ${base} are gone. It is made again from the default branch ${from}.`
-      return { made, base: start.base, notice: notice + beside }
+      return { worktree: { base: start.base, ...freshWorktree(made) }, notice: notice + beside }
     }
   }
   if (kept.worktreePath !== null) {
     const made = await create(`${worktreeBranchPrefix.trim()}${otherName()}`, branch, false)
     const { branch: name } = made
     const notice = t`The worktree was removed. It is made again on the new branch ${name}, because ${branch} is checked out elsewhere.`
-    return { made, base, notice }
+    return { worktree: { base, ...freshWorktree(made) }, notice }
   }
   const { made, beside } = await createBeside(`again-${newId().slice(0, 8)}/`, branch)
   const { branch: standIn } = made
@@ -178,19 +231,19 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
     .worktreeRemove(project.path, '', standIn, branch, false)
     .catch((error: unknown) => console.error(`Could not delete the branch ${standIn}`, error))
   const notice = t`The worktree was removed. It is made again from its branch ${branch}.`
-  return { made: { ...made, branch }, base, remadeAt: kept.committedAt, notice: notice + beside }
+  const { path, root } = made
+  return { worktree: { base, branch, path, root, remadeAt: kept.committedAt }, notice: notice + beside }
 }
 
-const restoring = new Map<string, Promise<{ path: string; notice: string }>>()
+const restoring = new Map<string, Promise<{ path: string; notice: string | null }>>()
 
 // Every thread that worked there gets it back, so two of them never end up in two worktrees.
 export const restoreWorktree = (threadId: string, project: Project, removed: RemovedWorktree) => {
   const key = `${project.id}/${removed.branch}`
   const running = restoring.get(key)
   if (running) return running
-  const promise = checkOutAgain(project, removed)
-    .then(({ made, base, remadeAt, notice }) => {
-      const worktree = { base, branch: made.branch, path: made.path, root: made.root, remadeAt }
+  const promise = bringBackExactly(project, removed)
+    .then(({ worktree, notice }) => {
       const patch = { worktree, removedWorktree: undefined }
       useWorkspace.setState((state) => ({
         threads: state.threads.map((thread) =>
@@ -200,8 +253,8 @@ export const restoreWorktree = (threadId: string, project: Project, removed: Rem
         )
       }))
       useWorkspace.getState().updateThread(threadId, patch)
-      runSetup(project, made.path, true)
-      return { path: made.path, notice }
+      runSetup(project, worktree.path, removed.exact === undefined)
+      return { path: worktree.path, notice }
     })
     .catch((error: unknown) => {
       const reason = errorText(error)
@@ -324,7 +377,7 @@ export const deleteThreadWorktree = async (threadId: string, force: boolean, opt
 
 export const offerWorktreeCleanup = (threadId: string) => {
   const thread = findThread(threadId)
-  if (!thread?.worktree?.path) return
+  if (!thread?.worktree?.path || thread.worktree.unused) return
   if (sharersOf(thread).some((other) => other.archivedAt === null)) return
   toast(t`Thread archived`, {
     description: t`Its worktree is still on disk.`,
@@ -427,16 +480,28 @@ export const localProjectOf = (thread: Thread) => {
 
 // Every thread that worked in a worktree that is gone moves to the project folder, and so does a view on it. After a
 // cleanup the threads remember it, because the owner did not choose to go on without it.
-const forgetWorktree = async (target: string, { remembers }: { remembers: boolean }) => {
-  const gone = threadsOn(useWorkspace.getState().threads, target).find((thread) => thread.worktree)?.worktree
-  const removed = remembers && gone ? { base: gone.base, branch: gone.branch } : undefined
+// `gone` is the worktree before the removal: its thread may be deleted meanwhile, and a guest knows only the folder.
+type Forgetting = {
+  remembers: boolean
+  gone?: ThreadWorktree
+  wasUnused?: boolean
+  exact?: RemovedWorktree['exact']
+}
+
+const worktreeAt = (target: string) =>
+  threadsOn(useWorkspace.getState().threads, target).find((thread) => thread.worktree)?.worktree
+
+const forgetWorktree = async (target: string, { remembers, gone, wasUnused = false, exact }: Forgetting) => {
+  const removed = remembers && gone ? { base: gone.base, branch: gone.branch, ...(exact && { exact }) } : undefined
   useRail.getState().dropWorktreePin(target)
   const pruned: Array<Promise<void>> = []
   for (const thread of useWorkspace.getState().threads) {
     const project = localProjectOf(thread)
     if (!project || !worksIn(thread, target)) continue
     const path = thread.worktree?.path ?? null
-    pruned.push(leaveWorktree(thread.id, project.path, removed))
+    pruned.push(
+      wasUnused && removed ? leaveUnusedWorktree(thread.id, removed) : leaveWorktree(thread.id, project.path, removed)
+    )
     const workspace = useWorkspace.getState()
     if (path !== null && workspace.activeProjectKey === path) workspace.setActiveProjectKey(project.id)
   }
@@ -450,14 +515,143 @@ export const cleanUpWorktree = async (
   target: string,
   rule: WorktreeCleanupRule,
   isReady: () => boolean,
-  { remembers }: { remembers: boolean } = { remembers: true }
+  { remembers, gone = worktreeAt(target) }: Pick<Forgetting, 'remembers' | 'gone'> = { remembers: true }
 ): Promise<WorktreeCleanup | null> => {
   if (isBeingRemoved(target) || !isReady()) return null
   return holdTurnsWhile(target, async () => {
     const result = await ipc.worktreeCleanup(projectPath, target, rule)
-    if (result.kind === 'removed') await forgetWorktree(target, { remembers })
+    if (typeof rule === 'string') {
+      if (result.kind === 'removed') await forgetWorktree(target, { remembers, gone })
+      return result
+    }
+    const exact = { root: target, start: rule.unused.start }
+    if (result.kind === 'removed' || (result.kind === 'gone' && !result.branchKept))
+      await forgetWorktree(target, { remembers, gone, wasUnused: true, exact })
+    // What is on the branch is not the start anymore, so the worktree is made again from the branch.
+    else if (result.kind === 'branchKept' || result.kind === 'gone')
+      await forgetWorktree(target, { remembers, gone, wasUnused: true })
     return result
   })
+}
+
+const markUnused = (target: string, isUnused: boolean) => {
+  const isWrong = ({ worktree }: Thread) =>
+    worktree !== undefined &&
+    worktreeTarget(worktree) === target &&
+    (isUnused ? !worktree.unused && worktree.start !== undefined : worktree.unused === true)
+  if (!useWorkspace.getState().threads.some(isWrong)) return
+  useWorkspace.setState(({ threads }) => ({
+    threads: threads.map((thread) => {
+      if (!thread.worktree || !isWrong(thread)) return thread
+      const { unused: _old, ...worktree } = thread.worktree
+      return { ...thread, worktree: { ...worktree, ...(isUnused && { unused: true as const }) } }
+    })
+  }))
+}
+
+// Null for a worktree whose branch Mood Code did not make, one whose start is not known, or one with a thread that has
+// no project here, because only a project can bring a worktree back.
+const unusedCheck = (target: string) => {
+  const sharers = threadsOn(useWorkspace.getState().threads, target)
+  if (sharers.some((thread) => !localProjectOf(thread))) return null
+  const owner = sharers.find((thread) => thread.worktree?.start)
+  const project = owner ? localProjectOf(owner) : null
+  const { branch, start } = owner?.worktree ?? {}
+  return project && branch !== undefined && start !== undefined ? { project, branch, start } : null
+}
+
+const isAtRest = ({ turnStartedAt, queue, limit, subThreads, parent }: Thread) =>
+  turnStartedAt === null &&
+  queue.length === 0 &&
+  limit?.resumeAt == null &&
+  parent?.unmerged === undefined &&
+  !subThreads.some((sub) => sub.status === 'running')
+
+// Stricter than `isProtected`: an open file, a waiting shell and a sub-thread that may still merge into it count too.
+const isNeeded = (target: string) => {
+  const { threads } = useWorkspace.getState()
+  const sharers = threadsOn(threads, target)
+  const ids = new Set(sharers.map((thread) => thread.id))
+  const git = useGit.getState()
+  return (
+    isProtected(target) ||
+    isOpenIn(target) ||
+    (git.busy !== null && git.root !== null && isInside(git.root, target)) ||
+    !sharers.every(isAtRest) ||
+    threads.some((thread) => thread.parent && ids.has(thread.parent.threadId) && !isAtRest(thread))
+  )
+}
+
+// Hiding goes on for one that has only ignored files, but one that cannot be removed for them has to be seen.
+const shownForIgnored = new Set<string>()
+
+const forgetGone = async (target: string, start: string, branchKept: boolean) => {
+  const isIdle = threadsOn(useWorkspace.getState().threads, target).every((thread) => thread.turnStartedAt === null)
+  if (!isIdle || isBeingRemoved(target)) return markUnused(target, false)
+  const exact = branchKept ? undefined : { root: target, start }
+  await holdTurnsWhile(target, () =>
+    forgetWorktree(target, { remembers: true, gone: worktreeAt(target), wasUnused: true, exact })
+  )
+  closeSetupTabs(target)
+}
+
+// Never removes. A worktree that nobody can tell about has to be seen.
+export const readUsage = async (target: string) => {
+  if (isBeingRemoved(target)) return
+  const check = unusedCheck(target)
+  if (!check) return markUnused(target, false)
+  const { project, branch, start } = check
+  const usage = await ipc.worktreeUsage(project.path, target, branch, start).catch((error: unknown) => {
+    console.error(`Could not tell whether the worktree ${target} is used`, error)
+    return null
+  })
+  // A quit in the middle of a removal leaves the threads on a folder that is gone.
+  if (usage?.kind === 'gone') return forgetGone(target, start, usage.branchKept)
+  markUnused(target, usage?.kind === 'unused' && !shownForIgnored.has(target))
+}
+
+// False when it was not looked at, because something needs it or it is not due.
+export const removeUnusedWorktree = async (target: string, isDue: () => boolean): Promise<boolean> => {
+  const check = unusedCheck(target)
+  if (!check) return false
+  const { project, branch, start } = check
+  try {
+    const isReady = () => isDue() && !isNeeded(target)
+    const result = await cleanUpWorktree(project.path, target, { unused: { branch, start } }, isReady)
+    switch (result?.kind) {
+      case undefined:
+        return false
+      case 'removed':
+      case 'branchKept':
+      case 'gone':
+        closeSetupTabs(target)
+        return true
+      // Nothing was changed there, so it stays hidden and the hourly cleanup tries again.
+      case 'used':
+        if (result.by === 'process' || result.by === 'languageServer') return true
+        break
+      case 'ignoredFiles':
+        shownForIgnored.add(target)
+    }
+    markUnused(target, false)
+  } catch (error) {
+    markUnused(target, false)
+    console.error(`Could not remove the unused worktree ${target}`, error)
+  }
+  return true
+}
+
+export const unusedDueAt = (target: string) =>
+  Math.max(...threadsOn(useWorkspace.getState().threads, target).map(lastActivityAt)) + UNUSED_IDLE_MS
+
+// One at a time, so many worktrees never cost more than one `git status` at once. One that has to stay is still looked
+// at: somebody may have worked in it by hand.
+export const removeIdleUnusedWorktrees = async ({ checksAll }: { checksAll: boolean }) => {
+  const isDue = (target: string) => unusedDueAt(target) <= Date.now()
+  for (const target of unusedTargets(useWorkspace.getState().threads)) {
+    if (!checksAll && !isDue(target)) continue
+    if (!(await removeUnusedWorktree(target, () => isDue(target)))) await readUsage(target)
+  }
 }
 
 export const inUseReason = () => t`A terminal is running there, or a file has unsaved text.`
@@ -474,6 +668,10 @@ export const keptReason = (result: Exclude<WorktreeCleanup, { kind: 'removed' }>
       return t`It has commits that are not pushed.`
     case 'ignoredFiles':
       return ignoredLabel(result.ignored) ?? undefined
+    case 'used':
+    case 'branchKept':
+    case 'gone':
+      return undefined
   }
 }
 
@@ -482,15 +680,28 @@ export const deleteWorktreeOfDeletedThread = async (thread: Thread, stopped: Pro
   const worktree = thread.worktree
   const target = worktree ? worktreeTarget(worktree) : null
   const project = localProjectOf(thread)
-  if (!useSettings.getState().worktreeDeleteWithThread || target === null || !project) return
+  const removesAny = useSettings.getState().worktreeDeleteWithThread
+  const wasUnused = worktree?.unused === true && worktree.start !== undefined
+  if ((!removesAny && !wasUnused) || target === null || !project) return
   const isUnused = () =>
     !isWorktreePinned(target) && !useWorkspace.getState().threads.some((other) => worksIn(other, target))
   if (!isUnused()) return
   const tellKept = (description: string | undefined) => toast(t`The thread’s worktree was kept`, { description })
   await stopped
   try {
+    if (worktree?.unused && worktree.start !== undefined) {
+      const rule = { unused: { branch: worktree.branch, start: worktree.start } }
+      const result = await cleanUpWorktree(project.path, target, rule, () => isUnused() && !isOpenIn(target), {
+        remembers: true,
+        gone: worktree
+      })
+      if (!removesAny || (result !== null && result.kind !== 'used' && result.kind !== 'ignoredFiles')) return
+    }
     // Another thread may have moved onto the worktree while this one stopped.
-    const result = await cleanUpWorktree(project.path, target, 'clean', () => isUnused() && !isInUse(target))
+    const result = await cleanUpWorktree(project.path, target, 'clean', () => isUnused() && !isInUse(target), {
+      remembers: true,
+      gone: worktree
+    })
     if (result === null && isUnused() && isInUse(target)) tellKept(inUseReason())
     if (result === null || result.kind === 'removed' || result.kind === 'missing') return
     tellKept(keptReason(result))
@@ -543,6 +754,7 @@ const cleanUpWorktrees = async (now: number, { isScheduled }: { isScheduled: boo
   const { worktreeDeleteMerged, worktreeDeleteInactive, worktreeInactiveDays } = useSettings.getState()
   const { worktreeWhenSettled, worktreeSettledDays } = useSettings.getState()
   const removesSettled = isScheduled && worktreeWhenSettled === 'remove'
+  await removeIdleUnusedWorktrees({ checksAll: isScheduled })
   if (!worktreeDeleteMerged && !worktreeDeleteInactive && !removesSettled) return
   const isDue = (target: string) => {
     const since = removesSettled ? settledSince(useWorkspace.getState().threads, target) : null

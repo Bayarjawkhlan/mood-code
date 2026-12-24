@@ -74,6 +74,7 @@ import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspa
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
 import { watchInUseElsewhere } from '@/features/worktrees/in-use'
 import { watchSettledWorktrees } from '@/features/worktrees/settled'
+import { watchUnusedWorktrees } from '@/features/worktrees/unused'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
 import { saveStateNow, watchSavedPromptsExport } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
@@ -124,6 +125,7 @@ function Page() {
   useEffect(() => watchInUseElsewhere(), [])
   useEffect(() => watchWorktreeCleanup(), [])
   useEffect(() => watchSettledWorktrees(), [])
+  useEffect(() => watchUnusedWorktrees(), [])
   useEffect(() => watchUpdates(), [])
   useEffect(() => watchCliUpdates(), [])
   useEffect(() => watchVoiceDownload(), [])

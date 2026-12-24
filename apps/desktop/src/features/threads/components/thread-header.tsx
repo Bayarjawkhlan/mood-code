@@ -14,6 +14,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { SubThread } from '@/features/workspace/types'
 import { runningSubagents, useThreadLocation } from '@/features/workspace/utils'
 import { WorktreeBadge } from '@/features/worktrees/components/worktree-badge'
+import { shownWorktree } from '@/features/worktrees/targets'
 import { cn } from '@/lib/utils'
 import { BotIcon, ChevronDownIcon, ChevronLeftIcon, MessageCircleQuestionIcon, MessageSquareIcon } from 'lucide-react'
 import { SubThreadStatusBadge } from './sub-thread-status'
@@ -32,7 +33,10 @@ export const ThreadHeader = ({ threadId, subThreads, subThreadId, className, onF
   const navigate = useNavigate()
 
   const location = useThreadLocation(threadId)
-  const worktree = useWorkspace((state) => state.threads.find((item) => item.id === threadId)?.worktree)
+  const worktree = useWorkspace((state) => {
+    const thread = state.threads.find((item) => item.id === threadId)
+    return thread && shownWorktree(thread)
+  })
 
   const current = subThreads.find((sub) => sub.id === subThreadId)
   const count = subThreads.length

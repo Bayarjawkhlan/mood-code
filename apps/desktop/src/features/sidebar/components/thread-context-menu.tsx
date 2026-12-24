@@ -24,7 +24,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
 import { WorktreeContextItems } from '@/features/worktrees/components/worktree-menu-items'
-import { isMade } from '@/features/worktrees/targets'
+import { isMade, shownWorktree } from '@/features/worktrees/targets'
 import { ipc } from '@/lib/ipc'
 import {
   AlarmClockIcon,
@@ -116,6 +116,7 @@ export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, chi
     if (forkId) void navigate({ to: '/threads/$threadId', params: { threadId: forkId } })
   }
 
+  const worktree = shownWorktree(thread)
   const isSettled = thread.settledAt !== null
   const isPinned = thread.pinnedAt !== null && !isSettled
   return (
@@ -150,12 +151,8 @@ export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, chi
             <Settings2Icon />
             <Trans>Project settings…</Trans>
           </ContextMenuItem>
-          {thread.worktree && !isRemote ? (
-            <WorktreeContextItems
-              threadId={thread.id}
-              worktree={thread.worktree}
-              isRunning={thread.turnStartedAt !== null}
-            />
+          {worktree && !isRemote ? (
+            <WorktreeContextItems threadId={thread.id} worktree={worktree} isRunning={thread.turnStartedAt !== null} />
           ) : null}
           {isRemote ? null : <SubThreadContextItems thread={thread} />}
           {jobState === 'none' ? null : (
@@ -173,8 +170,8 @@ export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, chi
             {isPinned ? <PinOffIcon /> : <PinIcon />}
             {isPinned ? t`Unpin thread` : t`Pin thread`}
           </ContextMenuItem>
-          {offersWorktreePin && !isRemote && thread.projectId !== null && isMade(thread.worktree) ? (
-            <PinWorktreeItem Item={ContextMenuItem} projectId={thread.projectId} worktree={thread.worktree} />
+          {offersWorktreePin && !isRemote && thread.projectId !== null && isMade(worktree) ? (
+            <PinWorktreeItem Item={ContextMenuItem} projectId={thread.projectId} worktree={worktree} />
           ) : null}
           {spot ? <PinMoveItems Item={ContextMenuItem} spot={spot} /> : null}
           {titleState === 'none' ? null : (

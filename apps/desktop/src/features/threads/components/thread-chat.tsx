@@ -248,7 +248,13 @@ export const ThreadChat = ({
                 />
               </FindChatContext>
             </KeepPlaceContext>
-            {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
+            {turnStartedAt !== null ? (
+              <WorkingIndicator
+                startedAt={turnStartedAt}
+                isRestoring={removedWorktree !== undefined}
+                className='mt-4 ml-[52px]'
+              />
+            ) : null}
           </div>
         </div>
         <PromptRail chatId={threadId} items={shownItems} scrollRef={scrollRef} onJump={handleJump} />

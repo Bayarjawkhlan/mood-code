@@ -892,6 +892,12 @@ export const busyFolders = () =>
     cwd !== null && remote === null && started && (prompt === 'running' || prompt === 'unknown') ? [cwd] : []
   )
 
+// Where every running shell is now, also one that waits at its prompt.
+export const openFolders = (leftOut: ReadonlySet<string>) =>
+  [...panes].flatMap(([paneId, { cwd, folders, remote, started }]) =>
+    remote === null && started && !leftOut.has(paneId) ? [cwd, folders[0] ?? null].filter((path) => path !== null) : []
+  )
+
 const isTabBusy = (tabId: string) =>
   useTerminals
     .getState()

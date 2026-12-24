@@ -25,7 +25,7 @@ import type { ListedWorktree } from '../listing'
 import { isClean, isUnreadable, listWorktrees } from '../listing'
 import { removeSettledWorktrees, toastRemoved } from '../settled'
 import { useWorktreeDialog } from '../store'
-import { isDone, isSettledTarget, threadsOn } from '../targets'
+import { isDone, isSettledTarget, threadsOn, unusedTargets } from '../targets'
 import { ignoredLabel, isProtected, onProtectionChange, uncommittedLabel } from '../utils'
 
 const removableTargets = (listed: ReadonlyArray<ListedWorktree>) => {
@@ -40,12 +40,14 @@ export const WorktreeList = () => {
   const location = useSettings((state) => state.worktreeLocation)
   const isDialogOpen = useWorktreeDialog((state) => state.request !== null)
 
-  const [listed, setListed] = useState<Array<ListedWorktree> | null>(null)
+  const hidden = useWorkspace(useShallow((state) => unusedTargets(state.threads)))
+
+  const [all, setAll] = useState<Array<ListedWorktree> | null>(null)
   const [isConfirming, setIsConfirming] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
 
   const load = useCallback(
-    () => listWorktrees(localProjects(useWorkspace.getState().projects), location).then(setListed),
+    () => listWorktrees(localProjects(useWorkspace.getState().projects), location).then(setAll),
     [location]
   )
 
@@ -54,6 +56,7 @@ export const WorktreeList = () => {
     if (!isDialogOpen) void load()
   }, [load, isDialogOpen])
 
+  const listed = all?.filter(({ entry }) => !hidden.includes(entry.path)) ?? null
   // A string, because a snapshot has to be the same value while nothing changed.
   const removablePaths = useSyncExternalStore(onProtectionChange, () =>
     JSON.stringify(listed ? removableTargets(listed) : [])

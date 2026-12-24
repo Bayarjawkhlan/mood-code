@@ -29,6 +29,7 @@ import {
   settleThread,
   snoozeThread
 } from '@/features/workspace/utils'
+import { shownWorktree } from '@/features/worktrees/targets'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { AlarmClockIcon, CheckIcon, SunIcon, TimerIcon, TimerOffIcon } from 'lucide-react'
@@ -84,7 +85,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
   const subagents = runningSubagents(thread)
   const helpers = subagents + subThreads
   const pullRequest = isGithubOn && bucket === 'active' ? latestPullRequest(thread) : null
-  const branch = showsBranch || layout.forms.branch === 'always' ? (thread.worktree?.branch ?? null) : null
+  const branch = showsBranch || layout.forms.branch === 'always' ? (shownWorktree(thread)?.branch ?? null) : null
   const runsOn = environments.find((environment) => environment.id === (thread.environmentId ?? thread.runsOn))
   const view: ThreadRowView = {
     ring: bucket === 'snoozed' ? 'snoozed' : threadRingState(thread, needsApproval || needsInput),

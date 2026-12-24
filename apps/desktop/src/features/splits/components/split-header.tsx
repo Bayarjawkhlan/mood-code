@@ -78,7 +78,7 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
           ) : (
             <>
               <span className={cn('min-w-8 truncate font-medium', current)}>{thread.title}</span>
-              {branch ? (
+              {branch && !worktree?.unused ? (
                 <BranchChip
                   branch={branch}
                   isWorktree={worktree !== undefined}

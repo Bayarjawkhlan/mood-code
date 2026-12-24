@@ -217,9 +217,9 @@ describe('cleaning up settled worktrees', () => {
 
     load(thread('a', 'x'))
     const stop = watchInUseElsewhere()
-    tellInUse.current({ windowKey: 'p', paths: ['/w/x/b.ts'] })
+    tellInUse.current({ windowKey: 'p', paths: ['/w/x/b.ts'], open: [] })
     expect(await cleaned()).toEqual([])
-    tellInUse.current({ windowKey: 'p', paths: [] })
+    tellInUse.current({ windowKey: 'p', paths: [], open: [] })
     expect(await cleaned()).toEqual(['/w/x pushed'])
     stop()
   })

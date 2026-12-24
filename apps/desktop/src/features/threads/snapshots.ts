@@ -13,6 +13,12 @@ export const snapshotRefOf = (snapshot: FileSnapshot): SnapshotRef | null => {
   }
 }
 
+// For a thread that moves to another folder. A snapshot restored there would delete every file it does not have.
+export const withoutFileSnapshots = (items: ReadonlyArray<ChatItem>): Array<ChatItem> =>
+  items.map((item) =>
+    item.kind === 'user' && item.fileSnapshot.kind !== 'notGitRepo' ? { ...item, fileSnapshot: { kind: 'none' } } : item
+  )
+
 // Turn N is the Nth prompt from the thread's start, so after a rewind the next prompt takes over the rewound number.
 export const snapshotTurnOf = (items: ReadonlyArray<ChatItem>, userItemId: string) => {
   let turn = 0

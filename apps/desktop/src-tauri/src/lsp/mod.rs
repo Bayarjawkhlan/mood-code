@@ -167,6 +167,18 @@ impl LanguageServers {
         Ok(())
     }
 
+    pub fn runs_inside(&self, folder: &Path) -> bool {
+        self.registry
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .servers
+            .iter()
+            .any(|(key, running)| {
+                !running.exited.load(Ordering::Acquire)
+                    && split_key(key).is_some_and(|(root, _)| Path::new(root).starts_with(folder))
+            })
+    }
+
     // Not marked as stopped, so a window with a file still open there hears that its server ended.
     pub fn end_inside(&self, folder: &Path) {
         let mut registry = self

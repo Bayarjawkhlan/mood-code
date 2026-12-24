@@ -17,6 +17,7 @@ import { answerApproval, answerQuestion } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { formatDuration, lastActivityAt, setThreadUnread } from '@/features/workspace/utils'
+import { shownWorktree } from '@/features/worktrees/targets'
 import { timeAgo, useDateFormat } from '@/lib/dates'
 import type { ApprovalDecision } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -65,6 +66,7 @@ const Detail = ({ entry, now, onOpen }: InboxDetailProps & { entry: InboxEntry }
   const turn = turnCount(thread.items)
   const age = timeAgo(lastActivityAt(thread), now)
   const title = thread.title
+  const worktree = shownWorktree(thread)
   const reply = lastReply(thread.items)
   const footer = (
     <Button variant='outline' onClick={() => onOpen(thread.id)}>
@@ -90,7 +92,7 @@ const Detail = ({ entry, now, onOpen }: InboxDetailProps & { entry: InboxEntry }
       <h2 className='mt-2 text-[17px] leading-6 font-medium select-text'>{title}</h2>
       <p className='mt-1 flex min-w-0 items-center gap-2 font-mono text-[11.5px] text-muted-foreground'>
         <span className='min-w-0 truncate'>{projectName}</span>
-        {thread.worktree ? <span className='min-w-0 truncate'>{thread.worktree.branch}</span> : null}
+        {worktree ? <span className='min-w-0 truncate'>{worktree.branch}</span> : null}
         <span className='shrink-0'>{agent}</span>
       </p>
       {reply ? (

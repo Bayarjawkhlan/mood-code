@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -7,6 +8,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useGit } from '@/features/git/store'
 import { checkoutBranch, createBranch } from '@/features/git/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useWorkspace } from '@/features/workspace/store'
+import { hiddenBranches } from '@/features/worktrees/targets'
 import { ipc } from '@/lib/ipc'
 import type { GitBranch, GitBranches } from '@/lib/ipc'
 import { CheckIcon, ChevronDownIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
@@ -18,6 +21,7 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
 
   const gitTabBranch = useGit((state) => state.status?.branch ?? null)
   const busy = useGit((state) => state.busy)
+  const hidden = useWorkspace(useShallow((state) => hiddenBranches(state.threads)))
 
   const [branches, setBranches] = useState<GitBranches | null>(null)
   const [isOpen, setIsOpen] = useState(false)
@@ -60,6 +64,7 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
   if (!branches) return null
 
   const local = branches.branches.filter((branch) => !branch.isRemote)
+  const listed = local.filter((branch) => branch.isCurrent || !hidden.has(branch.name))
   const name = search.trim()
   const canCreate = name !== '' && !local.some((branch) => branch.name === name)
   const branchName = branches.current ?? t`detached HEAD`
@@ -123,7 +128,7 @@ export const BranchSwitcher = ({ root, isBusy, isCompact }: BranchSwitcherProps)
               </CommandGroup>
             ) : null}
             <CommandGroup heading={t`Local`}>
-              {local.map((branch) => {
+              {listed.map((branch) => {
                 const isCurrent = branch.name === branches.current
                 return (
                   <CommandItem

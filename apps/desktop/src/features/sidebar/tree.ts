@@ -28,14 +28,17 @@ export const checkoutOf = (thread: Thread, project: Project, worktrees: Readonly
     if (thread.cwd === project.path) return HOME
     return worktrees.has(thread.cwd) ? thread.cwd : null
   }
-  if (thread.worktree) return thread.worktree.path
+  if (thread.worktree) {
+    const { path, unused } = thread.worktree
+    return unused && path !== null && !worktrees.has(path) ? null : path
+  }
   return thread.removedWorktree ? null : HOME
 }
 
 export const madeWorktrees = (threads: ReadonlyArray<Thread>) => {
   const byPath = new Map<string, MadeWorktree>()
   for (const { worktree } of threads) {
-    if (isMade(worktree) && !byPath.has(worktree.path)) byPath.set(worktree.path, worktree)
+    if (isMade(worktree) && !worktree.unused && !byPath.has(worktree.path)) byPath.set(worktree.path, worktree)
   }
   return byPath
 }

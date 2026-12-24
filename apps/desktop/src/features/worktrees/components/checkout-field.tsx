@@ -12,7 +12,7 @@ import type { GitBranches } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 import { branchOptions } from '../folder-branch'
-import { existingWorktrees } from '../targets'
+import { existingWorktrees, hiddenBranches } from '../targets'
 import type { SwitchBlock, WorkspaceChoice } from '../types'
 import { branchPreview, defaultBase } from '../utils'
 
@@ -45,6 +45,8 @@ export const CheckoutField = ({
   const branchPrefix = useSettings((state) => state.worktreeBranchPrefix)
   const worktrees = useWorkspace(useShallow((state) => existingWorktrees(state.threads, projectId)))
 
+  const hidden = useWorkspace(useShallow((state) => hiddenBranches(state.threads)))
+
   const fallbackBase = branches ? defaultBase(branches) : null
   const base = value.kind === 'worktree' ? value.base : null
 
@@ -61,7 +63,7 @@ export const CheckoutField = ({
     if (worktree) onChange({ kind: 'existing', worktree })
   }
 
-  const options = branches ? branchOptions(branches) : []
+  const options = branches ? branchOptions(branches, hidden) : []
   const main = options.find((option) => option.name === branches?.defaultBranch) ?? null
   const current = branches?.current ?? null
   const folder = baseName(root)

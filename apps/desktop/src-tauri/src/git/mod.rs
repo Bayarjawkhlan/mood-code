@@ -8,6 +8,7 @@ pub mod lines;
 pub mod pull_requests;
 pub mod snapshots;
 pub mod source_control;
+mod unused;
 pub mod worktrees;
 
 use std::path::{Component, Path};

@@ -386,7 +386,7 @@ fn ref_component(value: &str) -> AppResult<&str> {
     }
 }
 
-fn take(root: &Path, thread_id: &str, turn: u32) -> AppResult<Option<TakenSnapshot>> {
+pub(super) fn take(root: &Path, thread_id: &str, turn: u32) -> AppResult<Option<TakenSnapshot>> {
     let reference = snapshot_ref(thread_id, &SnapshotRef::Turn { turn })?;
     let Some(repo) = Repo::open(root)? else {
         return Ok(None);
@@ -583,7 +583,7 @@ pub fn merge_into_parent(
     Ok(MergedIntoParent { files })
 }
 
-fn restore(root: &Path, thread_id: &str, snapshot: &SnapshotRef) -> AppResult<()> {
+pub(super) fn restore(root: &Path, thread_id: &str, snapshot: &SnapshotRef) -> AppResult<()> {
     let reference = snapshot_ref(thread_id, snapshot)?;
     let repo =
         Repo::open(root)?.ok_or_else(|| AppError::msg("This folder is not a git repository"))?;

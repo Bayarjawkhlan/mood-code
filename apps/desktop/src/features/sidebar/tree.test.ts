@@ -41,6 +41,13 @@ describe('railNodes', () => {
     expect(shapeOf(pending, 'shared')).toEqual(['a', 'b', 'c'])
   })
 
+  it('has no row for a worktree nothing was done in, also not for a guest in it', () => {
+    const worktree = { base: 'main', branch: 'x', path: '/w', root: '/w', start: 'c', unused: true as const }
+    const unused = [thread('a', { worktree }), thread('b', { worktree }), thread('guest', { cwd: '/w' })]
+    expect(shapeOf(unused, 'always')).toEqual(['a', 'b', 'guest'])
+    expect(shapeOf(unused, 'shared')).toEqual(['a', 'b', 'guest'])
+  })
+
   it('counts a thread for the project folder only when it runs there', () => {
     const elsewhere = [thread('a'), thread('b', { runsOn: 'env' }), thread('c', { cwd: '/other' })]
     expect(shapeOf(elsewhere, 'shared')).toEqual(['a', 'b', 'c'])

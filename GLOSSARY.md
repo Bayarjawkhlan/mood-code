@@ -21,6 +21,9 @@ agent's changes stay apart from the project folder and from other threads. Sever
 a thread, against **Main folder** (the project folder itself, on the branch it is on or one
 you pick, which the folder then switches to).
 
+**Unused worktree**: a worktree Mood Code made for a thread in which no file was changed and nothing was committed. Lists
+leave it out, and it is removed with its branch once the thread is quiet. The next prompt brings it back.
+
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI), Muse
 Code, one of the other ACP agents, Ollama, or a custom agent. A configured copy of one (its own config folder, path, models)
 is a **provider instance**.

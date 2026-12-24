@@ -2,11 +2,14 @@ pub mod ports;
 pub mod tree;
 
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
-use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, Signal, System};
+use sysinfo::{
+    Pid, Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, Signal, System, UpdateKind,
+};
 use tauri::State;
 
 use crate::agents::SessionHost;
@@ -100,6 +103,63 @@ pub fn trees_memory(pids: &[u32]) -> AppResult<Vec<(u32, u64, u32)>> {
             Some((pid, memory, processes))
         })
         .collect())
+}
+
+// Which of an agent's processes are its tool servers and which a command it left running cannot be told from outside, so
+// both count. A session closes when it was idle for some minutes, and its tool servers end with it.
+pub fn is_used_inside(folder: &Path, host: &SessionHost, terminals: &Terminals) -> AppResult<bool> {
+    // The agents themselves, and the shells of terminals, whose use the web view knows.
+    is_used(folder, &roots(host, terminals.process_roots()))
+}
+
+fn is_used(folder: &Path, standing: &[Root]) -> AppResult<bool> {
+    let folder = std::fs::canonicalize(folder)?;
+    let own_program = std::env::current_exe()?;
+    let own_pid = Pid::from_u32(std::process::id());
+    let kind = ProcessRefreshKind::nothing()
+        .without_tasks()
+        .with_cwd(UpdateKind::Always)
+        .with_exe(UpdateKind::Always);
+    let mut system = System::new()
+        .map_err(|error| AppError::msg(format!("Could not read processes: {error}")))?;
+    system.refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
+    if system.process(own_pid).and_then(Process::cwd).is_none() {
+        return Err(AppError::msg("Could not read where processes work"));
+    }
+    let procs = procs(&system);
+    let table = Table::new(&procs);
+    let is_standing = |process: &Process| {
+        let pid = process.pid().as_u32();
+        process.exe() == Some(&own_program)
+            || table
+                .nearest_root(pid, standing)
+                .is_some_and(|root| root.pid == pid)
+    };
+    let mut unreadable = Vec::new();
+    for process in system.processes().values() {
+        if process.thread_kind().is_some() || is_standing(process) {
+            continue;
+        }
+        match process.cwd() {
+            Some(cwd) if cwd.starts_with(&folder) => return Ok(true),
+            Some(_) => {}
+            None if table
+                .nearest_root(process.pid().as_u32(), standing)
+                .is_some() =>
+            {
+                unreadable.push(process.pid());
+            }
+            None => {}
+        }
+    }
+    // One that ended meanwhile could not be read either, so what is still there decides.
+    system.refresh_processes_specifics(ProcessesToUpdate::Some(&unreadable), true, kind);
+    Ok(unreadable.iter().any(|pid| {
+        system.process(*pid).is_some_and(|process| {
+            process.status() != ProcessStatus::Zombie
+                && process.cwd().is_none_or(|cwd| cwd.starts_with(&folder))
+        })
+    }))
 }
 
 fn refresh(system: &mut System, usage: bool) {
@@ -255,5 +315,39 @@ fn force_kill(system: &mut System, targets: &[(Pid, u64)]) {
         if started.contains(&(*pid, process.start_time())) {
             process.kill();
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_command_an_agent_left_running_uses_its_folder_and_the_agent_itself_does_not() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!is_used(dir.path(), &[app_root()]).unwrap());
+        // The shell replaces itself, so nothing about the process tells that an agent's shell started it.
+        let mut child = std::process::Command::new("sh")
+            .args(["-c", "exec sleep 30"])
+            .current_dir(dir.path())
+            .spawn()
+            .unwrap();
+        let as_command = is_used(dir.path(), &[app_root()]);
+        let of_others = is_used(dir.path(), &[]);
+        let agent = Root {
+            pid: child.id(),
+            ..app_root()
+        };
+        let as_agent = is_used(dir.path(), &[app_root(), agent]);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(as_command.unwrap());
+        assert!(of_others.unwrap());
+        assert!(!as_agent.unwrap());
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_is_no_answer() {
+        assert!(is_used(Path::new("/no/such/folder"), &[]).is_err());
     }
 }

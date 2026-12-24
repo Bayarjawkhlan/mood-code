@@ -10,6 +10,7 @@ import { hasMail, stopTreeAndRequests } from '@/features/orchestration/run-tree'
 import { useSettings } from '@/features/settings/store'
 import { isThreadShown } from '@/features/splits/utils'
 import { isRunAsking } from '@/features/threads/asking'
+import { withoutFileSnapshots } from '@/features/threads/snapshots'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { choiceProvider, closeSession, openThreadById, submitPrompt } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -326,7 +327,11 @@ const cleanRunWorktree = async (threadId: string, folder: string | null) => {
   try {
     const result = await cleanUpWorktree(folder, target, 'merged', isIdle, { remembers: false })
     if (result?.kind !== 'removed') return
-    useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, ...rest }) => ({ ...rest, cwd: folder }))
+    useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, ...rest }) => ({
+      ...rest,
+      cwd: folder,
+      items: withoutFileSnapshots(rest.items)
+    }))
     await ipc.worktreeRemove(folder, target, worktree.branch, worktree.base, false).catch(() => undefined)
   } catch (error) {
     console.error('Could not clean up the worktree of a run', error)

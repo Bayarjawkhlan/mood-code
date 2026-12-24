@@ -1,4 +1,5 @@
 import type { ModelChoice } from '@/features/models/types'
+import { withoutFileSnapshots } from '@/features/threads/snapshots'
 import { choiceProvider, isRunning, usableChoice } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Thread, ThreadBot } from '@/features/workspace/types'
@@ -98,7 +99,10 @@ export const syncChats = (bot: Bot) => {
       if (chat.choice) updateThread(chat.id, { choice: { ...chat.choice, access: bot.accessOwner } })
     } else if (isStuckOnAgent) {
       if (!isRunning(chat)) placeThread(chat.id, { archivedAt: Date.now() })
-    } else updateThread(chat.id, { choice, agent, cwd: bot.homeFolder, ...(!isSide && { title: bot.name }) })
+    } else {
+      const items = chat.cwd === bot.homeFolder ? chat.items : withoutFileSnapshots(chat.items)
+      updateThread(chat.id, { choice, agent, cwd: bot.homeFolder, items, ...(!isSide && { title: bot.name }) })
+    }
   }
 }
 

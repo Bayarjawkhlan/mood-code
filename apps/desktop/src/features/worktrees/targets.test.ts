@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Thread } from '@/features/workspace/types'
-import { existingWorktrees, idleTargets, isSettledTarget, runningSharer, settledTargets } from './targets'
+import {
+  existingWorktrees,
+  hiddenBranches,
+  idleTargets,
+  isSettledTarget,
+  runningSharer,
+  settledTargets,
+  unusedTargets
+} from './targets'
 
 const thread = (root: string | null, path: string | null, turnStartedAt: number | null) =>
   ({ worktree: { base: 'main', branch: 'b', root, path }, turnStartedAt }) as unknown as Thread
@@ -95,5 +103,13 @@ describe('existingWorktrees', () => {
       settledThread('home', null)
     ]
     expect(existingWorktrees(threads, 'p').map((worktree) => worktree.path)).toEqual(['/w/b', '/w/a'])
+  })
+
+  it('leaves out one that nothing was done in', () => {
+    const worktree = { base: 'main', branch: 'mood/a', path: '/w/a', root: '/w/a', start: 'c', unused: true as const }
+    const threads = [settledThread('a', '/w/a', { worktree }), settledThread('b', '/w/b')]
+    expect(existingWorktrees(threads, 'p').map(({ path }) => path)).toEqual(['/w/b'])
+    expect(unusedTargets(threads)).toEqual(['/w/a'])
+    expect([...hiddenBranches(threads)]).toEqual(['mood/a'])
   })
 })

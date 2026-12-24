@@ -6,7 +6,7 @@ import type { Thread } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import { isInUse } from './in-use'
 import { useWorktreeDialog } from './store'
-import { isSettledTarget, settledTargets, threadsOn } from './targets'
+import { isSettledTarget, settledTargets, threadsOn, unusedTargets } from './targets'
 import { cleanUpWorktree, inUseReason, isProtected, keptReason, localProjectOf } from './utils'
 
 type Settled = ReadonlyMap<string, Thread>
@@ -122,7 +122,8 @@ export const watchSettledWorktrees = () => {
     for (const target of known.keys()) if (!settled.has(target)) toast.dismiss(toastId(target))
     known = settled
     if (isSettlingQuietly) return
-    for (const target of fresh.keys()) if (isProtected(target)) fresh.delete(target)
+    const quiet = new Set(unusedTargets(state.threads))
+    for (const target of fresh.keys()) if (quiet.has(target) || isProtected(target)) fresh.delete(target)
     if (fresh.size === 0) return
     const { worktreeWhenSettled, worktreeSettledDays } = useSettings.getState()
     switch (worktreeWhenSettled) {

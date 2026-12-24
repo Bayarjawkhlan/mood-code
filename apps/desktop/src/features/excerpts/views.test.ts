@@ -353,11 +353,11 @@ describe('closing with unsaved text', () => {
   }
   const tabs = () => useEditor.getState().groups.flatMap((group) => group.tabs.map(({ id }) => id))
   const gate = () => {
-    let open = () => {}
+    let release = () => {}
     const wait = new Promise<void>((resolve) => {
-      open = resolve
+      release = resolve
     })
-    return { wait, open: () => open() }
+    return { wait, open: () => release() }
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 

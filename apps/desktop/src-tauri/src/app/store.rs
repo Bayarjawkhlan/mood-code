@@ -91,6 +91,27 @@ pub async fn backup_state(app: AppHandle) -> AppResult<Option<String>> {
     Ok(backup.map(|path| path.to_string_lossy().into_owned()))
 }
 
+// A damaged state that was set aside, or the copy of an older version's.
+fn has_kept_state(dir: &Path) -> AppResult<bool> {
+    for entry in std::fs::read_dir(dir)? {
+        let name = entry?.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("state.json.bak-")
+            || (name.starts_with("state.v") && name.ends_with(".json"))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+// Tells a new install from one whose state is gone: both have no state.json.
+#[tauri::command]
+pub async fn state_was_kept(app: AppHandle) -> AppResult<bool> {
+    let path = state_file(&app)?;
+    blocking(move || has_kept_state(path.parent().unwrap_or(&path))).await
+}
+
 // Copies state.json to state.v<version>.json, so going back to an older app only takes renaming it. The first copy of a
 // version stays.
 fn keep_version(path: &Path) -> AppResult<()> {
@@ -166,6 +187,25 @@ mod tests {
         let kept = std::fs::read_to_string(dir.path().join("state.v7.json")).unwrap();
         assert_eq!(kept, r#"{"version":7,"a":1}"#);
         assert!(path.exists());
+    }
+
+    #[test]
+    fn a_state_set_aside_or_copied_shows_that_the_app_was_used() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("providers.json"), "{}").unwrap();
+        assert!(!has_kept_state(dir.path()).unwrap());
+
+        let state = dir.path().join("state.json");
+        std::fs::write(&state, "{broken").unwrap();
+        move_aside(&state, 1_700_000_000).unwrap();
+        assert!(has_kept_state(dir.path()).unwrap());
+
+        let copied = tempfile::tempdir().unwrap();
+        let state = copied.path().join("state.json");
+        std::fs::write(&state, r#"{"version":7}"#).unwrap();
+        keep_version(&state).unwrap();
+        std::fs::remove_file(&state).unwrap();
+        assert!(has_kept_state(copied.path()).unwrap());
     }
 
     #[test]

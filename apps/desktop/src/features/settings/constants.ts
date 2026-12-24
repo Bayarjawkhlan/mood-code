@@ -1285,6 +1285,11 @@ export const SETTINGS_SECTIONS = [
     icon: PaletteIcon,
     rows: [
       {
+        field: 'themeFollowsSystem',
+        title: msg`Light or dark`,
+        description: msg`System changes with this computer, between the last light and the last dark theme you used.`
+      },
+      {
         field: 'theme',
         title: msg`Theme`,
         description: msg`Colours for the whole app: panels, editor, chat code and terminal.`,

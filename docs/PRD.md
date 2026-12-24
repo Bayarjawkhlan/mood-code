@@ -13,6 +13,17 @@ Chromium runtimes. One Tauri app cuts that memory.
 
 ## What works today (desktop specs 0002–0016, 0018–0020, 0022, 0024, 0057, desktop/ui/0001–0010, 2026-12-11)
 
+- **Setup** (spec 0095): a start without any saved state opens four screens in place of the shell, with Back, Skip,
+  Continue and "Step n of 4"; whoever has or had a state never sees them by themselves. **Look**: the themes, applied
+  at once, and light, dark or system. **Agents**: Claude, Codex and every agent found here with its state and an
+  Install or Sign in button, which runs the shown command in a terminal docked in the setup; then default agent, model
+  and access level. **First project and languages**: a folder, whose file names alone are read (8 levels, 20,000
+  entries and 2 seconds at most) to tick its language plugins with their sizes; without one, five common languages,
+  unticked. **Install and continue** downloads them in the background. **Extras**: GitHub, the other services,
+  a speech model, the microphone and a test notification. Every choice is saved when it is made, in the setting
+  itself; the next start goes on at the same screen; nothing downloads, signs in or asks for a permission before its
+  button is pressed. It ends in the New thread dialog for the project, or in the Inbox. **Settings → General → Open
+  setup**, Help → Open Setup and the command palette show it again and change nothing by doing so.
 - **Layout** (spec `desktop/0077` AC-5 and AC-6, replacing the activity bar and thread list of `desktop/ui/0009`):
   a 38px **title row** across the window, then the rail | thread splits | right panel (editor groups with the bottom
   panel under them) | full-height right sidebar. The title row holds the traffic lights, the sidebar toggle (⌥⌘B), the

@@ -3,6 +3,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useRouterState } from '@tanstack/react-router'
 import type { useNavigate } from '@tanstack/react-router'
 import { useBots } from '@/features/bots/store'
+import { SETUP_PAGE } from '@/features/setup/constants'
+import { isSetupPath, openSetup } from '@/features/setup/open'
 import { ipc } from '@/lib/ipc'
 import { isMacOS } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
@@ -86,7 +88,8 @@ export const openPage = (pageId: PageId, navigate: Navigate) => {
     if (window.location.pathname !== page.path) void navigate({ to: page.path })
     return
   }
-  if (fullPageOfPath(window.location.pathname) !== null) void navigate({ href: workspaceHref ?? '/threads' })
+  const { pathname } = window.location
+  if (fullPageOfPath(pathname) !== null || isSetupPath(pathname)) void navigate({ href: workspaceHref ?? '/threads' })
 }
 
 export const showPage = (pageId: PageId) => {
@@ -102,6 +105,10 @@ export const leaveFullPage = () => {
 export const watchPageRequests = (navigate: Navigate) => {
   pageNavigate = navigate
   const stop = ipc.onOpenPage((pageId) => {
+    if (pageId === SETUP_PAGE) {
+      openSetup(navigate)
+      return
+    }
     const page = PAGES.find((item) => item.id === pageId)
     if (page) openPage(page.id, navigate)
   })

@@ -8,6 +8,10 @@
   (`dark` or `light`) are in `THEMES` in `features/settings/constants.ts`; the picker (`features/themes`) groups the
   cards into Dark, Light and Custom. A saved id that is neither built in nor a user theme falls back to `theme`
   (`lib/persist.ts`).
+- Light or dark (`features/themes/scheme.ts`): `themeFollowsSystem` changes `theme` with the computer, and `themeOther`
+  is the last theme used in the other scheme. `theme` stays the one shown, so nothing else needs to know. A user theme
+  or one without the other side falls back to Mood or Mood Light. Rust paints the saved theme first, so a scheme that
+  changed while the app was closed shows a moment later.
 - The settings store sets `data-theme` on `<html>` and toggles its `dark` class from the scheme (`themeScheme`, which
   also knows user themes). Every colour is a CSS variable, so the UI, CodeMirror and chat code recolour without any
   React work.

@@ -1,11 +1,10 @@
 import { t } from '@lingui/core/macro'
-import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { forgetIconTheme } from '@/features/files/icon-themes'
 import { forgetMissingFormatters } from '@/features/formatter/utils'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { openPage } from '@/features/shell/utils'
+import { leaveFullPage } from '@/features/shell/utils'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { localProjects } from '@/features/workspace/utils'
@@ -16,8 +15,6 @@ import { saveStateNow } from '@/lib/persist'
 import { MATERIAL_ICON_THEME } from './constants'
 import { isComingSoon, isOutdated, outdatedTools, splitUpdate, toolsToDownload, toolsToRun } from './filter'
 import { usePlugins, withAdopted } from './store'
-
-type Navigate = ReturnType<typeof useNavigate>
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -160,7 +157,7 @@ export const updatePlugin = async (plugin: PluginInfo) => {
   if (downloads.length > 0) await refreshStatuses([plugin.id])
 }
 
-const runInTerminal = (title: string, commands: Array<string>, navigate: Navigate, onDone: () => void) => {
+const runInTerminal = (title: string, commands: Array<string>, onDone: () => void) => {
   let hasRun = false
   void ipc.homeDir().then((home) => {
     openCommandTab(title, home, commandTabKey(), `${commands.join('\r')}\r`, (activity) => {
@@ -170,16 +167,16 @@ const runInTerminal = (title: string, commands: Array<string>, navigate: Navigat
         onDone()
       }
     })
-    openPage('workspace', navigate)
+    leaveFullPage()
     useLayout.getState().setTerminalOpen(true)
   })
 }
 
 // The tab is re-checked when its shell is back at the prompt; the probe, not the exit code, says what got installed.
-export const runToolchain = (plugin: PluginInfo, toolIds: Array<string>, navigate: Navigate) => {
+export const runToolchain = (plugin: PluginInfo, toolIds: Array<string>) => {
   const commands = plugin.tools.filter((tool) => toolIds.includes(tool.id)).flatMap((tool) => tool.commands)
   const { name } = plugin
-  runInTerminal(t`Install ${name} plugin`, commands, navigate, () => {
+  runInTerminal(t`Install ${name} plugin`, commands, () => {
     void refreshStatuses([plugin.id]).then(() => {
       const status = usePlugins.getState().statuses[plugin.id]
       const ran = plugin.tools.filter((tool) => toolIds.includes(tool.id))
@@ -195,8 +192,8 @@ export const runToolchain = (plugin: PluginInfo, toolIds: Array<string>, navigat
   })
 }
 
-export const runCommand = (title: string, command: string, navigate: Navigate, pluginId: string) =>
-  runInTerminal(title, [command], navigate, () => void refreshStatuses([pluginId]))
+export const runCommand = (title: string, command: string, pluginId: string) =>
+  runInTerminal(title, [command], () => void refreshStatuses([pluginId]))
 
 const isFindKey = (event: KeyboardEvent) =>
   event.code === 'KeyF' && event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey

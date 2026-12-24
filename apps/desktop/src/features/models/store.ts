@@ -34,6 +34,8 @@ type ProvidersStore = {
   usageLoading: Record<string, boolean>
   lastChoice: ModelChoice | null
   waitingUpdates: Array<string>
+  // Installs Mood Code started in a terminal, by instance; one that found its program has no entry.
+  installs: Record<string, 'running' | 'failed'>
   load: () => Promise<void>
   detect: (ids?: Array<string>, options?: { quiet?: boolean }) => Promise<Array<ProviderInstanceStatus>>
   create: (draft: ProviderInstanceDraft) => Promise<ProviderInstance>
@@ -83,6 +85,7 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
   usageLoading: {},
   lastChoice: null,
   waitingUpdates: [],
+  installs: {},
 
   load: async () => {
     const [kinds, instances] = await Promise.all([ipc.providersKinds(), ipc.providersList()])
@@ -333,6 +336,46 @@ export const signInInTerminal = (instance: ProviderInstance, command: string) =>
   useLayout.getState().setTerminalOpen(true)
   leaveFullPage()
   watchSignIn(instance)
+}
+
+const setInstall = (id: string, install: 'running' | 'failed' | null) =>
+  useProviders.setState(({ installs }) => ({
+    installs: install === null ? withoutKey(installs, id) : { ...installs, [id]: install }
+  }))
+
+// Only a found program says that an install worked: the command's exit code says nothing reliable, and a shell without
+// Mood Code's integration never says that it ended.
+export const installInTerminal = (instance: ProviderInstance, command: string) => {
+  const { id, displayName } = instance
+  if (useProviders.getState().installs[id] === 'running') return
+  setInstall(id, 'running')
+  const until = Date.now() + SIGN_IN_WATCH_MS
+  let hasRun = false
+  let timer = 0
+  const check = async (isOver: boolean) => {
+    window.clearTimeout(timer)
+    if (useProviders.getState().installs[id] !== 'running') return
+    const [status] = await useProviders
+      .getState()
+      .detect([id], { quiet: true })
+      .catch(() => [])
+    if (useProviders.getState().installs[id] !== 'running') return
+    if (status !== undefined && status.state !== 'notInstalled') {
+      setInstall(id, null)
+      toast.success(t`${displayName} is installed`)
+    } else if (isOver || Date.now() > until) {
+      setInstall(id, 'failed')
+    } else {
+      timer = window.setTimeout(() => void check(false), SIGN_IN_POLL_MS)
+    }
+  }
+  openCommandTab(t`Install · ${displayName}`, null, commandTabKey(), `${command}\r`, (activity) => {
+    if (activity === 'running') hasRun = true
+    if (activity === 'exited' || (activity === 'idle' && hasRun)) void check(true)
+  })
+  useLayout.getState().setTerminalOpen(true)
+  leaveFullPage()
+  timer = window.setTimeout(() => void check(false), SIGN_IN_POLL_MS)
 }
 
 export const signOutInTerminal = (instance: ProviderInstance, command: string) => {

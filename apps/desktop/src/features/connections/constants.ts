@@ -22,3 +22,5 @@ export const SERVICES: Record<ConnectionService, ServiceInfo> = {
     keyPage: { url: 'https://linear.app/settings/account/security', label: msg`Open Linear’s settings` }
   }
 }
+
+export const KEY_SERVICES = Object.keys(SERVICES) as ReadonlyArray<ConnectionService>

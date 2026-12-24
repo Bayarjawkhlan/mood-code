@@ -892,6 +892,12 @@ export const busyFolders = () =>
     cwd !== null && remote === null && started && (prompt === 'running' || prompt === 'unknown') ? [cwd] : []
   )
 
+// Like `busyFolders`, for one tab.
+export const mayTabBeBusy = (tabId: string) => {
+  const tab = useTerminals.getState().tabs.find((item) => item.id === tabId)
+  return tab?.paneIds.some((paneId) => ['running', 'unknown'].includes(panes.get(paneId)?.prompt ?? '')) ?? false
+}
+
 // Where every running shell is now, also one that waits at its prompt.
 export const openFolders = (leftOut: ReadonlySet<string>) =>
   [...panes].flatMap(([paneId, { cwd, folders, remote, started }]) =>

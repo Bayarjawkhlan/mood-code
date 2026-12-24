@@ -8,7 +8,9 @@ import { sendTestNotification } from '../utils'
 
 const ID = 'notification-test'
 
-export const TestNotificationRow = () => {
+type TestNotificationRowProps = { title?: string; about?: string }
+
+export const TestNotificationRow = ({ title, about }: TestNotificationRowProps) => {
   const { t } = useLingui()
 
   const [permission, setPermission] = useState<NotificationPermission | null>(null)
@@ -23,14 +25,14 @@ export const TestNotificationRow = () => {
   return (
     <SettingsRowFrame
       id={ID}
-      title={t`Test notification`}
+      title={title ?? t`Test notification`}
       description={
         permission === 'denied' ? (
           <span className='text-destructive'>
             <Trans>macOS blocks notifications from Mood Code. Allow them in System Settings → Notifications.</Trans>
           </span>
         ) : permission === null ? (
-          <Trans>Sends a real system notification and plays the sound.</Trans>
+          (about ?? <Trans>Sends a real system notification and plays the sound.</Trans>)
         ) : (
           <Trans>No banner? Check that System Settings → Notifications allows Mood Code, and that Focus is off.</Trans>
         )

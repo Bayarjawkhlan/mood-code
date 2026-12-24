@@ -162,6 +162,9 @@ export type Settings = {
   language: Language
   // A built-in ThemeId or the id of one of `userThemes` or `pluginThemes`.
   theme: string
+  themeFollowsSystem: boolean
+  // The last theme used in the other scheme, for the way back.
+  themeOther: string
   userThemes: Array<UserTheme>
   // A copy of the themes the user's plugins add, so the window has its colours before the plugins are read.
   pluginThemes: Array<UserTheme>

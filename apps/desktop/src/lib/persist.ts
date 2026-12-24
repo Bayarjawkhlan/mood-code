@@ -44,6 +44,7 @@ import {
 } from '@/features/settings/saved-prompts'
 import { useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
+import { PERSISTED_SETUP_KEYS, hydrateSetup, setupSnapshot, startFirstSetup, useSetup } from '@/features/setup/store'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { parseRailWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
@@ -122,10 +123,11 @@ type PersistedState = {
   rail: ReturnType<typeof railSnapshot>
   pages: ReturnType<typeof pagesSnapshot>
   search: ReturnType<typeof searchSnapshot>
+  setup: ReturnType<typeof setupSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, tabs, schedules, bots, jobs, memory, review notes, rail, pages and search
-// slices are validated by their own stores when hydrated.
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, jobs, memory, review notes, rail, pages, search
+// and setup slices are validated by their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
   | 'settings'
@@ -143,6 +145,7 @@ type LoadedState = Omit<
   | 'rail'
   | 'pages'
   | 'search'
+  | 'setup'
 > & {
   settings: Settings
   savedPrompts: unknown
@@ -160,6 +163,7 @@ type LoadedState = Omit<
   rail: unknown
   pages: unknown
   search: unknown
+  setup: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -730,7 +734,8 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       reviewNotes: raw.reviewNotes,
       rail: raw.rail,
       pages: raw.pages,
-      search: raw.search
+      search: raw.search,
+      setup: raw.setup
     }
   }
 }
@@ -785,7 +790,8 @@ const snapshot = (): PersistedState => {
     reviewNotes: reviewNotesSnapshot(),
     rail: railSnapshot(),
     pages: pagesSnapshot(),
-    search: searchSnapshot()
+    search: searchSnapshot(),
+    setup: setupSnapshot()
   }
 }
 
@@ -882,6 +888,14 @@ const moveImageToFile = async (project: Project): Promise<Project> => {
   }
 }
 
+// Without state.json and without this check, a crash right after a damaged state was set aside would look like a new
+// install. No answer counts as used: the setup must never greet somebody whose work seems to be gone.
+const wasUsedBefore = () =>
+  ipc.stateWasKept().catch((error: unknown) => {
+    console.error('Could not look for an earlier state', error)
+    return true
+  })
+
 // An IDE window reads the state but never writes it: the main window owns state.json, and settings reach it through
 // `state-sync` instead.
 export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {}): Promise<string | null> => {
@@ -949,7 +963,10 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydrateRail(parsed.state.rail, workspace.projects, workspace.threads)
     hydratePages(parsed.state.pages)
     hydrateSearch(parsed.state.search)
+    hydrateSetup(parsed.state.setup)
   }
+  const isNewInstall = parsed.kind === 'empty' && !readOnly && !(await wasUsedBefore())
+  if (isNewInstall) startFirstSetup()
   void initProviders()
   if (readOnly) return null
 
@@ -1006,6 +1023,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   useWorkspace.subscribe((state, previous) => {
     if (PERSISTED_WORKSPACE_KEYS.some((key) => state[key] !== previous[key])) save()
   })
-  if (movedImages) save()
+  useSetup.subscribe((state, previous) => {
+    if (PERSISTED_SETUP_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  if (movedImages || isNewInstall) save()
   return notice
 }

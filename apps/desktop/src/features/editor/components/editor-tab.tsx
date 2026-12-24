@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
+import { useEffect, useRef } from 'react'
 import type { MouseEvent, PointerEvent } from 'react'
 import { FileIcon } from '@/features/files/components/file-icon'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -20,6 +21,11 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
   const isDragged = useEditor((state) => state.drag?.from.groupId === groupId && state.drag.from.tabId === tab.id)
   const setActive = useEditor((state) => state.setActive)
   const keepTab = useEditor((state) => state.keepTab)
+
+  const tabRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (isActive) tabRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [isActive])
 
   const ref = { groupId, tabId: tab.id }
   const hasPin = isPinned(tab)
@@ -43,6 +49,7 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
   return (
     <TabContextMenu groupId={groupId} tab={tab}>
       <div
+        ref={tabRef}
         data-tab-id={tab.id}
         title={tabTooltip(tab)}
         onPointerDown={handlePointerDown}

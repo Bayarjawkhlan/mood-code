@@ -8,6 +8,7 @@ import { cardLabel, groupLabel } from '../labels'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { usePick } from '../use-pick'
+import { AddFromButton } from './add-from-button'
 import { HeldBack } from './held-back'
 import { JobContextMenu, JobMenuButton, JobNotes, JobProject, JobState } from './job-card'
 import { JobFactsLine } from './job-facts'
@@ -26,7 +27,10 @@ export const JobList = ({ columns, now }: JobListProps) => {
     <div className='@container min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-10'>
       <div className='flex flex-col gap-2'>
         <QuickAdd onLeave={() => undefined} />
-        <StartBar pending={columns.find(({ column }) => column === 'pending')} />
+        <div className='flex flex-wrap items-center gap-1.5'>
+          <AddFromButton />
+          <StartBar pending={columns.find(({ column }) => column === 'pending')} />
+        </div>
       </div>
       {columns.map(({ column, count, groups }) => (
         <section

@@ -139,7 +139,7 @@ fn contained(root: &Path, path: &Path) -> AppResult<(PathBuf, PathBuf)> {
 
 fn read_head(path: &Path, limit: u64) -> AppResult<String> {
     let mut bytes = Vec::new();
-    std::fs::File::open(path)?
+    crate::system::guarded::open(path)?
         .take(limit)
         .read_to_end(&mut bytes)?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -223,7 +223,7 @@ fn export(file: &Path, destination: &Path) -> AppResult<()> {
     {
         return Ok(());
     }
-    std::fs::copy(file, destination)?;
+    crate::system::guarded::copy(file, destination)?;
     Ok(())
 }
 
@@ -344,7 +344,7 @@ fn preview_response(roots: &[PathBuf], uri_path: &str, in_thread: bool) -> Respo
     if mime_type(&requested) != mime || checked_file(&file).is_err() {
         return missing();
     }
-    let Ok(bytes) = std::fs::read(&file) else {
+    let Ok(bytes) = crate::system::guarded::read(&file) else {
         return missing();
     };
     if mime == "application/pdf" {

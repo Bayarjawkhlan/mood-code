@@ -340,7 +340,7 @@ fn read_entry(entry: &Path) -> EntryResult {
     let (Ok(dir), Ok(file)) = (entry.canonicalize(), skill_md.canonicalize()) else {
         return EntryResult::Skipped;
     };
-    let Ok(text) = std::fs::read_to_string(&file) else {
+    let Ok(text) = crate::system::guarded::read_to_string(&file) else {
         return EntryResult::Skipped;
     };
     let Some((name, description)) = name_and_description(&text) else {

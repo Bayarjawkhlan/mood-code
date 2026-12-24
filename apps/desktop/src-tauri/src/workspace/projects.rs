@@ -197,7 +197,7 @@ fn icon_score(relative: &str, path: &Path, size: u64) -> Option<i32> {
     }
     let folder = parent.rsplit('/').next().unwrap_or(parent);
     let name = name_score(folder, stem, &extension)?;
-    let shape = shape_score(&std::fs::read(path).ok()?, &extension)?;
+    let shape = shape_score(&crate::system::guarded::read(path).ok()?, &extension)?;
     let depth = parent.split('/').filter(|part| !part.is_empty()).count();
     Some(name + location_score(parent) + shape - 4 * depth as i32)
 }
@@ -273,7 +273,7 @@ fn data_url(path: &Path) -> AppResult<String> {
     if !fits_icon_cap(path) {
         return Err(AppError::msg("The image must be a file of 512 KB or less."));
     }
-    let bytes = std::fs::read(path)?;
+    let bytes = crate::system::guarded::read(path)?;
     Ok(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
 

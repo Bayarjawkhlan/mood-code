@@ -593,6 +593,43 @@ export type IssueDetail = {
   comments: Array<IssueComment>
 }
 
+export type ConnectionService = 'linear'
+// Rust never sends a key back. Times are Unix ms.
+export type ConnectionStatus = {
+  service: ConnectionService
+  account: { name: string; workspace: string }
+  lastContactAt: number | null
+  refusedAt: number | null
+  waitsUntil: number | null
+  problem: string | null
+}
+
+export type LinearTeam = { id: string; key: string; name: string }
+export type LinearStatusFilter = 'active' | 'backlog' | 'closed' | 'all'
+export type LinearQuery = {
+  teamId: string
+  search: string
+  status: LinearStatusFilter
+  assignedToMe: boolean
+  createdByMe: boolean
+  after: string | null
+}
+// `body` is empty in a list; `linearIssuesRead` fills it. `state` is the team's own name for its `stateType`.
+export type LinearIssue = {
+  id: string
+  key: string
+  title: string
+  url: string
+  updatedAt: string
+  state: string
+  stateType: string
+  author: string | null
+  isOwn: boolean
+  labels: Array<IssueLabel>
+  body: string
+}
+export type LinearPage = { issues: Array<LinearIssue>; nextCursor: string | null; leftOut: number }
+
 export type PrState = 'open' | 'draft' | 'merged' | 'closed'
 export type PrSort = 'updated' | 'created' | 'comments'
 export type PrView = 'mine' | 'reviewRequested' | 'allOpen' | 'closed' | 'all'
@@ -2556,6 +2593,16 @@ export const ipc = {
   issuesList: (root: string, query: IssueQuery) => invoke<IssuePage>('issues_list', { root, query }),
   issuesView: (root: string, number: number) => invoke<IssueDetail>('issues_view', { root, number }),
   issuesLabels: (root: string) => invoke<Array<IssueLabel>>('issues_labels', { root }),
+  connectionsList: () => invoke<Array<ConnectionStatus>>('connections_list'),
+  connectionConnect: (service: ConnectionService, keys: Record<string, string>) =>
+    invoke<void>('connection_connect', { service, keys }),
+  connectionTest: (service: ConnectionService) => invoke<void>('connection_test', { service }),
+  connectionDisconnect: (service: ConnectionService) => invoke<void>('connection_disconnect', { service }),
+  onConnectionsChanged: (handler: () => void) => listen<null>('connections-changed', () => handler()),
+  linearTeams: () => invoke<Array<LinearTeam>>('linear_teams'),
+  linearIssues: (query: LinearQuery) => invoke<LinearPage>('linear_issues', { query }),
+  // In the order of `ids`; one that is gone or out of reach is left out.
+  linearIssuesRead: (ids: Array<string>) => invoke<Array<LinearIssue>>('linear_issues_read', { ids }),
   // Every GitHub remote of the project, origin first.
   prRepos: (root: string) => invoke<Array<string>>('pr_repos', { root }),
   prList: (query: PrQuery) => invoke<PrPage>('pr_list', { query }),

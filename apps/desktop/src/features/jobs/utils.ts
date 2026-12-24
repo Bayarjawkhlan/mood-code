@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import type { ExternalToast } from 'sonner'
 import { worksFor } from '@/features/bots/caps'
 import type { ComposerSubmission } from '@/features/composer/types'
 import { replaceAttachmentTokens } from '@/features/composer/utils'
@@ -10,7 +11,7 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import { localProjects, paletteProjects, settleThread } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import type { IssueDetail } from '@/lib/ipc'
+import type { IssueDetail, LinearIssue } from '@/lib/ipc'
 import { boardColumns } from './board'
 import type { DropTarget } from './board'
 import { dropBreakdown } from './breakdown'
@@ -20,6 +21,7 @@ import { useJobDialogs } from './dialogs'
 import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
 import { pinStart } from './gatekeeper'
+import { isLinearOnBoard, issuesOnBoard } from './issues'
 import { canFlipKind, flippedKind, withKind } from './kinds'
 import { whenLabel } from './labels'
 import { landRulesOf } from './landing'
@@ -42,7 +44,7 @@ import {
 import { canRunOnAuto, mayStopToAsk } from './several'
 import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, movedParts, useJobs, withEvent } from './store'
-import type { Job, JobColumn, JobDraft, JobEditor, JobPhase, LandMode, QueuePlan } from './types'
+import type { Job, JobColumn, JobDraft, JobEditor, JobPhase, JobSource, LandMode, QueuePlan } from './types'
 
 const store = () => useJobs.getState()
 
@@ -217,9 +219,10 @@ export const addFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
   else if (added.length > 1) toast(plural(added.length, { other: 'Added # jobs to Pending' }))
 }
 
-const tellAdded = (job: Job | undefined) => {
+const tellAdded = (job: Job | undefined, options?: ExternalToast) => {
   if (job)
     toast(t`Added to Pending`, {
+      ...options,
       description: job.title,
       action: { label: t`Open`, onClick: () => openJobOnBoard(job.id) }
     })
@@ -374,16 +377,71 @@ export const makeJobOfThread = (threadId: string) => {
   })
 }
 
-const draftOfIssue = ({ number, url, title, body, author, isOwn }: IssueDetail, projectId: ProjectId): JobDraft => ({
+type FoundIssue = {
+  source: Extract<JobSource, { kind: 'issue' | 'task' }>
+  label: string
+  title: string
+  text: string
+  author: string | null
+  isOwn: boolean
+}
+
+const ofGithub = ({ number, url, title, body, author, isOwn }: IssueDetail): FoundIssue => ({
+  source: { kind: 'issue', number, url },
+  label: `GitHub issue #${number}`,
+  title,
+  text: body,
+  author,
+  isOwn
+})
+
+const ofLinear = ({ id, key, url, title, body, author, isOwn }: LinearIssue): FoundIssue => ({
+  source: { kind: 'task', tracker: 'linear', id, key, url },
+  label: `Linear issue ${key}`,
+  title,
+  text: body,
+  author,
+  isOwn
+})
+
+const draftOfIssue = ({ source, label, title, text, author, isOwn }: FoundIssue, projectId: ProjectId): JobDraft => ({
   ...emptyDraft(projectId),
   title,
-  quote: { label: `GitHub issue #${number}`, url, text: body },
-  source: { kind: 'issue', number, url },
+  quote: { label, url: source.url, text },
+  source,
   textBy: isOwn ? null : (author ?? t`someone else`)
 })
 
-export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) =>
-  tellAdded(addJobs([draftOfIssue(issue, projectId)])[0])
+const isOnBoard = ({ source }: FoundIssue) => {
+  const onBoard = issuesOnBoard(store().jobs)
+  return source.kind === 'task' ? isLinearOnBoard(onBoard, source) : onBoard.has(source.url)
+}
+
+// The issues dialog can stay open, and a toast in the corner covers its button to add jobs.
+const OVER_ISSUES: ExternalToast = { position: 'top-center' }
+
+const addIssues = (issues: ReadonlyArray<FoundIssue>, projectId: ProjectId): boolean => {
+  const fresh = issues.filter((issue) => !isOnBoard(issue))
+  if (fresh.length === 0) {
+    if (issues.length > 0) toast(t`Already on the board`, OVER_ISSUES)
+    return true
+  }
+  const added = addJobs(fresh.map((issue) => draftOfIssue(issue, projectId)))
+  if (added.length === 1) tellAdded(added[0], OVER_ISSUES)
+  else if (added.length > 1)
+    toast(plural(added.length, { other: 'Added # jobs to Pending' }), {
+      ...OVER_ISSUES,
+      action: { label: t`Open`, onClick: () => showPage('jobs') }
+    })
+  return added.length > 0
+}
+
+const tellUnread = (description?: string) =>
+  toast.error(t`Some issues could not be read`, { ...OVER_ISSUES, description })
+
+export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) => addIssues([ofGithub(issue)], projectId)
+
+export const makeJobOfLinear = (issue: LinearIssue, projectId: ProjectId) => addIssues([ofLinear(issue)], projectId)
 
 const ISSUES_AT_ONCE = 6
 
@@ -400,15 +458,28 @@ export const makeJobsOfIssues = async (root: string, numbers: ReadonlyArray<numb
       else problem = errorText(result.reason)
     }
   }
-  const added = addJobs(issues.map((issue) => draftOfIssue(issue, projectId)))
-  if (added.length === 1) tellAdded(added[0])
-  else if (added.length > 1)
-    toast(plural(added.length, { other: 'Added # jobs to Pending' }), {
-      action: { label: t`Open`, onClick: () => showPage('jobs') }
-    })
-  if (problem !== null) toast.error(t`Some issues could not be read`, { description: problem })
-  const done = new Set(added.length === 0 ? [] : issues.map(({ number }) => number))
+  const areAdded = addIssues(issues.map(ofGithub), projectId)
+  if (problem !== null) tellUnread(problem)
+  const done = new Set(areAdded ? issues.map(({ number }) => number) : [])
   return numbers.filter((number) => !done.has(number))
+}
+
+// By id, as the picker has them. Without a project nothing is added.
+export const addGithubIssues = async (root: string, ids: ReadonlyArray<string>, projectId: ProjectId | null) =>
+  projectId === null ? ids : (await makeJobsOfIssues(root, ids.map(Number), projectId)).map(String)
+
+export const makeJobsOfLinear = async (ids: ReadonlyArray<string>, projectId: ProjectId) => {
+  let issues: Array<LinearIssue>
+  try {
+    issues = await ipc.linearIssuesRead([...ids])
+  } catch (error) {
+    tellUnread(errorText(error))
+    return [...ids]
+  }
+  const areAdded = addIssues(issues.map(ofLinear), projectId)
+  if (issues.length < ids.length) tellUnread()
+  const done = new Set(areAdded ? issues.map(({ id }) => id) : [])
+  return ids.filter((id) => !done.has(id))
 }
 
 export const projectOfThread = (threadId: string | undefined) =>

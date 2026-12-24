@@ -30,7 +30,19 @@ export const shipJob = async (jobId: string, action: ShipAction) => {
 const mentionOf = (root: string) => {
   const { jobs } = useJobs.getState()
   const job = jobs.find((candidate) => candidate.work !== null && jobFolder(candidate) === root)
-  return job?.source?.kind === 'issue' ? { title: job.title, line: `For ${job.source.url}` } : null
+  return job ? prMentionOf(job) : null
+}
+
+// It only names the issue: "Fixes" would let GitHub or Linear close it when the pull request is merged.
+export const prMentionOf = ({ title, source }: Pick<Job, 'title' | 'source'>) => {
+  switch (source?.kind) {
+    case 'issue':
+      return { title, line: `For ${source.url}` }
+    case 'task':
+      return { title, line: `For ${source.key}: ${source.url}` }
+    default:
+      return null
+  }
 }
 
 export const watchPrMentions = () => {

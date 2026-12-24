@@ -27,7 +27,6 @@ import {
   XIcon
 } from 'lucide-react'
 import { useJobDialogs } from '../dialogs'
-import { openIssuePicker } from '../issues'
 import { useJobs } from '../store'
 import { useOnBattery } from '../use-battery'
 import { defaultProjectId, openNewJob } from '../utils'
@@ -61,11 +60,8 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
   const update = useSettings((state) => state.update)
   const isOnBattery = useOnBattery(keepAwake)
 
-  const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
-
   const checkProjectId = defaultProjectId()
   const project = projects.find((candidate) => candidate.id === projectFilter) ?? null
-  const ownProject = projects.find((candidate) => candidate.id === checkProjectId)
   return (
     <PageHeader className='flex-wrap gap-x-3 gap-y-2 px-5'>
       <div className='flex min-w-36 flex-1 flex-col'>
@@ -153,11 +149,6 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
               <Trans>Show every thread</Trans>
             </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
-            {isGithubOn && ownProject ? (
-              <DropdownMenuItem onSelect={() => void openIssuePicker(ownProject)}>
-                <Trans>Add from the issues of {ownProject.name}…</Trans>
-              </DropdownMenuItem>
-            ) : null}
             <DropdownMenuItem onSelect={() => setRecipesOpen(true)}>
               <Trans>Recipes…</Trans>
             </DropdownMenuItem>

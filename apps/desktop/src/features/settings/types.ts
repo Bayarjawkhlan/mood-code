@@ -364,6 +364,7 @@ type SettingsSectionComponent =
   | 'simulators'
   | 'permissions'
   | 'devices'
+  | 'services'
   | 'environments'
   | 'usage'
   | 'notifications'

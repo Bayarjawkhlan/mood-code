@@ -47,7 +47,8 @@ fn inspect(raw: &str) -> AppResult<AttachedPath> {
         Some(media_type) if metadata.is_file() && metadata.len() <= MAX_IMAGE_BYTES => {
             Some(AttachedImage {
                 media_type: media_type.to_string(),
-                data_base64: base64::engine::general_purpose::STANDARD.encode(std::fs::read(path)?),
+                data_base64: base64::engine::general_purpose::STANDARD
+                    .encode(crate::system::guarded::read(path)?),
             })
         }
         _ => None,

@@ -1,5 +1,4 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -10,17 +9,15 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import type { IssueLabel, IssueSort, IssueStateFilter } from '@/lib/ipc'
-import { ArrowDownUpIcon, CheckIcon, FilterIcon, RefreshCwIcon, SearchIcon } from 'lucide-react'
+import { ArrowDownUpIcon, CheckIcon } from 'lucide-react'
 import { SORT_OPTIONS, STATE_OPTIONS } from '../constants'
 import type { IssueFilters } from '../types'
 import { labelStyle } from '../utils'
+import { FiltersPopover, ToolbarFrame } from './toolbar-frame'
 
 type IssuesToolbarProps = {
   search: string
@@ -58,20 +55,13 @@ export const IssuesToolbar = ({
   const sortOption = SORT_OPTIONS.find((option) => option.id === filters.sort)
   const sortLabel = sortOption ? translate(sortOption.label) : t`Sort`
   return (
-    <div className='flex shrink-0 items-center gap-2 border-b px-4 py-2'>
-      <InputGroup className='h-8 max-w-md flex-1'>
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          autoFocus
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-          placeholder={t`Search issues, e.g. crash label:bug`}
-          aria-label={t`Search issues`}
-          spellCheck={false}
-        />
-      </InputGroup>
+    <ToolbarFrame
+      search={search}
+      placeholder={t`Search issues, e.g. crash label:bug`}
+      isLoading={isLoading}
+      onSearch={onSearch}
+      onRefresh={onRefresh}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size='sm' variant='outline'>
@@ -92,83 +82,58 @@ export const IssuesToolbar = ({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button size='sm' variant='outline'>
-            <FilterIcon />
-            <Trans>Filters</Trans>
-            {activeFilters > 0 ? (
-              <Badge variant='secondary' className='h-4 min-w-4 px-1 text-[10px] tabular-nums'>
-                {activeFilters}
-              </Badge>
-            ) : null}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align='start' className='flex w-72 flex-col gap-3 p-3'>
-          <ToggleGroup
-            type='single'
-            variant='outline'
-            size='sm'
-            value={filters.state}
-            onValueChange={(value) => (value ? onFilters({ state: value as IssueStateFilter }) : null)}
-            aria-label={t`State`}
-            className='w-full'
-          >
-            {STATE_OPTIONS.map((option) => (
-              <ToggleGroupItem key={option.id} value={option.id} className='flex-1'>
-                {translate(option.label)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <div className='flex flex-col gap-2'>
-            <Label className='gap-2 font-normal'>
-              <Checkbox
-                checked={filters.assignedToMe}
-                onCheckedChange={(checked) => onFilters({ assignedToMe: checked === true })}
-              />
-              <Trans>Assigned to me</Trans>
-            </Label>
-            <Label className='gap-2 font-normal'>
-              <Checkbox
-                checked={filters.createdByMe}
-                onCheckedChange={(checked) => onFilters({ createdByMe: checked === true })}
-              />
-              <Trans>Created by me</Trans>
-            </Label>
-          </div>
-          <Command className='rounded-md border bg-transparent'>
-            <CommandInput placeholder={t`Filter labels`} />
-            <CommandList className='max-h-52'>
-              <CommandEmpty>{labels === null ? t`Loading labels…` : t`No label matches.`}</CommandEmpty>
-              <CommandGroup>
-                {(labels ?? []).map((label) => (
-                  <CommandItem key={label.name} value={label.name} onSelect={() => handleToggleLabel(label.name)}>
-                    <span
-                      aria-hidden
-                      style={{ backgroundColor: labelStyle(label.color).backgroundColor }}
-                      className='size-2.5 shrink-0 rounded-full'
-                    />
-                    <span className='min-w-0 flex-1 truncate'>{label.name}</span>
-                    {filters.labels.includes(label.name) ? <CheckIcon className='size-3.5' /> : null}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
-      <IconTooltip label={t`Refresh`}>
-        <Button
-          size='icon-sm'
-          variant='ghost'
-          aria-label={t`Refresh issues`}
-          disabled={isLoading}
-          onClick={onRefresh}
-          className='ml-auto'
+      <FiltersPopover active={activeFilters}>
+        <ToggleGroup
+          type='single'
+          variant='outline'
+          size='sm'
+          value={filters.state}
+          onValueChange={(value) => (value ? onFilters({ state: value as IssueStateFilter }) : null)}
+          aria-label={t`State`}
+          className='w-full'
         >
-          <RefreshCwIcon className={isLoading ? 'animate-spin' : undefined} />
-        </Button>
-      </IconTooltip>
-    </div>
+          {STATE_OPTIONS.map((option) => (
+            <ToggleGroupItem key={option.id} value={option.id} className='flex-1'>
+              {translate(option.label)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <div className='flex flex-col gap-2'>
+          <Label className='gap-2 font-normal'>
+            <Checkbox
+              checked={filters.assignedToMe}
+              onCheckedChange={(checked) => onFilters({ assignedToMe: checked === true })}
+            />
+            <Trans>Assigned to me</Trans>
+          </Label>
+          <Label className='gap-2 font-normal'>
+            <Checkbox
+              checked={filters.createdByMe}
+              onCheckedChange={(checked) => onFilters({ createdByMe: checked === true })}
+            />
+            <Trans>Created by me</Trans>
+          </Label>
+        </div>
+        <Command className='rounded-md border bg-transparent'>
+          <CommandInput placeholder={t`Filter labels`} />
+          <CommandList className='max-h-52'>
+            <CommandEmpty>{labels === null ? t`Loading labels…` : t`No label matches.`}</CommandEmpty>
+            <CommandGroup>
+              {(labels ?? []).map((label) => (
+                <CommandItem key={label.name} value={label.name} onSelect={() => handleToggleLabel(label.name)}>
+                  <span
+                    aria-hidden
+                    style={{ backgroundColor: labelStyle(label.color).backgroundColor }}
+                    className='size-2.5 shrink-0 rounded-full'
+                  />
+                  <span className='min-w-0 flex-1 truncate'>{label.name}</span>
+                  {filters.labels.includes(label.name) ? <CheckIcon className='size-3.5' /> : null}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </FiltersPopover>
+    </ToolbarFrame>
   )
 }

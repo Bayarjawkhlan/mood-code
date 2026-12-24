@@ -23,6 +23,7 @@ import {
   parseProjectChecks,
   parseRecipes,
   parseReviews,
+  parseTeamProjects,
   parseTidies
 } from './parse'
 import type {
@@ -60,6 +61,8 @@ type JobsStore = {
   checksAtOnce: number
   // The last choice of the Review switch, by project id. A project that is not in it has it on.
   reviews: Readonly<Record<string, boolean>>
+  // The project the issues of a Linear team become jobs in, by team id.
+  teamProjects: Readonly<Record<string, ProjectId>>
   breakdown: Breakdown | null
   // How finished jobs land, by project id. A project that is not in it asks.
   landModes: Readonly<Record<string, LandMode>>
@@ -92,6 +95,7 @@ type JobsStore = {
   setUsageStopAt: (usageStopAt: number) => void
   setChecksAtOnce: (checksAtOnce: number) => void
   setReview: (projectId: ProjectId, wantsReview: boolean) => void
+  setTeamProject: (teamId: string, projectId: ProjectId) => void
   setCheck: (projectId: ProjectId, check: ProjectCheck | null) => void
   setRecipes: (recipes: Array<Recipe>) => void
   setLandMode: (projectId: ProjectId, mode: LandMode) => void
@@ -125,6 +129,7 @@ export const useJobs = create<JobsStore>()((set) => ({
   checks: {},
   checksAtOnce: CHECKS_AT_ONCE.usual,
   reviews: {},
+  teamProjects: {},
   breakdown: null,
   landModes: {},
   nights: [],
@@ -162,6 +167,8 @@ export const useJobs = create<JobsStore>()((set) => ({
   setLimits: (limits) => set((state) => ({ limits: { ...state.limits, ...limits } })),
   setChecksAtOnce: (checksAtOnce) => set({ checksAtOnce }),
   setReview: (projectId, wantsReview) => set((state) => ({ reviews: { ...state.reviews, [projectId]: wantsReview } })),
+  setTeamProject: (teamId, projectId) =>
+    set((state) => ({ teamProjects: { ...state.teamProjects, [teamId]: projectId } })),
   setCheck: (projectId, check) =>
     set((state) => {
       const { [projectId]: _before, ...rest } = state.checks
@@ -274,6 +281,7 @@ export const PERSISTED_JOB_KEYS = [
   'checks',
   'checksAtOnce',
   'reviews',
+  'teamProjects',
   'breakdown',
   'landModes',
   'nights',
@@ -321,7 +329,7 @@ export const jobsSnapshot = () => {
   const jobs = withoutOpenQuestion(state.jobs)
   const { isPaused, limits, usageStopAt, layout, showsThreads, lastProjectId } = state
   const { recipes, checks, checksAtOnce, reviews, breakdown, editor, drafts, landModes, nights, tidies, merges } = state
-  const { seenAt, awayFrom } = state
+  const { seenAt, awayFrom, teamProjects } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
   return {
     jobs,
@@ -335,6 +343,7 @@ export const jobsSnapshot = () => {
     checks,
     checksAtOnce,
     reviews,
+    teamProjects,
     breakdown,
     landModes,
     nights,
@@ -374,6 +383,7 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     checks: parseProjectChecks(data.checks, known),
     checksAtOnce: parseChecksAtOnce(data.checksAtOnce),
     reviews: parseReviews(data.reviews, known),
+    teamProjects: parseTeamProjects(data.teamProjects, known),
     breakdown: parseBreakdown(data.breakdown, known),
     landModes: parseLandModes(data.landModes, known),
     seenAt: Math.min(numberOr(data.seenAt, now), now),

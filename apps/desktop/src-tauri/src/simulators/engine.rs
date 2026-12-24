@@ -153,7 +153,7 @@ pub async fn simulator_screenshot_url(app: AppHandle, path: String) -> AppResult
     let data_dir = crate::app::store::data_dir(&app)?;
     blocking(move || {
         let file = screenshot_file(&data_dir, Path::new(&path))?;
-        let bytes = std::fs::read(file)?;
+        let bytes = crate::system::guarded::read(file)?;
         Ok(format!(
             "data:image/png;base64,{}",
             base64::engine::general_purpose::STANDARD.encode(bytes)

@@ -810,8 +810,14 @@ Chromium runtimes. One Tauri app cuts that memory.
     agent may stop to ask before a command, and offers Auto for that job. The answer is kept for the next jobs of that
     project until the app quits, and a planned card says when its agent may stop to ask.
   - **How the jobs went**: finished per week, the share that passed first time, working time and cost, by recipe and agent.
-  - **From issues**: pick issues in the Issues dialog, or from the board's menu, to add them as jobs. The automation
-    template **Fill the board from new issues** has an agent write them.
+  - **From issues** (spec `_root/0095`, part E): **Add from…** at the top of Pending opens one picker with a GitHub and a
+    Linear tab, search in the service itself, filters, pages of 50 and several picked at once. They land in Pending in
+    the order shown, and nothing starts. What is picked is listed by number or key and stays picked over a change of tab,
+    project or team; each issue goes to the project of its own repository or team. Title, text, link and author come over; text by somebody else is marked as
+    theirs. An issue whose job is not finished yet is marked and cannot be added twice, also after it moved to another Linear team. The first import from a Linear
+    team asks which project it belongs to; the picker remembers it and can change it. The Issues dialog of the Git tab
+    adds GitHub issues too. Mood Code changes nothing in GitHub or Linear. The automation template **Fill the board from
+    new issues** has an agent write jobs.
   - Without Git a job works in the project folder, one at a time. **Show every thread** also lists threads that are not
     jobs.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
@@ -869,7 +875,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Settings** (specs `desktop/0059`, `desktop/0077`): a closable page tab (⌘, opens it and focuses Search settings)
   with its own column: Search settings, then five groups, Agents (Threads, Providers, Usage, Memory, Permissions),
   Workspace (Projects, Worktrees, Source control, Archive), Editing (Editor, Snippets, Diffs, Terminal, Simulators), App
-  (General, Appearance, Chat, Notifications, Keybindings, Voice) and Connections (Devices, Environments), and About on
+  (General, Appearance, Chat, Notifications, Keybindings, Voice) and Connections (Services, Devices, Environments), and About on
   its own. Each section has a title, a one-line description and hairline rows under small uppercase group headings;
   short choices are segmented controls, the access level is four cards with notch glyphs, Projects lists the projects
   beside the picked one's settings, Notifications is a table of events with their rings, Appearance a grid of theme
@@ -929,6 +935,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   macOS blocks Mood Code, says so with a button to System Settings. Clicking a notification brings the window back
   and opens its thread or terminal. The Dock icon counts threads waiting for approval or an answer (switchable), and
   the in-app toast still covers the focused window. Settings from the old single mode carry over.
+- **Services** (spec `_root/0095`, part E): Settings → Services shows GitHub and Linear: who is signed in, the last
+  contact, what uses the connection and Test. GitHub signs in through `gh`, and its row links to Source control. Linear
+  takes a personal API key, which is tested before it is kept in the macOS keychain, or on Windows and Linux in a file
+  only the user can read. The key never comes back to the window and goes to no agent, and no command that opens, copies or
+  searches files touches a key file. Replace key and Disconnect are on
+  the row, and Disconnect names what stops. A key Linear no longer accepts shows there and once in the Inbox, and nothing
+  is asked until it is replaced. When Linear asks Mood Code to wait, it waits that long. Slack and bot triggers come next.
 - **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider

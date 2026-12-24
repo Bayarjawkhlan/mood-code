@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { timeAgo as ageOf, formatDateTime } from '@/lib/dates'
-import type { GhStatus, IssueDetail } from '@/lib/ipc'
+import type { GhStatus, IssueDetail, IssueState } from '@/lib/ipc'
 import { fenced } from '@/lib/utils'
 import type { GhProblem } from './types'
 
@@ -35,3 +35,15 @@ export const timeAgo = (iso: string, now: number) => {
 }
 
 export const formatDate = (iso: string) => formatDateTime(Date.parse(iso))
+
+export const linearState = (stateType: string): IssueState => {
+  switch (stateType) {
+    case 'completed':
+      return 'completed'
+    case 'canceled':
+    case 'duplicate':
+      return 'notPlanned'
+    default:
+      return 'open'
+  }
+}

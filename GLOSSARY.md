@@ -383,6 +383,10 @@ thread of a project on this Mac can run its turns there, on a mirror of the proj
 (the thread **runs on** that environment). A remote environment's own projects, with their threads, terminals and
 files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
+**Connection**: a signed-in outside service (GitHub, Linear) that Mood Code itself can read, listed in Settings →
+**Services**. Its key belongs to Mood Code and reaches no agent. Not an agent's MCP server, and not a **Paired device**
+or an **Environment**, although they share the settings group Connections. Avoid: connector, integration.
+
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
 terminals and project files, and shows the desktop's **Inbox** and **Automations** as tabs. "Native" names only its
 folder and package, and "mobile app" is not a term.

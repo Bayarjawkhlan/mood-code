@@ -89,7 +89,7 @@ pub fn project_dirs<'a>(root: &'a Path, path: &'a Path) -> impl Iterator<Item = 
 }
 
 fn biome_formatter_enabled(config: &Path) -> bool {
-    let Ok(text) = std::fs::read_to_string(config) else {
+    let Ok(text) = crate::system::guarded::read_to_string(config) else {
         return true;
     };
     // biome.jsonc may hold comments; when it does not parse, assume the default (formatter on).
@@ -297,7 +297,7 @@ fn package_prettier_key(value: Value) -> Option<ConfigFile> {
 
 // Mirrors Prettier's search order inside one folder; `None` means keep looking in the parent.
 fn config_in_dir(dir: &Path) -> AppResult<Option<ConfigFile>> {
-    let read = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
+    let read = |name: &str| crate::system::guarded::read_to_string(dir.join(name)).ok();
     let invalid = |name: &str, error: String| {
         AppError::msg(format!(
             "Could not read {}: {error}",

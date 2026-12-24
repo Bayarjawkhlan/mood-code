@@ -43,7 +43,7 @@ fn version_at(path: &Path) -> AppResult<Option<String>> {
     if let Some(target) = link_target(path) {
         return Ok(Some(format!("link:{target}")));
     }
-    match std::fs::read(path) {
+    match crate::system::guarded::read(path) {
         Ok(bytes) => Ok(Some(version_of(&bytes))),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),

@@ -4,6 +4,7 @@ mod appearance;
 mod automation;
 mod bots;
 mod cli_history;
+mod connections;
 mod environments;
 mod error;
 mod formatter;
@@ -30,6 +31,7 @@ pub fn run() {
     let cli_updates = providers::updates::CliUpdates::default();
     let remote = remote::Remote::default();
     let environments = environments::Environments::default();
+    let connections = connections::Connections::default();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -80,6 +82,7 @@ pub fn run() {
         .manage(app::window::IdeBounds::default())
         .manage(remote.clone())
         .manage(environments.clone())
+        .manage(connections.clone())
         .manage(orchestration::Orchestration::default())
         .manage(cli_history::CliHistory::default())
         .on_window_event(terminal::on_window_event)
@@ -106,8 +109,10 @@ pub fn run() {
             automation::scheduler::start(app.handle());
             automation::limit_resume::start(app.handle());
             git::source_control::warm_git_probe(app.handle());
+            system::guarded::protect(&app::store::data_dir(app.handle())?)?;
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
+            connections.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
             workspace::edits::init(app.handle());
@@ -226,6 +231,13 @@ pub fn run() {
             git::issues::issues_list,
             git::issues::issues_view,
             git::issues::issues_labels,
+            connections::connections_list,
+            connections::connection_connect,
+            connections::connection_test,
+            connections::connection_disconnect,
+            connections::linear::linear_teams,
+            connections::linear::linear_issues,
+            connections::linear::linear_issues_read,
             git::pull_requests::pr_repos,
             git::pull_requests::pr_list,
             git::pull_requests::pr_view,

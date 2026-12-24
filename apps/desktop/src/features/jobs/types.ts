@@ -9,7 +9,8 @@ import type {
   JOB_KINDS,
   KIND_SETTERS,
   LAND_MODES,
-  STAGES
+  STAGES,
+  TRACKERS
 } from './constants'
 import type { LimitKind } from './limits'
 
@@ -62,6 +63,9 @@ export type JobQuote = { label: string; url: string | null; text: string }
 export type JobSource =
   | { kind: 'thread'; threadId: string; title: string }
   | { kind: 'issue'; number: number; url: string }
+  // An app version from before it reads no source and keeps the job.
+  // `id` stays when the issue gets another key or its workspace another name. Jobs from before it have none.
+  | { kind: 'task'; tracker: (typeof TRACKERS)[number]; id?: string; key: string; url: string }
   | { kind: 'job'; jobId: string; title: string }
   | { kind: 'agent'; threadId: string; title: string }
 

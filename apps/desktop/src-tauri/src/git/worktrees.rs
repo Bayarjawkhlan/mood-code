@@ -196,7 +196,7 @@ fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
 // Making a link on Windows needs extra rights, so the file it points to is copied instead.
 #[cfg(not(unix))]
 fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
-    fs::copy(from, to).map(|_| ())
+    crate::system::guarded::copy(from, to).map(|_| ())
 }
 
 pub(crate) fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
@@ -215,7 +215,7 @@ pub(crate) fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
             copy_entry(&entry.path(), &to.join(entry.file_name()))?;
         }
     } else if meta.is_file() {
-        fs::copy(from, to)?;
+        crate::system::guarded::copy(from, to)?;
     }
     Ok(())
 }

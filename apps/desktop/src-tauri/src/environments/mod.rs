@@ -23,6 +23,7 @@ use crate::remote::grants::hex;
 use crate::remote::keys::{self, CLIENT_KEY};
 use crate::remote::pairing::fingerprint;
 use crate::remote::{Remote, machine_name, now_millis};
+use crate::system::keys::store_for;
 use config::{EnvironmentsConfig, SavedEnvironment, Via};
 use connection::Handle;
 use pairing::{Grant, Probe};
@@ -260,7 +261,7 @@ impl Environments {
         if let Some(key) = self.client_key() {
             return Ok(key);
         }
-        let store = keys::store_for(self.data_dir()?, CLIENT_KEY);
+        let store = store_for(self.data_dir()?, CLIENT_KEY);
         let key = Arc::new(keys::load_or_create(&store)?);
         *lock(&self.0.key)? = Some(Arc::clone(&key));
         Ok(key)

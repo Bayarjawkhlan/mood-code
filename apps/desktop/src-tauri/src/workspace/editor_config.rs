@@ -47,7 +47,7 @@ fn read_config(folder: &Path) -> Option<String> {
     if !meta.is_file() || meta.len() > MAX_CONFIG_BYTES {
         return None;
     }
-    Some(String::from_utf8_lossy(&std::fs::read(&path).ok()?).into_owned())
+    Some(String::from_utf8_lossy(&crate::system::guarded::read(&path).ok()?).into_owned())
 }
 
 fn properties_of(path: &Path) -> Properties {

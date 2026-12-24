@@ -405,7 +405,7 @@ fn file(path: &Path, readers: Vec<AgentId>) -> HubFile {
 }
 
 fn pointer(path: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
+    let text = crate::system::guarded::read_to_string(path).ok()?;
     let text = text.trim();
     (text.starts_with('@') && !text.contains('\n')).then(|| text.to_owned())
 }
@@ -416,7 +416,7 @@ fn readers_of_main(home: &Path, agents: &[&AgentDef]) -> Vec<AgentId> {
         .filter(|def| {
             def.instruction_files(home)
                 .first()
-                .and_then(|file| std::fs::read_to_string(file).ok())
+                .and_then(|file| crate::system::guarded::read_to_string(file).ok())
                 .is_some_and(|text| text.contains(SHARED_MAIN))
         })
         .map(|def| def.id)
@@ -547,7 +547,7 @@ fn hook_groups(home: &Path, agents: &[&AgentDef]) -> Vec<FileGroup> {
             let files = entries
                 .into_iter()
                 .map(|(path, format)| {
-                    let hooks = std::fs::read_to_string(&path)
+                    let hooks = crate::system::guarded::read_to_string(&path)
                         .ok()
                         .map(|text| hook_count(format, &text));
                     HubFile {
@@ -737,7 +737,7 @@ pub async fn hub_restore(
             file.clone()
         };
         let saved = files::backup_of(&backups, &target, Path::new(&backup))?;
-        let text = String::from_utf8(std::fs::read(&saved)?)
+        let text = String::from_utf8(crate::system::guarded::read(&saved)?)
             .map_err(|_| AppError::msg("That backup is not text."))?;
         let base = files::version_at(&target)?;
         files::write(&file, &text, &base, format_for(&file), &backups, now_ms())

@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, HashMap};
-use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
@@ -109,7 +108,7 @@ fn left_in(path: &Path, marker_size: usize) -> Left {
             ..on_disk
         };
     }
-    File::open(path)
+    crate::system::guarded::open(path)
         .and_then(|file| scan(BufReader::with_capacity(BINARY_PROBE, file), marker_size))
         .unwrap_or(on_disk)
 }
@@ -153,7 +152,7 @@ async fn sides(root: &str) -> Sides {
     let Some(dir) = line_of(root, &["rev-parse", "--absolute-git-dir"]).await else {
         return Sides::default();
     };
-    let read = |name: &str| std::fs::read_to_string(Path::new(&dir).join(name)).ok();
+    let read = |name: &str| crate::system::guarded::read_to_string(Path::new(&dir).join(name)).ok();
     for rebase in ["rebase-merge", "rebase-apply"] {
         let Some(onto) = read(&format!("{rebase}/onto")) else {
             continue;

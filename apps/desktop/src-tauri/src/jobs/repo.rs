@@ -360,7 +360,7 @@ pub mod testing {
     }
 
     pub fn read(dir: &Path, path: &str) -> Option<String> {
-        std::fs::read_to_string(dir.join(path)).ok()
+        crate::system::guarded::read_to_string(dir.join(path)).ok()
     }
 }
 

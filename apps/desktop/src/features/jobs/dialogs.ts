@@ -33,8 +33,7 @@ type JobDialogsStore = {
   picked: ReadonlySet<string>
   areRecipesOpen: boolean
   isInsightOpen: boolean
-  // The project whose GitHub issues are being picked as jobs.
-  issuesOf: { projectId: ProjectId; root: string; repo: string } | null
+  isAddingFromIssues: boolean
   // The project whose check command is being picked.
   checkFor: ProjectId | null
   // Until the next start of the app; the job's own card goes on saying that nothing was checked.
@@ -52,7 +51,7 @@ type JobDialogsStore = {
   clearPicked: () => void
   setRecipesOpen: (areRecipesOpen: boolean) => void
   setInsightOpen: (isInsightOpen: boolean) => void
-  setIssuesOf: (issuesOf: JobDialogsStore['issuesOf']) => void
+  setAddingFromIssues: (isAddingFromIssues: boolean) => void
   setCheckFor: (checkFor: ProjectId | null) => void
   hideCheckNotice: () => void
   setAutoIn: (projectId: ProjectId, isAuto: boolean) => void
@@ -69,7 +68,7 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   picked: new Set(),
   areRecipesOpen: false,
   isInsightOpen: false,
-  issuesOf: null,
+  isAddingFromIssues: false,
   checkFor: null,
   isCheckNoticeHidden: false,
   autoIn: new Set(),
@@ -89,7 +88,7 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   clearPicked: () => set({ picked: new Set() }),
   setRecipesOpen: (areRecipesOpen) => set({ areRecipesOpen }),
   setInsightOpen: (isInsightOpen) => set({ isInsightOpen }),
-  setIssuesOf: (issuesOf) => set({ issuesOf }),
+  setAddingFromIssues: (isAddingFromIssues) => set({ isAddingFromIssues }),
   setCheckFor: (checkFor) => set({ checkFor }),
   hideCheckNotice: () => set({ isCheckNoticeHidden: true }),
   setAutoIn: (projectId, isAuto) =>

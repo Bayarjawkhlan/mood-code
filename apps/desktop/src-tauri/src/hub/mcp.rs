@@ -206,7 +206,7 @@ pub fn list(text: &str, format: Format, dialect: McpDialect) -> AppResult<Vec<Mc
 }
 
 pub fn list_file(path: &Path, format: Format, dialect: McpDialect) -> AppResult<Vec<McpServer>> {
-    match std::fs::read_to_string(path) {
+    match crate::system::guarded::read_to_string(path) {
         Ok(text) => list(&text, format, dialect),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(error.into()),

@@ -31,7 +31,7 @@ pub fn read_bytes(path: &Path) -> AppResult<Option<Vec<u8>>> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     }
-    Ok(Some(std::fs::read(path)?))
+    Ok(Some(crate::system::guarded::read(path)?))
 }
 
 pub fn read_text(path: &Path) -> AppResult<(Option<String>, String)> {

@@ -61,7 +61,7 @@ fn open_store(app: &AppHandle, memory: &Memory) -> AppResult<BotStore> {
 
 fn entry(store: &BotStore, bot: Bot) -> BotEntry {
     let folder = store.folder(&bot);
-    let purpose = std::fs::read_to_string(folder.join(SOUL))
+    let purpose = crate::system::guarded::read_to_string(folder.join(SOUL))
         .ok()
         .and_then(|text| store::purpose(&text));
     BotEntry {
@@ -367,7 +367,7 @@ impl FoundPackage {
 pub async fn bots_package_read(path: String) -> AppResult<FoundPackage> {
     blocking(move || {
         let path = PathBuf::from(path);
-        let file = std::fs::File::open(&path)?;
+        let file = crate::system::guarded::open(&path)?;
         let mut bytes = Vec::new();
         file.take(package::MAX_BYTES as u64 + 1)
             .read_to_end(&mut bytes)?;

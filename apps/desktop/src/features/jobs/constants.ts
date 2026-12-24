@@ -21,6 +21,8 @@ export const STAGE_LABELS = {
 
 export const JOB_KINDS = ['research', 'small', 'code'] as const
 
+export const TRACKERS = ['linear'] as const
+
 export const KIND_SETTERS = ['guess', 'agent', 'user', 'files'] as const
 
 export const KIND_LABELS = {

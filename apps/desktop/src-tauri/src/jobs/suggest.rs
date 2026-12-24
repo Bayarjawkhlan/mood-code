@@ -17,7 +17,7 @@ const TYPES: [&str; 4] = ["check-types", "typecheck", "type-check", "types"];
 const NPM_PLACEHOLDER: &str = "no test specified";
 
 fn read(folder: &Path, name: &str) -> Option<String> {
-    std::fs::read_to_string(folder.join(name)).ok()
+    crate::system::guarded::read_to_string(folder.join(name)).ok()
 }
 
 // A package in a monorepo has its lockfile further up, but never outside the repository.

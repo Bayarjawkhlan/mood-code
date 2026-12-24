@@ -696,7 +696,7 @@ impl Vault {
     pub(super) fn read(&self, rel: &str) -> Option<String> {
         let path = self.root.join(rel);
         self.confine(&path).ok()?;
-        std::fs::read_to_string(path).ok()
+        crate::system::guarded::read_to_string(path).ok()
     }
 
     // Vault folder → the project's real path.
@@ -1050,7 +1050,7 @@ impl Vault {
             )));
         }
         let file = self.file(&rel)?;
-        let previous = std::fs::read_to_string(&file).ok();
+        let previous = crate::system::guarded::read_to_string(&file).ok();
         let line = index_line(&rel, &label);
         let after = note_text(scope, kind, today, &title, &body, false);
         self.write(&format!("{rel}.md"), &after)?;
@@ -1099,7 +1099,7 @@ impl Vault {
         let rel = self.rel(raw)?;
         let index = self.index_of(&rel)?;
         let file = self.file(&rel)?;
-        let previous = std::fs::read_to_string(&file)
+        let previous = crate::system::guarded::read_to_string(&file)
             .map_err(|_| AppError::msg(format!("{rel} is not in the memory vault")))?;
         let (body, listed) = split_related(body);
         let body = clean_body(&body)?;
@@ -1162,7 +1162,7 @@ impl Vault {
         let rel = self.rel(raw)?;
         let index = self.index_of(&rel)?;
         let file = self.file(&rel)?;
-        let previous = std::fs::read_to_string(&file)
+        let previous = crate::system::guarded::read_to_string(&file)
             .map_err(|_| AppError::msg(format!("{rel} is not in the memory vault")))?;
         let index_text = self.read(&index).unwrap_or_default();
         let (text, line_before) = set_line(&index_text, &rel, None);
@@ -1296,7 +1296,7 @@ impl Vault {
         if size > READ_CAP {
             return Err(AppError::msg("That note is too large to read"));
         }
-        Ok(std::fs::read_to_string(&file)?)
+        Ok(crate::system::guarded::read_to_string(&file)?)
     }
 
     pub(super) fn markdown(&self) -> Vec<String> {

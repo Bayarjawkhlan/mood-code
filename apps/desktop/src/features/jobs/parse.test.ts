@@ -8,7 +8,8 @@ import {
   parseJobs,
   parseProjectChecks,
   parseRecipes,
-  parseReviews
+  parseReviews,
+  parseTeamProjects
 } from './parse'
 
 vi.mock('@/lib/i18n', () => ({
@@ -73,6 +74,34 @@ describe('parseJobs', () => {
       })
     ]
     expect(parse(JSON.parse(JSON.stringify(jobs)))).toEqual(jobs)
+  })
+
+  it('reads a Linear issue back, and keeps the job when its source is one it cannot trust or does not know', () => {
+    const task = { kind: 'task', tracker: 'linear', key: 'ENG-12', url: 'https://linear.app/acme/issue/ENG-12/fix-it' }
+    const sourceOf = (source: unknown) => {
+      const [job] = parse([{ ...aJob('a'), source }])
+      expect(job?.title).toBe(aJob('a').title)
+      return job?.source
+    }
+    expect(sourceOf(task)).toEqual(task)
+    expect(sourceOf({ ...task, id: 'u12' })).toEqual({ ...task, id: 'u12' })
+    expect(sourceOf({ ...task, id: 12 })).toEqual(task)
+    for (const wrong of [
+      { ...task, tracker: 'jira' },
+      { ...task, kind: 'message' },
+      { ...task, key: 'ENG-13' },
+      { ...task, key: '$(id)-1', url: 'https://linear.app/acme/issue/$(id)-1' },
+      { ...task, url: 'https://linear.app.evil.dev/acme/issue/ENG-12' },
+      { ...task, url: 'https://evil.dev/ENG-12' },
+      { ...task, url: undefined }
+    ]) {
+      expect(sourceOf(wrong)).toBeNull()
+    }
+  })
+
+  it('forgets the project of a team when the project is gone', () => {
+    expect(parseTeamProjects({ t1: P1, t2: 'gone', t3: 4 }, known)).toEqual({ t1: P1 })
+    expect(parseTeamProjects(undefined, known)).toEqual({})
   })
 
   it('keeps jobs from before the kinds on the way they were on', () => {

@@ -7,6 +7,7 @@ import {
   BellIcon,
   BracesIcon,
   BrainIcon,
+  CableIcon,
   ChartColumnIcon,
   CodeXmlIcon,
   FileDiffIcon,
@@ -1596,6 +1597,16 @@ export const SETTINGS_SECTIONS = [
     ],
     component: 'voice',
     keywords: msg`dictation dictionary words terms spelling filler um microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
+  },
+  {
+    id: 'services',
+    label: msg`Services`,
+    description: msg`Outside services Mood Code reads and writes for you.`,
+    group: msg`Connections`,
+    icon: CableIcon,
+    rows: [],
+    component: 'services',
+    keywords: msg`services connections connect github linear issues api key token sign in signed test disconnect tracker`
   },
   {
     id: 'devices',

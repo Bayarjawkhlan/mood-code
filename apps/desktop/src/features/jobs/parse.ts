@@ -1,4 +1,5 @@
 import { parseRequest } from '@/features/bots/caps'
+import { linearRef } from '@/features/issues/linear'
 import { parseChoice } from '@/features/models/utils'
 import type { ProjectId, PromptImage, Thread } from '@/features/workspace/types'
 import { RISK_RULES } from '@/lib/ipc'
@@ -25,7 +26,8 @@ import {
   MAX_RECIPES,
   MAX_TOUCHES,
   MAX_WAVE,
-  STAGES
+  STAGES,
+  TRACKERS
 } from './constants'
 import { hasHandedIn, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
@@ -128,6 +130,14 @@ const parseSource = (raw: unknown): JobSource | null => {
     case 'issue': {
       const number = numberOr(raw.number, null)
       return number !== null && typeof raw.url === 'string' ? { kind: 'issue', number, url: raw.url } : null
+    }
+    case 'task': {
+      const tracker = oneOf(raw.tracker, TRACKERS, null)
+      const url = stringOr(raw.url, '')
+      const key = linearRef(url)?.key
+      if (tracker === null || key === undefined || key !== raw.key) return null
+      const id = stringOr(raw.id, '')
+      return { kind: 'task', tracker, ...(id === '' ? {} : { id }), key, url }
     }
     case 'job':
       return typeof raw.jobId === 'string' ? { kind: 'job', jobId: raw.jobId, title: stringOr(raw.title, '') } : null
@@ -635,6 +645,13 @@ export const parseReviews = (raw: unknown, known: Known): Record<string, boolean
   Object.fromEntries(
     Object.entries(isRecord(raw) ? raw : {}).flatMap(([projectId, wantsReview]) =>
       known.projectIds.has(projectId) && typeof wantsReview === 'boolean' ? [[projectId, wantsReview]] : []
+    )
+  )
+
+export const parseTeamProjects = (raw: unknown, known: Known): Record<string, ProjectId> =>
+  Object.fromEntries(
+    Object.entries(isRecord(raw) ? raw : {}).flatMap(([teamId, projectId]) =>
+      typeof projectId === 'string' && known.projectIds.has(projectId) ? [[teamId, projectId as ProjectId]] : []
     )
   )
 

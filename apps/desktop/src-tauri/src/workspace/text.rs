@@ -134,7 +134,7 @@ fn read_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, Unreadable> {
     if size > limit {
         return Err(Unreadable::TooLarge { size });
     }
-    Ok(std::fs::read(path)?)
+    Ok(crate::system::guarded::read(path)?)
 }
 
 // For reading only: nothing here can write these encodings back. A character that does not fit shows as a replacement.
@@ -189,7 +189,9 @@ pub fn read_start(
     encoding: Option<&str>,
 ) -> Result<TextFile, Unreadable> {
     let mut bytes = Vec::new();
-    File::open(path)?.take(length).read_to_end(&mut bytes)?;
+    crate::system::guarded::open(path)?
+        .take(length)
+        .read_to_end(&mut bytes)?;
     cut_to_whole_lines(&mut bytes, encoding);
     match encoding {
         Some(encoding) => text_as(&bytes, encoding),

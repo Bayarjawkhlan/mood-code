@@ -543,7 +543,7 @@ pub fn hash_folder(root: &Path) -> AppResult<(String, FileHashes)> {
         if !kind.is_some_and(|kind| kind.is_file()) {
             return Err(AppError::msg(format!("{relative} is not a plain file.")));
         }
-        let bytes = std::fs::read(entry.path())?;
+        let bytes = crate::system::guarded::read(entry.path())?;
         total += bytes.len() as u64;
         check_limits(files.len() + 1, total)?;
         let hash: [u8; 32] = Sha256::digest(&bytes).into();

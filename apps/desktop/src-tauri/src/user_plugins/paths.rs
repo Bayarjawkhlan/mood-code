@@ -86,6 +86,7 @@ pub fn open_inside(root: &Path, relative: &str) -> Result<Opened> {
     }
     let path = real_path(&file)?;
     inside(&root, &path)?;
+    crate::system::guarded::refuse_open_key(&path, &file)?;
     Ok(Opened {
         size: metadata.len(),
         file,
@@ -98,7 +99,7 @@ pub fn open_inside(root: &Path, relative: &str) -> Result<Opened> {
     let root = root.canonicalize()?;
     let path = root.join(relative).canonicalize()?;
     inside(&root, &path)?;
-    let file = File::open(&path)?;
+    let file = crate::system::guarded::open(&path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
         return Err(refused("this is not a regular file"));

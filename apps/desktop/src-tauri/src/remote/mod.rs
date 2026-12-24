@@ -1,6 +1,6 @@
 mod bridge;
 pub mod config;
-mod files;
+pub(crate) mod files;
 pub mod grants;
 mod hub;
 pub mod keys;
@@ -28,6 +28,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::system::keys::store_for;
 use crate::terminal::{Mirrored, Terminals};
 use bridge::{Bridge, BridgeMessage};
 use config::{ConfigPatch, DeviceKind, ListenMode, PairedDevice, RemoteConfig};
@@ -226,7 +227,7 @@ impl Remote {
         if let Some(key) = self.desktop_key() {
             return Ok(key);
         }
-        let store = keys::store_for(self.data_dir()?, keys::SERVER_KEY);
+        let store = store_for(self.data_dir()?, keys::SERVER_KEY);
         let key = Arc::new(keys::load_or_create(&store)?);
         *lock(&self.0.key)? = Some(Arc::clone(&key));
         Ok(key)
@@ -598,7 +599,7 @@ impl Remote {
 
     fn reset_key(&self) -> AppResult<()> {
         self.bump_generation();
-        let store = keys::store_for(self.data_dir()?, keys::SERVER_KEY);
+        let store = store_for(self.data_dir()?, keys::SERVER_KEY);
         let key = keys::replace(&store)?;
         *lock(&self.0.key)? = Some(Arc::new(key));
         self.0.pairing.cancel();

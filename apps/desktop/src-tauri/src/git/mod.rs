@@ -23,9 +23,9 @@ use tokio::process::Command;
 use crate::agents::AccountRef;
 use crate::agents::ask::{ask, can_ask, is_safe_model};
 use crate::agents::provider::Runtime;
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, blocking};
 use crate::git::source_control::GitProbe;
-use crate::system::process;
+use crate::system::{guarded, process};
 use crate::workspace::fs::MAX_FILE_BYTES;
 use crate::workspace::text::{TextFile, Unreadable};
 
@@ -687,6 +687,7 @@ pub async fn git_file_patch(
 ) -> AppResult<FilePatch> {
     probe.require().await?;
     check_paths(std::slice::from_ref(&path))?;
+    guarded::refuse_key(&Path::new(&root).join(&path))?;
     // A staged deletion is gone from the index and still in the last commit.
     let tracked = succeeds(&root, &["ls-files", "--error-unmatch", "--", &path]).await
         || succeeds(&root, &["cat-file", "-e", &format!("HEAD:./{path}")]).await;
@@ -880,7 +881,9 @@ pub async fn git_file_versions(
     let file = Path::new(&root).join(&path);
     let modified = match tokio::fs::metadata(&file).await {
         Ok(meta) if meta.len() > MAX_FILE_BYTES => return Err(too_large()),
-        Ok(_) => Some(text_version(&tokio::fs::read(&file).await?)?),
+        Ok(_) => Some(text_version(
+            &blocking(move || Ok(guarded::read(&file)?)).await?,
+        )?),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
@@ -1208,7 +1211,9 @@ async fn unstaged_changes(root: &str) -> AppResult<Changes> {
         // symlink_metadata: an untracked link to a file outside the repo is never read.
         let bytes = match tokio::fs::symlink_metadata(&full).await {
             Ok(meta) if meta.is_file() && meta.len() <= UNTRACKED_FILE_BYTES => {
-                tokio::fs::read(&full).await.unwrap_or_default()
+                blocking(move || Ok(guarded::read(&full)?))
+                    .await
+                    .unwrap_or_default()
             }
             _ => continue,
         };

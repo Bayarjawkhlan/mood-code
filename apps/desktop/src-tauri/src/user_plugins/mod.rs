@@ -28,7 +28,7 @@ use crate::bots::{FoundPackage, package};
 use crate::error::{AppError, AppResult, blocking};
 use crate::plugins::icons::{self, IconTheme};
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub use library::tests as testing;
 pub use library::{Library, Plugin};
 pub use paths::is_secret_name;

@@ -391,8 +391,10 @@ async fn changed_files(folder: &str, since: &str, closed: &[PathBuf]) -> Vec<Str
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use super::super::vault::ChangeKind;
     use super::*;
+    #[cfg(unix)]
     use crate::agents::{AgentKind, InstanceRef};
 
     struct Fixture {

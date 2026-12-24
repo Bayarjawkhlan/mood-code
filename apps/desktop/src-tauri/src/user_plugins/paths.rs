@@ -400,7 +400,7 @@ mod tests {
 
     #[test]
     fn secret_names_are_known_in_any_case() {
-        for secret in [
+        for name in [
             ".env",
             ".ENV",
             ".env.local",
@@ -412,7 +412,7 @@ mod tests {
             ".netrc",
             "\u{212a}ey.\u{212a}EY",
         ] {
-            assert!(is_secret_name(secret), "{secret}");
+            assert!(is_secret_name(name), "{name}");
         }
         for open in ["env.ts", "id_rsa.pub", "keys.ts", "environment.md", "pem"] {
             assert!(!is_secret_name(open), "{open}");

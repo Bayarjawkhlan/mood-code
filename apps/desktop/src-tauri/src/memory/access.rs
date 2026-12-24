@@ -1129,6 +1129,7 @@ mod tests {
         assert!(whole.starts_with("[From another project ") && !whole.contains("Revision"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_closed_project_inside_the_asked_one_closes_it_too() {
         let mut fixture = Fixture::new();
@@ -1428,7 +1429,11 @@ mod tests {
             let session = server(fixture.who(who));
             let read = |path: &str| ask(&session, "memory_read", json!({ "path": path })).1;
             let mut marks = HashSet::new();
-            for path in ["shop/SOUL", "shop/notes/forged", "Shop/notes/forged"] {
+            let mut paths = vec!["shop/SOUL", "shop/notes/forged"];
+            if fixture.vault.root().join("Shop").exists() {
+                paths.push("Shop/notes/forged");
+            }
+            for path in paths {
                 let text = read(path);
                 let mark = mark_of(&text);
                 let end = format!("[End {mark}]");
@@ -1463,6 +1468,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_project_added_again_stays_as_closed_as_its_folder_was() {
         let fixture = Fixture::new();
@@ -1524,6 +1530,7 @@ mod tests {
         std::fs::write(root.join("teka/notes/bytes.md"), [0xff, 0xfe, 0x00, 0x80]).unwrap();
         std::fs::create_dir_all(root.join("notes/folder.md")).unwrap();
         std::fs::write(root.join("teka-file"), "x").unwrap();
+        #[cfg(unix)]
         std::os::unix::fs::symlink("nowhere.md", root.join("notes/gone.md")).unwrap();
         for (rel, text) in [
             ("teka/loose", "---\nno end"),

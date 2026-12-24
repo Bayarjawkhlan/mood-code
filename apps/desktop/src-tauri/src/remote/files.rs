@@ -10,7 +10,9 @@ use mood_protocol::{
 
 use crate::error::AppError;
 use crate::workspace::fs::{self as local, Transfer};
-use crate::workspace::text::{self, Encoding, Expected, Format, LineEnding, Place, WriteOutcome};
+#[cfg(unix)]
+use crate::workspace::text::Place;
+use crate::workspace::text::{self, Encoding, Expected, Format, LineEnding, WriteOutcome};
 
 // Keeps a listing of a huge folder (node_modules) well under the frame limit.
 const MAX_ENTRIES: usize = 5_000;

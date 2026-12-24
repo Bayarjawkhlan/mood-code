@@ -61,7 +61,7 @@ pub struct Conflicts {
 
 // The same rule as `scanConflicts` in the editor, on bytes, so it works in any encoding Git can merge.
 fn scan(mut text: impl BufRead, marker_size: usize) -> std::io::Result<Left> {
-    let [first, middle, last] = [b'<', b'=', b'>'].map(|sign| vec![sign; marker_size]);
+    let [first, middle, last] = b"<=>".map(|sign| vec![sign; marker_size]);
     let is_marker = |line: &[u8], marker: &[u8]| {
         line.strip_prefix(marker)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with(b" "))

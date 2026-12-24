@@ -605,7 +605,7 @@ msgstr "{0}. Merging it now is your decision alone."
 msgid "{active, plural, one {# active} other {# active}}"
 msgstr "{active, plural, one {# active} other {# active}}"
 
-#: src/features/git-editor/components/change-panel.tsx:94
+#: src/features/git-editor/components/change-panel.tsx:97
 msgid "{added, plural, one {# new line} other {# new lines}}"
 msgstr "{added, plural, one {# new line} other {# new lines}}"
 
@@ -2154,7 +2154,7 @@ msgstr "{provider} 5h"
 msgid "{reason} since you opened it"
 msgstr "{reason} since you opened it"
 
-#: src/features/git-editor/components/change-panel.tsx:96
+#: src/features/git-editor/components/change-panel.tsx:99
 msgid "{removed, plural, one {# line removed} other {# lines removed}}"
 msgstr "{removed, plural, one {# line removed} other {# lines removed}}"
 
@@ -5351,7 +5351,7 @@ msgstr "Before you share it"
 msgid "Before your prompt is sent"
 msgstr "Before your prompt is sent"
 
-#: src/features/git-editor/components/change-panel.tsx:98
+#: src/features/git-editor/components/change-panel.tsx:101
 msgid "before:"
 msgstr "before:"
 
@@ -5846,8 +5846,8 @@ msgstr "Center"
 msgid "Change"
 msgstr "Change"
 
-#: src/features/git-editor/components/change-panel.tsx:85
-#: src/features/git-editor/components/change-panel.tsx:91
+#: src/features/git-editor/components/change-panel.tsx:88
+#: src/features/git-editor/components/change-panel.tsx:94
 msgid "Change {number} of {count}"
 msgstr "Change {number} of {count}"
 
@@ -6602,8 +6602,8 @@ msgstr "Click to edit"
 #: src/features/editor/components/disk-change-bar.tsx:122
 #: src/features/editor/components/find-bar.tsx:191
 #: src/features/editor/components/tab-context-menu.tsx:45
-#: src/features/git-editor/components/change-panel.tsx:146
-#: src/features/git-editor/components/change-panel.tsx:147
+#: src/features/git-editor/components/change-panel.tsx:150
+#: src/features/git-editor/components/change-panel.tsx:151
 #: src/features/jobs/components/job-detail.tsx:102
 #: src/features/jobs/components/job-diff.tsx:91
 #: src/features/memory/components/note-view.tsx:125
@@ -15799,8 +15799,8 @@ msgstr "Next {weekday}"
 
 #: src/features/editor/components/diff-editor.tsx:199
 #: src/features/editor/components/diff-editor.tsx:202
-#: src/features/git-editor/components/change-panel.tsx:136
-#: src/features/git-editor/components/change-panel.tsx:137
+#: src/features/git-editor/components/change-panel.tsx:140
+#: src/features/git-editor/components/change-panel.tsx:141
 msgid "Next change"
 msgstr "Next change"
 
@@ -18763,8 +18763,8 @@ msgstr "Previous"
 
 #: src/features/editor/components/diff-editor.tsx:189
 #: src/features/editor/components/diff-editor.tsx:192
-#: src/features/git-editor/components/change-panel.tsx:126
-#: src/features/git-editor/components/change-panel.tsx:127
+#: src/features/git-editor/components/change-panel.tsx:130
+#: src/features/git-editor/components/change-panel.tsx:131
 msgid "Previous change"
 msgstr "Previous change"
 
@@ -19187,7 +19187,7 @@ msgstr "Put the cursor on a name first."
 msgid "Put the files the manifest names beside it: a page for a tool, a JSON file for a theme, a Markdown file for a prompt."
 msgstr "Put the files the manifest names beside it: a page for a tool, a JSON file for a theme, a Markdown file for a prompt."
 
-#: src/features/git-editor/components/change-panel.tsx:104
+#: src/features/git-editor/components/change-panel.tsx:107
 msgid "Put the lines of the last commit back"
 msgstr "Put the lines of the last commit back"
 
@@ -19195,7 +19195,7 @@ msgstr "Put the lines of the last commit back"
 msgid "Put them in the last wave"
 msgstr "Put them in the last wave"
 
-#: src/features/git-editor/components/change-panel.tsx:114
+#: src/features/git-editor/components/change-panel.tsx:117
 msgid "Put this change in the next commit"
 msgstr "Put this change in the next commit"
 
@@ -20468,7 +20468,7 @@ msgstr "Reveal"
 msgid "Reveal in Finder"
 msgstr "Reveal in Finder"
 
-#: src/features/git-editor/components/change-panel.tsx:108
+#: src/features/git-editor/components/change-panel.tsx:111
 msgid "Revert"
 msgstr "Revert"
 
@@ -22843,7 +22843,7 @@ msgstr "SSH {target}"
 msgid "SSH already proved it is your account, so nothing needs Allow over there. This Mac remembers the key and refuses to connect if it ever changes."
 msgstr "SSH already proved it is your account, so nothing needs Allow over there. This Mac remembers the key and refuses to connect if it ever changes."
 
-#: src/features/git-editor/components/change-panel.tsx:122
+#: src/features/git-editor/components/change-panel.tsx:126
 #: src/features/git-editor/diff-actions.ts:121
 #: src/features/git/components/change-row.tsx:53
 msgid "Stage"
@@ -23675,7 +23675,7 @@ msgstr "Take spaces and tabs off the end of each line when you save. Markdown fi
 msgid "Take theirs"
 msgstr "Take theirs"
 
-#: src/features/git-editor/components/change-panel.tsx:114
+#: src/features/git-editor/components/change-panel.tsx:117
 msgid "Take this change out of the next commit"
 msgstr "Take this change out of the next commit"
 
@@ -26356,7 +26356,7 @@ msgstr "Unsaved changes in {unsaved} will be lost. You can restore the files fro
 msgid "Unsaved text is not kept for a restart: {reason}"
 msgstr "Unsaved text is not kept for a restart: {reason}"
 
-#: src/features/git-editor/components/change-panel.tsx:122
+#: src/features/git-editor/components/change-panel.tsx:126
 #: src/features/git-editor/diff-actions.ts:118
 #: src/features/git/components/change-row.tsx:60
 msgid "Unstage"

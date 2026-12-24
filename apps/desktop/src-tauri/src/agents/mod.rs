@@ -200,6 +200,9 @@ pub struct SessionOptions {
     // Set by the app when it opens a job's reviewer or planner. Never read from the page, which could switch it off.
     #[serde(skip)]
     pub read_only: bool,
+    // A read-only session that may still search and read the web. Set by the app too.
+    #[serde(skip)]
+    pub reads_web: bool,
 }
 
 impl SessionOptions {

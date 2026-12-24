@@ -534,6 +534,20 @@ export const SETTINGS_SECTIONS = [
         group: msg`In a thread`
       },
       {
+        field: 'jobReviewer',
+        title: msg`Jobs are reviewed by`,
+        description: msg`Who reads a job’s changes before they come to you. No other account is ever tried on its own. A recipe with its own reviewer keeps it.`,
+        group: msg`Jobs`,
+        keywords: msg`review reviewer account connection`
+      },
+      {
+        field: 'jobReviewerModel',
+        title: msg`Reviewer’s model`,
+        description: msg`Pick an account above to choose its model.`,
+        group: msg`Jobs`,
+        keywords: msg`review reviewer job`
+      },
+      {
         field: 'snoozePresets',
         title: msg`Snooze options`,
         description: msg`Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.`,

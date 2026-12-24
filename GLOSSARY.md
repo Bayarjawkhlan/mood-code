@@ -48,13 +48,23 @@ and lets running jobs finish.
 **Hand-in**: what an agent reports when it thinks its job is done, point by point. The user, never the agent, finishes
 a job.
 
-**Recipe**: the stages a job goes through between its start and the user's review: Plan, Build, Check, Review, Fix.
+**Recipe**: the stages a job goes through between its start and the user's review. **Auto**, the default, follows the job
+kind.
+
+**Job kind**: what sort of work a job is: Research, Small change or Code. It decides the job's stages when its recipe is
+Auto. Avoid: job type, category.
+
+**Stage**: one step of a job: Plan, Build, Check, Review or Fix. Avoid: phase, step.
+
+**Builder**: the agent that does a job's work. Avoid: worker (a bot's sub-thread), implementer.
+
+**Report**: the Markdown text a Research job hands in. Avoid: document, output.
 
 **Check command**: the one command per project that Mood Code runs after a hand-in. The user confirms it; agents cannot
 change it.
 
-**Reviewer**: the agent that reads a handed-in change and cannot write. It is another provider than the builder's when
-there is one.
+**Reviewer**: a fresh agent that reads a handed-in change, cannot write, and answers pass or changes. It runs on the
+builder's own account unless the user picked another. Avoid: judge, checker.
 
 **Landing branch**: a local branch that collects the finished jobs of one project and night, until the user merges it.
 

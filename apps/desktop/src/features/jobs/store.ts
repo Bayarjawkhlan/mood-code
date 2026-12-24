@@ -22,6 +22,7 @@ import {
   parseNights,
   parseProjectChecks,
   parseRecipes,
+  parseReviews,
   parseTidies
 } from './parse'
 import type {
@@ -57,6 +58,8 @@ type JobsStore = {
   // By project id.
   checks: Record<string, ProjectCheck>
   checksAtOnce: number
+  // The last choice of the Review switch, by project id. A project that is not in it has it on.
+  reviews: Readonly<Record<string, boolean>>
   breakdown: Breakdown | null
   // How finished jobs land, by project id. A project that is not in it asks.
   landModes: Readonly<Record<string, LandMode>>
@@ -88,6 +91,7 @@ type JobsStore = {
   setLimits: (limits: Partial<FactoryLimits>) => void
   setUsageStopAt: (usageStopAt: number) => void
   setChecksAtOnce: (checksAtOnce: number) => void
+  setReview: (projectId: ProjectId, wantsReview: boolean) => void
   setCheck: (projectId: ProjectId, check: ProjectCheck | null) => void
   setRecipes: (recipes: Array<Recipe>) => void
   setLandMode: (projectId: ProjectId, mode: LandMode) => void
@@ -120,6 +124,7 @@ export const useJobs = create<JobsStore>()((set) => ({
   recipes: [],
   checks: {},
   checksAtOnce: CHECKS_AT_ONCE.usual,
+  reviews: {},
   breakdown: null,
   landModes: {},
   nights: [],
@@ -156,6 +161,7 @@ export const useJobs = create<JobsStore>()((set) => ({
   setUsageStopAt: (usageStopAt) => set({ usageStopAt }),
   setLimits: (limits) => set((state) => ({ limits: { ...state.limits, ...limits } })),
   setChecksAtOnce: (checksAtOnce) => set({ checksAtOnce }),
+  setReview: (projectId, wantsReview) => set((state) => ({ reviews: { ...state.reviews, [projectId]: wantsReview } })),
   setCheck: (projectId, check) =>
     set((state) => {
       const { [projectId]: _before, ...rest } = state.checks
@@ -224,6 +230,15 @@ export const withEvent = (job: Job, kind: JobEventKind, at: number, text: string
 export const jobOfThread = (threadId: string) =>
   useJobs.getState().jobs.find((job) => job.threadId === threadId) ?? null
 
+// Its session is opened without any way to write, whatever access the thread has.
+export const isReadOnlyJob = (threadId: string) => jobOfThread(threadId)?.isReadOnly === true
+
+// Text by someone else could tell an agent that reads the project to carry it to a page of theirs.
+export const readsWeb = (threadId: string) => {
+  const job = jobOfThread(threadId)
+  return job !== null && job.request === null && job.textBy === null
+}
+
 // A finished job's thread is the owner's again, but only for what they write there themselves.
 export const isKeptFromPushing = (threadId: string, isByOwner: boolean) => {
   const job = jobOfThread(rootOf(threadId))
@@ -258,6 +273,7 @@ export const PERSISTED_JOB_KEYS = [
   'recipes',
   'checks',
   'checksAtOnce',
+  'reviews',
   'breakdown',
   'landModes',
   'nights',
@@ -304,7 +320,7 @@ export const jobsSnapshot = () => {
   const { views, ...state } = useJobs.getState()
   const jobs = withoutOpenQuestion(state.jobs)
   const { isPaused, limits, usageStopAt, layout, showsThreads, lastProjectId } = state
-  const { recipes, checks, checksAtOnce, breakdown, editor, drafts, landModes, nights, tidies, merges } = state
+  const { recipes, checks, checksAtOnce, reviews, breakdown, editor, drafts, landModes, nights, tidies, merges } = state
   const { seenAt, awayFrom } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
   return {
@@ -318,6 +334,7 @@ export const jobsSnapshot = () => {
     recipes,
     checks,
     checksAtOnce,
+    reviews,
     breakdown,
     landModes,
     nights,
@@ -356,6 +373,7 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     recipes: parseRecipes(data.recipes),
     checks: parseProjectChecks(data.checks, known),
     checksAtOnce: parseChecksAtOnce(data.checksAtOnce),
+    reviews: parseReviews(data.reviews, known),
     breakdown: parseBreakdown(data.breakdown, known),
     landModes: parseLandModes(data.landModes, known),
     seenAt: Math.min(numberOr(data.seenAt, now), now),

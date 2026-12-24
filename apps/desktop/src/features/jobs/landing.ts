@@ -17,7 +17,7 @@ import { tellOf } from './notices'
 import { changeJob, errorText, findJob, findThread, outdated, projectOf, refresh, saveFirst, stopBatch } from './now'
 import { conflictPrompt } from './prompts'
 import { recipeOf } from './recipes'
-import { useJobs, withEvent } from './store'
+import { isReadOnlyJob, useJobs, withEvent } from './store'
 import type {
   CutOff,
   Job,
@@ -42,9 +42,10 @@ const store = () => useJobs.getState()
 const landModeOf = (projectId: string | null): LandMode =>
   projectId === null ? 'ask' : (store().landModes[projectId] ?? 'ask')
 
-export const landRulesOf = (job: Pick<Job, 'projectId' | 'recipe'>): LandRules => ({
+// Once there is a change, what is asked of it goes by the files, and by the most when nobody knows their kind.
+export const landRulesOf = (job: Pick<Job, 'projectId' | 'recipe' | 'kind' | 'wantsReview' | 'change'>): LandRules => ({
   mode: landModeOf(job.projectId),
-  recipe: recipeOf(job, store().recipes),
+  recipe: recipeOf({ ...job, kind: job.change ? (job.change.kind ?? 'code') : job.kind }, store().recipes),
   command: job.projectId === null ? null : (store().checks[job.projectId]?.command ?? null)
 })
 
@@ -249,7 +250,7 @@ const sameFolder = (a: string, b: string) => a.replace(/^\/private\//, '/') === 
 const agentIn = (folder: string, exceptIds: ReadonlySet<string> = new Set()) => {
   const { projects, threads } = useWorkspace.getState()
   return threads.find((thread) => {
-    if (thread.turnStartedAt === null || exceptIds.has(thread.id)) return false
+    if (thread.turnStartedAt === null || exceptIds.has(thread.id) || isReadOnlyJob(thread.id)) return false
     const project = projects.find((candidate) => candidate.id === thread.projectId)
     const at = thread.worktree ? thread.worktree.path : (thread.cwd ?? project?.path)
     return at != null && (sameFolder(at, folder) || at.startsWith(`${folder}/`))

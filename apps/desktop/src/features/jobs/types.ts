@@ -1,12 +1,25 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectId, PromptImage, PromptRequest } from '@/features/workspace/types'
 import type { CheckInput, GitOperation, JobRisk, LandObstacle } from '@/lib/ipc'
-import type { BOARD_LAYOUTS, BUILT_IN_RECIPES, JOB_COLUMNS, JOB_EVENT_KINDS, LAND_MODES, STAGES } from './constants'
+import type {
+  BOARD_LAYOUTS,
+  BUILT_IN_RECIPES,
+  JOB_COLUMNS,
+  JOB_EVENT_KINDS,
+  JOB_KINDS,
+  KIND_SETTERS,
+  LAND_MODES,
+  STAGES
+} from './constants'
 import type { LimitKind } from './limits'
 
 export type JobColumn = (typeof JOB_COLUMNS)[number]
 
 export type JobStage = (typeof STAGES)[number]
+
+export type JobKind = (typeof JOB_KINDS)[number]
+
+type KindBy = (typeof KIND_SETTERS)[number]
 
 // A built-in recipe's id, or the id of one the user made.
 export type RecipeId = (typeof BUILT_IN_RECIPES)[number]['id'] | (string & {})
@@ -21,7 +34,7 @@ export type Recipe = {
   // The agent is asked to spread the work over sub-threads.
   splits: boolean
   instructions: string
-  // Null takes another provider than the builder's when there is one.
+  // Null follows the setting, which is the builder's own account and model unless the user picked another.
   reviewer: ModelChoice | null
 }
 
@@ -95,6 +108,8 @@ export type JobChange = {
   notCommitted: NotCommitted | null
   // Its commits are on the base branch already, and Mood Code did not put them there.
   isOnBase: boolean
+  // What these files make of the job. Null where nobody asked yet, which counts as Code.
+  kind: JobKind | null
 }
 
 export type NotCommitted =
@@ -228,6 +243,12 @@ export type MergeRecord = LandMove & {
   cutOff: CutOff | null
 }
 
+// The text is a file of its own in the app's data folder, named after the job.
+export type JobReport = { at: number; chars: number }
+
+// Its agent only reads and says that a file has to change, so the job goes on in a worktree with what it found so far.
+export type JobMove = { at: number; why: string | null; findings: string }
+
 export type JobPlan = { at: number; text: string; isApproved: boolean }
 
 export type JobLimits = {
@@ -268,6 +289,10 @@ export type Job = {
   // Null once its project was removed; it cannot start until it gets another.
   projectId: ProjectId | null
   recipe: RecipeId
+  // Only the recipe Auto follows these two.
+  kind: JobKind
+  wantsReview: boolean
+  kindBy: KindBy
   // Null follows the project's choice for new threads.
   choice: ModelChoice | null
   // Null for a job that only waits for a time.
@@ -292,6 +317,10 @@ export type Job = {
   startError: string | null
   threadId: string | null
   work: JobWork | null
+  // Its agent has no way to write and works in the project folder, where every change is somebody else's.
+  isReadOnly: boolean
+  move: JobMove | null
+  report: JobReport | null
   // The commit its change is counted from. A branch name would move, by a merge or by an agent.
   baseCommit: string | null
   handIn: HandIn | null
@@ -303,6 +332,8 @@ export type Job = {
   check: CheckRun | null
   review: ReviewRun | null
   tries: JobTries
+  // A reviewer asked for changes once. Unlike the tries, the user's word does not take it back.
+  hadObjection: boolean
   landing: JobLanding | null
   landed: JobLanded | null
   // What the rules found in its change, for the commit they read.
@@ -372,6 +403,7 @@ export type JobReason =
   | { kind: 'usageHigh'; percent: number; at: number }
   | { kind: 'starting' }
   | { kind: 'handingIn' }
+  | { kind: 'moving' }
   | { kind: 'handedIn' }
   | { kind: 'lookingAtChanges' }
   | { kind: 'checking' }
@@ -390,7 +422,7 @@ export type JobReason =
   | { kind: 'filesKeepChanging' }
   | { kind: 'reviewChanges'; count: number; rounds: number }
   | { kind: 'reviewFailed'; text: string }
-  | { kind: 'noReviewer'; signedOut: ReadonlyArray<string> }
+  | { kind: 'noReviewer'; why: 'gone' | 'canWrite' | 'signedOut'; by: string }
   | { kind: 'stopped' }
   | { kind: 'landing'; target: string }
   | { kind: 'landed'; target: string }
@@ -436,6 +468,9 @@ export type JobDraft = Pick<
   | 'doneWhen'
   | 'projectId'
   | 'recipe'
+  | 'kind'
+  | 'kindBy'
+  | 'wantsReview'
   | 'choice'
   | 'limits'
   | 'source'

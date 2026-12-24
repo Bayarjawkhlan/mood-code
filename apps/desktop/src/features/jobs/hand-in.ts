@@ -1,6 +1,6 @@
-import { MAX_TITLE_CHARS, MAX_TOUCHES } from './constants'
+import { JOB_KINDS, MAX_FINDINGS_CHARS, MAX_REPORT_CHARS, MAX_TITLE_CHARS, MAX_TOUCHES } from './constants'
 import { hasObjections } from './gate'
-import type { Finding, HandIn, HandInCheck, JobCheck, PlannedJob } from './types'
+import type { Finding, HandIn, HandInCheck, Job, JobCheck, JobKind, PlannedJob } from './types'
 
 const MAX_SUMMARY_CHARS = 8000
 
@@ -40,9 +40,9 @@ const readPoints = (
 
 export const readHandInArgs = (
   args: Record<string, unknown>,
-  doneWhen: ReadonlyArray<JobCheck>,
+  { doneWhen, isReadOnly }: Pick<Job, 'doneWhen' | 'isReadOnly'>,
   at: number
-): { handIn: HandIn } | { refusal: string } => {
+): { handIn: HandIn; report: string } | { refusal: string } => {
   const summary = textOf(args.summary, MAX_SUMMARY_CHARS)
   if (summary === '')
     return {
@@ -53,7 +53,18 @@ export const readHandInArgs = (
     return {
       refusal: `Not handed in yet. These "Done when" points have no answer with proof; send all points again with number, met and proof:\n${missing}`
     }
+  const report = typeof args.report === 'string' ? args.report.trim() : ''
+  if (report.length > MAX_REPORT_CHARS)
+    return {
+      refusal: `Not handed in yet. The report has ${report.length} characters, and at most ${MAX_REPORT_CHARS} are kept. Shorten it and hand in again.`
+    }
+  if (isReadOnly && report === '')
+    return {
+      refusal:
+        'Not handed in yet. This job ends in a report: send the whole answer as Markdown in the report field. When a file has to change instead, call job_update with kind "code" and your findings.'
+    }
   return {
+    report,
     handIn: {
       at,
       summary,
@@ -62,6 +73,20 @@ export const readHandInArgs = (
       noChange: textOf(args.noChange, MAX_PROOF_CHARS) || null
     }
   }
+}
+
+type ToldKind = { kind: JobKind; findings: string }
+
+// Null when the agent named none. Findings are refused rather than cut, or the next session would miss the end of them.
+export const readKindArgs = (args: Record<string, unknown>): ToldKind | { refusal: string } | null => {
+  const kind = JOB_KINDS.find((known) => known === args.kind)
+  if (kind === undefined) return null
+  const findings = typeof args.findings === 'string' ? args.findings.trim() : ''
+  return findings.length > MAX_FINDINGS_CHARS
+    ? {
+        refusal: `The findings have ${findings.length} characters, and at most ${MAX_FINDINGS_CHARS} can go along. Shorten them and send them again.`
+      }
+    : { kind, findings }
 }
 
 const MAX_FINDINGS = 40

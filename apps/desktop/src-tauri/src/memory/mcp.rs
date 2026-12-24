@@ -277,7 +277,7 @@ impl Server {
 
     fn routes_to_app(&self, name: &str) -> bool {
         if let Some(role) = self.helper {
-            return name == role.tool();
+            return role.tools().contains(&name);
         }
         match self.bot {
             BotTools::None => thread_tools::TOOLS.contains(&name),
@@ -807,9 +807,10 @@ fn call_tool(who: &SessionMemory, name: &str, args: &Value, today: &str) -> Valu
 
 fn tools(server: &Server) -> Vec<Value> {
     if let Some(role) = server.helper {
-        return vec![thread_tools::always_loaded(
-            thread_tools::helper_definition(role),
-        )];
+        return thread_tools::helper_definitions(role)
+            .into_iter()
+            .map(thread_tools::always_loaded)
+            .collect();
     }
     let mut tools = Vec::new();
     if let Some(who) = &server.memory
@@ -1165,11 +1166,23 @@ mod tests {
             );
             leave_token(&file, &link.token).unwrap();
             let helper = Server::new(parse_args(&args).unwrap());
-            assert_eq!(tool_names(&helper), [role.tool()]);
+            assert_eq!(tool_names(&helper), role.tools());
             for other in ["thread_create", "job_create", "job_hand_in"] {
                 assert!(!helper.routes_to_app(other));
             }
         }
+        let research = Server::new(ServerArgs {
+            memory: Some(SessionMemory::for_test(&dir.path().join("vault"), None)),
+            threads: Some(ThreadLink {
+                port: 1,
+                token: "t".into(),
+            }),
+            helper: Some(HelperRole::Research),
+            ..ServerArgs::default()
+        });
+        assert_eq!(tool_names(&research), thread_tools::RESEARCH_TOOLS);
+        // A sub-thread would have a worktree and a way to write.
+        assert!(!research.routes_to_app("thread_create"));
         let look = Server::new(ServerArgs {
             memory: Some(SessionMemory::for_test(&dir.path().join("vault"), None)),
             threads: Some(ThreadLink {

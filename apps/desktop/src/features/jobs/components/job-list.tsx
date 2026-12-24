@@ -11,6 +11,7 @@ import { usePick } from '../use-pick'
 import { HeldBack } from './held-back'
 import { JobContextMenu, JobMenuButton, JobNotes, JobProject, JobState } from './job-card'
 import { JobFactsLine } from './job-facts'
+import { JobKindMark } from './kind-flip'
 import { QuickAdd } from './quick-add'
 import { StartBar } from './start-bar'
 import { ThreadCards } from './thread-cards'
@@ -118,6 +119,7 @@ const JobRow = memo(({ job, view, now, isOpen }: JobRowProps) => {
         <span className='max-w-40 shrink-0 overflow-hidden @4xl:max-w-none'>
           <JobNotes isInRow job={job} view={view} />
         </span>
+        <JobKindMark job={job} className='font-mono text-[11px] text-muted-foreground' />
         <JobFactsLine job={job} view={view} className='pointer-events-none shrink-0 justify-end' />
         <JobMenuButton job={job} view={view} isTabStop />
       </li>

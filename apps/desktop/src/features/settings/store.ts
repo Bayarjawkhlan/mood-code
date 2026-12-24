@@ -112,6 +112,8 @@ export const DEFAULT_SETTINGS: Settings = {
   titleAgent: 'default',
   titleInstance: '',
   titleModel: '',
+  jobReviewer: '',
+  jobReviewerModel: '',
   snoozePresets: [...DEFAULT_SNOOZE_PRESETS],
   resumeAfterLimit: false,
   snoozeUntilLimitReset: false,

@@ -19,6 +19,7 @@ import { useBots } from '@/features/bots/store'
 import { pickBotProject } from '@/features/bots/views'
 import { READ_ONLY_AGENTS } from '@/features/jobs/constants'
 import { canBeReadOnly } from '@/features/jobs/helpers'
+import { isReadOnlyJob } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { accessSaved, memoryRequestFor } from '@/features/memory/utils'
 import { useProviders } from '@/features/models/store'
@@ -1272,7 +1273,7 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
   }
 }
 
-type JobToolHandler = (caller: Thread, tool: JobToolName, args: Json) => ThreadToolReply
+type JobToolHandler = (caller: Thread, tool: JobToolName, args: Json) => ThreadToolReply | Promise<ThreadToolReply>
 
 let jobTools: JobToolHandler | null = null
 
@@ -1308,6 +1309,9 @@ const CHECK_THREAD = 'settings-check'
 
 const HELPER_TOOLS = { review: 'job_review', plan: 'job_plan' } as const
 
+// Mirrors RESEARCH_TOOLS in src-tauri/src/orchestration/tools.rs.
+const RESEARCH_TOOLS: ReadonlyArray<string> = ['job_hand_in', 'job_update', 'job_list', 'job_create']
+
 const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
   const parsed = argsOf(args)
   const reply = async (): Promise<ThreadToolReply> => {
@@ -1316,6 +1320,7 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
     // Its CLI is offered only its own tool; this holds even when it finds another way to call one.
     if (caller.asks) return refuse('This thread only reads.')
     if (caller.helper && tool !== HELPER_TOOLS[caller.helper.role]) return refuse('This thread only reads.')
+    if (isReadOnlyJob(caller.id) && !RESEARCH_TOOLS.includes(tool)) return refuse('This job only reads.')
     if (isLook(caller) && tool !== 'bot_item_list' && tool !== 'bot_suggest')
       return refuse(`Looking around is read-only, so ${tool} is not available.`)
     switch (tool) {

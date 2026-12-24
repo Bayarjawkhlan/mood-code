@@ -30,7 +30,9 @@ const ADDED = [
   'threadTitles',
   'titleAgent',
   'titleInstance',
-  'titleModel'
+  'titleModel',
+  'jobReviewer',
+  'jobReviewerModel'
 ]
 
 it('loads settings saved before the newest ones existed and leaves the old values alone', () => {

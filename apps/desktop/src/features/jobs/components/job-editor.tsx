@@ -18,17 +18,24 @@ import { AccessPicker } from '@/features/composer/components/access-picker'
 import { readImageFiles } from '@/features/composer/utils'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { EditorField } from '@/features/schedules/components/editor-layout'
-import { projectThreadChoice } from '@/features/threads/utils'
+import { choiceProvider, projectThreadChoice } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { newId, useWorkspace } from '@/features/workspace/store'
+import { useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import { ChevronDownIcon, FileIcon, FolderIcon, PaperclipIcon, PlusIcon, XIcon } from 'lucide-react'
-import { MAX_CHECKS, MAX_TITLE_CHARS } from '../constants'
+import { KIND_LABELS, MAX_CHECKS, MAX_TITLE_CHARS } from '../constants'
+import { canBeReadOnly } from '../helpers'
+import { flippedKind, withKind } from '../kinds'
+import { kindHint } from '../labels'
+import { isAuto } from '../recipes'
 import { useJobs } from '../store'
-import type { Job, JobCheck, JobEditor, JobLimits } from '../types'
-import { askHow, isEditorDirty, saveJobEditor, startByHand } from '../utils'
+import type { Job, JobCheck, JobDraft, JobEditor, JobKind, JobLimits } from '../types'
+import { askHow, isEditorDirty, remembersReview, saveJobEditor, startByHand } from '../utils'
+import { KindFlip } from './kind-flip'
 import { ProjectSelect } from './project-select'
 import { RecipeField } from './recipe-field'
+import { ReviewSwitch } from './review-switch'
 import { UnsavedDialog } from './unsaved-dialog'
 
 export const JobEditorDialog = () => {
@@ -65,6 +72,8 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
   const hasThread = useJobs((state) => state.jobs.some((job) => job.id === jobId && job.threadId !== null))
   const usualChoice = projectThreadChoice(project, 0)
   const isNew = jobId === null
+  const isReviewMoved = draft.wantsReview !== remembersReview(draft.projectId)
+  const hasStarted = useJobs((state) => state.jobs.some((job) => job.id === jobId && job.startedAt !== null))
   const canSave = draft.title.trim() !== '' && draft.projectId !== null
 
   const save = (then?: (job: Job) => void) => {
@@ -149,7 +158,9 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
             <ProjectSelect
               value={draft.projectId}
               disabled={hasThread}
-              onChange={(projectId) => changeDraft({ projectId })}
+              onChange={(projectId) =>
+                changeDraft({ projectId, ...(isNew && !isReviewMoved && { wantsReview: remembersReview(projectId) }) })
+              }
               trigger={
                 <Button variant='outline' size='sm' disabled={hasThread} className='w-fit'>
                   <ProjectAvatar project={project} size='sm' />
@@ -178,7 +189,19 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
             </div>
           </EditorField>
         </div>
-        <RecipeField value={draft.recipe} projectId={draft.projectId} onChange={(recipe) => changeDraft({ recipe })} />
+        <RecipeField
+          job={hasStarted ? draft : withKind(draft)}
+          projectId={draft.projectId}
+          onChange={(recipe) => changeDraft({ recipe })}
+        />
+        {isAuto({ id: draft.recipe }) ? (
+          <KindField
+            draft={hasStarted ? draft : withKind(draft)}
+            canOnlyRead={canBeReadOnly(choiceProvider(draft.choice ?? usualChoice))}
+            onFlip={hasStarted || hasThread ? undefined : (kind) => changeDraft({ kind, kindBy: 'user' })}
+            onReviewChange={(wantsReview) => changeDraft({ wantsReview })}
+          />
+        ) : null}
         <EditorField label={t`Description`} htmlFor='job-description'>
           <Textarea
             id='job-description'
@@ -264,6 +287,33 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
         )}
       </DialogFooter>
     </div>
+  )
+}
+
+type KindFieldProps = {
+  draft: JobDraft
+  canOnlyRead: boolean
+  onFlip?: (kind: JobKind) => void
+  onReviewChange: (wantsReview: boolean) => void
+}
+
+const KindField = ({ draft, canOnlyRead, onFlip, onReviewChange }: KindFieldProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+
+  const { kind, wantsReview } = draft
+  const hint = kindHint({ kind, wantsReview, canOnlyRead })
+  return (
+    <EditorField label={t`Kind`} hint={hint}>
+      <div className='flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px]'>
+        {onFlip ? (
+          <KindFlip kind={kind} hint={hint} onFlip={() => onFlip(flippedKind(kind))} />
+        ) : (
+          <span className='text-fg2'>{translate(KIND_LABELS[kind])}</span>
+        )}
+        {kind === 'research' ? null : <ReviewSwitch checked={wantsReview} onChange={onReviewChange} />}
+      </div>
+    </EditorField>
   )
 }
 

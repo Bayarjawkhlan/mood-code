@@ -20,6 +20,7 @@ pub use self::rollout::copy_thread;
 use self::rpc::Incoming;
 use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
+use super::limits::KEY_FILES;
 use super::provider::Runtime;
 use super::question::{self, PendingQuestion};
 use super::{
@@ -27,6 +28,7 @@ use super::{
     SessionOptions, SinkSlot, scratch_cwd, str_at,
 };
 use crate::error::{AppError, AppResult};
+use crate::memory::mcp::SERVER_NAME;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(120);
 const STDERR_LINES: usize = 40;
@@ -534,23 +536,21 @@ const READ_ONLY_OFF: [&str; 9] = [
     "goals",
 ];
 
-// MCP servers run outside the sandbox, so every server of the user's own config is switched off for this thread.
-fn read_only_config(tools: Option<Value>, user_config: &str) -> AppResult<Value> {
-    let user: toml::Table = user_config.parse().map_err(|error| {
-        AppError::msg(format!(
-            "Could not read Codex's config.toml, so a read-only thread cannot start: {error}"
-        ))
-    })?;
-    let mut config = serde_json::Map::new();
-    let mut servers = serde_json::Map::new();
-    for name in user
-        .get("mcp_servers")
-        .and_then(toml::Value::as_table)
-        .into_iter()
-        .flat_map(toml::Table::keys)
-    {
-        servers.insert(name.clone(), json!({ "enabled": false }));
+// MCP servers run outside the sandbox, so every server of the owner's own config and of the project's is switched off for
+// this thread. `own` is what Codex says is set up where the thread works.
+pub fn lock_down(tools: Option<Value>, own: &[String], reads_web: bool) -> AppResult<Value> {
+    // Codex merges the tables, so an entry of that name could add an environment to the program Mood Code starts.
+    if own.iter().any(|name| name == SERVER_NAME) {
+        return Err(AppError::msg(format!(
+            "A config.toml of Codex sets up an MCP server called `{SERVER_NAME}`, so a read-only thread cannot start. \
+             Rename that server."
+        )));
     }
+    let mut config = serde_json::Map::new();
+    let mut servers: serde_json::Map<String, Value> = own
+        .iter()
+        .map(|name| (name.clone(), json!({ "enabled": false })))
+        .collect();
     for (key, value) in tools
         .as_ref()
         .and_then(Value::as_object)
@@ -571,18 +571,9 @@ fn read_only_config(tools: Option<Value>, user_config: &str) -> AppResult<Value>
             .collect::<serde_json::Map<_, _>>()
             .into(),
     );
-    config.insert("web_search".into(), json!("disabled"));
+    let web_search = if reads_web { "live" } else { "disabled" };
+    config.insert("web_search".into(), json!(web_search));
     Ok(Value::Object(config))
-}
-
-pub fn lock_down(account: &AccountRef, tools: Option<Value>) -> AppResult<Value> {
-    let path = account.config_root()?.join("config.toml");
-    let user_config = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(error.into()),
-    };
-    read_only_config(tools, &user_config)
 }
 
 fn sandbox_mode(access: Access) -> &'static str {
@@ -610,6 +601,8 @@ pub struct Limits {
     pub read_dirs: Vec<PathBuf>,
     // The owner's own MCP servers, which stay off.
     pub servers: Vec<String>,
+    // The thread reaches the web, so files that hold keys are closed to it.
+    pub hides_keys: bool,
 }
 
 // The plain read-only sandbox does not hold: a command that a rule of the owner's allows runs outside of it, whatever the
@@ -638,6 +631,11 @@ fn limited_config(limits: &Limits, config: Option<Value>) -> Value {
             "**/.env": "deny",
             "**/.env.*": "deny",
         });
+        if limits.hides_keys {
+            for name in KEY_FILES {
+                files[":workspace_roots"][format!("**/{name}")] = json!("deny");
+            }
+        }
         json!({ "filesystem": files, "network": { "enabled": access == Access::Auto } })
     };
     let profiles: serde_json::Map<String, Value> =
@@ -661,11 +659,14 @@ fn limited_config(limits: &Limits, config: Option<Value>) -> Value {
 // The owner's MCP servers in Codex. One of their tools that calls itself read-only runs without asking.
 pub async fn own_servers(server: &CodexServer, cwd: &str) -> AppResult<Vec<String>> {
     let read = server.call("config/read", json!({ "cwd": cwd })).await?;
-    Ok(read
-        .pointer("/config/mcp_servers")
+    Ok(server_names(&read))
+}
+
+fn server_names(read: &Value) -> Vec<String> {
+    read.pointer("/config/mcp_servers")
         .and_then(Value::as_object)
         .map(|servers| servers.keys().cloned().collect())
-        .unwrap_or_default())
+        .unwrap_or_default()
 }
 
 // The read-only sandbox already reads outside the workspace, so extra folders matter only where it writes.
@@ -967,27 +968,36 @@ mod tests {
         assert!(turn.get("sandboxPolicy").is_none());
         assert_eq!(turn["approvalPolicy"], "never");
 
-        let user = "[mcp_servers.files]\ncommand = \"files\"\n[mcp_servers.\"a.b\"]\nurl = \"https://x\"\n";
+        // What `config/read` answers for a folder: the owner's servers and those of the project's `.codex/config.toml`.
+        let read = json!({ "config": { "mcp_servers": { "files": {}, "a.b": {}, "of-the-project": {} } } });
+        let servers = server_names(&read);
         let own = json!({ "mcp_servers.mood-code": { "command": "mood" } });
-        let config = read_only_config(Some(own), user).unwrap();
+        let config = lock_down(Some(own.clone()), &servers, false).unwrap();
         assert_eq!(
             config["mcp_servers"],
             json!({
                 "files": { "enabled": false },
                 "a.b": { "enabled": false },
+                "of-the-project": { "enabled": false },
                 "mood-code": { "command": "mood" },
             })
         );
         assert_eq!(config["features"]["hooks"], false);
         assert_eq!(config["features"]["multi_agent"], false);
+        assert_eq!(config["web_search"], "disabled");
+        let mut research = lock_down(Some(own), &servers, true).unwrap();
+        assert_eq!(research["web_search"], "live");
+        research["web_search"] = json!("disabled");
+        assert_eq!(research, config);
         let limits = Limits {
             read_dirs: Vec::new(),
             servers: Vec::new(),
+            hides_keys: false,
         };
         let limited = limited_config(&limits, Some(config.clone()));
         assert_eq!(limited["features"], config["features"]);
         assert_eq!(limited["mcp_servers"], config["mcp_servers"]);
-        assert!(read_only_config(None, "not = = toml").is_err());
+        assert!(lock_down(None, &["mood-code".into()], false).is_err());
     }
 
     #[test]
@@ -1001,6 +1011,7 @@ mod tests {
             extra_dirs: Vec::new(),
             leave_out_credits: false,
             read_only: false,
+            reads_web: false,
         };
         let params = turn_params(
             "t1",
@@ -1067,7 +1078,16 @@ mod tests {
         let limits = Limits {
             read_dirs: vec![PathBuf::from("/code/main/.git")],
             servers: vec!["mail".into()],
+            hides_keys: false,
         };
+        let researches = Limits {
+            hides_keys: true,
+            ..limits.clone()
+        };
+        let files = &limited_config(&researches, None)["permissions"]["mood-code-read"]["filesystem"]
+            [":workspace_roots"];
+        assert_eq!(files["**/*.pem"], "deny");
+        assert_eq!(files["**/.ssh/**"], "deny");
         let config = limited_config(
             &limits,
             Some(json!({ "mcp_servers.mood-code": { "command": "x" } })),

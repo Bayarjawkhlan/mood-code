@@ -20,6 +20,7 @@ import { useJobDialogs } from './dialogs'
 import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
 import { pinStart } from './gatekeeper'
+import { canFlipKind, flippedKind, withKind } from './kinds'
 import { whenLabel } from './labels'
 import { landRulesOf } from './landing'
 import { planMove, reorder } from './moves'
@@ -31,6 +32,7 @@ import {
   boardNow,
   goOnJob,
   pauseJob,
+  readsOnly,
   refreshNow,
   sharedProjects,
   startJob,
@@ -40,7 +42,7 @@ import {
 import { canRunOnAuto, mayStopToAsk } from './several'
 import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, movedParts, useJobs, withEvent } from './store'
-import type { Job, JobColumn, JobDraft, JobPhase, LandMode, QueuePlan } from './types'
+import type { Job, JobColumn, JobDraft, JobEditor, JobPhase, LandMode, QueuePlan } from './types'
 
 const store = () => useJobs.getState()
 
@@ -98,6 +100,9 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   doneWhen: [],
   projectId,
   recipe: DEFAULT_RECIPE,
+  kind: 'code',
+  kindBy: 'guess',
+  wantsReview: remembersReview(projectId),
   choice: null,
   limits: DEFAULT_JOB_LIMITS,
   source: null,
@@ -105,6 +110,9 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   textBy: null,
   touches: []
 })
+
+export const remembersReview = (projectId: ProjectId | null) =>
+  projectId === null || (store().reviews[projectId] ?? true)
 
 export const jobProjects = (projects: Array<Project>) => paletteProjects(localProjects(projects))
 
@@ -121,7 +129,7 @@ const cutTitle = (title: string) => {
 }
 
 const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
-  ...draft,
+  ...withKind(draft),
   id: newId(),
   title: cutTitle(draft.title),
   wave: null,
@@ -137,6 +145,9 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   startError: null,
   threadId: null,
   work: null,
+  isReadOnly: false,
+  move: null,
+  report: null,
   baseCommit: null,
   handIn: null,
   lastHandIn: null,
@@ -145,6 +156,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   check: null,
   review: null,
   tries: NO_TRIES,
+  hadObjection: false,
   landing: null,
   landed: null,
   risk: null,
@@ -194,6 +206,17 @@ export const addJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> => {
   return jobs
 }
 
+// Whoever asked for the job, or wrote its text, stands behind what came out of it too.
+export const addFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
+  const { title: jobTitle, request, textBy } = job
+  const quote = { label: t`Follow-up of “${jobTitle}”`, url: null, text: '' }
+  const added = addJobs(
+    titles.map((title) => ({ ...emptyDraft(job.projectId ?? undefined), title, quote, request, textBy }))
+  )
+  if (added.length === 1) tellAdded(added[0])
+  else if (added.length > 1) toast(plural(added.length, { other: 'Added # jobs to Pending' }))
+}
+
 const tellAdded = (job: Job | undefined) => {
   if (job)
     toast(t`Added to Pending`, {
@@ -211,6 +234,9 @@ const draftOfJob = (job: Job): JobDraft => ({
   doneWhen: job.doneWhen,
   projectId: job.projectId,
   recipe: job.recipe,
+  kind: job.kind,
+  kindBy: job.kindBy,
+  wantsReview: job.wantsReview,
   choice: job.choice,
   limits: job.limits,
   source: job.source,
@@ -244,6 +270,7 @@ export const saveJobEditor = (): Job | null => {
   if (jobId === null) {
     const [job] = addJobs([draft])
     if (job) openEditor(null)
+    if (job) rememberReview(editor)
     return job ?? null
   }
   const before = findJob(jobId)
@@ -257,9 +284,11 @@ export const saveJobEditor = (): Job | null => {
     })
     return null
   }
+  rememberReview(editor)
   change(jobId, (current) => ({
     ...current,
-    ...draft,
+    // Once it began, its agent and its files know the kind better than the text does.
+    ...(current.startedAt === null ? withKind(draft) : { ...draft, kind: current.kind, kindBy: current.kindBy }),
     // It may have changed while the editor was open, and nobody edits it there.
     request: current.request,
     textBy: current.textBy,
@@ -269,6 +298,17 @@ export const saveJobEditor = (): Job | null => {
   openEditor(null)
   refreshNow()
   return findJob(jobId) ?? null
+}
+
+// Only a switch the user moved is a choice worth keeping.
+const rememberReview = ({ jobId, draft, saved }: JobEditor) => {
+  const before = jobId === null ? remembersReview(draft.projectId) : saved.wantsReview
+  if (draft.projectId !== null && draft.wantsReview !== before) store().setReview(draft.projectId, draft.wantsReview)
+}
+
+export const flipKind = (jobId: string) => {
+  change(jobId, (job) => (canFlipKind(job) ? { ...job, kind: flippedKind(job.kind), kindBy: 'user' } : job))
+  refreshNow()
 }
 
 export const isEditorDirty = () => {
@@ -316,6 +356,8 @@ export const makeJobOfThread = (threadId: string) => {
       lastOrder(),
       now
     ),
+    // Its agent can write already, whatever the title asks.
+    kind: 'code',
     phase,
     threadId,
     work: worktree ? { base: worktree.base, branch: worktree.branch, path: worktree.path } : null,
@@ -407,10 +449,23 @@ export const copyJob = (jobId: string): Job | null => {
   return addJobs([{ ...draftOfJob(job), source }])[0] ?? null
 }
 
+// The file is gone, so unlike without a report there is no undo.
+export const deleteJobAndReport = (jobId: string) => {
+  if (!findJob(jobId) || store().views.get(jobId)?.isOpen) return
+  const beside = neighboursOf(jobId)
+  store().remove(new Set([jobId]))
+  refreshNow()
+  useCarry.getState().want(beside)
+  ipc.jobReportRemove(jobId).catch((error: unknown) => {
+    toast.error(t`The job is gone, but its report could not be deleted`, { description: errorText(error) })
+  })
+}
+
 export const deleteJob = (jobId: string) => {
   const before = store().jobs
   const job = findJob(jobId)
   if (!job || store().views.get(jobId)?.isOpen) return
+  if (job.report) return useJobDialogs.getState().setAsk({ kind: 'delete', jobId })
   const linked = before.filter((other) => other.after.includes(jobId)).map((other) => other.id)
   const beside = neighboursOf(jobId)
   store().remove(new Set([jobId]))
@@ -508,6 +563,7 @@ export const severalWorld = ({
   sharedProjects: sharedProjects(),
   rulesOf: landRulesOf,
   accessOf,
+  readsOnly,
   openWaveOf: (projectId) => openWave(projectId, jobs, views)
 })
 
@@ -645,7 +701,7 @@ const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
 }
 
 // Closes the question with what was picked. Null puts the job back where it came from.
-export const offersAuto = (job: Job) => mayStopToAsk(accessOf(job)) && canRunOnAuto(job)
+export const offersAuto = (job: Job) => !readsOnly(job) && mayStopToAsk(accessOf(job)) && canRunOnAuto(job)
 
 export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) => {
   const { ask, setAsk } = useJobDialogs.getState()

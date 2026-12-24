@@ -11,12 +11,15 @@ import {
   CHECK_MINUTES,
   DEFAULT_JOB_LIMITS,
   DEFAULT_LIMITS,
-  DEFAULT_RECIPE,
+  FALLBACK_RECIPE,
   JOB_EVENT_KINDS,
+  JOB_KINDS,
+  KIND_SETTERS,
   LAND_MODES,
   LIMIT_RANGE,
   MAX_CHECKS,
   MAX_EVENTS,
+  MAX_FINDINGS_CHARS,
   MAX_INSTRUCTIONS_CHARS,
   MAX_JOBS,
   MAX_RECIPES,
@@ -44,9 +47,11 @@ import type {
   JobLanded,
   JobLanding,
   JobLimits,
+  JobMove,
   JobPhase,
   JobPlan,
   JobQuote,
+  JobReport,
   JobSource,
   JobSpent,
   JobTries,
@@ -200,7 +205,8 @@ const parseChange = (raw: unknown): JobChange | null =>
         problem: stringOr(raw.problem, null),
         snapshot: stringOr(raw.snapshot, null),
         notCommitted: parseNotCommitted(raw.notCommitted),
-        isOnBase: raw.isOnBase === true
+        isOnBase: raw.isOnBase === true,
+        kind: oneOf(raw.kind, JOB_KINDS, null)
       }
     : null
 
@@ -418,6 +424,20 @@ const parsePlan = (raw: unknown): JobPlan | null =>
       }
     : null
 
+const parseReport = (raw: unknown): JobReport | null => {
+  const at = isRecord(raw) ? numberOr(raw.at, null) : null
+  return isRecord(raw) && at !== null ? { at, chars: countOr(raw.chars, 0) } : null
+}
+
+const parseJobMove = (raw: unknown): JobMove | null =>
+  isRecord(raw)
+    ? {
+        at: numberOr(raw.at, 0),
+        why: typeof raw.why === 'string' ? raw.why : null,
+        findings: stringOr(raw.findings, '').slice(0, MAX_FINDINGS_CHARS)
+      }
+    : null
+
 const parseNote = (raw: unknown): Job['note'] =>
   isRecord(raw) && typeof raw.text === 'string'
     ? {
@@ -486,7 +506,10 @@ const parseDraft = (raw: Json, known: Known): JobDraft => {
     quote: parseQuote(raw.quote),
     doneWhen: parseList(raw.doneWhen, parseCheck).slice(0, MAX_CHECKS),
     projectId: projectId !== null && known.projectIds.has(projectId) ? (projectId as ProjectId) : null,
-    recipe: stringOr(raw.recipe, DEFAULT_RECIPE),
+    recipe: stringOr(raw.recipe, FALLBACK_RECIPE),
+    kind: oneOf(raw.kind, JOB_KINDS, 'code'),
+    kindBy: oneOf(raw.kindBy, KIND_SETTERS, 'guess'),
+    wantsReview: raw.wantsReview !== false,
     choice: parseChoice(raw.choice),
     limits: parseLimits(raw.limits),
     source: parseSource(raw.source),
@@ -538,6 +561,9 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     startError: stringOr(raw.startError, null),
     threadId: stringOr(raw.threadId, null),
     work: parseWork(raw.work),
+    isReadOnly: raw.isReadOnly === true,
+    move: parseJobMove(raw.move),
+    report: parseReport(raw.report),
     handIn: parseHandIn(raw.handIn),
     lastHandIn: parseHandIn(raw.lastHandIn),
     handInAskedAt: numberOr(raw.handInAskedAt, null),
@@ -546,6 +572,11 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     check: parseCheckRun(raw.check),
     review: parseReview(raw.review),
     tries: parseTries(raw.tries),
+    // Jobs saved before the field was there still say it in one of the other two.
+    hadObjection:
+      raw.hadObjection === true ||
+      parseTries(raw.tries).reviewFixes > 0 ||
+      parseReview(raw.review)?.verdict === 'changes',
     landing: parseLanding(raw.landing),
     landed: parseLanded(raw.landed),
     risk: parseRisk(raw.risk),
@@ -599,6 +630,13 @@ type Range = { min: number; max: number }
 export const clampTo = ({ min, max }: Range, value: number) => Math.min(max, Math.max(min, Math.round(value)))
 
 const inRange = (raw: unknown, fallback: number, range: Range = LIMIT_RANGE) => clampTo(range, numberOr(raw, fallback))
+
+export const parseReviews = (raw: unknown, known: Known): Record<string, boolean> =>
+  Object.fromEntries(
+    Object.entries(isRecord(raw) ? raw : {}).flatMap(([projectId, wantsReview]) =>
+      known.projectIds.has(projectId) && typeof wantsReview === 'boolean' ? [[projectId, wantsReview]] : []
+    )
+  )
 
 export const parseChecksAtOnce = (raw: unknown) => inRange(raw, CHECKS_AT_ONCE.usual, CHECKS_AT_ONCE)
 

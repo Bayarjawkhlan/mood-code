@@ -75,6 +75,8 @@ pub const BOT_NEVER_ASK: [&str; 4] = [
 pub const LOOK_TOOLS: [&str; 2] = ["bot_item_list", "bot_suggest"];
 // Not a tool an agent sees: the memory tools of a bot's thread ask it before each call.
 pub const MEMORY_GATE: &str = "memory_gate";
+// All an agent gets that does a Research job. Mirrored by RESEARCH_TOOLS in features/orchestration/utils.ts.
+pub const RESEARCH_TOOLS: [&str; 4] = ["job_hand_in", "job_update", "job_list", "job_create"];
 // Each is the only tool of one kind of read-only thread. Normal threads never see them, and the page refuses them there.
 pub const HELPER_TOOLS: [&str; 2] = ["job_review", "job_plan"];
 
@@ -83,6 +85,7 @@ pub const HELPER_TOOLS: [&str; 2] = ["job_review", "job_plan"];
 pub enum HelperRole {
     Review,
     Plan,
+    Research,
 }
 
 impl HelperRole {
@@ -90,19 +93,21 @@ impl HelperRole {
         match self {
             Self::Review => "review",
             Self::Plan => "plan",
+            Self::Research => "research",
         }
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
-        [Self::Review, Self::Plan]
+        [Self::Review, Self::Plan, Self::Research]
             .into_iter()
             .find(|role| role.id() == id)
     }
 
-    pub fn tool(self) -> &'static str {
+    pub fn tools(self) -> &'static [&'static str] {
         match self {
-            Self::Review => HELPER_TOOLS[0],
-            Self::Plan => HELPER_TOOLS[1],
+            Self::Review => &HELPER_TOOLS[..1],
+            Self::Plan => &HELPER_TOOLS[1..],
+            Self::Research => &RESEARCH_TOOLS,
         }
     }
 }
@@ -447,7 +452,8 @@ pub fn definitions() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "summary": { "type": "string", "description": "What you built and how it works now, in a few sentences" },
-                    "noChange": { "type": "string", "description": "Only when no file had to change: why the job is done without a change. A job without a change and without this goes back to you" },
+                    "report": { "type": "string", "description": "For a job that was a question: the whole answer as Markdown, at most 200,000 characters. The owner reads it on the job, so never write it into a file" },
+                    "noChange": { "type": "string", "description": "Only when no file had to change: why the job is done without a change. A job without a change and without this or a report goes back to you" },
                     "doneWhen": {
                         "type": "array",
                         "description": "One entry for every \"Done when\" point of the job",
@@ -473,6 +479,8 @@ pub fn definitions() -> Vec<Value> {
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "kind": { "type": "string", "enum": ["research", "small", "code"], "description": "What kind of job this is, in your first call when its prompt explains the kinds. The files you change decide in the end" },
+                    "findings": { "type": "string", "description": "Only in a job that can just read, together with kind code: everything you found so far, as Markdown. The session that goes on in a worktree sees nothing else of yours" },
                     "stage": { "type": "string", "enum": ["plan", "build"], "description": "What you are doing now. Mood Code runs the check and the review itself" },
                     "note": { "type": "string", "description": "One line, at most 120 characters" },
                     "plan": { "type": "string", "description": "The plan as Markdown: the steps, the files each one touches, and how you will show that every \"Done when\" point is met" }
@@ -514,75 +522,91 @@ pub fn is_for_job(tool: &Value) -> bool {
     matches!(tool["name"].as_str(), Some("job_hand_in" | "job_update"))
 }
 
-pub fn helper_definition(role: HelperRole) -> Value {
+pub fn helper_definitions(role: HelperRole) -> Vec<Value> {
     match role {
-        HelperRole::Review => json!({
-            "name": role.tool(),
-            "description": "Give your verdict on the job, once, after you read the change. pass only when every \"Done when\" point is met and you found nothing serious.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "verdict": { "type": "string", "enum": ["pass", "changes"] },
-                    "summary": { "type": "string", "description": "What you think of the change, in at most three sentences" },
-                    "findings": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "severity": { "type": "string", "enum": ["serious", "minor"], "description": "serious: it is wrong, breaks something, loses data, is unsafe, or a check or test was weakened. minor: anything else" },
-                                "file": { "type": "string", "description": "Relative to the project folder" },
-                                "line": { "type": "integer" },
-                                "text": { "type": "string", "description": "What is wrong, when it happens, and what would fix it" }
-                            },
-                            "required": ["severity", "text"]
-                        }
-                    },
-                    "doneWhen": {
-                        "type": "array",
-                        "description": "One entry for every \"Done when\" point of the job",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "number": { "type": "integer", "description": "The point's number in the job, from 1" },
-                                "met": { "type": "boolean" },
-                                "proof": { "type": "string", "description": "The file and line, or the check output, that shows it. When it is not met: what is missing" }
-                            },
-                            "required": ["number", "met", "proof"]
-                        }
-                    }
-                },
-                "required": ["verdict", "summary"]
-            },
-            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
-        }),
-        HelperRole::Plan => json!({
-            "name": role.tool(),
-            "description": "Send the finished list of jobs, once. The user edits it and decides what is added; nothing starts.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "note": { "type": "string", "description": "What the user should know about the split, in at most three sentences" },
-                    "jobs": {
-                        "type": "array",
-                        "maxItems": 40,
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "title": { "type": "string", "description": "What to do, at most 80 characters" },
-                                "description": { "type": "string", "description": "Everything an agent needs that sees nothing but this text and the project" },
-                                "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "One checkable point each" },
-                                "wave": { "type": "integer", "description": "From 1. Jobs in one wave run at the same time; the next wave starts when they are done" },
-                                "files": { "type": "array", "items": { "type": "string" }, "description": "Files it will change, relative to the project folder" }
-                            },
-                            "required": ["title", "description", "doneWhen", "wave"]
-                        }
-                    }
-                },
-                "required": ["jobs"]
-            },
-            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
-        }),
+        HelperRole::Review => vec![review_definition()],
+        HelperRole::Plan => vec![plan_definition()],
+        HelperRole::Research => definitions()
+            .into_iter()
+            .filter(|tool| {
+                tool["name"]
+                    .as_str()
+                    .is_some_and(|name| RESEARCH_TOOLS.contains(&name))
+            })
+            .collect(),
     }
+}
+
+fn review_definition() -> Value {
+    json!({
+        "name": HELPER_TOOLS[0],
+        "description": "Give your verdict on the job, once, after you read the change. pass only when every \"Done when\" point is met and you found nothing serious.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "verdict": { "type": "string", "enum": ["pass", "changes"] },
+                "summary": { "type": "string", "description": "What you think of the change, in at most three sentences" },
+                "findings": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "severity": { "type": "string", "enum": ["serious", "minor"], "description": "serious: it is wrong, breaks something, loses data, is unsafe, or a check or test was weakened. minor: anything else" },
+                            "file": { "type": "string", "description": "Relative to the project folder" },
+                            "line": { "type": "integer" },
+                            "text": { "type": "string", "description": "What is wrong, when it happens, and what would fix it" }
+                        },
+                        "required": ["severity", "text"]
+                    }
+                },
+                "doneWhen": {
+                    "type": "array",
+                    "description": "One entry for every \"Done when\" point of the job",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "number": { "type": "integer", "description": "The point's number in the job, from 1" },
+                            "met": { "type": "boolean" },
+                            "proof": { "type": "string", "description": "The file and line, or the check output, that shows it. When it is not met: what is missing" }
+                        },
+                        "required": ["number", "met", "proof"]
+                    }
+                }
+            },
+            "required": ["verdict", "summary"]
+        },
+        "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+    })
+}
+
+fn plan_definition() -> Value {
+    json!({
+        "name": HELPER_TOOLS[1],
+        "description": "Send the finished list of jobs, once. The user edits it and decides what is added; nothing starts.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "note": { "type": "string", "description": "What the user should know about the split, in at most three sentences" },
+                "jobs": {
+                    "type": "array",
+                    "maxItems": 40,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "title": { "type": "string", "description": "What to do, at most 80 characters" },
+                            "description": { "type": "string", "description": "Everything an agent needs that sees nothing but this text and the project" },
+                            "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "One checkable point each" },
+                            "wave": { "type": "integer", "description": "From 1. Jobs in one wave run at the same time; the next wave starts when they are done" },
+                            "files": { "type": "array", "items": { "type": "string" }, "description": "Files it will change, relative to the project folder" }
+                        },
+                        "required": ["title", "description", "doneWhen", "wave"]
+                    }
+                }
+            },
+            "required": ["jobs"]
+        },
+        "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+    })
 }
 
 fn with_automation_id(mut properties: Value) -> Value {
@@ -904,10 +928,16 @@ mod tests {
         assert_eq!(named(look_definitions()), LOOK_TOOLS);
         assert!(BOT_NEVER_ASK.iter().all(|tool| BOT_TOOLS.contains(tool)));
         for role in [HelperRole::Review, HelperRole::Plan] {
-            assert_eq!(helper_definition(role)["name"], role.tool());
+            let [tool] = &helper_definitions(role)[..] else {
+                panic!("{} has one tool", role.id())
+            };
+            assert_eq!([tool["name"].as_str().unwrap()], role.tools());
             assert_eq!(HelperRole::from_id(role.id()), Some(role));
-            assert!(!TOOLS.contains(&role.tool()));
+            assert!(!TOOLS.contains(&role.tools()[0]));
         }
+        let research = helper_definitions(HelperRole::Research);
+        assert_eq!(research.len(), RESEARCH_TOOLS.len());
+        assert_eq!(HelperRole::from_id("research"), Some(HelperRole::Research));
         assert!(is_tool("bot_trigger_create") && is_tool("thread_list") && !is_tool("memory_read"));
     }
 }

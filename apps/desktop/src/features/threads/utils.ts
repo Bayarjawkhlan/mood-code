@@ -46,8 +46,9 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
+import { canBeReadOnly } from '@/features/jobs/helpers'
 import { areJobsGoing } from '@/features/jobs/rest'
-import { isHeldByJob, isKeptFromPushing, jobOfThread, useJobs } from '@/features/jobs/store'
+import { isHeldByJob, isKeptFromPushing, isReadOnlyJob, jobOfThread, readsWeb, useJobs } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -765,7 +766,7 @@ const askedProject = (projectId: ProjectId) => {
   return project
 }
 
-const openThread = async (threadId: string) => {
+const openThread = async (threadId: string, wasReadOnly: boolean) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
@@ -773,8 +774,11 @@ const openThread = async (threadId: string) => {
   const automation = rulesAutomationOf(thread)
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   const noPush = isPushOff(thread)
+  const isReadOnly = isReadOnlyJob(threadId)
+  // An open session never gets back a way to write, so it has to end first.
+  if (wasReadOnly && !isReadOnly) await ipc.sessionClose(threadId)
   const asked = thread.asks && askedProject(thread.asks.projectId)
-  openedIn.set(threadId, { folder: cwd, noPush })
+  openedIn.set(threadId, { folder: cwd, noPush, isReadOnly })
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
@@ -787,6 +791,7 @@ const openThread = async (threadId: string) => {
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
       ...(thread.helper && { helper: thread.helper.role }),
+      ...(isReadOnly && { helper: 'research', web: readsWeb(threadId) }),
       ...(asked && { asks: { name: asked.name, path: asked.path } }),
       noPush,
       ...(automation && { automation: automation.id }),
@@ -800,7 +805,7 @@ const openThread = async (threadId: string) => {
   applyInfo(threadId, info)
 }
 
-const openedIn = new Map<string, { folder: string; noPush: boolean }>()
+const openedIn = new Map<string, { folder: string; noPush: boolean; isReadOnly: boolean }>()
 
 const isPushOff = ({ id, bot, items }: Thread) => {
   const last = items.findLast((item): item is UserItem => item.kind === 'user')
@@ -811,7 +816,7 @@ const isOpenOtherwise = (threadId: string) => {
   const thread = findThread(threadId)
   const open = openedIn.get(threadId)
   if (!thread || open === undefined) return false
-  if (open.noPush !== isPushOff(thread)) return true
+  if (open.noPush !== isPushOff(thread) || open.isReadOnly !== isReadOnlyJob(threadId)) return true
   if (thread.projectId === null) return false
   const { folder } = open
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
@@ -825,8 +830,9 @@ const ensureOpen = (threadId: string): Promise<void> => {
   if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
   if (existing && !isOpenOtherwise(threadId)) return existing
+  const wasReadOnly = openedIn.get(threadId)?.isReadOnly === true
   openedIn.delete(threadId)
-  const opening = openThread(threadId).catch((error: unknown) => {
+  const opening = openThread(threadId, wasReadOnly).catch((error: unknown) => {
     opened.delete(threadId)
     throw error
   })
@@ -885,6 +891,8 @@ const skippedNote = (skipped: TakenSnapshot['skipped']) => {
 }
 
 const takeFileSnapshot = async (cwd: string, threadId: string, userItemId: string): Promise<FileSnapshot> => {
+  // It changes nothing, so going back to before its turn could only undo what the user did meanwhile.
+  if (isReadOnlyJob(threadId)) return { kind: 'none' }
   const turn = snapshotTurnOf(findThread(threadId)?.items ?? [], userItemId)
   try {
     const taken = await ipc.snapshotTake(cwd, threadId, turn)
@@ -2270,8 +2278,9 @@ const switchOnLimit = async (threadId: string, reported: number | null) => {
   const resetsAt = reported ?? exhaustedReset(thread, now)
   const fallback = recordLimit(thread.fallback, { choice: current, agent: thread.agent }, current.instanceId, resetsAt)
   const { instances, usage, statuses } = useProviders.getState()
+  const mustOnlyRead = isReadOnlyJob(threadId)
   const usable = instances.filter(
-    (instance) => statuses[instance.id] === undefined || isSignedIn(statuses[instance.id])
+    ({ id, kind }) => (statuses[id] === undefined || isSignedIn(statuses[id])) && (!mustOnlyRead || canBeReadOnly(kind))
   )
   const next = nextFallback(fallbackChain, current.instanceId, usable, { usage, limits: fallback.limits, now })
   if (!next) {

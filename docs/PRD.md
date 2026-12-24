@@ -724,19 +724,38 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Hand-in**: the agent hands in with the `job_hand_in` tool, saying for each done-when point whether it is met and
     how it knows. A turn that ends without a hand-in is asked for one once. The job then goes through the stages of its
     recipe, waits under To review, and only the user finishes it.
-  - **Recipes**: Quick (build), Standard (build, check, review, fix; the default), Factory (plan first, may split the
-    work over sub-threads, then the same) and the user's own: stages on or off, a plan that waits for a yes, extra
-    instructions and the reviewer's account. The card shows the stages and where the job stands.
+  - **Recipes**: Auto (follows the kind of the job; the default), Quick (build), Standard (build, check, review, fix),
+    Factory (plan first, may split the work over sub-threads, then the same) and the user's own: stages on or off, a plan
+    that waits for a yes, extra instructions and the reviewer's account. A recipe the user picked wins over the kind. The
+    card shows the stages and where the job stands.
+  - **Kinds** (spec 0095, with Auto): Research (build; ends in a report), Small change (build, check) and Code (build,
+    check, review, fix). The title and description give a first guess, Research or Code, without a model call; the card,
+    the editor and the line at the top of Pending show it, and one click flips it before the start. The agent may name
+    another kind, but the changed files decide at the hand-in: none is Research, at most 50 lines in 3 files without a
+    risk is a Small change, everything else is Code. A change a reviewer objected to stays Code, also after **Check
+    again**. Without Git the files cannot say, so work by an agent that can write is always Code.
+  - **Research jobs** start in the project folder with an agent that can only read, so they take no worktree and what the
+    user edits there is never theirs. An agent that cannot be kept from writing (all but Claude Code, Codex and Ollama)
+    gets a worktree. It may search and read the web when the job and its text are the user's own; then key and credential
+    files (such as `*.pem`, `.npmrc` and `secrets.*`) are closed to it as `.env` is. It hands in a report,
+    Markdown up to 200,000 characters, kept as a file in the app's data folder and shown on the job with **Save to
+    project…**, **Copy** and **Add as jobs** for its follow-ups. An agent that ends without one is asked once, its last message
+    counts when it has the content, and otherwise the job needs the user. No check and no review. Deleting the job asks
+    first and deletes the report. When a file has to change, the job moves to a worktree (without Git it goes on in the
+    folder): the same thread, a fresh session with the job and what was found, as Code. A job the user set to Research stays read only until they ask for changes.
   - **Check**: Mood Code runs the project's check command in a clean copy of the job's commit, so nothing that is only in
     the agent's folder helps it pass. Dependency folders and the files in `.worktreeinclude` come from the user's own
     checkout. It suggests commands from `package.json`, `Cargo.toml`, a Makefile and the like, and the user confirms one
     per project. The text is kept in the app's state and never read from the repo. It has a time limit, a clean
     environment and its whole process group is stopped with it. The card says when a job changed scripts, settings or
     tests the check depends on; without a review such a job needs the user. With no command it says Not checked.
-  - **Review**: a new thread, on another provider when there is one, reads the job, the diff and the done-when list. It
-    has no way to write, so only Claude Code, Codex and Ollama can review. The account that built the job can always
-    review it; when nobody can, the card names the accounts to sign in to and offers Take it unreviewed. It never sees the builder's chat. When the
-    files keep changing, three reviews in a row are the most; then the job needs the user.
+  - **Review**: a new thread reads the job, the diff and the done-when list. It is on the account and model that built the
+    job, or on the one picked in the recipe or in Settings → Threads → **Jobs are reviewed by**; no other account is ever
+    tried (`docs/adr/0030`). It has no way to write, so only Claude Code, Codex and Ollama can review. When it cannot
+    run, the job needs the user, and the card says why and offers Take it unreviewed. It never sees the builder's chat.
+    When the files keep changing, three reviews in a row are the most; then the job needs the user. With Auto, a
+    **Review** switch in the editor and the quick line leaves it out; it remembers the last choice per project. No rule
+    merges a job that was not reviewed, small changes included.
   - **Fix**: a failed check and serious findings go back to the agent, at most two times each, then the job needs the
     user, who can check again, ask for changes or take it as it is. Results count only for the commit they were made
     from; work left without a commit is committed at hand-in or goes back. A job without a change and without a reason
@@ -864,7 +883,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   any local thread or automation run is in a turn, released when all are idle or on quit, also a switch in the
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), Write thread titles (on) with the account and model that write them (the thread's own
-  account and its small model; only Claude and Codex can), snooze options, the fallback chain (an ordered list of accounts a thread moves
+  account and its small model; only Claude and Codex can), who reviews jobs (the builder's own model, or an account and
+  model), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
   the first one with room), usage limit resume and auto-settle (days, keep unread threads, keep threads with an open
   pull request, on by default) and Settle threads whose pull request was merged (off; only a merge seen happening

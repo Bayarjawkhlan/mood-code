@@ -2,16 +2,24 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import type { Ref } from 'react'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { choiceProvider, projectThreadChoice } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId } from '@/features/workspace/types'
 import { MaximizeIcon } from 'lucide-react'
 import { useJobDialogs } from '../dialogs'
 import { useTextDraft } from '../drafts'
+import { canBeReadOnly } from '../helpers'
+import { flippedKind, withKind } from '../kinds'
+import { kindHint } from '../labels'
 import { jobsInText } from '../lists'
+import { isAuto } from '../recipes'
 import { useJobs } from '../store'
+import type { JobDraft, JobKind } from '../types'
 import { addJobs, defaultProjectId, emptyDraft, openNewJob } from '../utils'
+import { KindFlip } from './kind-flip'
 import { ProjectSelect } from './project-select'
+import { ReviewSwitch } from './review-switch'
 
 type QuickAddProps = { ref?: Ref<HTMLTextAreaElement>; onLeave: () => void }
 
@@ -25,19 +33,33 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
   const [, setGoal] = useTextDraft('goal')
   const [picked, setPicked] = useState<ProjectId | null>(null)
   const [offered, setOffered] = useState<{ text: string; count: number } | null>(null)
+  const [flipped, setFlipped] = useState<JobKind | null>(null)
 
   const projectId = projectFilter ?? picked ?? defaultProjectId()
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectId) ?? null)
 
+  const wantsReview = useJobs((state) => projectId === null || (state.reviews[projectId] ?? true))
+  const setReview = useJobs((state) => state.setReview)
+
+  const draftOf = (title: string, description = ''): JobDraft =>
+    withKind({
+      ...emptyDraft(projectId),
+      title,
+      description,
+      ...(flipped !== null && { kind: flipped, kindBy: 'user' })
+    })
+  const typed = text.trim() === '' ? null : draftOf(text.trim())
+  const canOnlyRead = canBeReadOnly(choiceProvider(projectThreadChoice(project, 0)))
+
   const clear = () => {
     setText('')
+    setFlipped(null)
     setOffered(null)
   }
 
   const handleAdd = () => {
-    const title = text.trim()
-    if (title === '' || projectId === null) return
-    if (addJobs([{ ...emptyDraft(projectId), title }]).length > 0) clear()
+    if (typed === null || projectId === null) return
+    if (addJobs([typed]).length > 0) clear()
   }
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -78,7 +100,7 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
 
   const handleOpen = () => {
     const [title = '', ...rest] = text.trim().split('\n')
-    openNewJob({ projectId, title, description: rest.join('\n').trim() })
+    openNewJob(draftOf(title, rest.join('\n').trim()))
     clear()
   }
 
@@ -112,7 +134,9 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
           disabled={projectId === null}
           onChange={(event) => {
             setText(event.target.value)
-            if (event.target.value === '') setOffered(null)
+            if (event.target.value !== '') return
+            setOffered(null)
+            setFlipped(null)
           }}
           onPaste={handlePaste}
           onKeyDown={handleKeyDown}
@@ -130,6 +154,18 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
           </button>
         </IconTooltip>
       </div>
+      {typed && !offered && isAuto({ id: typed.recipe }) ? (
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-[12px]'>
+          <KindFlip
+            kind={typed.kind}
+            hint={kindHint({ ...typed, canOnlyRead })}
+            onFlip={() => setFlipped(flippedKind(typed.kind))}
+          />
+          {typed.kind === 'research' || projectId === null ? null : (
+            <ReviewSwitch checked={wantsReview} onChange={(next) => setReview(projectId, next)} />
+          )}
+        </div>
+      ) : null}
       {offered ? (
         <div
           role='status'

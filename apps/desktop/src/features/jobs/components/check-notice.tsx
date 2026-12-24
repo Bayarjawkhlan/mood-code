@@ -21,8 +21,12 @@ export const CheckNotice = () => {
     jobs.flatMap((job) => {
       const column = views.get(job.id)?.column
       const isOnItsWay = column === 'waiting' || column === 'implementing'
+      // Nobody reviewed it either, so a check is all that could have said something about it.
+      const isBackUnread = job.phase.kind === 'handedIn' && job.kind === 'small' && job.check === null
       const isSkipped = job.projectId !== null && checks[job.projectId] === undefined
-      return isOnItsWay && isSkipped && hasStage(recipeOf(job, recipes), 'check') ? [job.projectId] : []
+      return (isOnItsWay || isBackUnread) && isSkipped && hasStage(recipeOf(job, recipes), 'check')
+        ? [job.projectId]
+        : []
     })
   )
   const missing = projects.filter((project) => unchecked.has(project.id))

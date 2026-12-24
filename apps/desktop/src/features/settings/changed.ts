@@ -30,7 +30,8 @@ const RESET_WITH: Partial<Record<SettingsField, ReadonlyArray<SettingsField>>> =
   defaultAgent: ['defaultInstance', 'defaultModel', 'defaultEffort'],
   defaultModel: ['defaultEffort'],
   commitAgent: ['commitInstance', 'commitModel'],
-  titleAgent: ['titleInstance', 'titleModel']
+  titleAgent: ['titleInstance', 'titleModel'],
+  jobReviewer: ['jobReviewerModel']
 }
 
 // Read apart, a model or an effort would land on another agent.

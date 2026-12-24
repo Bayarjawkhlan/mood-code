@@ -331,7 +331,7 @@ impl ToolServer {
     // These never stop for approval in the agent's CLI; the rest ask like other tools.
     fn approved(&self) -> Vec<&'static str> {
         if let Some((role, _)) = &self.helper {
-            return vec![role.tool()];
+            return role.tools().to_vec();
         }
         let mut tools = Vec::new();
         if self.bot == BotTools::Look {

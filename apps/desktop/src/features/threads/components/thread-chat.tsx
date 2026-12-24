@@ -5,6 +5,7 @@ import type { ComposerHandle, ComposerSubmission } from '@/features/composer/typ
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
 import { useEnvironment } from '@/features/environments/store'
 import { isConnected, useRemoteThread } from '@/features/environments/utils'
+import { isReadOnlyJob, useJobs } from '@/features/jobs/store'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useNewThread } from '@/features/new-thread/store'
@@ -92,6 +93,7 @@ export const ThreadChat = ({
       : null
   )
   const askedId = useThreadField(threadId, 'asks')?.projectId
+  const isReader = useJobs(() => isReadOnlyJob(threadId))
   const askedName = useWorkspace((state) => state.projects.find((project) => project.id === askedId)?.name)
   const openNewThread = useNewThread((state) => state.open)
   const capabilities = useCapabilities(agent)
@@ -294,7 +296,7 @@ export const ThreadChat = ({
           threadProvider={agent}
           environmentId={environmentId}
           hasSideQuestion={!isCard && askedId === undefined}
-          isReadOnly={askedId !== undefined}
+          isReadOnly={askedId !== undefined || isReader}
           placeholder={
             placeholder ??
             (askedName === undefined ? undefined : t`Ask more about ${askedName}. The agent here can only read.`)

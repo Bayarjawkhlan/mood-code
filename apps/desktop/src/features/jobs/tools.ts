@@ -2,15 +2,16 @@ import { askerName, isFromOutside, worksFor } from '@/features/bots/caps'
 import { onJobTool } from '@/features/orchestration/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread, WorksFor } from '@/features/workspace/types'
+import { ipc } from '@/lib/ipc'
 import type { JobToolName, ThreadToolReply } from '@/lib/ipc'
 import { isAskedBy, touchedBy } from './asker'
 import { takePlan } from './breakdown'
 import { AGENT_JOBS_PENDING, AGENT_JOBS_PER_TURN, DEFAULT_JOB_LIMITS, DEFAULT_RECIPE } from './constants'
 import { waitsForPlan } from './engine'
 import { jobOfReviewer, takeVerdict } from './gatekeeper'
-import { readHandInArgs, readJobArgs, readPlanArgs, readReviewArgs } from './hand-in'
-import { findThread } from './now'
-import { recipeOf } from './recipes'
+import { readHandInArgs, readJobArgs, readKindArgs, readPlanArgs, readReviewArgs } from './hand-in'
+import { errorText, findThread } from './now'
+import { isAuto, recipeOf } from './recipes'
 import { refreshNow, withPlan } from './runner'
 import { jobOfThread, useJobs, withEvent } from './store'
 import type { Job } from './types'
@@ -33,9 +34,13 @@ const notAJob = (caller: Thread) =>
       : 'This thread is not a job on the board, so there is nothing to hand in or update.'
   )
 
-const handIn = (caller: Thread, args: Args): ThreadToolReply => {
+const MOVING =
+  'Mood Code moves this job into a worktree as soon as your turn ends, and a fresh session goes on there with your findings. End your turn now.'
+
+const handIn = async (caller: Thread, args: Args): Promise<ThreadToolReply> => {
   const job = jobOfThread(caller.id)
   if (!job) return notAJob(caller)
+  if (job.move !== null) return refusal(MOVING)
   if (waitsForPlan(job, recipeOf(job, store().recipes)))
     return refusal(
       job.plan === null
@@ -43,15 +48,60 @@ const handIn = (caller: Thread, args: Args): ThreadToolReply => {
         : 'The owner has not said yes to your plan yet. End your turn; you are told when to go on.'
     )
   const now = Date.now()
-  const read = readHandInArgs(args, job.doneWhen, now)
+  const read = readHandInArgs(args, job, now)
   if ('refusal' in read) return refusal(read.refusal)
+  const { report } = read
+  // On the disk before the job says that it has one.
+  if (report !== '')
+    try {
+      await ipc.jobReportSave(job.id, report)
+    } catch (error) {
+      return refusal(`Not handed in: the report could not be saved (${errorText(error)}). Try again.`)
+    }
   change(job.id, (current) =>
-    touchedBy(withEvent({ ...current, handIn: read.handIn }, 'handedIn', now), worksFor(caller))
+    touchedBy(
+      withEvent(
+        { ...current, handIn: read.handIn, report: report === '' ? current.report : { at: now, chars: report.length } },
+        'handedIn',
+        now
+      ),
+      worksFor(caller)
+    )
   )
   refreshNow()
   return said(
     'Handed in. End your turn now with a short last message. Mood Code looks at the change next and comes back to you if something is wrong. Do not merge or push.'
   )
+}
+
+// Whether the agent's word on the kind counts is decided here, and it never decides what the job is spared: that is the
+// files' part, in gate.ts.
+const takeKind = (job: Job, args: Args, why: string): ThreadToolReply | null => {
+  const told = readKindArgs(args)
+  if (told === null || job.handIn !== null || !(job.isReadOnly || isAuto({ id: job.recipe }))) return null
+  if ('refusal' in told) return refusal(told.refusal)
+  const { kind, findings } = told
+  if (job.isReadOnly && kind !== 'research') {
+    if (job.kindBy === 'user')
+      return refusal(
+        'The owner made this a Research job, so it stays read only. Hand in a report that says what has to change and where, and add the change as a follow-up.'
+      )
+    if (job.move !== null) return refusal(MOVING)
+    if (findings === '')
+      return refusal(
+        'Send everything you found so far in the findings field. The session that goes on in the worktree sees nothing else of this one.'
+      )
+    change(job.id, (current) => ({
+      ...current,
+      kind: 'code',
+      kindBy: 'agent',
+      move: { at: Date.now(), why: why === '' ? null : why, findings }
+    }))
+    return said(MOVING)
+  }
+  if (job.kindBy === 'user' || job.kindBy === 'files') return null
+  change(job.id, (current) => ({ ...current, kind, kindBy: 'agent' }))
+  return null
 }
 
 const MAX_NOTE_CHARS = 200
@@ -69,8 +119,8 @@ const update = (caller: Thread, args: Args): ThreadToolReply => {
     .replace(/\s+/g, ' ')
     .slice(0, MAX_NOTE_CHARS)
   const plan = textOf(args.plan, MAX_PLAN_CHARS)
-  if (stage === null && text === '' && plan === '')
-    return refusal('job_update needs a stage ("plan" or "build"), a note or a plan.')
+  if (stage === null && text === '' && plan === '' && args.kind === undefined)
+    return refusal('job_update needs a kind, a stage ("plan" or "build"), a note or a plan.')
   const isHeld = waitsForPlan(job, recipeOf(job, store().recipes))
   change(job.id, (current) => touchedBy(current, worksFor(caller)))
   if (stage === 'build' && plan === '' && isHeld)
@@ -84,9 +134,11 @@ const update = (caller: Thread, args: Args): ThreadToolReply => {
         text: text || (current.note?.text ?? '')
       }
     }))
+  const answer = takeKind(job, args, text)
   // An approved plan stays the one the owner read.
   if (plan !== '' && job.plan?.isApproved !== true) change(job.id, (current) => withPlan(current, plan, now))
   refreshNow()
+  if (answer) return answer
   if (plan === '') return said('Noted on the card.')
   return said(
     isHeld
@@ -188,6 +240,9 @@ const create = (caller: Thread, args: Args): ThreadToolReply => {
       })),
       projectId,
       recipe: DEFAULT_RECIPE,
+      kind: 'code',
+      kindBy: 'guess',
+      wantsReview: true,
       choice: null,
       limits: DEFAULT_JOB_LIMITS,
       source: { kind: 'agent', threadId: caller.id, title: caller.title },
@@ -220,7 +275,7 @@ const plan = (caller: Thread, args: Args): ThreadToolReply => {
   return said('The user has your list. End your turn now.')
 }
 
-const call = (caller: Thread, tool: JobToolName, args: Args): ThreadToolReply => {
+const call = (caller: Thread, tool: JobToolName, args: Args): ThreadToolReply | Promise<ThreadToolReply> => {
   switch (tool) {
     case 'job_hand_in':
       return handIn(caller, args)

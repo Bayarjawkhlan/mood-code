@@ -230,6 +230,10 @@ export type Settings = {
   titleInstance: string
   // Empty means the provider's cheapest model.
   titleModel: string
+  // A connection. Empty means the account that built the job, with the model that built it.
+  jobReviewer: string
+  // Empty means the model a new thread with that connection starts with.
+  jobReviewerModel: string
   snoozePresets: Array<SnoozePreset>
   resumeAfterLimit: boolean
   snoozeUntilLimitReset: boolean

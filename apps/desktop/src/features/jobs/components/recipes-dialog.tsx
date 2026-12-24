@@ -15,6 +15,10 @@ import { PlusIcon, Trash2Icon } from 'lucide-react'
 import {
   BUILT_IN_RECIPES,
   DEFAULT_RECIPE,
+  FALLBACK_RECIPE,
+  JOB_KINDS,
+  KIND_HINTS,
+  KIND_LABELS,
   MAX_INSTRUCTIONS_CHARS,
   MAX_RECIPES,
   RECIPE_HINTS,
@@ -22,10 +26,12 @@ import {
   STAGE_LABELS
 } from '../constants'
 import { useJobDialogs } from '../dialogs'
-import { hasStage, withStage } from '../recipes'
+import { hasStage, isAuto, withStage } from '../recipes'
 import { useJobs } from '../store'
 import type { Recipe, RecipeId } from '../types'
 import { ReaderSelect } from './reader-select'
+
+const STANDARD = BUILT_IN_RECIPES.find(({ id }) => id === FALLBACK_RECIPE) ?? BUILT_IN_RECIPES[1]
 
 export const RecipesDialog = () => {
   const areRecipesOpen = useJobDialogs((state) => state.areRecipesOpen)
@@ -98,7 +104,7 @@ const Recipes = () => {
           variant='ghost'
           size='sm'
           disabled={isFull}
-          onClick={() => add(BUILT_IN_RECIPES[1], t`My recipe`)}
+          onClick={() => add(STANDARD, t`My recipe`)}
           className='mt-1 shrink-0 justify-start text-fg2'
         >
           <PlusIcon data-icon='inline-start' />
@@ -110,24 +116,37 @@ const Recipes = () => {
           <div className='flex flex-col items-start gap-3'>
             <h3 className='text-[14px] font-medium text-foreground'>{translate(RECIPE_LABELS[builtIn.id])}</h3>
             <p className='text-fg2'>{translate(RECIPE_HINTS[builtIn.id])}</p>
-            <ol className='flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11.5px] text-fg2'>
-              {builtIn.stages.map((stage) => (
-                <li key={stage} className='border-b border-line2'>
-                  {translate(STAGE_LABELS[stage])}
-                </li>
-              ))}
-            </ol>
-            <Button
-              variant='outline'
-              size='sm'
-              disabled={isFull}
-              onClick={() => {
-                const name = translate(RECIPE_LABELS[builtIn.id])
-                add(builtIn, t`${name}, my way`)
-              }}
-            >
-              <Trans>Make my own from it</Trans>
-            </Button>
+            {isAuto(builtIn) ? (
+              <dl className='flex flex-col gap-2.5'>
+                {JOB_KINDS.map((kind) => (
+                  <div key={kind}>
+                    <dt className='text-foreground'>{translate(KIND_LABELS[kind])}</dt>
+                    <dd className='text-fg2'>{translate(KIND_HINTS[kind])}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <>
+                <ol className='flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11.5px] text-fg2'>
+                  {builtIn.stages.map((stage) => (
+                    <li key={stage} className='border-b border-line2'>
+                      {translate(STAGE_LABELS[stage])}
+                    </li>
+                  ))}
+                </ol>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={isFull}
+                  onClick={() => {
+                    const name = translate(RECIPE_LABELS[builtIn.id])
+                    add(builtIn, t`${name}, my way`)
+                  }}
+                >
+                  <Trans>Make my own from it</Trans>
+                </Button>
+              </>
+            )}
           </div>
         ) : own ? (
           <RecipeForm
@@ -204,7 +223,7 @@ const RecipeForm = ({ recipe, onChange, onDelete }: RecipeFormProps) => {
         />
         <StageRow
           label={translate(STAGE_LABELS.review)}
-          hint={t`Another agent reads the change. It cannot write.`}
+          hint={t`A fresh agent reads the change. It cannot write.`}
           checked={hasStage(recipe, 'review')}
           onChange={(isOn) => onChange(withStage(recipe, 'review', isOn))}
         />
@@ -216,7 +235,7 @@ const RecipeForm = ({ recipe, onChange, onDelete }: RecipeFormProps) => {
             <ReaderSelect
               id='recipe-reviewer'
               value={recipe.reviewer}
-              auto={t`Another provider, when there is one`}
+              auto={t`As in Settings → Threads`}
               onChange={(reviewer) => onChange({ ...recipe, reviewer })}
             />
             <p className='text-[12px] text-muted-foreground'>

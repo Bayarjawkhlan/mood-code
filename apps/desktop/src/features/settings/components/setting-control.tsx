@@ -77,6 +77,7 @@ import { CommitModelSelect } from './commit-model-select'
 import { DefaultAgentSelect, DefaultEffortSelect, DefaultModelSelect } from './default-agent-select'
 import { FallbackChainEditor } from './fallback-chain-editor'
 import { FontPicker } from './font-picker'
+import { JobReviewerModelSelect, JobReviewerSelect } from './job-reviewer-select'
 import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
 import { SidebarDialogButton } from './sidebar-dialog-button'
@@ -481,6 +482,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <TitleAgentSelect id={id} describedBy={describedBy} />
     case 'titleModel':
       return <TitleModelSelect id={id} describedBy={describedBy} />
+    case 'jobReviewer':
+      return <JobReviewerSelect id={id} describedBy={describedBy} />
+    case 'jobReviewerModel':
+      return <JobReviewerModelSelect id={id} describedBy={describedBy} />
     case 'terminalShell':
       return (
         <Input

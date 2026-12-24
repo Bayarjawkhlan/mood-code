@@ -6,6 +6,7 @@ import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/da
 import { formattingLocale, translate } from '@/lib/i18n'
 import type { Access, JobRisk, LandOthers } from '@/lib/ipc'
 import type { AwayReport } from './away'
+import { KIND_HINTS } from './constants'
 import type { FactoryState, StartWarning } from './engine'
 import type { SpentTotal } from './facts'
 import type { NotAlone } from './land'
@@ -184,9 +185,7 @@ const gateLabel = (reason: GateReason, now: number): string => {
       return t`No review came through: ${text}`
     }
     case 'noReviewer':
-      return reason.signedOut.length === 0
-        ? t`No agent is ready that can review without write access`
-        : noReviewerLabel(reason.signedOut)
+      return noReviewerLabel(reason)
   }
 }
 
@@ -397,12 +396,15 @@ const overLimitText = ({ what, limit }: Extract<JobReason, { kind: 'overLimit' }
   }
 }
 
-const noReviewerLabel = (accounts: ReadonlyArray<string>) => {
-  const names = accounts.join(', ')
-  return plural(accounts.length, {
-    one: `Nobody can review it. Sign in to ${names} first.`,
-    other: `Nobody can review it. Sign in to one of these first: ${names}.`
-  })
+const noReviewerLabel = ({ why, by }: Extract<JobReason, { kind: 'noReviewer' }>) => {
+  switch (why) {
+    case 'gone':
+      return by === '' ? t`Not reviewed: its reviewer is gone` : t`Not reviewed: ${by} is turned off`
+    case 'canWrite':
+      return t`Not reviewed: ${by} cannot be kept from writing. Pick a reviewer in Settings → Threads.`
+    case 'signedOut':
+      return t`Not reviewed: ${by} is signed out`
+  }
 }
 
 export const reasonLabel = (reason: JobReason, now: number): string => {
@@ -496,6 +498,8 @@ export const reasonLabel = (reason: JobReason, now: number): string => {
     }
     case 'starting':
       return t`Starting…`
+    case 'moving':
+      return t`Has to change files, so it goes on as Code`
     case 'handingIn':
       return t`Handing in…`
     case 'handedIn':
@@ -573,6 +577,16 @@ export const warningLabel = (warning: StartWarning) => {
       return t`“${title}” comes first and did not finish.`
     }
   }
+}
+
+type KindFacts = Pick<Job, 'kind' | 'wantsReview'> & { canOnlyRead: boolean }
+
+export const kindHint = ({ kind, wantsReview, canOnlyRead }: KindFacts) => {
+  if (kind === 'research' && !canOnlyRead)
+    return t`Its agent cannot be kept from writing, so it works in a worktree and hands in a report there.`
+  if (kind === 'code' && !wantsReview)
+    return t`Its agent works in a worktree. Mood Code runs your check, and nobody reviews the change.`
+  return translate(KIND_HINTS[kind])
 }
 
 export const factoryLabel = (state: FactoryState, now: number) => {
@@ -744,6 +758,10 @@ export const eventLabel = ({ kind, text }: JobEvent) => {
       return t`Started`
     case 'startFailed':
       return text === null ? t`Could not start` : t`Could not start: ${text}`
+    case 'moved':
+      return text === null
+        ? t`Went on as Code, with what it had found`
+        : t`Went on as Code, with what it had found: ${text}`
     case 'paused':
       return t`Paused`
     case 'wentOn':

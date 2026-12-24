@@ -425,6 +425,25 @@ describe('limits', () => {
     expect(canStartAnyway(startWarnings(queued('b'), world))).toBe(false)
   })
 
+  it('lets research read in a folder without Git beside the job that writes there, until it has to write too', () => {
+    const shared = { sharedProjects: new Set<string>([P1]), threads: [atWork('a', { worktree: undefined })] }
+    const question = queued('b', 1, { isReadOnly: true })
+    expect(stepsOf(aWorld({ jobs: [running('a'), question, queued('c')], ...shared }))).toEqual(['start b'])
+    const full = aWorld({ jobs: [running('a'), question], ...shared, limits: { total: 9, perProject: 1 } })
+    expect(viewIn(full, 'b').reason).toMatchObject({ kind: 'full' })
+
+    const move = { at: T0, why: '', findings: 'x' }
+    const moving = running('b', { isReadOnly: true, move })
+    const threads = [...shared.threads, ended('b', 'done', { worktree: undefined })]
+    const world = aWorld({ jobs: [running('a'), moving], ...shared, threads })
+    expect(viewIn(world, 'b').reason).toEqual({ kind: 'folderBusy', title: 'Job a' })
+    expect(stepsOf(world)).toEqual([])
+    expect(stepsOf({ ...world, sharedProjects: new Set() })).toEqual(['move b'])
+    // Stopped by the user, it waits for them like any other job.
+    const stopped = [...shared.threads, ended('b', 'stopped', { worktree: undefined })]
+    expect(stepsOf({ ...world, sharedProjects: new Set(), threads: stopped })).toEqual([])
+  })
+
   it('starts nothing by itself while paused, but says so and lets the user start', () => {
     const world = aWorld({ jobs: [queued('a')], isPaused: true })
     expect(stepsOf(world)).toEqual([])

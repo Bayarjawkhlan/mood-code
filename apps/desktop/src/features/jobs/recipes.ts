@@ -1,24 +1,44 @@
 import type { MessageDescriptor } from '@lingui/core'
 import {
   BUILT_IN_RECIPES,
-  DEFAULT_RECIPE,
+  FALLBACK_RECIPE,
   RECIPE_HINTS,
   RECIPE_HINTS_WITHOUT_CHECK,
   RECIPE_LABELS,
   STAGES,
   STAGE_LABELS
 } from './constants'
-import type { Job, JobStage, Recipe, RecipeId } from './types'
+import type { Job, JobKind, JobStage, Recipe, RecipeId } from './types'
 
 const isBuiltInId = (id: RecipeId): id is keyof typeof RECIPE_LABELS => id in RECIPE_LABELS
 
-const standard: Recipe = BUILT_IN_RECIPES.find(({ id }) => id === DEFAULT_RECIPE) ?? BUILT_IN_RECIPES[0]
+const standard: Recipe = BUILT_IN_RECIPES.find(({ id }) => id === FALLBACK_RECIPE) ?? BUILT_IN_RECIPES[0]
 
-// A job whose own recipe was deleted follows the usual one.
-export const recipeOf = (job: Pick<Job, 'recipe'>, own: ReadonlyArray<Recipe>): Recipe =>
-  [...BUILT_IN_RECIPES, ...own].find(({ id }) => id === job.recipe) ?? standard
+const auto: Recipe = BUILT_IN_RECIPES.find(({ id }) => id === 'auto') ?? BUILT_IN_RECIPES[0]
+
+// Made once: a selector that returned a new object each time would make its component draw for ever.
+const AUTO_FOR = {
+  research: { ...auto, stages: ['build'] },
+  small: { ...auto, stages: ['build', 'check'] },
+  code: { ...auto, stages: ['build', 'check', 'review', 'fix'] }
+} as const satisfies Record<JobKind, Recipe>
+
+export const isAuto = ({ id }: Pick<Recipe, 'id'>) => id === 'auto'
+
+type Kinded = Pick<Job, 'kind' | 'wantsReview'>
+
+// What the user picked wins over the kind, so every other recipe stays as it is.
+export const followKind = (recipe: Recipe, { kind, wantsReview }: Kinded): Recipe =>
+  isAuto(recipe) ? AUTO_FOR[kind === 'code' && !wantsReview ? 'small' : kind] : recipe
+
+// A job whose own recipe was deleted follows Standard.
+export const recipeOf = (job: Pick<Job, 'recipe'> & Kinded, own: ReadonlyArray<Recipe>): Recipe =>
+  followKind([...BUILT_IN_RECIPES, ...own].find(({ id }) => id === job.recipe) ?? standard, job)
 
 export const builtInLabel = (id: RecipeId) => (isBuiltInId(id) ? RECIPE_LABELS[id] : null)
+
+// A small change has no stage of its own for it, but a failed check still goes back to its agent first.
+export const canFix = (recipe: Recipe) => hasStage(recipe, 'fix') || isAuto(recipe)
 
 export const hasStage = (recipe: Recipe, stage: JobStage) => recipe.stages.includes(stage)
 

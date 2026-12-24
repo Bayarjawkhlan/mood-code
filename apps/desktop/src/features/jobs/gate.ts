@@ -1,5 +1,5 @@
 import { MAX_CHECK_RUNS, MAX_FIXES, MAX_REVIEW_READS, MAX_REVIEW_TRIES, REVIEW_LIMIT_MS } from './constants'
-import { hasStage } from './recipes'
+import { canFix, followKind, hasStage } from './recipes'
 import type { CheckRun, Job, JobChange, JobReason, JobTries, Recipe, ReviewRun } from './types'
 
 // What stands between a hand-in and the user's review. The agent's word never opens it: the change comes from Git, the
@@ -54,11 +54,11 @@ export const currentCheck = (job: Pick<Job, 'check' | 'change'>, command: string
 export const currentReview = (job: Pick<Job, 'review' | 'change'>, since: number) =>
   job.review !== null && job.change !== null && isAbout(job.review, job.change, since) ? job.review : null
 
-const afterCheck = (check: CheckRun, tries: JobTries, canFix: boolean): Gate | null => {
+const afterCheck = (check: CheckRun, tries: JobTries, mayFix: boolean): Gate | null => {
   if (check.outcome === 'passed') return null
   if (check.outcome === 'onlyThere') return stuck({ kind: 'checkOnlyThere' })
   if (check.outcome === 'broken') return stuck({ kind: 'checkBroken', text: check.output })
-  return canFix && tries.checkFixes < MAX_FIXES
+  return mayFix && tries.checkFixes < MAX_FIXES
     ? { kind: 'sendBack', why: 'check' }
     : stuck({
         kind: 'checkFailed',
@@ -74,7 +74,7 @@ export const hasObjections = ({ findings, checks }: Pick<ReviewRun, 'findings' |
 export const objections = ({ findings, checks }: Pick<ReviewRun, 'findings' | 'checks'>) =>
   findings.filter((finding) => finding.severity === 'serious').length + checks.filter((check) => !check.met).length
 
-const afterReview = (review: ReviewRun, { now, isReviewerOver }: GateFacts, tries: JobTries, canFix: boolean): Gate => {
+const afterReview = (review: ReviewRun, { now, isReviewerOver }: GateFacts, tries: JobTries, mayFix: boolean): Gate => {
   switch (review.verdict) {
     case null:
       return isReviewerOver || now - review.at > REVIEW_LIMIT_MS ? { kind: 'dropReviewer' } : { kind: 'reviewing' }
@@ -85,7 +85,7 @@ const afterReview = (review: ReviewRun, { now, isReviewerOver }: GateFacts, trie
     case 'pass':
       return { kind: 'passed' }
     case 'changes':
-      return canFix && tries.reviewFixes < MAX_FIXES
+      return mayFix && tries.reviewFixes < MAX_FIXES
         ? { kind: 'sendBack', why: 'review' }
         : stuck({
             kind: 'reviewChanges',
@@ -103,23 +103,32 @@ export const isCheckAllowed = ({ checkYes, change }: Pick<Job, 'checkYes' | 'cha
   // Without Git there is no tree to compare, so the yes holds for this one look at the files.
   (change.tree !== null || checkYes.at === change.at)
 
-export const gateOf = (job: Pick<Job, 'handIn' | 'change' | 'check' | 'review' | 'tries'>, facts: GateFacts): Gate => {
-  const { recipe, command, since } = facts
+type Gated = Pick<Job, 'handIn' | 'change' | 'check' | 'review' | 'tries' | 'report' | 'isReadOnly' | 'wantsReview'>
+
+const saysWhyEmpty = ({ handIn, report }: Gated) =>
+  Boolean(handIn?.noChange) || (report !== null && report.at === handIn?.at)
+
+export const gateOf = (job: Gated, facts: GateFacts): Gate => {
+  const { command, since } = facts
   const { change, tries } = job
   if (change === null || change.at < since) return { kind: 'look' }
+  // It had no way to change anything, whatever recipe the job got since.
+  if (job.isReadOnly) return { kind: 'passed' }
   if (change.problem !== null) return stuck({ kind: 'gitFailed', text: change.problem })
   if (change.notCommitted !== null)
     return tries.commits < MAX_FIXES
       ? { kind: 'sendBack', why: 'commit' }
       : stuck({ kind: 'notCommitted', what: change.notCommitted })
-  if (change.fileCount === 0 && !job.handIn?.noChange)
+  if (change.fileCount === 0 && !saysWhyEmpty(job))
     return tries.empty === 0 ? { kind: 'sendBack', why: 'empty' } : stuck({ kind: 'nothingChanged' })
-  const canFix = hasStage(recipe, 'fix')
+  // Never the kind on the job: its agent may have named one that skips the review.
+  const recipe = followKind(facts.recipe, { kind: change.kind ?? 'code', wantsReview: job.wantsReview })
+  const mayFix = canFix(recipe)
   if (hasStage(recipe, 'check') && command !== null) {
     const check = currentCheck(job, command, since)
     if (!check && facts.checkAsks !== null) return stuck({ kind: 'checkAsks', by: facts.checkAsks })
     if (!check) return tries.checks < MAX_CHECK_RUNS ? { kind: 'check' } : stuck({ kind: 'filesKeepChanging' })
-    const next = afterCheck(check, tries, canFix)
+    const next = afterCheck(check, tries, mayFix)
     if (next) return next
     // With a reviewer it judges them; without one a check that was turned off would pass for a check.
     if (change.inputs.length > 0 && !hasStage(recipe, 'review'))
@@ -127,7 +136,7 @@ export const gateOf = (job: Pick<Job, 'handIn' | 'change' | 'check' | 'review' |
   }
   if (!hasStage(recipe, 'review')) return { kind: 'passed' }
   const review = currentReview(job, since)
-  if (review && review.verdict !== 'none') return afterReview(review, facts, tries, canFix)
+  if (review && review.verdict !== 'none') return afterReview(review, facts, tries, mayFix)
   if (tries.reads >= MAX_REVIEW_READS && tries.reviews < MAX_REVIEW_TRIES) return stuck({ kind: 'filesKeepChanging' })
-  return review ? afterReview(review, facts, tries, canFix) : { kind: 'review' }
+  return review ? afterReview(review, facts, tries, mayFix) : { kind: 'review' }
 }

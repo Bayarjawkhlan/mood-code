@@ -86,6 +86,9 @@ with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`
   attributes and index an agent left can't hide anything, and `jobs/clean.rs` makes the copy the check and the reviewer
   get. Never run a check that counts in the agent's folder. Reviewers and planners are hidden threads with `helper` set: they open read only in
   Rust (`SessionOptions::locked`), work in a scratch folder and get one tool. Check commands run in `src-tauri/src/jobs/`.
+  A job's `kind` only shows on its card and picks how it starts; what it is spared is decided by `change.kind`, which
+  `gatekeeper.ts` takes from the files. A Research job (`isReadOnly`) has a locked thread in the project folder, so its
+  changes are never read there. Its report is `reports/<job id>.md` in the data folder (`jobs/reports.rs`).
   Finished jobs are merged one at a time per project by `landing.ts`, which writes each step down before taking it;
   `jobs/land.rs` does the Git side and moves branches only by compare-and-swap (`docs/adr/0027`).
 - **Phone server**: off until turned on in Settings → Devices ([phone remote](../rules/rust/remote.md)).

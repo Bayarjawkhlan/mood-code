@@ -198,9 +198,12 @@ pub struct OpenRequest {
     // Set while the thread is a run of this automation, so what its owner always allows applies.
     #[serde(default)]
     pub automation: Option<String>,
-    // The thread reads for a job: no way to write, and one tool to answer with.
+    // The thread reads for a job: no way to write, and only the tools of its role.
     #[serde(default)]
     pub helper: Option<HelperRole>,
+    // Whether a research job may read the web.
+    #[serde(default)]
+    pub web: bool,
     // The thread answers another project's question about this one: it only reads, and only here.
     #[serde(default)]
     pub asks: Option<ProjectInput>,
@@ -749,8 +752,10 @@ impl SessionHost {
                 let server = self.codex_server(&runtime).await?;
                 let resume = session.ledger.lock().provider_id.clone();
                 let mut config = state.tools.as_ref().map(ToolServer::codex_config);
+                let hides_keys = state.options.reads_web && !limited;
                 if state.options.read_only {
-                    config = Some(codex::lock_down(&state.account, config)?);
+                    let own = codex::own_servers(&server, &state.cwd).await?;
+                    config = Some(codex::lock_down(config, &own, hides_keys)?);
                 }
                 if state.no_push {
                     let addresses = push_addresses(&state.cwd).await;
@@ -775,6 +780,7 @@ impl SessionHost {
                         } else {
                             codex::own_servers(&server, &state.cwd).await?
                         },
+                        hides_keys,
                     })
                 } else {
                     None
@@ -1648,7 +1654,10 @@ async fn apply_options(
     limited: bool,
 ) -> AppResult<()> {
     let options = match state.bot.as_ref().and_then(look_reach) {
-        _ if state.options.read_only => options.locked(),
+        _ if state.options.read_only => SessionOptions {
+            reads_web: state.options.reads_web,
+            ..options.locked()
+        },
         Some(reach) => SessionOptions {
             access: Access::Supervised,
             extra_dirs: reach
@@ -1917,7 +1926,10 @@ pub async fn session_open(
         request.standing = app.state::<Automations>().rules(&app, automation)?;
     }
     if let Some(role) = request.helper {
-        request.options = request.options.locked();
+        request.options = SessionOptions {
+            reads_web: role == HelperRole::Research && request.web,
+            ..request.options.locked()
+        };
         request.bot = None;
         let link = orchestration
             .link(&request.session_id)
@@ -2127,6 +2139,7 @@ mod tests {
                 no_push: false,
                 automation: None,
                 helper: None,
+                web: false,
                 asks: Some(project.clone()),
                 standing: Vec::new(),
             };
@@ -2335,6 +2348,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        web: false,
                         asks: None,
                         standing: Vec::new(),
                     },
@@ -2490,6 +2504,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2614,6 +2629,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2676,6 +2692,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2784,6 +2801,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        web: false,
                         asks: None,
                         standing: Vec::new(),
                     },
@@ -2863,6 +2881,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },
@@ -2957,6 +2976,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        web: false,
                         asks: None,
                         standing: Vec::new(),
                     },
@@ -2999,6 +3019,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    web: false,
                     asks: None,
                     standing: Vec::new(),
                 },

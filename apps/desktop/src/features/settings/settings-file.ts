@@ -16,7 +16,9 @@ const LOCAL_FIELDS: ReadonlyArray<SettingsField> = [
   'worktreeLocation',
   'terminalShell',
   'voiceMicrophone',
-  'voiceModel'
+  'voiceModel',
+  'jobReviewer',
+  'jobReviewerModel'
 ]
 
 // Free text that often holds somebody's name: a file that names it is read, but none is written.

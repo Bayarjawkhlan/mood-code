@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { FORMATTER_CATALOG } from '@/features/formatter/constants'
+import { useProviders } from '@/features/models/store'
 import { NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import {
   CARD_LINE_LABELS,
@@ -113,6 +114,11 @@ const projectText = (value: string) => {
   return value === NEW_THREAD_PROJECT.none ? t`No project` : t`One project`
 }
 
+const reviewerText = (value: string) => {
+  if (!value) return t`The builder’s own model`
+  return useProviders.getState().instances.find(({ id }) => id === value)?.displayName ?? t`A connection that is gone`
+}
+
 const TAB_LABELS: Record<string, MessageDescriptor> = {
   files: msg`Files`,
   search: msg`Search`,
@@ -203,6 +209,8 @@ export const settingValueText = (settings: Settings, field: SettingsField): stri
   }
   if (field === 'theme') return themeLabel(value, customThemes(settings))
   if (field === 'newThreadProject') return projectText(value)
+  if (field === 'jobReviewer') return reviewerText(value)
+  if (field === 'jobReviewerModel') return value || t`Its usual model`
   if (field === 'voiceLanguage') return voiceLanguageOptions().find((choice) => choice.id === value)?.label ?? value
   if (field === 'terminalFontFamily') return value ? firstFamily(value) : t`Same as code`
   if (field === 'codeFontFamily' || field === 'interfaceFontFamily') return firstFamily(value)

@@ -8,12 +8,16 @@ import { BUILT_IN_RECIPES, RECIPE_LABELS } from '../constants'
 import { useJobDialogs } from '../dialogs'
 import { hasStage, recipeHint, recipeOf } from '../recipes'
 import { useJobs } from '../store'
-import type { RecipeId } from '../types'
+import type { JobDraft, RecipeId } from '../types'
 import { TextButton } from './detail-part'
 
-type RecipeFieldProps = { value: RecipeId; projectId: ProjectId | null; onChange: (recipe: RecipeId) => void }
+type RecipeFieldProps = {
+  job: Pick<JobDraft, 'recipe' | 'kind' | 'wantsReview'>
+  projectId: ProjectId | null
+  onChange: (recipe: RecipeId) => void
+}
 
-export const RecipeField = ({ value, projectId, onChange }: RecipeFieldProps) => {
+export const RecipeField = ({ job, projectId, onChange }: RecipeFieldProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const recipes = useJobs((state) => state.recipes)
@@ -21,7 +25,7 @@ export const RecipeField = ({ value, projectId, onChange }: RecipeFieldProps) =>
   const setRecipesOpen = useJobDialogs((state) => state.setRecipesOpen)
   const setCheckFor = useJobDialogs((state) => state.setCheckFor)
 
-  const recipe = recipeOf({ recipe: value }, recipes)
+  const recipe = recipeOf(job, recipes)
   return (
     <EditorField label={t`Recipe`} htmlFor='job-recipe'>
       <div className='flex flex-wrap items-center gap-1.5'>

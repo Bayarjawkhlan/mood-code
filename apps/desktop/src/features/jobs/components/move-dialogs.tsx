@@ -41,7 +41,7 @@ import {
 } from '../runner'
 import { useJobs } from '../store'
 import type { Job } from '../types'
-import { acceptJob, closeJob } from '../utils'
+import { acceptJob, closeJob, deleteJobAndReport } from '../utils'
 
 type MoveAsk = Exclude<JobAsk, { kind: 'queue' }>
 
@@ -91,6 +91,8 @@ const MoveQuestion = ({ ask, ...props }: QuestionProps & { ask: MoveAsk }) => {
       return <ThrowAwayQuestion {...props} />
     case 'returnPlan':
       return <ReturnPlanQuestion {...props} />
+    case 'delete':
+      return <DeleteQuestion {...props} />
   }
 }
 
@@ -114,6 +116,39 @@ const Cancel = () => (
     <Trans>Cancel</Trans>
   </AlertDialogCancel>
 )
+
+const DeleteQuestion = ({ job, onClose }: QuestionProps) => {
+  const { title } = job
+  return (
+    <Frame
+      title={<Trans>Delete “{title}”?</Trans>}
+      description={
+        <>
+          <p>
+            <Trans>Its report is deleted with it, for good. Save it to the project first if you want to keep it.</Trans>
+          </p>
+          <p>
+            <Trans>Its thread and its files stay where they are.</Trans>
+          </p>
+        </>
+      }
+      actions={
+        <>
+          <Cancel />
+          <Button
+            variant='destructive'
+            onClick={() => {
+              onClose()
+              deleteJobAndReport(job.id)
+            }}
+          >
+            <Trans>Delete the job and its report</Trans>
+          </Button>
+        </>
+      }
+    />
+  )
+}
 
 type StartProps = QuestionProps & { warnings: Extract<MoveAsk, { kind: 'start' }>['warnings'] }
 
@@ -283,7 +318,11 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
             </p>
           ) : remains === null ? (
             <p>
-              <Trans>It has no worktree of its own, so what it changed stays in the folder.</Trans>
+              {job.isReadOnly ? (
+                <Trans>It only read, so there is nothing to throw away.</Trans>
+              ) : (
+                <Trans>It has no worktree of its own, so what it changed stays in the folder.</Trans>
+              )}
             </p>
           ) : (
             <>

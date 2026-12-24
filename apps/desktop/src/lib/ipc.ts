@@ -1019,8 +1019,10 @@ export type OpenSessionRequest = {
   simulators: boolean
   // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
   threads: boolean
-  // Set on a job's reviewer or planner: Rust opens it with no way to write and one tool to answer with.
-  helper?: 'review' | 'plan'
+  // Set on a job's reviewer or planner and on a Research job: Rust opens it with no way to write and only its own tools.
+  helper?: 'review' | 'plan' | 'research'
+  // Only for a Research job: whether it may read the web.
+  web?: boolean
   // Set on a thread that answers a question about this project: Rust lets it read there and nowhere else.
   asks?: MemoryProject
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
@@ -2889,6 +2891,9 @@ export const ipc = {
     invoke<JobCommitted>('job_commit', { worktree, branch, message }),
   jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
   jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
+  jobReportSave: (jobId: string, text: string) => invoke<void>('job_report_save', { jobId, text }),
+  jobReportRead: (jobId: string) => invoke<string>('job_report_read', { jobId }),
+  jobReportRemove: (jobId: string) => invoke<void>('job_report_remove', { jobId }),
   // `base` is the branch a landing branch goes into; null when the target is no landing branch.
   jobLandLook: (
     root: string,

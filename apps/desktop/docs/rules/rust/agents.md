@@ -144,8 +144,17 @@ would ask arrives as a `can_use_tool` control request; Codex asks with `item/com
 | `auto`       | `edit` allow, the rest OpenCode's defaults     | `autoEdit`        | `onRequest`                            |
 | `full`       | `*` allow                                      | `yolo`            | `allowAll` + `--disable-sandbox`       |
 
-A Codex thread that may only read (reviewers, planners, capped bot turns) gets the `mood-code-read` permission profile
+A Codex thread that may only read (reviewers, planners, Research jobs, capped bot turns) gets the `mood-code-read` permission profile
 instead of a sandbox: with `read-only`, an allow rule in `~/.codex/rules` still runs its command outside the sandbox.
+`lock_down` also switches off every MCP server Codex would load for that folder, the project's `.codex/config.toml`
+included. It refuses to start when one is named `mood-code`: Codex merges the tables, so it could change our own server.
+
+A Research job's thread (`HelperRole::Research`) is locked like a reviewer's, but works in the project folder and has four
+job tools. `SessionOptions.reads_web` gives it `WebSearch` and `WebFetch` on Claude and `web_search = "live"` on Codex. The
+page asks for that only when the job and its text are the owner's own, and a limited session never gets it. A session
+that reads the web cannot read `KEY_FILES` (`limits.rs`) and, on Claude, loads no settings, since an allow rule there
+could open files outside the folder. A sign-in kept in `~/.claude/settings.json` (`apiKeyHelper`, `env`) is lost with it.
+On Codex, Git history and the tool folders stay readable.
 
 Extra folders become OpenCode `external_directory` allow rules and ACP `additionalDirectories` (when the agent offers
 them). OpenCode asks with `permission.asked` and is answered with `POST /permission/{id}/reply` (`once` / `reject`);

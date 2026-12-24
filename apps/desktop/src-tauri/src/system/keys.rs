@@ -11,6 +11,10 @@ pub const KEY_FILES: [&str; 3] = ["linear-key", "remote-key", "environment-key"]
 
 // The service, account and file are on disk already; renaming one loses the key it names.
 #[derive(Clone, Copy)]
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, reason = "only the keychain reads all of it")
+)]
 pub struct KeyName {
     pub service: &'static str,
     pub account: &'static str,

@@ -9,9 +9,9 @@ use mood_protocol::{
 };
 
 use crate::error::AppError;
-#[cfg(unix)]
 use crate::system::guarded;
 use crate::workspace::fs::{self as local, Transfer};
+#[cfg(unix)]
 use crate::workspace::text::Place;
 use crate::workspace::text::{self, Encoding, Expected, Format, LineEnding, WriteOutcome};
 

@@ -633,7 +633,7 @@ pub(super) fn remove_listed(root: &Path, worktree: &Path, force: bool) -> AppRes
     }
     args.extend(["--", path.as_str()]);
     run(root, &args).map(drop).or_else(|error| {
-        // Git goes on after a file it may not delete, so the worktree can be gone although the command failed.
+        // Git drops the registration even when it could not delete every file, so the worktree can be gone after an error.
         let is_gone = listed(root).is_ok_and(|items| items.iter().all(|other| other.path != *item));
         if is_gone { Ok(()) } else { Err(error) }
     })

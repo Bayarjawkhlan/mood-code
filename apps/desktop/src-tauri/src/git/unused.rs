@@ -718,7 +718,7 @@ mod tests {
         assert!(!at.top.exists());
     }
 
-    // Git takes the files and the registration, and fails at the end over what it may not delete.
+    // Which files are left depends on the order the disk lists them in, so only the registration tells.
     #[cfg(unix)]
     #[test]
     fn a_removal_that_fails_half_way_counts_as_done() {
@@ -733,7 +733,6 @@ mod tests {
         fs::set_permissions(&held, fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(result, Cleanup::Removed);
         assert_eq!(usage, Usage::Gone { branch_kept: false });
-        assert!(!at.path.join("a.txt").exists());
         let back = bring_back(&at.root, &at.top, BRANCH, &at.start).unwrap();
         assert!(back.folder_taken);
         assert!(

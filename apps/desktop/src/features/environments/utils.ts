@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import type { Command, CommandResult, DesktopPending, Event, FileTransferMode, Outcome } from '@mood-code/protocol'
+import { baseName, joinPath } from '@/features/files/paths'
 import { fromRawText, toRawText } from '@/features/files/text'
 import type { ModelChoice } from '@/features/models/types'
 import { leaveFullPage } from '@/features/shell/utils'
@@ -671,6 +672,11 @@ export const trashAt = async (paths: Array<string>) => {
   const at = sameProject(paths)
   await fileResult(at.environmentId, { type: 'fileTrash', projectId: at.projectId, paths: at.relatives })
 }
+
+export const targetsAt = async (paths: Array<string>, folder: string): Promise<Array<MovedPath>> =>
+  [...paths, folder].some(isRemotePath)
+    ? paths.map((from) => ({ from, to: joinPath(folder, baseName(from)) }))
+    : ipc.fsMoveTargets(paths, folder)
 
 export const transferAt = async (
   paths: Array<string>,

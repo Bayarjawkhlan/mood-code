@@ -13,8 +13,9 @@ import { RenameField } from './components/rename-field'
 import { sayAt } from './extensions'
 import { toOffset, toPosition } from './protocol'
 import { renderInto } from './render'
+import { nowAsking } from './stale'
 import type { LspPrepareRename, LspWorkspaceEdit } from './types'
-import { askWhile, missingHelp, offers, openTexts, readyClient, serverErrorText } from './utils'
+import { askWhile, missingHelp, offers, readyClient, serverErrorText } from './utils'
 import { serverEditOf } from './workspace-edit'
 
 const setField = StateEffect.define<Tooltip | null>()
@@ -62,7 +63,7 @@ const submit = async (view: EditorView, path: string, from: string, to: string, 
   const ready = readyClient(path, 'renameProvider')
   if (!ready || pos === null) return missingHelp(path)
   const { client, server, root, file } = ready
-  const before = openTexts()
+  const before = nowAsking()
   const params = { textDocument: { uri: file.uri }, position: toPosition(file.doc, pos), newName: to }
   const found = await askWhile<LspWorkspaceEdit | null>(client, 'textDocument/rename', params, signal)
   const label = { kind: 'rename', from, to } as const

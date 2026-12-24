@@ -251,7 +251,7 @@ msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# Stunde} other {# Stunden}}"
 
 #. placeholder {0}: moves.length
-#: src/features/files/import-moves.ts:97
+#: src/features/files/import-moves.ts:84
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# Element} other {# Elemente}}"
 
@@ -1212,7 +1212,7 @@ msgstr "{count} über deine Agenten"
 msgid "{count} done"
 msgstr "{count} fertig"
 
-#: src/features/environments/utils.ts:173
+#: src/features/environments/utils.ts:174
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
@@ -1360,7 +1360,7 @@ msgstr "{files, plural, one {# geänderte Datei} other {# geänderte Dateien}} n
 msgid "{files, plural, one {# file changed} other {# files changed}}"
 msgstr "{files, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
-#: src/features/files/import-moves.ts:126
+#: src/features/files/import-moves.ts:113
 #: src/features/search/utils.ts:540
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# Datei} other {# Dateien}}"
@@ -1685,7 +1685,7 @@ msgstr "{models, plural, one {Bereit · # Modell} other {Bereit · # Modelle}}"
 msgid "{months}mo ago"
 msgstr "vor {months} Mon."
 
-#: src/features/files/import-moves.ts:114
+#: src/features/files/import-moves.ts:101
 msgid "{more, plural, one {{names} and # more} other {{names} and # more}}"
 msgstr "{more, plural, one {{names} und # weitere} other {{names} und # weitere}}"
 
@@ -1765,7 +1765,7 @@ msgstr "{name} wurde auf der Festplatte geändert"
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
-#: src/features/environments/utils.ts:756
+#: src/features/environments/utils.ts:762
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte und widerrufe diesen Computer."
 
@@ -1896,7 +1896,7 @@ msgstr "{name} ist aktuell"
 msgid "{name} is updated"
 msgstr "{name} ist aktualisiert"
 
-#: src/features/environments/utils.ts:753
+#: src/features/environments/utils.ts:759
 msgid "{name} no longer trusts this computer."
 msgstr "{name} vertraut diesem Computer nicht mehr."
 
@@ -1961,11 +1961,11 @@ msgstr "{name}, auf meine Art"
 msgid "{name}: {line}, {position} of {count}"
 msgstr "{name}: {line}, {position} von {count}"
 
-#: src/features/environments/utils.ts:140
+#: src/features/environments/utils.ts:141
 msgid "{name}: {message}"
 msgstr "{name}: {message}"
 
-#: src/features/environments/utils.ts:150
+#: src/features/environments/utils.ts:151
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
@@ -2048,7 +2048,7 @@ msgstr "{other}, schreibgeschützt"
 msgid "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 msgstr "{others, plural, one {„{name}“ und # weiteres Projekt haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.} other {„{name}“ und # weitere Projekte haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.}}"
 
-#: src/features/files/import-moves.ts:148
+#: src/features/files/import-moves.ts:145
 msgid "{others, plural, one {{name} and # more} other {{name} and # more}}"
 msgstr "{others, plural, one {{name} und # weiteres} other {{name} und # weitere}}"
 
@@ -3467,7 +3467,7 @@ msgstr "Ein Markdown-Vault, den deine Agenten pflegen"
 msgid "A merge, a rebase or something like it is half done in {folder}"
 msgstr "In {folder} ist ein Merge, ein Rebase oder etwas Ähnliches halb fertig"
 
-#: src/features/files/utils.ts:226
+#: src/features/files/utils.ts:225
 msgid "A name cannot contain a slash."
 msgstr "Ein Name darf keinen Schrägstrich enthalten."
 
@@ -4130,7 +4130,7 @@ msgstr "hinzugefügt"
 msgid "added {added}"
 msgstr "hinzugefügt am {added}"
 
-#: src/features/environments/utils.ts:508
+#: src/features/environments/utils.ts:509
 msgid "Added {name}"
 msgstr "{name} hinzugefügt"
 
@@ -4686,7 +4686,7 @@ msgstr "Vielleicht nutzt es gerade eine andere App. Schließe sie oder wähle un
 msgid "another command"
 msgstr "ein anderer Befehl"
 
-#: src/features/files/import-moves.ts:141
+#: src/features/files/import-moves.ts:138
 msgid "Another file is still being moved. Try again in a moment."
 msgstr "Eine andere Datei wird noch verschoben. Versuch es gleich noch einmal."
 
@@ -5833,11 +5833,11 @@ msgstr "Automatisches Fortsetzen abbrechen"
 msgid "Cancelled"
 msgstr "Abgebrochen"
 
-#: src/features/files/utils.ts:294
+#: src/features/files/utils.ts:293
 msgid "Cannot copy {name} into itself."
 msgstr "{name} kann nicht in sich selbst kopiert werden."
 
-#: src/features/files/utils.ts:294
+#: src/features/files/utils.ts:293
 msgid "Cannot move {name} into itself."
 msgstr "{name} kann nicht in sich selbst bewegt werden."
 
@@ -6458,7 +6458,7 @@ msgstr "Projekt wählen"
 msgid "Choose a thread"
 msgstr "Thread wählen"
 
-#: src/features/files/utils.ts:227
+#: src/features/files/utils.ts:226
 msgid "Choose another name."
 msgstr "Wähle einen anderen Namen."
 
@@ -6660,7 +6660,7 @@ msgstr "„{title}“ schließen?"
 msgid "Close {confirmingTitle}?"
 msgstr "{confirmingTitle} schließen?"
 
-#: src/features/editor/components/editor-tab.tsx:76
+#: src/features/editor/components/editor-tab.tsx:83
 #: src/features/tabs/components/tab-strip.tsx:151
 msgid "Close {label}"
 msgstr "{label} schließen"
@@ -6734,7 +6734,7 @@ msgstr "Split schließen"
 msgid "Close Split"
 msgstr "Split schließen"
 
-#: src/features/editor/components/editor-tab.tsx:71
+#: src/features/editor/components/editor-tab.tsx:78
 #: src/features/editor/utils.ts:363
 msgid "Close tab"
 msgstr "Tab schließen"
@@ -7438,9 +7438,9 @@ msgstr "Kopieren"
 msgid "Copy {name}"
 msgstr "{name} kopieren"
 
-#: src/features/environments/utils.ts:642
-#: src/features/environments/utils.ts:670
-#: src/features/environments/utils.ts:682
+#: src/features/environments/utils.ts:643
+#: src/features/environments/utils.ts:671
+#: src/features/environments/utils.ts:688
 msgid "Copy and move work within one project on another computer."
 msgstr "Kopieren und Verschieben gehen auf einem anderen Computer nur innerhalb eines Projekts."
 
@@ -7471,7 +7471,7 @@ msgstr "Befehl kopieren"
 msgid "Copy error"
 msgstr "Fehler kopieren"
 
-#: src/features/files/utils.ts:444
+#: src/features/files/utils.ts:435
 msgid "Copy file"
 msgstr "Datei kopieren"
 
@@ -7516,7 +7516,7 @@ msgstr "Beim Markieren kopieren"
 #: src/features/agent-hub/components/hub-editor.tsx:77
 #: src/features/agent-hub/components/hub-editor.tsx:81
 #: src/features/editor/utils.ts:379
-#: src/features/files/utils.ts:446
+#: src/features/files/utils.ts:437
 #: src/features/sidebar/components/thread-context-menu.tsx:131
 #: src/features/threads/components/thread-actions-menu.tsx:125
 #: src/features/threads/components/thread-actions-menu.tsx:128
@@ -7535,7 +7535,7 @@ msgid "Copy prompt"
 msgstr "Prompt kopieren"
 
 #: src/features/editor/utils.ts:380
-#: src/features/files/utils.ts:447
+#: src/features/files/utils.ts:438
 msgid "Copy relative path"
 msgstr "Relativen Pfad kopieren"
 
@@ -7924,7 +7924,7 @@ msgstr "Der Ordner konnte nicht zurückgelegt werden"
 msgid "Could not move the note: {reason}"
 msgstr "Die Notiz konnte nicht verschoben werden: {reason}"
 
-#: src/features/files/utils.ts:369
+#: src/features/files/utils.ts:360
 msgid "Could not move to the Trash: {reason}"
 msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
 
@@ -7992,7 +7992,7 @@ msgid "Could not open the system settings"
 msgstr "Die Systemeinstellungen konnten nicht geöffnet werden"
 
 #: src/features/editor/utils.ts:104
-#: src/features/files/utils.ts:315
+#: src/features/files/utils.ts:312
 #: src/features/terminal/utils.ts:400
 msgid "Could not paste: {reason}"
 msgstr "Einsetzen fehlgeschlagen: {reason}"
@@ -8075,7 +8075,7 @@ msgstr "{name} konnte nicht entfernt werden"
 msgid "Could not remove the automation folder: {detail}"
 msgstr "Automatisierungsordner konnte nicht entfernt werden: {detail}"
 
-#: src/features/environments/utils.ts:762
+#: src/features/environments/utils.ts:768
 msgid "Could not remove the environment"
 msgstr "Umgebung konnte nicht entfernt werden"
 
@@ -8091,7 +8091,7 @@ msgstr "Das Sprachmodell konnte nicht entfernt werden"
 msgid "Could not remove the starter trigger"
 msgstr "Der mitgebrachte Auslöser konnte nicht entfernt werden"
 
-#: src/features/environments/utils.ts:744
+#: src/features/environments/utils.ts:750
 msgid "Could not rename the environment"
 msgstr "Umgebung konnte nicht umbenannt werden"
 
@@ -8111,7 +8111,7 @@ msgstr "Die Dateien konnten nicht wiederhergestellt werden"
 msgid "Could not resume the bot"
 msgstr "Der Bot konnte nicht fortgesetzt werden"
 
-#: src/features/files/utils.ts:252
+#: src/features/files/utils.ts:251
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
@@ -8182,8 +8182,8 @@ msgstr "Der Auslöser konnte nicht gespeichert werden"
 msgid "Could not save who can ask"
 msgstr "Wer fragen darf, konnte nicht gespeichert werden"
 
-#: src/features/editor/buffers.ts:691
-#: src/features/editor/buffers.ts:778
+#: src/features/editor/buffers.ts:704
+#: src/features/editor/buffers.ts:791
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
@@ -8303,7 +8303,7 @@ msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
-#: src/features/environments/utils.ts:794
+#: src/features/environments/utils.ts:800
 #: src/features/user-plugins/utils.ts:285
 msgid "Could not update {name}"
 msgstr "{name} konnte nicht aktualisiert werden"
@@ -8596,7 +8596,7 @@ msgstr "Ausschneiden"
 msgid "Cut a big branch into parts that people can review one at a time."
 msgstr "Einen großen Branch in Teile schneiden, die man einzeln prüfen kann."
 
-#: src/features/files/utils.ts:443
+#: src/features/files/utils.ts:434
 msgid "Cut file"
 msgstr "Datei ausschneiden"
 
@@ -10448,7 +10448,7 @@ msgstr "In Datei suchen"
 msgid "Find in Files"
 msgstr "In Dateien suchen"
 
-#: src/features/files/utils.ts:442
+#: src/features/files/utils.ts:433
 msgid "Find in folder"
 msgstr "Im Ordner suchen"
 
@@ -12309,7 +12309,7 @@ msgstr "Aus {label} importiert. Der nächste Prompt startet eine neue Sitzung mi
 msgid "Imported from T3 Code"
 msgstr "Aus T3 Code importiert"
 
-#: src/features/files/import-moves.ts:128
+#: src/features/files/import-moves.ts:115
 msgid "Imports updated in {count}"
 msgstr "Importe in {count} angepasst"
 
@@ -13038,15 +13038,15 @@ msgstr "sie verweist außerhalb der Erweiterung"
 msgid "It printed nothing."
 msgstr "Es hat nichts ausgegeben."
 
-#: src/features/environments/utils.ts:113
+#: src/features/environments/utils.ts:114
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}."
 msgstr "Dort läuft Mood Code {remoteVersion}, auf diesem Mac {localVersion}."
 
-#: src/features/environments/utils.ts:114
+#: src/features/environments/utils.ts:115
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on {name}."
 msgstr "Dort läuft Mood Code {remoteVersion}, auf diesem Mac {localVersion}. Aktualisiere Mood Code auf {name}."
 
-#: src/features/environments/utils.ts:111
+#: src/features/environments/utils.ts:112
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on this Mac."
 msgstr "Dort läuft Mood Code {remoteVersion}, auf diesem Mac {localVersion}. Aktualisiere Mood Code auf diesem Mac."
 
@@ -13588,7 +13588,7 @@ msgid "Keep local main up to date"
 msgstr "Lokalen main aktuell halten"
 
 #: src/features/agent-hub/components/hub-editor.tsx:153
-#: src/features/editor/buffers.ts:787
+#: src/features/editor/buffers.ts:800
 #: src/features/editor/components/disk-change-bar.tsx:97
 msgid "Keep mine"
 msgstr "Meine behalten"
@@ -14338,7 +14338,7 @@ msgstr "Sieht sich gerade um"
 msgid "Looking for devices…"
 msgstr "Suche nach Geräten…"
 
-#: src/features/files/import-moves.ts:47
+#: src/features/files/import-moves.ts:46
 msgid "Looking for imports of {moved}"
 msgstr "Importe von {moved} werden gesucht"
 
@@ -14983,7 +14983,7 @@ msgstr "Monatliche Backlog-Runde"
 msgid "Monthly on day {day} at {time}"
 msgstr "Monatlich am {day}. um {time}"
 
-#: src/features/environments/utils.ts:118
+#: src/features/environments/utils.ts:119
 msgid "Mood Code {remoteVersion} is updating itself there; this Mac reconnects once it restarts."
 msgstr "Mood Code {remoteVersion} aktualisiert sich dort; dieser Mac verbindet sich wieder, sobald es neu gestartet ist."
 
@@ -15069,7 +15069,7 @@ msgstr "Mood Code hat keine gespeicherten Prompts mehr. Hier stehen deine bisher
 msgid "Mood Code on {0} has this key:"
 msgstr "Mood Code auf {0} hat diesen Schlüssel:"
 
-#: src/features/environments/utils.ts:791
+#: src/features/environments/utils.ts:797
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen Mac."
 
@@ -15253,7 +15253,7 @@ msgstr "VERSCH."
 msgid "Move “{name}” to the Trash?"
 msgstr "„{name}“ in den Papierkorb legen?"
 
-#: src/features/files/import-moves.ts:98
+#: src/features/files/import-moves.ts:85
 msgid "Move {count}"
 msgstr "{count} verschieben"
 
@@ -15341,7 +15341,7 @@ msgid "Move to {label}"
 msgstr "Nach {label} verschieben"
 
 #: src/features/files/components/trash-dialog.tsx:49
-#: src/features/files/utils.ts:449
+#: src/features/files/utils.ts:440
 #: src/features/skills/components/delete-skill-dialog.tsx:53
 msgid "Move to Trash"
 msgstr "In den Papierkorb legen"
@@ -15622,7 +15622,7 @@ msgstr "Neuer Chat"
 msgid "New default shortcuts share keys with some of yours"
 msgstr "Neue Standard-Tastenkürzel teilen sich Tasten mit einigen von dir"
 
-#: src/features/files/utils.ts:437
+#: src/features/files/utils.ts:428
 msgid "New file"
 msgstr "Neue Datei"
 
@@ -15642,7 +15642,7 @@ msgstr "Name der neuen Datei"
 msgid "New File…"
 msgstr "Neue Datei…"
 
-#: src/features/files/utils.ts:438
+#: src/features/files/utils.ts:429
 msgid "New folder"
 msgstr "Neuer Ordner"
 
@@ -17144,7 +17144,7 @@ msgstr "Noch startet sie nichts von allein, also läuft sie nur, wenn du Jetzt a
 msgid "Nothing to amend"
 msgstr "Nichts zu ändern"
 
-#: src/features/environments/utils.ts:640
+#: src/features/environments/utils.ts:641
 msgid "Nothing to change."
 msgstr "Nichts zu ändern."
 
@@ -17751,7 +17751,7 @@ msgstr "Im Browser öffnen"
 msgid "Open in editor"
 msgstr "Im Editor öffnen"
 
-#: src/features/files/utils.ts:441
+#: src/features/files/utils.ts:432
 msgid "Open in integrated terminal"
 msgstr "Im integrierten Terminal öffnen"
 
@@ -17939,7 +17939,7 @@ msgstr "Thread in neuem Split öffnen"
 msgid "Open thread in split"
 msgstr "Thread im Split öffnen"
 
-#: src/features/files/utils.ts:439
+#: src/features/files/utils.ts:430
 msgid "Open to the side"
 msgstr "Seitlich öffnen"
 
@@ -18351,7 +18351,7 @@ msgstr "Letzte 24 h"
 msgid "Paste"
 msgstr "Einsetzen"
 
-#: src/features/files/utils.ts:445
+#: src/features/files/utils.ts:436
 msgid "Paste file"
 msgstr "Datei einsetzen"
 
@@ -18365,7 +18365,7 @@ msgstr "eingefügtes Bild"
 
 #: src/features/agent-hub/components/hub-editor.tsx:82
 #: src/features/editor/utils.ts:186
-#: src/features/files/utils.ts:401
+#: src/features/files/utils.ts:392
 #: src/features/sidebar/components/thread-context-menu.tsx:129
 #: src/features/threads/components/thread-actions-menu.tsx:129
 msgid "Path"
@@ -19274,7 +19274,7 @@ msgstr "Text ins Nachrichtenfeld setzen, aber nie senden"
 msgid "Put the cursor in a conflict first."
 msgstr "Setz den Cursor zuerst in einen Konflikt."
 
-#: src/features/language-server/rename.tsx:108
+#: src/features/language-server/rename.tsx:109
 #: src/features/navigation/places-list.ts:118
 msgid "Put the cursor on a name first."
 msgstr "Setze den Cursor zuerst auf einen Namen."
@@ -19788,7 +19788,7 @@ msgid "Relative"
 msgstr "Relativ"
 
 #: src/features/editor/utils.ts:188
-#: src/features/files/utils.ts:404
+#: src/features/files/utils.ts:395
 msgid "Relative path"
 msgstr "Relativer Pfad"
 
@@ -19855,12 +19855,12 @@ msgstr "Gemerkt, bis du Mood Code beendest"
 msgid "Remote"
 msgstr "Remote"
 
-#: src/features/environments/utils.ts:71
-#: src/features/environments/utils.ts:79
+#: src/features/environments/utils.ts:72
+#: src/features/environments/utils.ts:80
 msgid "Remote environment"
 msgstr "Remote-Umgebung"
 
-#: src/features/environments/utils.ts:825
+#: src/features/environments/utils.ts:831
 msgid "remote link"
 msgstr "Remote-Link"
 
@@ -20047,12 +20047,12 @@ msgstr "Entfernen…"
 msgid "Removed"
 msgstr "Entfernt"
 
-#: src/features/environments/utils.ts:753
+#: src/features/environments/utils.ts:759
 #: src/features/user-plugins/utils.ts:272
 msgid "Removed {name}"
 msgstr "{name} entfernt"
 
-#: src/features/environments/utils.ts:755
+#: src/features/environments/utils.ts:761
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
@@ -20119,7 +20119,7 @@ msgstr "{name} umbenennen"
 msgid "Rename chat"
 msgstr "Chat umbenennen"
 
-#: src/features/files/utils.ts:448
+#: src/features/files/utils.ts:439
 msgid "Rename file"
 msgstr "Datei umbenennen"
 
@@ -20127,7 +20127,7 @@ msgstr "Datei umbenennen"
 msgid "rename move file path import refactor"
 msgstr "umbenennen verschieben datei pfad import refactoring"
 
-#: src/features/language-server/rename.tsx:116
+#: src/features/language-server/rename.tsx:117
 msgid "Rename symbol"
 msgstr "Symbol umbenennen"
 
@@ -20557,7 +20557,7 @@ msgstr "Anzeigen"
 #: src/features/editor/utils.ts:381
 #: src/features/files/components/file-tree.tsx:317
 #: src/features/files/components/file-tree.tsx:356
-#: src/features/files/utils.ts:440
+#: src/features/files/utils.ts:431
 #: src/features/memory/components/note-menu.tsx:68
 #: src/features/memory/components/note-menu.tsx:110
 #: src/features/menu-bar/constants.ts:65
@@ -22024,7 +22024,7 @@ msgstr "Tastenkürzel"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:94
 #: src/features/bots/components/part-choice.tsx:54
-#: src/features/files/import-moves.ts:120
+#: src/features/files/import-moves.ts:107
 #: src/features/memory/components/graph-settings.tsx:47
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/previews/components/thread-page.tsx:97
@@ -22536,7 +22536,7 @@ msgstr "Skills von GitHub, skills.sh oder ein Link zu einer SKILL.md- oder .zip-
 msgid "Skills, instructions, hooks and MCPs"
 msgstr "Skills, Anweisungen, Hooks und MCPs"
 
-#: src/features/files/import-moves.ts:46
+#: src/features/files/import-moves.ts:45
 msgid "Skip"
 msgstr "Überspringen"
 
@@ -22955,7 +22955,7 @@ msgstr "squash rebase merge commit Methode"
 msgid "SSH"
 msgstr "SSH"
 
-#: src/features/environments/utils.ts:828
+#: src/features/environments/utils.ts:834
 msgid "SSH {target}"
 msgstr "SSH {target}"
 
@@ -23790,7 +23790,7 @@ msgstr "Aus der Auswahl nehmen"
 msgid "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 msgstr "Beim Speichern Leerzeichen und Tabs am Ende jeder Zeile entfernen. Markdown-Dateien behalten sie, und eine .editorconfig geht vor."
 
-#: src/features/editor/buffers.ts:787
+#: src/features/editor/buffers.ts:800
 #: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Take theirs"
 msgstr "Andere übernehmen"
@@ -24021,7 +24021,7 @@ msgstr "Dieses JSON ist kein Theme für VS Code, T3 Code oder Mood Code."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 
-#: src/features/environments/utils.ts:562
+#: src/features/environments/utils.ts:563
 #: src/features/search/backend.ts:129
 msgid "That path is not in a project on the other computer."
 msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
@@ -24504,15 +24504,15 @@ msgstr "Die JSON-Datei des Symboldesigns."
 msgid "The imports are in order already."
 msgstr "Die Importe sind schon geordnet."
 
-#: src/features/files/import-moves.ts:121
+#: src/features/files/import-moves.ts:108
 msgid "The imports in {names} were left alone."
 msgstr "Die Importe in {names} blieben, wie sie waren."
 
-#: src/features/files/import-moves.ts:57
+#: src/features/files/import-moves.ts:56
 msgid "The imports of {moved} were not looked at: {reason}"
 msgstr "Die Importe von {moved} wurden nicht geprüft: {reason}"
 
-#: src/features/files/import-moves.ts:51
+#: src/features/files/import-moves.ts:50
 msgid "The imports of {moved} were not looked at: the language server did not answer in time."
 msgstr "Die Importe von {moved} wurden nicht geprüft: Der Sprachserver hat nicht rechtzeitig geantwortet."
 
@@ -24573,11 +24573,11 @@ msgstr "Der Sprachserver hat nicht rechtzeitig geantwortet."
 msgid "The language server did not answer: {reason}"
 msgstr "Der Sprachserver hat nicht geantwortet: {reason}"
 
-#: src/features/language-server/rename.tsx:71
+#: src/features/language-server/rename.tsx:72
 msgid "The language server found nothing to rename."
 msgstr "Der Sprachserver hat nichts zum Umbenennen gefunden."
 
-#: src/features/language-server/actions.ts:133
+#: src/features/language-server/actions.ts:135
 msgid "The language server is still busy with the last fix."
 msgstr "Der Sprachserver arbeitet noch an der letzten Korrektur."
 
@@ -24601,7 +24601,7 @@ msgstr "Der Sprachserver wurde mit Exit-Code {code} beendet."
 msgid "The language server stopped."
 msgstr "Der Sprachserver wurde beendet."
 
-#: src/features/language-server/apply.ts:48
+#: src/features/language-server/apply.ts:43
 msgid "The language server’s change does not fit the text."
 msgstr "Die Änderung des Sprachservers passt nicht zum Text."
 
@@ -24682,7 +24682,7 @@ msgstr "Das Höchste, was andere bekommen, sobald sie fragen können. Beaufsicht
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "Mehr Zugriff bekommt kein Lauf. Deine eigenen Pushes, Pull Requests und Releases bekommen ihn ganz, deine Kommentare nur Beaufsichtigt und Ereignisse von anderen höchstens {othersAccess}. Genehmigungen erscheinen in Home und in deinem Eingang."
 
-#: src/features/files/import-moves.ts:167
+#: src/features/files/import-moves.ts:162
 msgid "The move did not work, so its imports were changed back."
 msgstr "Das Verschieben hat nicht geklappt, deshalb wurden die Importe wieder zurückgesetzt."
 
@@ -24746,7 +24746,7 @@ msgstr "dem anderen Computer"
 msgid "The other computer"
 msgstr "Der andere Computer"
 
-#: src/features/environments/utils.ts:811
+#: src/features/environments/utils.ts:817
 msgid "The other computer did not add the project."
 msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 
@@ -24754,11 +24754,11 @@ msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 msgid "The other computer did not answer the search."
 msgstr "Der andere Computer hat auf die Suche nicht geantwortet."
 
-#: src/features/environments/utils.ts:691
+#: src/features/environments/utils.ts:697
 msgid "The other computer did not copy them."
 msgstr "Der andere Computer hat sie nicht kopiert."
 
-#: src/features/environments/utils.ts:803
+#: src/features/environments/utils.ts:809
 msgid "The other computer did not list its folders."
 msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 
@@ -24766,15 +24766,15 @@ msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 msgid "The other computer did not make the mirror folder."
 msgstr "Der andere Computer hat den Spiegelordner nicht angelegt."
 
-#: src/features/environments/utils.ts:664
+#: src/features/environments/utils.ts:665
 msgid "The other computer did not rename it."
 msgstr "Der andere Computer hat es nicht umbenannt."
 
-#: src/features/environments/utils.ts:627
+#: src/features/environments/utils.ts:628
 msgid "The other computer did not save the file."
 msgstr "Der andere Computer hat die Datei nicht gespeichert."
 
-#: src/features/environments/utils.ts:597
+#: src/features/environments/utils.ts:598
 msgid "The other computer did not send the file."
 msgstr "Der andere Computer hat die Datei nicht gesendet."
 
@@ -24786,7 +24786,7 @@ msgstr "Der andere Computer hat den Thread nicht gesendet."
 msgid "The other computer did not start the thread."
 msgstr "Der andere Computer hat den Thread nicht gestartet."
 
-#: src/features/environments/utils.ts:121
+#: src/features/environments/utils.ts:122
 msgid "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 msgstr "Der andere Computer hat diesen Mac unter Einstellungen → Geräte widerrufen. Entferne ihn und kopple neu."
 
@@ -25362,7 +25362,7 @@ msgstr "Diesen Bot gibt es nicht mehr."
 msgid "This cannot be done, so nothing will be changed:"
 msgstr "Das geht nicht, daher wird nichts geändert:"
 
-#: src/features/language-server/rename.tsx:53
+#: src/features/language-server/rename.tsx:54
 msgid "This cannot be renamed."
 msgstr "Das lässt sich nicht umbenennen."
 
@@ -25450,14 +25450,14 @@ msgstr "Diese Datei ist kein UTF-8- oder UTF-16-Text"
 msgid "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 
-#: src/features/editor/buffers.ts:684
+#: src/features/editor/buffers.ts:697
 #: src/features/excerpts/state.ts:99
 #: src/features/git-editor/actions.ts:162
 #: src/features/git-editor/conflict-marks.ts:29
-#: src/features/language-server/apply.ts:63
+#: src/features/language-server/apply.ts:58
 #: src/features/language-server/quick-fix.tsx:42
 #: src/features/language-server/quick-fix.tsx:72
-#: src/features/language-server/rename.tsx:106
+#: src/features/language-server/rename.tsx:107
 msgid "This file is open for reading only."
 msgstr "Diese Datei ist nur zum Lesen geöffnet."
 
@@ -26370,7 +26370,7 @@ msgstr "Unterstrich"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/files/import-moves.ts:127
+#: src/features/files/import-moves.ts:114
 #: src/features/git/undo.ts:36
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76
@@ -26460,7 +26460,7 @@ msgstr "Loslösen"
 msgid "Unpin {0}"
 msgstr "{0} lösen"
 
-#: src/features/editor/components/editor-tab.tsx:76
+#: src/features/editor/components/editor-tab.tsx:83
 #: src/features/sidebar/components/customize-sidebar-dialog.tsx:101
 msgid "Unpin {label}"
 msgstr "{label} loslösen"
@@ -26477,7 +26477,7 @@ msgstr "Oben loslösen"
 msgid "Unpin project folder"
 msgstr "Projektordner lösen"
 
-#: src/features/editor/components/editor-tab.tsx:71
+#: src/features/editor/components/editor-tab.tsx:78
 msgid "Unpin tab"
 msgstr "Tab loslösen"
 
@@ -26683,7 +26683,7 @@ msgstr "Branch wird aktualisiert…"
 msgid "Updating labels…"
 msgstr "Labels werden aktualisiert…"
 
-#: src/features/environments/utils.ts:792
+#: src/features/environments/utils.ts:798
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich wieder, sobald es neu gestartet ist."
 

@@ -2402,6 +2402,9 @@ export const ipc = {
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
   fsCopy: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_copy', { sources, targetDir }),
   fsMove: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_move', { sources, targetDir }),
+  // Where `fsMove` would put them, without moving anything.
+  fsMoveTargets: (sources: Array<string>, targetDir: string) =>
+    invoke<Array<MovedPath>>('fs_move_targets', { sources, targetDir }),
   fsRename: (path: string, name: string) => invoke<string>('fs_rename', { path, name }),
   fsTrash: (paths: Array<string>) => invoke<void>('fs_trash', { paths }),
   fsResolvePaths: (base: string | null, paths: Array<string>) =>
@@ -2690,8 +2693,14 @@ export const ipc = {
   replaceInText: (query: FindQuery, text: string, within: Array<[number, number]>) =>
     invoke<ReplaceInText>('replace_in_text', { query, text, within }),
   // Edits for many files from anywhere: a rename, a quick fix. A file that no longer has its `version` is left alone.
-  editsPrepare: (root: string, steps: Array<EditStep>, name: string | null, texts: Array<OpenText>) =>
-    invoke<PreparedEdits>('edits_prepare', { root, steps, name, texts }),
+  // `askedAt` in milliseconds: a file on disk that changed since is locked.
+  editsPrepare: (
+    root: string,
+    steps: Array<EditStep>,
+    name: string | null,
+    texts: Array<OpenText>,
+    askedAt: number | null
+  ) => invoke<PreparedEdits>('edits_prepare', { root, steps, name, texts, askedAt }),
   editsApply: (root: string, label: EditLabel, files: Array<FileEdits>, ops: Array<FileOp>, texts: Array<OpenText>) =>
     invoke<EditReport>('edits_apply', { root, label, files, ops, texts }),
   editsUndo: (id: string, texts: Array<OpenText>) => invoke<UndoReport>('edits_undo', { id, texts }),

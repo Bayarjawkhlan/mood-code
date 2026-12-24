@@ -12,6 +12,7 @@ const OTHER = '/shop/b.ts'
 const label = { kind: 'fix', from: 'Fix', to: '' } as const
 
 let open = new Map<string, Text>()
+let unsaved: Array<{ path: string; text: string }> = []
 let version = 1
 let insert = '// tidy\n'
 let answer: (value: unknown) => void = () => {}
@@ -44,7 +45,7 @@ vi.mock('@/features/settings/store', () => ({
 }))
 vi.mock('@/features/editor/buffers', () => ({
   stateOfDoc: () => null,
-  unsavedTexts: () => [],
+  unsavedTexts: () => unsaved,
   editUnchangedDoc: (path: string, before: Text, changes: ChangeSpec) => {
     if (open.get(path)?.eq(before) !== true) return false
     open.set(path, ChangeSet.of(changes, before.length).apply(before))
@@ -69,12 +70,13 @@ const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 }
 const change = (path: string, at: number | null = null) => ({
   documentChanges: [{ textDocument: { uri: `file://${path}`, version: at }, edits: [{ range, newText: insert }] }]
 })
-const request = () => ({ root: '/shop', server: 'ts', label, path: PATH, before: new Map(open) })
+const request = () => ({ root: '/shop', server: 'ts', label, path: PATH, before: { texts: new Map(open), at: 5 } })
 const textNow = () => open.get(PATH)?.toString()
 
 beforeEach(() => {
   vi.clearAllMocks()
   open = new Map([[PATH, Text.of(['one'])]])
+  unsaved = []
   version = 1
   insert = '// tidy\n'
 })
@@ -117,6 +119,17 @@ describe('an edit of a language server', () => {
     expect(showChanges).toHaveBeenCalledTimes(1)
     expect(await applyServerEdit(serverEditOf(change(OTHER)), { ...request(), isQuiet: true })).toBe('elsewhere')
     expect(showChanges).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a rename while a diff has unsaved text', () => {
+  it('leaves that file alone and says why', async () => {
+    unsaved = [{ path: OTHER, text: 'only in the diff' }]
+    const edit = { documentChanges: [...change(PATH).documentChanges, ...change(OTHER).documentChanges] }
+    expect(await applyServerEdit(serverEditOf(edit), request())).toBe('shown')
+    const prepared = showChanges.mock.lastCall?.[2] as PreparedEdits
+    expect(prepared.edits.map(({ path }) => path)).toEqual([PATH])
+    expect(prepared.files.map(({ locked }) => locked?.type)).toEqual([undefined, 'unsaved'])
   })
 })
 

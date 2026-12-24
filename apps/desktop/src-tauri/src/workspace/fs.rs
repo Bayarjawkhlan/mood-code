@@ -533,6 +533,46 @@ pub(crate) fn transfer(
     Ok(done)
 }
 
+// Where `transfer` would move them, so what depends on the new name can be asked for before.
+fn move_targets(
+    sources: &[String],
+    target_dir: &str,
+    roots: &[PathBuf],
+) -> AppResult<Vec<MovedPath>> {
+    let folder = checked_folder(Path::new(target_dir), roots)?;
+    let mut chosen: Vec<String> = Vec::new();
+    let mut targets = Vec::with_capacity(sources.len());
+    for source in sources {
+        let item = checked_item(Path::new(source), roots)?;
+        let to = if item.parent() == Some(folder.as_path()) {
+            source.clone()
+        } else {
+            let is_dir = item.symlink_metadata()?.is_dir();
+            let free = free_name(&item_name(&item), is_dir, |candidate| {
+                chosen.contains(&candidate.to_lowercase())
+                    || folder.join(candidate).symlink_metadata().is_ok()
+            });
+            chosen.push(free.to_lowercase());
+            let to = Path::new(target_dir).join(&free);
+            to.to_string_lossy().into_owned()
+        };
+        targets.push(MovedPath {
+            from: source.clone(),
+            to,
+        });
+    }
+    Ok(targets)
+}
+
+#[tauri::command]
+pub async fn fs_move_targets(
+    app: AppHandle,
+    sources: Vec<String>,
+    target_dir: String,
+) -> AppResult<Vec<MovedPath>> {
+    blocking(move || move_targets(&sources, &target_dir, &known_roots(&app)?)).await
+}
+
 #[tauri::command]
 pub async fn fs_copy(
     app: AppHandle,
@@ -1053,6 +1093,23 @@ mod tests {
 
     fn path_string(path: &Path) -> String {
         path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn a_move_is_foretold_as_it_happens() {
+        let dir = project("move-targets");
+        dir.write("src/lib/main.ts", "taken");
+        dir.write("other/main.ts", "third");
+        let roots = [dir.0.clone()];
+        let sources = ["src/main.ts", "other/main.ts", "src/lib/main.ts"];
+        let sources = sources.map(|name| path_string(&dir.0.join(name)));
+        let target = path_string(&dir.0.join("src/lib"));
+        let foretold = move_targets(&sources, &target, &roots).unwrap();
+        assert!(foretold[0].to.ends_with("src/lib/main copy.ts"));
+        assert!(foretold[1].to.ends_with("src/lib/main copy 2.ts"));
+        assert!(Path::new(&sources[0]).exists());
+        let moved = transfer(&sources, &target, &roots, Transfer::Move).unwrap();
+        assert_eq!(foretold, moved);
     }
 
     #[test]

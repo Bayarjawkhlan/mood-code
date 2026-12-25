@@ -973,7 +973,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'codeSuggestionSetups',
         title: msg`Key and model`,
-        description: msg`Each provider keeps its own. Keys stay in your computer’s key store and are never part of exported settings.`,
+        description: msg`Each provider keeps its own. Keys are stored on this computer and are never part of exported settings.`,
         keywords: msg`ai suggestions api key address model effort reasoning test`,
         group: msg`AI suggestions`,
         stacked: true,

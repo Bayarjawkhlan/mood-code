@@ -9916,8 +9916,8 @@ msgid "Each project’s name, icon, scripts and the defaults its threads start w
 msgstr "Each project’s name, icon, scripts and the defaults its threads start with."
 
 #: src/features/settings/constants.ts:976
-msgid "Each provider keeps its own. Keys stay in your computer’s key store and are never part of exported settings."
-msgstr "Each provider keeps its own. Keys stay in your computer’s key store and are never part of exported settings."
+msgid "Each provider keeps its own. Keys are stored on this computer and are never part of exported settings."
+msgstr "Each provider keeps its own. Keys are stored on this computer and are never part of exported settings."
 
 #: src/features/schedules/components/schedule-detail.tsx:207
 msgid "Each run"

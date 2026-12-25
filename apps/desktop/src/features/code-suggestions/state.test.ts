@@ -6,9 +6,10 @@ import { expect, it } from 'vitest'
 import { acceptance, showSuggestion, shownSuggestion } from './state'
 
 const stateOf = (text: string, suggestion: string) => {
-  const pos = text.indexOf('|')
+  const [before = '', after = ''] = text.split('|')
+  const pos = before.length
   return EditorState.create({
-    doc: text.replace('|', ''),
+    doc: before + after,
     selection: { anchor: pos },
     extensions: [shownSuggestion, history(), closeBrackets(), EditorState.allowMultipleSelections.of(true)]
   }).update({ effects: showSuggestion.of({ pos, text: suggestion }) }).state

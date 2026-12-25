@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { RingState } from '@/components/status-ring'
@@ -35,7 +35,7 @@ import { lastWords } from './rail'
 import { dropTriggerRuns } from './requests'
 import { useBots } from './store'
 import { isNewKey } from './trigger-form'
-import type { BotSection, BotSource, Suggestion } from './types'
+import type { BoardItem, BotSection, BotSource, Suggestion } from './types'
 import { botThreadIds, isTriggerLive, mentionText, needsYouCount } from './views'
 
 type Navigate = ReturnType<typeof useNavigate>
@@ -157,24 +157,29 @@ export const deleteBot = async (bot: Bot) => {
   return true
 }
 
+type Pending = Parameters<typeof needsYouCount>[1]
+
+const proposalsOf = (bot: Bot | undefined) => bot?.triggers.filter((trigger) => trigger.proposal).length ?? 0
+
+const waitingItems = (items: ReadonlyArray<BoardItem>, botId: string, approvals: Pending, questions: Pending) =>
+  items.filter(
+    (item) =>
+      item.botId === botId &&
+      item.state === 'needsYou' &&
+      (item.threadId === null || needsYouCount([item.threadId], approvals, questions) === 0)
+  ).length
+
+const isBotWorking = (threads: ReadonlyArray<Thread>, botId: string) =>
+  threads.some((thread) => thread.bot?.botId === botId && !isLook(thread) && isRunning(thread))
+
 // Requests, triggers someone else asked for, and board items only the owner can move on. An item whose worker asks
 // counts through its request.
 export const useBotNeedsYou = (botId: string) => {
   const ids = useWorkspace((state) => botThreadIds(state.threads, botId).join('\n'))
   const approvals = useApprovals((state) => state.byThread)
   const questions = useQuestions((state) => state.byThread)
-  const proposed = useBots(
-    (state) => state.bots.find((bot) => bot.id === botId)?.triggers.filter((trigger) => trigger.proposal).length ?? 0
-  )
-  const waiting = useBots(
-    (state) =>
-      state.items.filter(
-        (item) =>
-          item.botId === botId &&
-          item.state === 'needsYou' &&
-          (item.threadId === null || needsYouCount([item.threadId], approvals, questions) === 0)
-      ).length
-  )
+  const proposed = useBots((state) => proposalsOf(state.bots.find((bot) => bot.id === botId)))
+  const waiting = useBots((state) => waitingItems(state.items, botId, approvals, questions))
   return needsYouCount(ids === '' ? [] : ids.split('\n'), approvals, questions) + proposed + waiting
 }
 
@@ -192,15 +197,33 @@ export const useUnsavedSections = (bot: Bot): Array<BotSection> => {
   return [...(files ? (['soul'] as const) : []), ...(hasTrigger ? (['triggers'] as const) : [])]
 }
 
-export const useBotWorking = (botId: string) =>
-  useWorkspace((state) =>
-    state.threads.some((thread) => thread.bot?.botId === botId && !isLook(thread) && isRunning(thread))
-  )
+export const useBotWorking = (botId: string) => useWorkspace((state) => isBotWorking(state.threads, botId))
 
 export const botRing = (needsYou: number, working: boolean, paused: boolean): RingState => {
   if (needsYou > 0) return 'needsYou'
   if (working) return 'working'
   return paused ? 'snoozed' : 'idle'
+}
+
+// Every bot at once, for a list that also speaks for the rows it leaves out.
+export const useBotRings = (): ReadonlyMap<string, RingState> => {
+  const bots = useBots((state) => state.bots)
+  const items = useBots((state) => state.items)
+  const threads = useWorkspace((state) => state.threads)
+  const approvals = useApprovals((state) => state.byThread)
+  const questions = useQuestions((state) => state.byThread)
+
+  return useMemo(
+    () =>
+      new Map(
+        bots.map((bot) => {
+          const asked = needsYouCount(botThreadIds(threads, bot.id), approvals, questions)
+          const needsYou = asked + proposalsOf(bot) + waitingItems(items, bot.id, approvals, questions)
+          return [bot.id, botRing(needsYou, isBotWorking(threads, bot.id), bot.paused)]
+        })
+      ),
+    [bots, items, threads, approvals, questions]
+  )
 }
 
 export const isBotMuted = (bot: Bot) => bot.notify === 'none'

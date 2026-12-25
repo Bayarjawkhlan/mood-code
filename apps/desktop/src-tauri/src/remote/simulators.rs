@@ -3,7 +3,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::future::Future;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -25,6 +25,7 @@ const CAPTURE_EVERY: Duration = Duration::from_millis(250);
 // A screen that stands still is looked at less often, until the next input.
 const CAPTURE_STILL_EVERY: Duration = Duration::from_millis(1500);
 const STILL_AFTER: u32 = 6;
+const LATE_CAPTURE: Duration = Duration::from_secs(1);
 const UNCHANGED_EVERY: Duration = Duration::from_secs(2);
 const FAILURES_IN_A_ROW: u32 = 3;
 // The phone gives the device back to agents after this long without an input.
@@ -68,8 +69,8 @@ impl Watch {
 
     fn leave(self) {
         drop(self.alive);
-        let control = self.control;
-        tauri::async_runtime::spawn(async move { control.release().await });
+        let (control, screen) = (self.control, self.screen);
+        tauri::async_runtime::spawn(async move { control.release(&screen).await });
     }
 
     fn end_at_exit(self) {
@@ -85,6 +86,17 @@ struct Watching {
     // The newest wish of each connection. Opening a device takes a while, and a wish that is older by then is dropped.
     turns: HashMap<ConnId, u64>,
     next: u64,
+    // Their release can still run, or wait for a device that is off, when the app exits.
+    leaving: Vec<Weak<Control>>,
+}
+
+impl Watching {
+    fn take(&mut self, conn: ConnId) -> Option<Watch> {
+        let watch = self.watches.remove(&conn)?;
+        self.leaving.retain(|control| control.strong_count() > 0);
+        self.leaving.push(Arc::downgrade(&watch.control));
+        Some(watch)
+    }
 }
 
 type SharedWatching = Arc<Mutex<Watching>>;
@@ -157,11 +169,7 @@ impl SimulatorWatches {
             let (screen, camera) = (Arc::clone(&source), Arc::clone(&camera));
             async move {
                 let _turn = camera.lock().await;
-                match screen.capture().await {
-                    Ok(bytes) => Shot::Taken(bytes),
-                    Err(_) if screen.is_booted().await => Shot::Failed,
-                    Err(_) => Shot::ShutDown,
-                }
+                shoot(&screen).await
             }
         };
         let show = Show {
@@ -191,7 +199,9 @@ impl SimulatorWatches {
         };
         let replaced = match self.lock() {
             Some(mut watching) if watching.turns.get(&conn) == Some(&turn) => {
-                Ok(watching.watches.insert(conn, watch))
+                let before = watching.take(conn);
+                watching.watches.insert(conn, watch);
+                Ok(before)
             }
             _ => Err(watch),
         };
@@ -213,7 +223,7 @@ impl SimulatorWatches {
     pub fn unwatch(&self, conn: ConnId) {
         let ended = self.lock().and_then(|mut watching| {
             watching.turns.remove(&conn);
-            watching.watches.remove(&conn)
+            watching.take(conn)
         });
         if let Some(watch) = ended {
             watch.end();
@@ -221,15 +231,15 @@ impl SimulatorWatches {
     }
 
     pub fn shutdown(&self) {
-        let ended: Vec<Watch> = self
-            .lock()
-            .map(|mut watching| {
-                watching.turns.clear();
-                watching.watches.drain().map(|(_, watch)| watch).collect()
-            })
-            .unwrap_or_default();
-        for watch in ended {
+        let Some(mut watching) = self.lock() else {
+            return;
+        };
+        watching.turns.clear();
+        for (_, watch) in watching.watches.drain() {
             watch.end_at_exit();
+        }
+        for control in watching.leaving.drain(..).filter_map(|left| left.upgrade()) {
+            control.abandon();
         }
     }
 
@@ -309,10 +319,30 @@ fn refusal_of(error: InputError) -> Refusal {
 fn leave(watching: &SharedWatching, conn: ConnId, turn: u64) {
     let ended = watching.lock().ok().and_then(|mut watching| {
         let is_same = watching.watches.get(&conn)?.turn == turn;
-        is_same.then(|| watching.watches.remove(&conn)).flatten()
+        is_same.then(|| watching.take(conn)).flatten()
     });
     if let Some(watch) = ended {
         watch.leave();
+    }
+}
+
+async fn shoot(screen: &Screen) -> Shot {
+    let is_shut_down = async || screen.is_booted().await.is_ok_and(|is_booted| !is_booted);
+    let mut capture = std::pin::pin!(screen.capture());
+    loop {
+        tokio::select! {
+            taken = &mut capture => return match taken {
+                Ok(bytes) => Shot::Taken(bytes),
+                Err(_) if is_shut_down().await => Shot::ShutDown,
+                Err(_) => Shot::Failed,
+            },
+            // simctl waits a minute for the screen of a device that was shut down.
+            () = tokio::time::sleep(LATE_CAPTURE) => {
+                if is_shut_down().await {
+                    return Shot::ShutDown;
+                }
+            }
+        }
     }
 }
 
@@ -785,19 +815,16 @@ exec '{0}/simctl' "$@""#,
             let fake = Fake::new();
             let root = fake.dir.path();
             let screen = open(&fake).await;
-            let list = std::fs::read_to_string(root.join("simctl.json")).unwrap();
-            std::fs::write(
-                root.join("simctl.json"),
-                list.replace("\"Booted\"", "\"Shutdown\""),
-            )
-            .unwrap();
+            // Its captures hang, as simctl's do for a device that is shut down.
+            slow_camera(&fake);
+            fake.shut_down();
             let watches = SimulatorWatches::default();
             let (out, mut frames) = lane();
             let turn = watches.begin(1);
             watches.watch((1, turn), screen, 1100, root, out).unwrap();
-            let ended = frames.recv().await.unwrap();
+            let ended = tokio::time::timeout(Duration::from_secs(5), frames.recv()).await;
             assert!(matches!(
-                event_of(&ended),
+                event_of(&ended.unwrap().unwrap()),
                 Event::SimulatorWatchEnded {
                     reason: SimulatorWatchEnd::ShutDown,
                     ..

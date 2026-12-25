@@ -154,9 +154,12 @@ clients that arrive through an SSH tunnel.
   the tools' errors name folders.
 - An agent's session on the same device is shared, and never moved: a tap goes through it only while its app (`appstate`) is the
   one in front, and no link. A session of our own is closed 60 s after the last input and when the watch ends, also when an
-  input is cut short: `Control` notes its name before the engine hears of it. Only an exit of Mood Code stops the engine, when
-  no session is listed. Otherwise it is left to its own exit, 5 minutes after its last session, because it does not list a
-  launch that still runs.
+  input is cut short: `Control` notes its name before the engine hears of it. End a phone's session only with `close_session`: a
+  bare `close` also quits the app the session acts on. An exit of Mood Code stops the engine when nobody else has a session.
+  Otherwise it is left to its own exit, 5 minutes after its last session, because it does not list a launch that still runs.
+- The engine boots a device that is off for every input and every `close`, and its test runner boots it for about 20 s when it
+  is shut down. So an input first asks simctl whether the device runs, and a session whose device went off waits
+  (`Control::wait_while_off`): it is closed when the device is back, or the engine is stopped when nobody else uses it.
 - `watchSimulator` and `unwatchSimulator` count up as they are read (`SimulatorWatches::begin`), and a watch that is older by
   the time its device is open is refused. A watch that ends by itself removes itself before the phone hears of it.
 - On iOS the engine sends a tap to its session's app and brings that app to the front, or its own when the session has none.

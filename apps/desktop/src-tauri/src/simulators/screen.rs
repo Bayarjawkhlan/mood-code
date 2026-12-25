@@ -109,14 +109,11 @@ impl Screen {
         self.dir.path().to_path_buf()
     }
 
-    pub async fn is_booted(&self) -> bool {
-        all_devices(&self.tools, Some(self.device.platform))
-            .await
-            .is_ok_and(|devices| {
-                devices.iter().any(|device| {
-                    device.id == self.device.id && device.state == DeviceState::Booted
-                })
-            })
+    pub async fn is_booted(&self) -> AppResult<bool> {
+        let devices = all_devices(&self.tools, Some(self.device.platform)).await?;
+        Ok(devices
+            .iter()
+            .any(|device| device.id == self.device.id && device.state == DeviceState::Booted))
     }
 
     // Null on the home screen, and always on Android, where a tap goes to whatever is in front.
@@ -127,6 +124,7 @@ impl Screen {
         let xcrun = ios_ready(&self.tools).await?;
         let args = ["simctl", "spawn", &self.address, "launchctl", "list"];
         let listed = run(&xcrun, &args, PROBE_TIMEOUT).await?;
+        let listed = succeeded(listed, "Could not see which app is open")?;
         let apps = running_apps(&stdout_of(&listed));
         if apps.is_empty() {
             return Ok(None);

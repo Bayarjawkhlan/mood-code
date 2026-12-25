@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use mood_protocol::simulators::{SimulatorInput, SimulatorKey};
@@ -15,9 +16,14 @@ use crate::error::{AppError, AppResult};
 
 // An agent that finds its device held by a session of this name closes it and goes on (`agent.rs`).
 pub const PHONE_SESSION: &str = "mood-code-phone-";
+// A bare `close` also quits the app the session acts on, which is the owner's. Naming one that is not there ends only the
+// session.
+const NO_APP: &str = "mood.code.none";
 const LATE_SESSION: Duration = Duration::from_secs(2);
+const OFF_CHECK_EVERY: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 30 });
 const NOT_TAKEN: &str = "The simulator did not take that.";
 const IN_USE: &str = "Another program uses this simulator.";
+const NOT_RUNNING: &str = "That simulator is not running.";
 const OTHER_APP: &str = "An agent uses this simulator with another app than the one in front. Open the agent's app, or try again when the agent is done.";
 const NO_LINK_NOW: &str =
     "An agent uses this simulator, so no link can be opened now. Try again when the agent is done.";
@@ -198,6 +204,10 @@ fn session_on(listing: &str, address: &str) -> Option<String> {
     session["name"].as_str().map(str::to_owned)
 }
 
+pub fn close_session(session: &str) -> Vec<String> {
+    strings(&["close", NO_APP, "--session", session])
+}
+
 fn session_app(state: &str) -> Option<String> {
     let state: Value = serde_json::from_str(state).ok()?;
     state["data"]["appBundleId"].as_str().map(str::to_owned)
@@ -226,6 +236,15 @@ fn told(output: &str) -> InputError {
 }
 
 // A session of a phone, which nobody else needs. Never one of an agent.
+fn is_only_session(listing: &str, session: &str) -> bool {
+    let Ok(listing) = serde_json::from_str::<Value>(listing) else {
+        return false;
+    };
+    listing["data"]["sessions"]
+        .as_array()
+        .is_some_and(|sessions| sessions.iter().all(|listed| listed["name"] == session))
+}
+
 struct Held {
     session: String,
     // False until the engine has prepared it. A phone that leaves before still closes it by its name.
@@ -259,6 +278,8 @@ pub struct Control {
     engine: OnceCell<Engine>,
     // Held for a whole input, so inputs run one after another in the order they came.
     held: Mutex<Option<Held>>,
+    // The device is off, and closing the session would boot it.
+    is_off: AtomicBool,
 }
 
 impl Control {
@@ -269,6 +290,7 @@ impl Control {
             name: format!("{PHONE_SESSION}{}", &id[..8]),
             engine: OnceCell::new(),
             held: Mutex::new(None),
+            is_off: AtomicBool::new(false),
         }
     }
 
@@ -279,6 +301,7 @@ impl Control {
             name: format!("{PHONE_SESSION}test"),
             engine: OnceCell::new_with(Some(engine)),
             held: Mutex::new(None),
+            is_off: AtomicBool::new(false),
         }
     }
 
@@ -426,6 +449,10 @@ impl Control {
         let mut held = self.held.lock().await;
         let follows = acts_on_an_app(screen, input);
         let opens = matches!(input, SimulatorInput::OpenUrl { .. });
+        // The engine boots a device that was shut down.
+        if !screen.is_booted().await? {
+            return Err(InputError::Busy(NOT_RUNNING));
+        }
         for attempt in 0..2 {
             let session = match self.take(screen, &mut held, !follows).await? {
                 Taken::Ours(now) => {
@@ -462,15 +489,15 @@ impl Control {
     // The device goes back to the agents; the engine stays warm for the next tap.
     pub async fn let_go(&self) {
         if let Ok(mut held) = self.held.try_lock() {
-            self.close(&mut held).await;
+            self.close(&mut held, close_session).await;
         }
     }
 
-    async fn close(&self, held: &mut Option<Held>) -> bool {
+    async fn close(&self, held: &mut Option<Held>, command: fn(&str) -> Vec<String>) -> bool {
         let Some(now) = held.as_ref() else {
             return true;
         };
-        let close = strings(&["close", "--session", &now.session]);
+        let close = command(&now.session);
         let is_closed = self
             .run(&invocation(close), false)
             .await
@@ -483,16 +510,66 @@ impl Control {
 
     // Only the session: the engine is shared with the agents, does not list a launch that still runs, and stops by
     // itself 5 minutes after its last session.
-    pub async fn release(&self) {
+    pub async fn release(&self, screen: &Screen) {
         if self.engine.get().is_none() {
             return;
         }
         let mut held = self.held.lock().await;
-        // An input that was cut short can have its session listed a moment after it.
-        if !self.close(&mut held).await {
-            tokio::time::sleep(LATE_SESSION).await;
-            self.close(&mut held).await;
+        if let Some(session) = held.as_ref().map(|held| held.session.clone())
+            && !self.wait_while_off(screen, &session).await
+        {
+            *held = None;
+            return;
         }
+        // An input that was cut short can have its session listed a moment after it.
+        if self.close(&mut held, close_session).await {
+            return;
+        }
+        tokio::time::sleep(LATE_SESSION).await;
+        if !self.close(&mut held, close_session).await {
+            // A session that stays would keep the device from the agents and the engine from its exit.
+            let bare = |session: &str| strings(&["close", "--session", session]);
+            self.close(&mut held, bare).await;
+        }
+    }
+
+    // Closing a session boots a device that was shut down; stopping the engine does not. The engine's test runner boots it
+    // too, for about 20 s, and leaves it on when it is cut short. So only the same answer twice counts.
+    // True once the device runs, false when the engine was stopped.
+    async fn wait_while_off(&self, screen: &Screen, session: &str) -> bool {
+        if screen.is_booted().await.unwrap_or(true) {
+            return true;
+        }
+        self.is_off.store(true, Ordering::Release);
+        let mut before = false;
+        loop {
+            tokio::time::sleep(OFF_CHECK_EVERY).await;
+            let Ok(is_booted) = screen.is_booted().await else {
+                continue;
+            };
+            if is_booted && before {
+                self.is_off.store(false, Ordering::Release);
+                return true;
+            }
+            if !is_booted && !before && self.is_alone(session).await {
+                let stop = invocation(strings(&["daemon", "stop", "--clean"]));
+                let _ = self.run(&stop, false).await;
+                return false;
+            }
+            before = is_booted;
+        }
+    }
+
+    // The list leaves out a launch that still runs, but its command is there to see.
+    async fn is_alone(&self, session: &str) -> bool {
+        let Some(engine) = self.engine.get() else {
+            return false;
+        };
+        let is_only = self
+            .sessions()
+            .await
+            .is_ok_and(|listing| is_only_session(&listing, session));
+        is_only && engine.is_idle().await.unwrap_or(false)
     }
 
     // On app exit nothing can wait, so this runs on its own and ends by itself.
@@ -504,7 +581,13 @@ impl Control {
             Ok(held) => held.as_ref().map(|held| held.session.clone()),
             Err(_) => None,
         };
-        let mut leave = engine.leave(session.as_deref().unwrap_or(&self.name));
+        let session = session.unwrap_or_else(|| self.name.clone());
+        let close = if self.is_off.load(Ordering::Acquire) {
+            Vec::new()
+        } else {
+            close_session(&session)
+        };
+        let mut leave = engine.leave(&session, &close);
         let _ = leave
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
@@ -709,7 +792,7 @@ if [ -f '{root}/hangs' ] && [ "$1" = "$(cat '{root}/hangs')" ]; then exec sleep 
 case "$1 $2" in
   "session list") cat '{root}/sessions.json' ;;
   "appstate --json") cat '{root}/appstate.json' ;;
-  close*) [ ! -f '{root}/late' ] || {{ rm '{root}/late'; echo "Error (SESSION_NOT_FOUND): None." >&2; exit 1; }} ;;
+  "close mood.code.none") [ ! -f '{root}/late' ] || {{ rm '{root}/late'; echo "Error (SESSION_NOT_FOUND): None." >&2; exit 1; }} ;;
 esac"#,
                     log = root.join("engine.log").display(),
                     root = root.display()
@@ -780,7 +863,7 @@ esac"#,
             let screen = screen(&fake).await;
             tap(&control, &screen).await;
             tap(&control, &screen).await;
-            control.release().await;
+            control.release(&screen).await;
             assert_eq!(
                 log(&fake),
                 [
@@ -789,7 +872,7 @@ esac"#,
                     "open com.apple.springboard",
                     "press 500 250",
                     "press 500 250",
-                    "close --session mood-code-phone-test",
+                    "close mood.code.none --session mood-code-phone-test",
                 ]
             );
         }
@@ -801,10 +884,10 @@ esac"#,
                 let control = Control::with_engine(engine(&fake, NONE));
                 let screen = screen(&fake).await;
                 leave_during(&fake, &control, &screen, command).await;
-                control.release().await;
+                control.release(&screen).await;
                 assert_eq!(
                     log(&fake).last().unwrap(),
-                    "close --session mood-code-phone-test",
+                    "close mood.code.none --session mood-code-phone-test",
                     "{command}"
                 );
             }
@@ -828,7 +911,7 @@ esac"#,
             let screen = screen(&fake).await;
             leave_during(&fake, &control, &screen, "open").await;
             std::fs::write(fake.dir.path().join("late"), "").unwrap();
-            control.release().await;
+            control.release(&screen).await;
             let closed = |line: &&String| line.starts_with("close");
             assert_eq!(log(&fake).iter().filter(closed).count(), 2);
         }
@@ -867,7 +950,7 @@ esac"#,
             app_of_the_agent(&fake, r#"{"data":{"appBundleId":"com.apple.springboard"}}"#);
             tap(&control, &screen).await;
             control.let_go().await;
-            control.release().await;
+            control.release(&screen).await;
             assert_eq!(
                 log(&fake),
                 ["session list --json", "appstate --json", "press 500 250",]
@@ -879,6 +962,19 @@ esac"#,
 
         fn app_of_the_agent(fake: &Fake, state: &str) {
             std::fs::write(fake.dir.path().join("appstate.json"), state).unwrap();
+        }
+
+        #[tokio::test]
+        async fn an_input_never_boots_a_device_that_was_shut_down() {
+            let fake = Fake::new();
+            let control = Control::with_engine(engine(&fake, NONE));
+            let screen = screen(&fake).await;
+            fake.shut_down();
+            assert_eq!(
+                send(&control, &screen, &TAP).await.unwrap_err(),
+                NOT_RUNNING
+            );
+            assert!(log(&fake).is_empty());
         }
 
         // The home screen is in front of the fake device.
@@ -919,14 +1015,75 @@ esac"#,
                 std::fs::write(fake.dir.path().join("sessions.json"), sessions).unwrap();
                 control.abandon();
                 assert_eq!(stopped(&fake).await, stops);
-                assert!(log(&fake).contains(&"close --session mood-code-phone-test".to_owned()));
+                assert!(
+                    log(&fake).contains(
+                        &"close mood.code.none --session mood-code-phone-test".to_owned()
+                    )
+                );
             }
+        }
+
+        // Any `close` would boot it again.
+        #[tokio::test]
+        async fn a_device_that_is_off_stays_off_when_the_phone_leaves() {
+            let fake = Fake::new();
+            let control = Control::with_engine(engine(&fake, NONE));
+            let screen = screen(&fake).await;
+            tap(&control, &screen).await;
+            fake.shut_down();
+            let ours = USED.replace("mood-code-agent", "mood-code-phone-test");
+            let sessions = |list: String| {
+                std::fs::write(fake.dir.path().join("sessions.json"), list).unwrap();
+            };
+            let both = r#"{"name":"mood-code-other","id":"B"},{"name":"mood-code-phone-test""#;
+            sessions(ours.replace(r#"{"name":"mood-code-phone-test""#, both));
+            let released = control.release(&screen);
+            tokio::pin!(released);
+            let waited = tokio::time::timeout(Duration::from_millis(2500), &mut released).await;
+            assert!(waited.is_err());
+            control.abandon();
+            assert!(!stopped(&fake).await);
+            sessions(ours);
+            // An agent's launch on another device, which is not listed yet.
+            let root = fake.dir.path();
+            let mut launch = tokio::process::Command::new("/bin/sh")
+                .args(["-c", "sleep 6; :"])
+                .arg(root.join("node"))
+                .args(["cli.mjs", "open"])
+                .spawn()
+                .unwrap();
+            let waited = tokio::time::timeout(Duration::from_millis(2500), &mut released).await;
+            assert!(waited.is_err());
+            launch.kill().await.unwrap();
+            released.await;
+            assert!(stopped(&fake).await);
+            assert!(!log(&fake).iter().any(|line| line.starts_with("close")));
+        }
+
+        #[tokio::test]
+        async fn a_device_that_comes_back_has_its_session_closed() {
+            let fake = Fake::new();
+            let control = Control::with_engine(engine(&fake, NONE));
+            let screen = screen(&fake).await;
+            tap(&control, &screen).await;
+            fake.shut_down();
+            let released = control.release(&screen);
+            tokio::pin!(released);
+            let waited = tokio::time::timeout(Duration::from_millis(500), &mut released).await;
+            assert!(waited.is_err());
+            fake.boot();
+            let waited = tokio::time::timeout(Duration::from_millis(1000), &mut released).await;
+            assert!(waited.is_err(), "one look is not enough");
+            released.await;
+            assert!(log(&fake).last().unwrap().starts_with("close"));
         }
 
         #[tokio::test]
         async fn a_control_that_was_never_used_starts_nothing() {
+            let fake = Fake::new();
+            let screen = screen(&fake).await;
             let control = Control::new(Path::new("/nowhere"));
-            control.release().await;
+            control.release(&screen).await;
             control.abandon();
         }
     }

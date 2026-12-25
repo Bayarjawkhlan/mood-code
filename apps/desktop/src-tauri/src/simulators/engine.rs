@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use base64::Engine as _;
 use serde::Serialize;
@@ -22,13 +23,16 @@ pub static ENGINE: Release = Release {
     archive: Archive::NpmPackage,
 };
 
-// The engine is shared: another Mood Code or an agent may still use it, and then it lists a session.
+// The engine is shared: another Mood Code or an agent may still use it, and then it lists a session that is not ours.
 #[cfg(unix)]
-const LEAVE: &str = r#""$0" "$1" close --session "$2"
-case "$("$0" "$1" session list --json | tr -d '[:space:]')" in
-  *'"sessions":[]'*) exec "$0" "$1" daemon stop --clean ;;
-esac"#;
+const LEAVE: &str = r#"node=$0; cli=$1; session=$2; shift 2
+[ $# -eq 0 ] || "$node" "$cli" "$@"
+list=$("$node" "$cli" session list --json | tr -d '[:space:]')
+case $list in *'"sessions":['*) ;; *) exit ;; esac
+printf '%s' "$list" | grep -o '"name":"[^"]*"' | grep -qvxF "\"name\":\"$session\"" ||
+  exec "$node" "$cli" daemon stop --clean"#;
 
+const PS_TIMEOUT: Duration = Duration::from_secs(15);
 // agent-device's `engines.node`.
 const NODE_MINIMUM: (u32, u32) = (22, 12);
 
@@ -95,6 +99,15 @@ impl Engine {
         command
     }
 
+    // Whether no command is running, by anyone who uses this engine.
+    pub async fn is_idle(&self) -> AppResult<bool> {
+        let mut list = Command::new("/bin/ps");
+        list.args(["-Awwo", "command="]);
+        let listed = crate::git::output(list, None, PS_TIMEOUT).await?;
+        let running = format!("{} {} ", self.node.display(), self.cli.display());
+        Ok(!String::from_utf8_lossy(&listed.stdout).contains(&running))
+    }
+
     fn at_home(&self, command: &mut std::process::Command) {
         command
             .current_dir(&self.state_dir)
@@ -102,22 +115,23 @@ impl Engine {
             .env("NO_COLOR", "1");
     }
 
-    // Closes the session, then stops the engine when nobody has another one. For the app's exit: it outlives the app.
+    // Runs `close`, then stops the engine when nobody else has a session. For the app's exit: it outlives the app.
     #[cfg(unix)]
-    pub fn leave(&self, session: &str) -> std::process::Command {
+    pub fn leave(&self, session: &str, close: &[String]) -> std::process::Command {
         let mut command = std::process::Command::new("/bin/sh");
         command
             .args(["-c", LEAVE])
             .args([&self.node, &self.cli])
-            .arg(session);
+            .arg(session)
+            .args(close);
         self.at_home(&mut command);
         command
     }
 
     #[cfg(not(unix))]
-    pub fn leave(&self, session: &str) -> std::process::Command {
+    pub fn leave(&self, _session: &str, close: &[String]) -> std::process::Command {
         let mut command = std::process::Command::new(&self.node);
-        command.arg(&self.cli).args(["close", "--session", session]);
+        command.arg(&self.cli).args(close);
         self.at_home(&mut command);
         command
     }

@@ -1283,6 +1283,17 @@ esac"#,
             Tools::in_dir(self.dir.path())
         }
 
+        pub(crate) fn shut_down(&self) {
+            let json = self.dir.path().join("simctl.json");
+            let list = std::fs::read_to_string(&json).unwrap();
+            let list = list.replace("\"Booted\"", "\"Shutdown\"");
+            std::fs::write(&json, list).unwrap();
+        }
+
+        pub(crate) fn boot(&self) {
+            std::fs::write(self.dir.path().join("simctl.json"), SIMCTL).unwrap();
+        }
+
         pub(crate) fn calls(&self) -> String {
             std::fs::read_to_string(self.dir.path().join("calls.log")).unwrap_or_default()
         }

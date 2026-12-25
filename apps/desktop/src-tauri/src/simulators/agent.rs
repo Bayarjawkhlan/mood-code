@@ -6,7 +6,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use serde_json::{Value, json};
 
-use super::control::PHONE_SESSION;
+use super::control::{PHONE_SESSION, close_session};
 use super::engine::{self, Engine};
 use super::{DeviceState, OpenOutcome, Platform, SimDevice, Tools};
 use crate::error::{AppError, AppResult};
@@ -650,7 +650,7 @@ impl Agent {
         let Some(session) = phone_session(&result) else {
             return Ok(result);
         };
-        let close = self::invocation(strings(&["close", "--session", &session]));
+        let close = self::invocation(close_session(&session));
         self.run_once(&close, ACTION_TIMEOUT).await?;
         self.run_once(invocation, limit).await
     }

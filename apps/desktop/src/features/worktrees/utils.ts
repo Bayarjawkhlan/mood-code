@@ -8,6 +8,7 @@ import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { isWorktreePinned, useRail } from '@/features/sidebar/store'
 import { commandInput, openCommandTab } from '@/features/terminal/utils'
+import { pruneSnapshots } from '@/features/threads/recordings'
 import { withoutFileSnapshots } from '@/features/threads/snapshots'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, RemovedWorktree, Thread, ThreadWorktree } from '@/features/workspace/types'
@@ -74,7 +75,7 @@ const leaveWorktree = async (threadId: string, projectPath: string, removedWorkt
   await Promise.all([
     // The agent's process still sits in the deleted folder, also when the worktree is made again at the same path.
     leftWorktree(threadId),
-    ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)
+    pruneSnapshots(projectPath, threadId)
   ])
 }
 

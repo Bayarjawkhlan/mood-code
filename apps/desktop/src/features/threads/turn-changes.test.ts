@@ -1,17 +1,22 @@
 import '@/lib/test-page'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { aThread } from '@/features/orchestration/fixtures'
+import { handleChangesCommand } from '@/features/remote/changes'
 import { handleThreadAction } from '@/features/remote/thread-actions'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, UserItem } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
-import type { SessionEvent } from '@/lib/ipc'
-import { closeSession, forkThread, sendPrompt } from './utils'
+import type { SessionEvent, SnapshotPoint } from '@/lib/ipc'
+import { RECORDING_WAIT_MS } from './constants'
+import { closeSession, deleteThread, forkThread, sendPrompt } from './utils'
 
 const app = vi.hoisted(() => ({
   steps: [] as Array<string>,
   onEvent: null as ((event: SessionEvent) => void) | null,
-  end: Promise.resolve()
+  end: Promise.resolve(),
+  totals: { files: 2, added: 5, removed: 1 },
+  trees: 0,
+  areTreesGone: false
 }))
 
 vi.mock('@/lib/ipc', async (original) => {
@@ -31,7 +36,18 @@ vi.mock('@/lib/ipc', async (original) => {
     snapshotTakeEnd: async (_root: string, _id: string, turn: number) => {
       await app.end
       app.steps.push(`end ${turn}`)
-      return { files: 2, added: 5, removed: 1 }
+      return app.totals
+    },
+    snapshotsPrune: () => app.steps.push('prune'),
+    snapshotDiff: (_root: string, _id: string, _from: SnapshotPoint, to: SnapshotPoint) => {
+      app.trees += 1
+      app.steps.push(`list ${to.type}`)
+      return { fromTree: 'aa', toTree: `b${app.trees}`, files: [], total: 0, added: 0, removed: 0, tooLarge: 0 }
+    },
+    snapshotPatch: (_root: string, _id: string, _from: SnapshotPoint, to: SnapshotPoint) => {
+      app.steps.push(`patch ${to.type === 'tree' ? to.id : to.type}`)
+      if (to.type === 'tree' && app.areTreesGone) throw new Error('The snapshot of this turn no longer exists.')
+      return { patch: '', binary: false, truncated: false }
     }
   }
   const ipc = new Proxy(
@@ -56,12 +72,17 @@ const prompts = (id = 't') =>
 
 const finish = () => app.onEvent?.({ type: 'turnDone', ok: true, stopped: false, costUsd: null, durationMs: null })
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
 const ask = (text: string) => sendPrompt('t', { text, images: [], by: 'owner' })
 
 beforeEach(async () => {
   await closeSession('t')
   app.steps.length = 0
   app.end = Promise.resolve()
+  app.totals = { files: 2, added: 5, removed: 1 }
+  app.trees = 0
+  app.areTreesGone = false
   useWorkspace.setState({
     projects: [{ id: 'p', name: 'Project', path: '/repo' } as unknown as Project],
     threads: [aThread('t', { projectId: 'p' as Project['id'], scratchPath: null })]
@@ -94,6 +115,108 @@ describe('what a turn changed', () => {
     const forkId = await forkThread('t', null)
     expect(prompts(forkId ?? '')[0]).toMatchObject({ text: 'one', fileSnapshot: { kind: 'none' } })
     expect(prompts(forkId ?? '')[0]?.changes).toBeUndefined()
+  })
+
+  it('is not measured again when a background subagent ends the turn once more', async () => {
+    ask('one')
+    await vi.waitFor(() => expect(app.steps).toContain('send one'))
+    finish()
+    await vi.waitFor(() => expect(prompts()[0]?.changes).toBeDefined())
+    app.totals = { files: 9, added: 9, removed: 9 }
+    finish()
+    await settle()
+    expect(app.steps.filter((step) => step === 'end 0')).toHaveLength(1)
+    expect(prompts()[0]?.changes).toEqual({ files: 2, added: 5, removed: 1 })
+  })
+
+  it('lets the next prompt go on after the limit and drops what comes later', async () => {
+    let release: () => void = () => undefined
+    app.end = new Promise((resolve) => (release = resolve))
+    ask('one')
+    await vi.waitFor(() => expect(app.steps).toContain('send one'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      finish()
+      ask('two')
+      await vi.advanceTimersByTimeAsync(RECORDING_WAIT_MS - 1)
+      expect(app.steps).not.toContain('start 1')
+      await vi.advanceTimersByTimeAsync(1)
+    } finally {
+      vi.useRealTimers()
+    }
+    await vi.waitFor(() => expect(app.steps).toContain('send two'))
+    release()
+    await vi.waitFor(() => expect(app.steps).toContain('end 0'))
+    await settle()
+    expect(prompts()[0]?.changes).toBeUndefined()
+  })
+
+  it('is recorded before the snapshots of a deleted thread are pruned', async () => {
+    let release: () => void = () => undefined
+    app.end = new Promise((resolve) => (release = resolve))
+    ask('one')
+    await vi.waitFor(() => expect(app.steps).toContain('send one'))
+    finish()
+    deleteThread('t')
+    await settle()
+    expect(app.steps).not.toContain('prune')
+    release()
+    await vi.waitFor(() => expect(app.steps).toContain('prune'))
+    expect(app.steps.slice(-2)).toEqual(['end 0', 'prune'])
+  })
+})
+
+describe('the changes a phone opens', () => {
+  const turn = { type: 'turn', turn: 0 } as const
+  const list = () => handleChangesCommand({ type: 'getChanges', threadId: 't', scope: turn })
+  const patch = () => handleChangesCommand({ type: 'getChangePatch', threadId: 't', scope: turn, path: 'a.ts' })
+
+  it('has patches from the same trees as its list', async () => {
+    ask('one')
+    await vi.waitFor(() => expect(app.steps).toContain('send one'))
+    app.steps.length = 0
+    await patch()
+    await list()
+    await patch()
+    await patch()
+    await list()
+    await patch()
+    expect(app.steps).toEqual(['patch now', 'list now', 'patch b1', 'patch b1', 'list now', 'patch b2'])
+    app.steps.length = 0
+    app.areTreesGone = true
+    expect(await patch()).toMatchObject({ status: 'ok' })
+    expect(app.steps).toEqual(['patch b2', 'patch now'])
+  })
+
+  it('is measured again when the card shows other numbers', async () => {
+    ask('one')
+    await vi.waitFor(() => expect(app.steps).toContain('send one'))
+    finish()
+    await vi.waitFor(() => expect(prompts()[0]?.changes).toBeDefined())
+    app.steps.length = 0
+    await list()
+    await list()
+    expect(app.steps).toEqual(['list end'])
+    useWorkspace.getState().changeThread('t', (thread) => ({
+      ...thread,
+      items: thread.items.map((item) =>
+        item.kind === 'user' ? { ...item, changes: { files: 3, added: 3, removed: 3 } } : item
+      )
+    }))
+    await list()
+    expect(app.steps).toEqual(['list end', 'list end'])
+  })
+})
+
+describe('background work that a restart ended', () => {
+  it('is said in the chat', async () => {
+    ask('one')
+    await vi.waitFor(() => expect(app.steps).toContain('send one'))
+    app.onEvent?.({ type: 'backgroundEnded', count: 2 })
+    const last = threads()
+      .find((thread) => thread.id === 't')
+      ?.items.at(-1)
+    expect(last).toMatchObject({ kind: 'notice', tone: 'info', text: expect.stringContaining('2 background tasks') })
   })
 })
 

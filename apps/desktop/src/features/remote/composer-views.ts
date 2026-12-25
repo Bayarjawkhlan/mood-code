@@ -58,6 +58,12 @@ const LEADING = /^[\s\p{C}]*\/([^\s\p{C}]*)/u
 // Null when the text does not start with a slash. Characters nobody sees count as spaces: a CLI may trim them.
 export const slashName = (text: string) => LEADING.exec(text)?.[1] ?? null
 
+const HIDDEN_AROUND_NAME = /^[\s\p{C}]*(\/[^\s\p{C}]*)((?:(?!\s)\p{C})*)/u
+
+// `submitPrompt` and the CLIs look for the slash at the very start and for white space after the name.
+export const plainSlash = (text: string) =>
+  text.replace(HIDDEN_AROUND_NAME, (_all, command: string, hidden: string) => (hidden === '' ? command : `${command} `))
+
 export const phoneEntries = (entries: ReadonlyArray<ComposerCommand>) => {
   const seen = new Set<string>()
   return entries.filter((entry) => {
@@ -87,14 +93,20 @@ export const toCommandViews = (
 
 type SlashProblem = { isUnknown: boolean; message: string }
 
+export const refusedSlash = (text: string) => {
+  const name = slashName(text)
+  return name !== null && REFUSED.has(name.toLowerCase())
+    ? `/${name} is not available from a phone. Change the model and the access level in their own menus.`
+    : null
+}
+
 const refused = (message: string): SlashProblem => ({ isUnknown: false, message })
 
 export const slashProblem = (text: string, entries: ReadonlyArray<ComposerCommand>): SlashProblem | null => {
   const name = slashName(text)
   if (name === null) return null
-  if (REFUSED.has(name.toLowerCase())) {
-    return refused(`/${name} is not available from a phone. Change the model and the access level in their own menus.`)
-  }
+  const refusal = refusedSlash(text)
+  if (refusal !== null) return refused(refusal)
   const entry = phoneEntries(entries).find((candidate) => commandName(candidate) === name)
   if (!entry) return { isUnknown: true, message: `/${name} is not a command here.` }
   if (entry.insert) return refused(`/${name} puts its text in the message instead of being sent.`)

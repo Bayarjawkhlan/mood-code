@@ -2,7 +2,7 @@ import '@/lib/test-page'
 import { describe, expect, it } from 'vitest'
 import type { ComposerCommand } from '@/features/composer/types'
 import { composerEntries } from '@/features/threads/composer-entries'
-import { matchFiles, slashName, slashProblem, toCommandViews, toQueueViews } from './composer-views'
+import { matchFiles, plainSlash, slashName, slashProblem, toCommandViews, toQueueViews } from './composer-views'
 import { MESSAGE_TEXT_MAX_BYTES } from './constants'
 
 const entries = composerEntries({
@@ -34,6 +34,15 @@ describe('toCommandViews', () => {
     ])
     expect(views[1]).toMatchObject({ description: 'Reviews the diff', argumentHint: '<path>' })
     expect(views[2]?.argumentHint).toBeNull()
+  })
+})
+
+describe('plainSlash', () => {
+  it('drops what hides a command from the desktop and leaves other text alone', () => {
+    expect(plainSlash(' /btw q')).toBe('/btw q')
+    expect(plainSlash('\u200b\n/btw\u200bq')).toBe('/btw q')
+    expect(plainSlash('/review\nsrc  main')).toBe('/review\nsrc  main')
+    expect(plainSlash('  see a/b')).toBe('  see a/b')
   })
 })
 

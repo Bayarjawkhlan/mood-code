@@ -1,5 +1,9 @@
+use std::collections::{HashMap, HashSet};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -13,6 +17,9 @@ const LEGACY_REF_ROOT: &str = "refs/mood-code/checkpoints";
 const GITLINK_MODE: &str = "160000";
 // Large untracked files (build output, datasets, videos) would bloat `.git` on every turn.
 const MAX_UNTRACKED_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_HASHED_FOLDERS: usize = 16;
+// Some file systems keep times to 2 seconds, so a file changed this recently can change again and look the same.
+const SETTLED: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(
@@ -139,7 +146,10 @@ impl Repo {
             .env("GIT_LITERAL_PATHSPECS", "1")
             .stdin(Stdio::null());
         if let Some(index) = index {
-            command.env("GIT_INDEX_FILE", index);
+            // The checksum of a temporary index is never read, and it is written several times for one snapshot.
+            command
+                .args(["-c", "index.skipHash=true"])
+                .env("GIT_INDEX_FILE", index);
         }
         command
     }
@@ -155,18 +165,9 @@ impl Repo {
         args: &[&str],
         input: &[u8],
     ) -> AppResult<String> {
-        use std::io::Write;
-        let mut child = self
-            .git(index)
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(input)?;
-        }
-        checked(args, child.wait_with_output()?)
+        let mut command = self.git(index);
+        command.args(args);
+        checked(args, output_with_input(command, input)?)
     }
 
     pub(super) fn head(&self) -> Option<String> {
@@ -182,11 +183,21 @@ impl Repo {
         let dir = tempfile::tempdir()?;
         let index = dir.path().join("index");
         let real_index = self.git_dir.join("index");
-        if real_index.is_file() && copy_index(&real_index, &index).is_ok() {
-            if let Ok(tree) = self.write_tree(&index) {
-                return Ok(tree);
+        if real_index.is_file() {
+            loop {
+                if copy_index(&real_index, &index).is_ok()
+                    && let Ok(tree) = self.write_tree(&index)
+                {
+                    return Ok(tree);
+                }
+                // A remembered blob may be gone since, after a `git gc`.
+                if !forget_hashed(&self.toplevel)? {
+                    break;
+                }
             }
-            std::fs::remove_file(&index)?;
+            if index.exists() {
+                std::fs::remove_file(&index)?;
+            }
         }
         self.write_tree(&index)
     }
@@ -194,85 +205,151 @@ impl Repo {
     // A path the folder ignores is in no snapshot of it, so its absence is no deletion: keep its entry from
     // `start`, or a merge would delete the parent's copy of a cache the sub-thread merely stopped tracking.
     pub(super) fn without_ignored_deletions(&self, start: &str, tree: &str) -> AppResult<String> {
-        use std::io::Write;
-        let deleted = self.run(
+        let deleted = parse_raw_diff(&self.run(
             None,
             &[
                 "diff-tree",
                 "-r",
                 "-z",
-                "--name-only",
                 "--no-renames",
                 "--diff-filter=D",
                 start,
                 tree,
             ],
-        )?;
-        if deleted.trim_matches('\0').is_empty() {
+        )?);
+        if deleted.is_empty() {
             return Ok(tree.to_string());
         }
+        let paths: String = deleted
+            .iter()
+            .map(|change| format!("{}\0", change.path))
+            .collect();
         // check-ignore refuses to run with literal pathspecs.
-        let mut child = self
-            .git(None)
+        let mut check = self.git(None);
+        check
             .env_remove("GIT_LITERAL_PATHSPECS")
-            .args(["check-ignore", "-z", "--stdin"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(deleted.as_bytes())?;
-        }
-        let output = child.wait_with_output()?;
+            .args(["check-ignore", "-z", "--stdin"]);
+        let output = output_with_input(check, paths.as_bytes())?;
         // check-ignore exits 1 when no path is ignored.
         if output.status.code() == Some(1) {
             return Ok(tree.to_string());
         }
         let ignored = checked(&["check-ignore"], output)?;
-        let kept: Vec<&str> = ignored
-            .split('\0')
-            .filter(|path| !path.is_empty())
+        let ignored: HashSet<&str> = ignored.split('\0').collect();
+        let entries: String = deleted
+            .iter()
+            .filter(|change| ignored.contains(change.path.as_str()))
+            .map(|change| index_entry(&change.old_mode, &change.old_id, &change.path))
             .collect();
-        if kept.is_empty() {
+        if entries.is_empty() {
             return Ok(tree.to_string());
         }
+        self.tree_with(Some(tree), &entries)
+    }
+
+    pub(super) fn tree_with(&self, base: Option<&str>, entries: &str) -> AppResult<String> {
         let dir = tempfile::tempdir()?;
         let index = dir.path().join("index");
-        self.run(Some(&index), &["read-tree", tree])?;
-        let mut args = vec!["ls-tree", "-r", "-z", "--full-tree", start, "--"];
-        args.extend(kept.iter().copied());
-        let entries = self.run(None, &args)?;
-        self.run_with_input(
-            Some(&index),
-            &["update-index", "-z", "--index-info"],
-            entries.as_bytes(),
-        )?;
+        if let Some(base) = base {
+            self.run(Some(&index), &["read-tree", base])?;
+        }
+        if !entries.is_empty() {
+            self.add_entries(&index, entries)?;
+        }
         Ok(self.run(Some(&index), &["write-tree"])?.trim().to_string())
     }
 
-    fn write_tree(&self, index: &Path) -> AppResult<Tree> {
-        let skipped = self.large_untracked(index)?;
-        // Pathspec magic needs GIT_LITERAL_PATHSPECS off; every path is still matched literally.
-        // A literal "." matches nothing under `top`; the empty path is the whole tree.
-        let scope = if self.scope == "." { "" } else { &self.scope };
-        let mut pathspecs = format!(":(top,literal){scope}\0").into_bytes();
-        for file in &skipped {
-            pathspecs
-                .extend_from_slice(format!(":(top,exclude,literal){}\0", file.path).as_bytes());
-        }
-        let mut add = self.git(Some(index));
-        add.env_remove("GIT_LITERAL_PATHSPECS").args([
-            "add",
-            "-A",
-            "--pathspec-from-file=-",
-            "--pathspec-file-nul",
-        ]);
-        run_piped(add, "add", &pathspecs)?;
-        let id = self.run(Some(index), &["write-tree"])?.trim().to_string();
-        Ok(Tree { id, skipped })
+    fn add_entries(&self, index: &Path, entries: &str) -> AppResult<()> {
+        self.run_with_input(
+            Some(index),
+            &["update-index", "-z", "--index-info"],
+            entries.as_bytes(),
+        )?;
+        Ok(())
     }
 
-    fn large_untracked(&self, index: &Path) -> AppResult<Vec<SkippedFile>> {
+    // `git add -A` would hash every untracked file each time: the index it starts from does not have them.
+    fn write_tree(&self, index: &Path) -> AppResult<Tree> {
+        let listed_at = SystemTime::now();
+        // The list is the same before and after `git add -u`, and both walk the whole folder.
+        let (listed, updated) = std::thread::scope(|scope| {
+            let listed = scope.spawn(|| self.untracked(index));
+            let updated = self.update_tracked(index);
+            (listed.join(), updated)
+        });
+        updated?;
+        let listed = listed.map_err(|_| AppError::msg("Could not list the new files"))??;
+        let known = hashed_in(&self.toplevel)?;
+        let mut entries = String::new();
+        let mut unknown: HashMap<&str, Stamp> = HashMap::new();
+        let mut hashed: HashMap<String, Hashed> = HashMap::new();
+        for (path, stamp) in &listed.files {
+            match known.get(path).filter(|file| file.stamp == *stamp) {
+                Some(file) => {
+                    entries.push_str(&index_entry(&file.mode, &file.id, path));
+                    hashed.insert(path.clone(), file.clone());
+                }
+                None => {
+                    unknown.insert(path, *stamp);
+                }
+            }
+        }
+        if !entries.is_empty() {
+            self.add_entries(index, &entries)?;
+        }
+        if !unknown.is_empty() {
+            // `--remove` lets a file that is gone by now pass.
+            self.run_with_input(
+                Some(index),
+                &["update-index", "--add", "--remove", "-z", "--stdin"],
+                nul_ended(unknown.keys().copied()).as_bytes(),
+            )?;
+            let staged = self.run(Some(index), &["ls-files", "-s", "-z", "--", &self.scope])?;
+            for (path, mode, id) in staged.split('\0').filter_map(parse_staged) {
+                if let Some(stamp) = unknown
+                    .get(path)
+                    .filter(|stamp| stamp.is_settled(listed_at))
+                {
+                    hashed.insert(
+                        path.to_string(),
+                        Hashed {
+                            stamp: *stamp,
+                            mode: mode.to_string(),
+                            id: id.to_string(),
+                        },
+                    );
+                }
+            }
+        }
+        if !listed.repositories.is_empty() {
+            self.run_with_input(
+                Some(index),
+                &["add", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                nul_ended(listed.repositories.iter().map(String::as_str)).as_bytes(),
+            )?;
+        }
+        let id = self.run(Some(index), &["write-tree"])?.trim().to_string();
+        remember_hashed(&self.toplevel, hashed)?;
+        Ok(Tree {
+            id,
+            skipped: listed.skipped,
+        })
+    }
+
+    fn update_tracked(&self, index: &Path) -> AppResult<()> {
+        if self.scope == "." {
+            self.run(Some(index), &["add", "-u"])?;
+            return Ok(());
+        }
+        // `git add -u` fails on a folder that holds nothing tracked.
+        let tracked = self.run(Some(index), &["ls-files", "-z", "--", &self.scope])?;
+        if !tracked.is_empty() {
+            self.run(Some(index), &["add", "-u", "--", &self.scope])?;
+        }
+        Ok(())
+    }
+
+    fn untracked(&self, index: &Path) -> AppResult<Untracked> {
         let listed = self.run(
             Some(index),
             &[
@@ -284,20 +361,126 @@ impl Repo {
                 &self.scope,
             ],
         )?;
-        let mut skipped: Vec<SkippedFile> = listed
-            .split('\0')
-            .filter(|path| !path.is_empty())
-            .filter_map(|path| {
-                let metadata = std::fs::symlink_metadata(self.toplevel.join(path)).ok()?;
-                (metadata.is_file() && metadata.len() > MAX_UNTRACKED_BYTES).then(|| SkippedFile {
+        let mut untracked = Untracked::default();
+        for path in listed.split('\0').filter(|path| !path.is_empty()) {
+            // Git lists a repository inside this one as a folder.
+            if path.ends_with('/') {
+                untracked.repositories.push(path.to_string());
+                continue;
+            }
+            let Ok(metadata) = std::fs::symlink_metadata(self.toplevel.join(path)) else {
+                continue;
+            };
+            if metadata.is_file() && metadata.len() > MAX_UNTRACKED_BYTES {
+                untracked.skipped.push(SkippedFile {
                     path: path.to_string(),
                     bytes: metadata.len(),
-                })
-            })
-            .collect();
-        skipped.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(skipped)
+                });
+            } else {
+                untracked
+                    .files
+                    .push((path.to_string(), Stamp::of(&metadata)));
+            }
+        }
+        untracked.skipped.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(untracked)
     }
+}
+
+#[derive(Default)]
+struct Untracked {
+    files: Vec<(String, Stamp)>,
+    skipped: Vec<SkippedFile>,
+    repositories: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Stamp {
+    len: u64,
+    modified: Option<SystemTime>,
+    // An edit that puts the old modification time back still moves these.
+    changed: (i64, i64),
+    inode: u64,
+}
+
+impl Stamp {
+    #[cfg(unix)]
+    fn of(metadata: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        Self {
+            len: metadata.len(),
+            modified: metadata.modified().ok(),
+            changed: (metadata.ctime(), metadata.ctime_nsec()),
+            inode: metadata.ino(),
+        }
+    }
+
+    #[cfg(not(unix))]
+    fn of(metadata: &std::fs::Metadata) -> Self {
+        Self {
+            len: metadata.len(),
+            modified: metadata.modified().ok(),
+            changed: (0, 0),
+            inode: 0,
+        }
+    }
+
+    fn is_settled(&self, now: SystemTime) -> bool {
+        self.modified
+            .and_then(|modified| now.duration_since(modified).ok())
+            .is_some_and(|age| age > SETTLED)
+    }
+}
+
+#[derive(Clone)]
+struct Hashed {
+    stamp: Stamp,
+    mode: String,
+    id: String,
+}
+
+type HashedFiles = HashMap<String, Hashed>;
+
+static HASHED: LazyLock<Mutex<HashMap<PathBuf, HashedFiles>>> = LazyLock::new(Mutex::default);
+
+fn hashed_folders() -> AppResult<std::sync::MutexGuard<'static, HashMap<PathBuf, HashedFiles>>> {
+    HASHED
+        .lock()
+        .map_err(|error| AppError::msg(error.to_string()))
+}
+
+fn hashed_in(toplevel: &Path) -> AppResult<HashedFiles> {
+    Ok(hashed_folders()?.get(toplevel).cloned().unwrap_or_default())
+}
+
+fn remember_hashed(toplevel: &Path, files: HashedFiles) -> AppResult<()> {
+    let mut folders = hashed_folders()?;
+    if folders.len() >= MAX_HASHED_FOLDERS && !folders.contains_key(toplevel) {
+        folders.clear();
+    }
+    folders.insert(toplevel.to_path_buf(), files);
+    Ok(())
+}
+
+fn forget_hashed(toplevel: &Path) -> AppResult<bool> {
+    Ok(hashed_folders()?
+        .remove(toplevel)
+        .is_some_and(|files| !files.is_empty()))
+}
+
+pub(super) fn index_entry(mode: &str, id: &str, path: &str) -> String {
+    format!("{mode} {id}\t{path}\0")
+}
+
+fn nul_ended<'a>(paths: impl Iterator<Item = &'a str>) -> String {
+    paths.map(|path| format!("{path}\0")).collect()
+}
+
+// `ls-files -s -z`: "<mode> <id> <stage>\t<path>".
+fn parse_staged(record: &str) -> Option<(&str, &str, &str)> {
+    let (meta, path) = record.split_once('\t')?;
+    let mut fields = meta.split(' ');
+    Some((path, fields.next()?, fields.next()?))
 }
 
 pub(crate) struct WholeTree {
@@ -336,17 +519,20 @@ fn copy_index(from: &Path, to: &Path) -> std::io::Result<()> {
         .set_modified(modified)
 }
 
-fn run_piped(mut command: Command, name: &str, input: &[u8]) -> AppResult<String> {
-    use std::io::Write;
+// Git answers while it still reads, so writing all of a long input first would fill both pipes and wait forever.
+fn output_with_input(mut command: Command, input: &[u8]) -> AppResult<Output> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(input)?;
-    }
-    checked(&[name], child.wait_with_output()?)
+    let stdin = child.stdin.take();
+    let output = std::thread::scope(|scope| {
+        // A git that stops reading early says why on stderr, so its broken pipe is no error of its own.
+        scope.spawn(move || stdin.map(|mut stdin| stdin.write_all(input)));
+        child.wait_with_output()
+    });
+    Ok(output?)
 }
 
 fn checked(args: &[&str], output: Output) -> AppResult<String> {
@@ -771,6 +957,7 @@ pub fn changes_since_start(root: &Path, thread_id: &str) -> AppResult<Option<Vec
 struct Change {
     old_mode: String,
     new_mode: String,
+    old_id: String,
     path: String,
 }
 
@@ -801,10 +988,13 @@ fn parse_raw_diff(output: &str) -> Vec<Change> {
             break;
         };
         let mut parts = meta.split(' ');
-        if let (Some(old_mode), Some(new_mode)) = (parts.next(), parts.next()) {
+        if let (Some(old_mode), Some(new_mode), Some(old_id)) =
+            (parts.next(), parts.next(), parts.next())
+        {
             changes.push(Change {
                 old_mode: old_mode.to_string(),
                 new_mode: new_mode.to_string(),
+                old_id: old_id.to_string(),
                 path: path.to_string(),
             });
         }
@@ -1049,6 +1239,132 @@ mod tests {
         assert_eq!(
             fs::read(root.join("data/big.bin")).unwrap().len(),
             big.len()
+        );
+    }
+
+    fn added_with_git(root: &Path) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let index = dir.path().join("index");
+        fs::copy(root.join(".git/index"), &index).unwrap();
+        let run = |args: &[&str]| {
+            let output = Command::new("git")
+                .args(args)
+                .current_dir(root)
+                .env("GIT_INDEX_FILE", &index)
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+            String::from_utf8(output.stdout).unwrap().trim().to_string()
+        };
+        run(&["add", "-A"]);
+        run(&["write-tree"])
+    }
+
+    fn snapshot_id(root: &Path) -> String {
+        Repo::open(root)
+            .unwrap()
+            .unwrap()
+            .snapshot_tree()
+            .unwrap()
+            .id
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_snapshot_holds_what_git_add_would() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let dir = repo("sha1");
+        let root = dir.path();
+        fs::create_dir(root.join("folder")).unwrap();
+        fs::write(root.join("folder/a.txt"), "a\n").unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "-q", "-m", "folder"]);
+        fs::remove_file(root.join("kept.txt")).unwrap();
+        fs::create_dir(root.join("kept.txt")).unwrap();
+        fs::write(root.join("kept.txt/inside"), "a folder now\n").unwrap();
+        fs::remove_dir_all(root.join("folder")).unwrap();
+        fs::write(root.join("folder"), "a file now\n").unwrap();
+        symlink("edited.txt", root.join("link")).unwrap();
+        fs::write(root.join("run.sh"), "#!/bin/sh\n").unwrap();
+        fs::set_permissions(root.join("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(root.join("only-added.txt"), "x\n").unwrap();
+        git(root, &["add", "-N", "only-added.txt"]);
+        let nested = root.join("nested");
+        fs::create_dir(&nested).unwrap();
+        git(&nested, &["init", "-q"]);
+        git(
+            &nested,
+            &["commit", "-q", "--allow-empty", "-m", "a repository inside"],
+        );
+        // The second one takes the hashes from the first.
+        for _ in 0..2 {
+            assert_eq!(snapshot_id(root), added_with_git(root));
+        }
+        fs::remove_file(root.join("run.sh")).unwrap();
+        fs::write(root.join(".gitignore"), "ignored.log\nbuild/\nfolder\n").unwrap();
+        assert_eq!(snapshot_id(root), added_with_git(root));
+    }
+
+    #[test]
+    fn an_untracked_file_is_hashed_once_until_it_changes() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        let file = root.join("untracked.txt");
+        let set_modified = |time| {
+            fs::File::options()
+                .write(true)
+                .open(&file)
+                .unwrap()
+                .set_modified(time)
+                .unwrap()
+        };
+        let past = SystemTime::now() - Duration::from_secs(100);
+        fs::write(&file, "one\n").unwrap();
+        set_modified(past);
+        let first = snapshot_id(root);
+        let blob = git(root, &["hash-object", "untracked.txt"]);
+        let known = |toplevel: &Path| {
+            let toplevel = Repo::open(toplevel).unwrap().unwrap().toplevel;
+            hashed_in(&toplevel)
+                .unwrap()
+                .get("untracked.txt")
+                .map(|file| file.id.clone())
+        };
+        assert_eq!(known(root).as_deref(), Some(blob.trim()));
+
+        // Same size and modification time.
+        fs::write(&file, "two\n").unwrap();
+        set_modified(past);
+        let second = snapshot_id(root);
+        assert_ne!(first, second);
+        assert_eq!(
+            git(root, &["show", &format!("{second}:untracked.txt")]),
+            "two\n"
+        );
+
+        fs::write(&file, "new\n").unwrap();
+        snapshot_id(root);
+        assert_eq!(known(root), None);
+    }
+
+    #[test]
+    fn a_remembered_blob_that_git_dropped_is_written_again() {
+        let dir = repo("sha1");
+        let root = dir.path();
+        let file = root.join("untracked.txt");
+        fs::write(&file, "one\n").unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(100))
+            .unwrap();
+        let first = snapshot_id(root);
+        git(root, &["gc", "-q", "--prune=now"]);
+        assert_eq!(snapshot_id(root), first);
+        assert_eq!(
+            git(root, &["show", &format!("{first}:untracked.txt")]),
+            "one\n"
         );
     }
 

@@ -958,7 +958,7 @@ impl SessionHost {
                 _ => false,
             };
         if restart {
-            retire(&session, &mut state).await;
+            retire_to_restart(&session, &mut state).await;
         }
         self.ensure_live(&session, &mut state).await?;
         let is_command = text.trim_start().starts_with('/');
@@ -1799,6 +1799,17 @@ async fn push_addresses(cwd: &str) -> no_push::Addresses {
     let dir = PathBuf::from(cwd);
     let read = tokio::task::spawn_blocking(move || no_push::addresses(&dir));
     read.await.unwrap_or_default()
+}
+
+async fn retire_to_restart(session: &Session, state: &mut SessionState) {
+    let count = match &state.live {
+        Some(Live::Claude(process)) => process.background_tasks(),
+        _ => 0,
+    };
+    retire(session, state).await;
+    if count > 0 {
+        session.sink.emit(SessionEvent::BackgroundEnded { count });
+    }
 }
 
 async fn retire(session: &Session, state: &mut SessionState) {
@@ -3165,6 +3176,51 @@ mod tests {
                 path: "/p/teka".into(),
             })
         ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_restart_says_so_only_when_it_ends_background_work() {
+        // The shape in the Agent SDK's reference for Claude Code 2.1.203 and later.
+        let line = |tasks: &str| {
+            format!(
+                r#"{{"type":"system","subtype":"background_tasks_changed","tasks":[{tasks}],"session_id":"s"}}"#
+            )
+        };
+        let agent = r#"{"task_id":"a","task_type":"local_agent","description":"Explore"}"#;
+        let ambient =
+            r#"{"task_id":"b","task_type":"local_bash","description":"x","ambient":true}"#;
+        for (tasks, expected) in [
+            (
+                format!("{agent},{ambient}"),
+                vec![SessionEvent::BackgroundEnded { count: 1 }],
+            ),
+            (ambient.to_string(), Vec::new()),
+            (String::new(), Vec::new()),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let (events, sink) = logging_sink();
+            let mut state = SessionState {
+                account: AccountRef::new(AgentKind::Claude, None),
+                cwd: dir.path().to_string_lossy().into_owned(),
+                options: SessionOptions::default(),
+                live: None,
+                claude_start: None,
+                memory: None,
+                tools: None,
+                memory_due: false,
+                bot: None,
+                bot_sent: None,
+                live_limited: false,
+                no_push: false,
+            };
+            state.live = Some(Live::Claude(
+                claude::tests::fake_process(dir.path(), &line(&tasks)).await,
+            ));
+            let session = Session::new(state, None, sink);
+            retire_to_restart(&session, &mut *session.state.lock().await).await;
+            assert_eq!(*events.lock().unwrap(), expected);
+        }
     }
 
     #[cfg(unix)]

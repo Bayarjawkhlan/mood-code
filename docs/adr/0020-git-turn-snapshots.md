@@ -26,7 +26,9 @@ away the good turns with the bad).
   removed, git-ignored files stay. It is refused while a turn runs.
 - When a turn ends, the folder is recorded once more as `refs/mood/<thread id>/turn-<N>-end` (since 2026-12-25). What a
   turn changed is the difference between the two, so the user's own edits between turns do not count. A turn without
-  an end snapshot is measured to the next turn's start, or to the folder as it is now.
+  an end snapshot is measured to the next turn's start, or to the folder as it is now. The next prompt waits for the end
+  snapshot for at most 10 seconds and then goes on without it. A turn is recorded once: what a background subagent
+  changes after its turn ended is in no turn's card.
 - Snapshots live until the thread or its worktree is deleted.
 - These turn snapshots replace the file checkpoints. Checkpoints already taken stay restorable for their prompts and
   are pruned with their thread. A folder that is not a git repository gets no snapshot, as it got no checkpoint.
@@ -44,3 +46,5 @@ away the good turns with the bad).
   or worktree is deleted.
 - Large untracked output outside `.gitignore` still grows `.git` up to the 20 MB per-file limit.
 - Non-git folders have no rollback of files; only the conversation can be rewound there.
+- A snapshot is of the folder, not of who wrote to it: two threads that work in one folder at the same time count each
+  other's edits in their turn cards. Threads in their own worktrees do not.

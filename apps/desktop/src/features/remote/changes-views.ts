@@ -31,7 +31,11 @@ export const spanOf = (items: ReadonlyArray<ChatItem>, scope: ChangeScope): Span
   const prompt = prompts[at]
   if (!prompt) return missing
   const from: SnapshotPoint = { type: 'turn', turn: scope.turn }
-  if (prompt.changes) return { from, to: { type: 'end', turn: scope.turn }, key: `${prompt.id}:end` }
+  if (prompt.changes) {
+    // With the card's own numbers in it, a kept list is never shown under a card that says something else.
+    const { files, added, removed } = prompt.changes
+    return { from, to: { type: 'end', turn: scope.turn }, key: `${prompt.id}:end:${files}:${added}:${removed}` }
+  }
   const next = prompts[at + 1]
   return next
     ? { from, to: { type: 'turn', turn: next.fileSnapshot.turn }, key: `${prompt.id}:${next.id}` }

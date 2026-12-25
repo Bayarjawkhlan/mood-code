@@ -27,7 +27,7 @@ describe('spanOf', () => {
     expect(spanOf(items, { type: 'turn', turn: 1 })).toEqual({
       from: { type: 'turn', turn: 1 },
       to: { type: 'end', turn: 1 },
-      key: 'a:end'
+      key: 'a:end:1:1:0'
     })
     expect(spanOf(items, { type: 'turn', turn: 2 })).toEqual({
       from: { type: 'turn', turn: 2 },
@@ -60,6 +60,8 @@ describe('toChangesView', () => {
   it('marks binary files, keeps old paths and counts what was left out', () => {
     const view = toChangesView(
       {
+        fromTree: 'aa',
+        toTree: 'bb',
         files: [
           { path: 'b.ts', oldPath: 'a.ts', change: 'renamed', added: 0, removed: 0 },
           { path: 'logo.png', oldPath: null, change: 'added', added: null, removed: null }

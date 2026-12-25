@@ -1120,6 +1120,7 @@ export type SessionEvent =
   // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
   | { type: 'limitReached'; resetsAt: number | null }
   | { type: 'notice'; message: string }
+  | { type: 'backgroundEnded'; count: number }
   | { type: 'error'; message: string }
   | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
   // `decision` null: the request went away unanswered (the turn ended or the CLI withdrew it).
@@ -2451,7 +2452,11 @@ export type SnapshotRef = { type: 'turn'; turn: number } | { type: 'checkpoint';
 export type TakenSnapshot = { skipped: Array<{ path: string; bytes: number }> }
 
 // `head` is the last commit, `now` the folder as it is.
-export type SnapshotPoint = { type: 'turn'; turn: number } | { type: 'end'; turn: number } | { type: 'head' | 'now' }
+export type SnapshotPoint =
+  | { type: 'turn'; turn: number }
+  | { type: 'end'; turn: number }
+  | { type: 'head' | 'now' }
+  | { type: 'tree'; id: string }
 
 export type TurnTotals = { files: number; added: number; removed: number }
 
@@ -2466,6 +2471,8 @@ export type FileDelta = {
 
 // The totals count every file, also past the limit; `tooLarge` counts new files over 20 MB, which are not compared.
 export type SnapshotDiff = {
+  fromTree: string
+  toTree: string
   files: Array<FileDelta>
   total: number
   added: number

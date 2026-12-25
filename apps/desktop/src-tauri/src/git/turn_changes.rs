@@ -6,7 +6,7 @@ use std::process::Stdio;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use super::snapshots::{Repo, SnapshotRef, end_ref, is_file_mode, snapshot_ref};
+use super::snapshots::{Repo, SnapshotRef, end_ref, index_entry, is_file_mode, snapshot_ref};
 use super::{FilePatch, PATCH_LIMIT, parse_numstat, patch_body};
 use crate::error::{AppError, AppResult, blocking};
 use crate::git::source_control::GitProbe;
@@ -15,7 +15,7 @@ use crate::system::guarded;
 // Git compares every deleted file with every new one to find renames; past this many it lists them apart.
 const RENAME_LIMIT: &str = "-l1000";
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -26,6 +26,8 @@ pub enum SnapshotPoint {
     End { turn: u32 },
     Head,
     Now,
+    // What an earlier comparison measured, so the patch of a file agrees with the list it was picked from.
+    Tree { id: String },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -45,11 +47,23 @@ pub struct FileDelta {
     change: DeltaKind,
     added: Option<u64>,
     removed: Option<u64>,
+    #[serde(skip)]
+    before: Option<Blob>,
+    #[serde(skip)]
+    after: Option<Blob>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Blob {
+    mode: String,
+    id: String,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotDiff {
+    from_tree: String,
+    to_tree: String,
     files: Vec<FileDelta>,
     total: usize,
     added: u64,
@@ -116,11 +130,20 @@ impl Span {
     fn open(
         root: &Path,
         thread_id: &str,
-        from: SnapshotPoint,
-        to: SnapshotPoint,
+        from: &SnapshotPoint,
+        to: &SnapshotPoint,
     ) -> AppResult<Self> {
         let repo = Repo::open(root)?
             .ok_or_else(|| AppError::msg("This folder is not a git repository."))?;
+        Self::between(repo, thread_id, from, to)
+    }
+
+    fn between(
+        repo: Repo,
+        thread_id: &str,
+        from: &SnapshotPoint,
+        to: &SnapshotPoint,
+    ) -> AppResult<Self> {
         let (from, _) = tree_at(&repo, thread_id, from)?;
         let (to_tree, too_large) = tree_at(&repo, thread_id, to)?;
         let to = match to {
@@ -166,10 +189,12 @@ impl Span {
     }
 }
 
-fn tree_at(repo: &Repo, thread_id: &str, point: SnapshotPoint) -> AppResult<(String, usize)> {
+fn tree_at(repo: &Repo, thread_id: &str, point: &SnapshotPoint) -> AppResult<(String, usize)> {
     let reference = match point {
-        SnapshotPoint::Turn { turn } => snapshot_ref(thread_id, &SnapshotRef::Turn { turn })?,
-        SnapshotPoint::End { turn } => end_ref(thread_id, turn)?,
+        SnapshotPoint::Turn { turn } => {
+            snapshot_ref(thread_id, &SnapshotRef::Turn { turn: *turn })?
+        }
+        SnapshotPoint::End { turn } => end_ref(thread_id, *turn)?,
         SnapshotPoint::Head if repo.head().is_none() => {
             return Ok((repo.run(None, &["mktree"])?.trim().to_string(), 0));
         }
@@ -178,6 +203,8 @@ fn tree_at(repo: &Repo, thread_id: &str, point: SnapshotPoint) -> AppResult<(Str
             let tree = repo.snapshot_tree()?;
             return Ok((tree.id, tree.skipped.len()));
         }
+        SnapshotPoint::Tree { id } if id.chars().all(|c| c.is_ascii_hexdigit()) => id.clone(),
+        SnapshotPoint::Tree { .. } => return Err(AppError::msg("That is not a snapshot.")),
     };
     let spec = format!("{reference}^{{tree}}");
     let tree = repo
@@ -187,11 +214,15 @@ fn tree_at(repo: &Repo, thread_id: &str, point: SnapshotPoint) -> AppResult<(Str
 }
 
 fn take_end(root: &Path, thread_id: &str, turn: u32) -> AppResult<Option<TurnTotals>> {
-    let start = SnapshotPoint::Turn { turn };
-    if Repo::open(root)?.is_none() {
+    let Some(repo) = Repo::open(root)? else {
         return Ok(None);
-    }
-    let span = Span::open(root, thread_id, start, SnapshotPoint::Now)?;
+    };
+    let span = Span::between(
+        repo,
+        thread_id,
+        &SnapshotPoint::Turn { turn },
+        &SnapshotPoint::Now,
+    )?;
     let commit = span
         .repo
         .commit_tree(&span.to, &format!("mood-code turn {turn} end"))?;
@@ -212,9 +243,11 @@ fn diff(
     to: SnapshotPoint,
     limit: usize,
 ) -> AppResult<SnapshotDiff> {
-    let span = Span::open(root, thread_id, from, to)?;
+    let span = Span::open(root, thread_id, &from, &to)?;
     let deltas = span.deltas()?;
     Ok(SnapshotDiff {
+        from_tree: span.from.clone(),
+        to_tree: span.to.clone(),
         total: deltas.len(),
         added: deltas.iter().filter_map(|delta| delta.added).sum(),
         removed: deltas.iter().filter_map(|delta| delta.removed).sum(),
@@ -238,7 +271,7 @@ fn patch(
     to: SnapshotPoint,
     path: &str,
 ) -> AppResult<Option<FilePatch>> {
-    let span = Span::open(root, thread_id, from, to)?;
+    let span = Span::open(root, thread_id, &from, &to)?;
     let Some(delta) = span
         .deltas()?
         .into_iter()
@@ -247,6 +280,19 @@ fn patch(
         return Ok(None);
     };
     guarded::refuse_key(&span.repo.toplevel.join(&delta.path))?;
+    // A pathspec also matches what is inside a folder of that name, so the file is compared on its own.
+    let alone = |path: &str, blob: &Option<Blob>| {
+        let entry = blob
+            .as_ref()
+            .map(|blob| index_entry(&blob.mode, &blob.id, path))
+            .unwrap_or_default();
+        span.repo.tree_with(None, &entry)
+    };
+    let from = alone(
+        delta.old_path.as_deref().unwrap_or(&delta.path),
+        &delta.before,
+    )?;
+    let to = alone(&delta.path, &delta.after)?;
     let mut command = span.repo.git(None);
     command
         .args([
@@ -255,12 +301,9 @@ fn patch(
             "--no-ext-diff",
             "--no-textconv",
             "-M",
-            &span.from,
-            &span.to,
-            "--",
+            &from,
+            &to,
         ])
-        .args(delta.old_path.as_deref())
-        .arg(&delta.path)
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     let mut child = command.spawn()?;
@@ -290,7 +333,7 @@ fn parse_deltas(output: &str) -> Vec<FileDelta> {
             break;
         };
         let modes: Vec<&str> = meta.split(' ').collect();
-        let [old_mode, new_mode, _, _, status] = modes[..] else {
+        let [old_mode, new_mode, old_id, new_id, status] = modes[..] else {
             break;
         };
         let renamed = status.starts_with('R');
@@ -304,6 +347,10 @@ fn parse_deltas(output: &str) -> Vec<FileDelta> {
         };
         // Neither side is a file for a submodule or a nested repository.
         let (was_file, is_file) = (is_file_mode(old_mode), is_file_mode(new_mode));
+        let blob = |mode: &str, id: &str| Blob {
+            mode: mode.to_string(),
+            id: id.to_string(),
+        };
         if was_file || is_file {
             deltas.push(FileDelta {
                 path: path.to_string(),
@@ -316,6 +363,8 @@ fn parse_deltas(output: &str) -> Vec<FileDelta> {
                 },
                 added: None,
                 removed: None,
+                before: was_file.then(|| blob(old_mode, old_id)),
+                after: is_file.then(|| blob(new_mode, new_id)),
             });
         }
         rest = rest.get(used..).unwrap_or_default();
@@ -516,6 +565,91 @@ mod tests {
             changed(&found),
             vec![(".gitignore", DeltaKind::Modified, Some(1), Some(0))]
         );
+    }
+
+    #[test]
+    fn thousands_of_newly_ignored_files_are_no_deletions() {
+        let dir = repo();
+        let root = dir.path();
+        // Long names, or the list would not pass what a pipe and the argument limit hold.
+        let folder = "a-rather-long-folder-name-for-generated-output/".repeat(3);
+        fs::create_dir_all(root.join(&folder)).unwrap();
+        for index in 0..10_000 {
+            fs::write(
+                root.join(format!("{folder}generated-file-{index:05}.txt")),
+                "x\n",
+            )
+            .unwrap();
+        }
+        take(root, "t", 0).unwrap();
+        fs::write(
+            root.join(".gitignore"),
+            "ignored.log\na-rather-long-folder-name-for-generated-output/\n",
+        )
+        .unwrap();
+        let (done, waits) = std::sync::mpsc::channel();
+        let path = root.to_path_buf();
+        std::thread::spawn(move || done.send(take_end(&path, "t", 0).unwrap().unwrap()));
+        let totals = waits
+            .recv_timeout(std::time::Duration::from_secs(60))
+            .expect("the recording never ended");
+        assert_eq!((totals.files, totals.removed), (1, 0));
+    }
+
+    #[test]
+    fn a_file_that_became_a_folder_shows_only_its_own_patch() {
+        let dir = repo();
+        let root = dir.path();
+        take(root, "t", 0).unwrap();
+        fs::remove_file(root.join("poem.txt")).unwrap();
+        fs::create_dir(root.join("poem.txt")).unwrap();
+        fs::write(root.join("poem.txt/a.txt"), "first\n").unwrap();
+        fs::write(root.join("poem.txt/moved.txt"), POEM).unwrap();
+        fs::remove_file(root.join("deleted.txt")).unwrap();
+        fs::create_dir(root.join("deleted.txt")).unwrap();
+        fs::write(root.join("deleted.txt/other.txt"), "unlike it\n").unwrap();
+        take_end(root, "t", 0).unwrap();
+        let of = |path: &str| {
+            patch(root, "t", turn(0), end(0), path)
+                .unwrap()
+                .unwrap()
+                .patch
+        };
+        assert_eq!(of("deleted.txt").as_deref(), Some("@@ -1 +0,0 @@\n-gone\n"));
+        assert_eq!(
+            of("deleted.txt/other.txt").as_deref(),
+            Some("@@ -0,0 +1 @@\n+unlike it\n")
+        );
+        assert_eq!(
+            of("poem.txt/a.txt").as_deref(),
+            Some("@@ -0,0 +1 @@\n+first\n")
+        );
+        assert_eq!(of("poem.txt/moved.txt").as_deref(), Some(""));
+    }
+
+    #[test]
+    fn a_patch_can_come_from_the_trees_of_the_list() {
+        let dir = repo();
+        let root = dir.path();
+        take(root, "t", 0).unwrap();
+        fs::write(root.join("edited.txt"), "a\nB\nc\n").unwrap();
+        let list = diff(root, "t", turn(0), SnapshotPoint::Now, 100).unwrap();
+        fs::write(root.join("edited.txt"), "later\n").unwrap();
+        let tree = |id: &str| SnapshotPoint::Tree { id: id.into() };
+        let shown = patch(
+            root,
+            "t",
+            tree(&list.from_tree),
+            tree(&list.to_tree),
+            "edited.txt",
+        );
+        assert_eq!(
+            shown.unwrap().unwrap().patch.as_deref(),
+            Some("@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n")
+        );
+        for id in ["--all", "HEAD", "0123"] {
+            assert!(patch(root, "t", tree(id), SnapshotPoint::Now, "edited.txt").is_err());
+        }
     }
 
     #[test]

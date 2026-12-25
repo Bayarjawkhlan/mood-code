@@ -141,6 +141,7 @@ import {
   recordLimit
 } from './fallback'
 import { answeredQuestions } from './questions'
+import { pruneSnapshots, recordTurnEnd, recordingSettled } from './recordings'
 import { isIdle, mergedVerdict } from './settle'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf, withoutFileSnapshot, withoutFileSnapshots } from './snapshots'
 import { scrollToTop } from './stick'
@@ -530,6 +531,13 @@ const appendItem = (threadId: string, target: Target, item: ChatItem) =>
 const appendNotice = (threadId: string, text: string, tone: 'info' | 'error', action?: NoticeAction) =>
   appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone, ...(action && { action }) })
 
+const backgroundEndedNote = (count: number) =>
+  plural(count, {
+    one: 'The agent had to start again to use the new settings. That ended # background task that was still running.',
+    other:
+      'The agent had to start again to use the new settings. That ended # background tasks that were still running.'
+  })
+
 const resolveQuestion = (threadId: string, requestId: string, answers: Array<string> | null) => {
   const pending = useQuestions.getState().byThread[threadId]?.find((question) => question.requestId === requestId)
   useQuestions.getState().remove(threadId, requestId)
@@ -666,6 +674,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
     }
     case 'notice':
       appendNotice(threadId, event.message, 'info')
+      return
+    case 'backgroundEnded':
+      appendNotice(threadId, backgroundEndedNote(event.count), 'info')
       return
     case 'error':
       liveState(threadId).lastError = event.message
@@ -897,36 +908,24 @@ const skippedNote = (skipped: TakenSnapshot['skipped']) => {
   })
 }
 
-const recordingChanges = new Map<string, Promise<void>>()
-
 const recordChanges = (threadId: string) => {
   const thread = findThread(threadId)
   const prompt = thread?.items.findLast((item): item is UserItem => item.kind === 'user')
   const root = thread ? threadRoot(thread) : null
   if (prompt?.fileSnapshot.kind !== 'turn' || root === null) return
-  const recording = ipc
-    .snapshotTakeEnd(root, threadId, prompt.fileSnapshot.turn)
-    .then((changes) => {
-      if (changes === null) return
-      change(threadId, (current) => ({
-        ...current,
-        items: current.items.map((item) =>
-          item.id === prompt.id && item.kind === 'user' && item.fileSnapshot.kind === 'turn'
-            ? { ...item, changes }
-            : item
-        )
-      }))
-    })
-    .catch((error: unknown) => console.error('Could not record what the turn changed', error))
-    .finally(() => {
-      if (recordingChanges.get(threadId) === recording) recordingChanges.delete(threadId)
-    })
-  recordingChanges.set(threadId, recording)
+  recordTurnEnd(root, threadId, prompt.fileSnapshot.turn, (changes) =>
+    change(threadId, (current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.id === prompt.id && item.kind === 'user' && item.fileSnapshot.kind === 'turn' ? { ...item, changes } : item
+      )
+    }))
+  )
 }
 
 const takeFileSnapshot = async (cwd: string, threadId: string, userItemId: string): Promise<FileSnapshot> => {
   // A queued prompt starts at once, and its turn must not write into what the last one is measured by.
-  await recordingChanges.get(threadId)
+  await recordingSettled(threadId)
   // It changes nothing, so going back to before its turn could only undo what the user did meanwhile.
   if (isReadOnlyJob(threadId)) return { kind: 'none' }
   const turn = snapshotTurnOf(findThread(threadId)?.items ?? [], userItemId)
@@ -1182,6 +1181,8 @@ const recordTurn = (items: Array<ChatItem>, turn: TurnRecord): Array<ChatItem> =
 const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, quiet = false) => {
   const thread = findThread(threadId)
   if (!thread) return
+  // Claude Code ends a turn once more when a background subagent finishes.
+  const wasRunning = isRunning(thread)
   const live = liveState(threadId)
   live.streaming.clear()
   const endedAt = Date.now()
@@ -1208,7 +1209,7 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
       )
     }
   })
-  recordChanges(threadId)
+  if (wasRunning) recordChanges(threadId)
   writeTitleOfAnswer(threadId, status)
   const limit = live.limit
   const continuation = live.continuation
@@ -1575,7 +1576,7 @@ const restoreSnapshot = async (thread: Thread, item: UserItem) => {
   if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
   const cwd = await resolveCwd(thread)
   if (thread.worktree && !findThread(thread.id)?.worktree) throw new Error(t`The thread’s worktree was removed.`)
-  await recordingChanges.get(thread.id)
+  await recordingSettled(thread.id)
   await ipc.snapshotRestore(cwd, thread.id, snapshot)
   const { threads } = useWorkspace.getState()
   const target = targetOf(threads, findThread(thread.id) ?? thread)
@@ -1828,7 +1829,7 @@ useWorkspace.subscribe((state, previous) => {
     useApprovals.getState().clear(thread.id)
     clearQuestions(thread.id)
     const root = project?.path ?? thread.scratchPath
-    if (root) void ipc.snapshotsPrune(root, thread.id).catch(() => undefined)
+    if (root) void pruneSnapshots(root, thread.id)
   }
 })
 

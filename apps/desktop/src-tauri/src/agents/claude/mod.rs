@@ -6,7 +6,7 @@ pub mod transcript;
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -41,6 +41,7 @@ pub struct Control {
     stderr: StderrTail,
     alive: AtomicBool,
     next_request: AtomicU64,
+    background_tasks: AtomicUsize,
 }
 
 pub struct ClaudeProcess {
@@ -155,6 +156,7 @@ impl ClaudeProcess {
                 stderr: stderr_tail,
                 alive: AtomicBool::new(true),
                 next_request: AtomicU64::new(1),
+                background_tasks: AtomicUsize::new(0),
             }),
             closing: Arc::new(AtomicBool::new(false)),
             kill: Some(kill_tx),
@@ -200,6 +202,7 @@ impl ClaudeProcess {
                 pending,
                 stderr,
                 alive,
+                background_tasks,
                 ..
             } = &*control;
             let mut lines = crate::system::process::lossy_lines(BufReader::new(stdout));
@@ -250,6 +253,7 @@ impl ClaudeProcess {
                         for event in apply_parsed(parser.parse(&value), &ledger) {
                             sink.emit(event);
                         }
+                        background_tasks.store(parser.background_tasks(), Ordering::SeqCst);
                     }
                     None => {}
                 }
@@ -303,6 +307,14 @@ impl ClaudeProcess {
 
     pub fn pid(&self) -> Option<u32> {
         self.pid
+    }
+
+    pub fn background_tasks(&self) -> usize {
+        if self.is_alive() {
+            self.control.background_tasks.load(Ordering::SeqCst)
+        } else {
+            0
+        }
     }
 
     // `--add-dir` is a launch flag only, so other folders need a new process.
@@ -575,7 +587,7 @@ fn tail_text(tail: &StderrTail) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::agents::approval::AllowRule;
 
@@ -694,6 +706,44 @@ for line in sys.stdin:
             assert_eq!(spawned.initialize["asked"], knows);
             assert!(spawned.process.asked_for_suggestions());
         }
+    }
+
+    const FAKE_WITH_TASKS: &str = r#"
+import json, os, sys
+for line in sys.stdin:
+    message = json.loads(line)
+    print(os.environ["TASKS"], flush=True)
+    print(json.dumps({"type": "control_response", "response": {"subtype": "success",
+        "request_id": message["request_id"], "response": {}}}), flush=True)
+"#;
+
+    pub async fn fake_process(dir: &Path, stream_line: &str) -> ClaudeProcess {
+        let script = dir.join("fake_with_tasks.py");
+        std::fs::write(&script, FAKE_WITH_TASKS).unwrap();
+        let runtime = Runtime {
+            reference: super::super::AccountRef::new(super::super::AgentKind::Claude, None),
+            program: "python3".into(),
+            launch_args: vec!["-I".into(), script.to_string_lossy().into_owned()],
+            env: vec![("TASKS".into(), stream_line.into())],
+        };
+        let launch = Launch {
+            runtime: &runtime,
+            cwd: dir,
+            start: &Start::New {
+                session_id: "s".into(),
+            },
+            options: &SessionOptions::default(),
+            extra_args: &[],
+            guard: Guard::Open,
+        };
+        ClaudeProcess::spawn(
+            launch,
+            SharedLedger::new(None),
+            SinkSlot::new(Arc::new(|_| {})),
+        )
+        .await
+        .unwrap()
+        .process
     }
 
     #[tokio::test]

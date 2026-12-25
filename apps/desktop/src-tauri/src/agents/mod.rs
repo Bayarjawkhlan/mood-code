@@ -322,6 +322,10 @@ pub enum SessionEvent {
     Notice {
         message: String,
     },
+    // The CLI had to start again for the thread's new options, and this many background tasks went with it.
+    BackgroundEnded {
+        count: usize,
+    },
     Error {
         message: String,
     },

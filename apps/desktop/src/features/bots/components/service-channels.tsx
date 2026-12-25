@@ -118,8 +118,8 @@ export const ServiceChannel = ({ service, bot, now }: ServiceChannelProps) => {
             </Trans>
           ) : (
             <Trans>
-              How to ask: write <span className='font-mono text-foreground'>@Mood Code {handle}</span> and what you
-              want. Everybody needs to be on Who can ask, you too.
+              How to ask: start each message with <span className='font-mono text-foreground'>@Mood Code {handle}</span>
+              , also in a thread. Everybody needs to be on Who can ask, you too.
             </Trans>
           )}
         </p>

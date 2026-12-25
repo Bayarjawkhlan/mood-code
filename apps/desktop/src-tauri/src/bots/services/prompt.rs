@@ -13,7 +13,7 @@ const UNTRUSTED_MAX_CHARS: usize = 8_000;
 pub const SHOWN_MAX_CHARS: usize = 2_000;
 const LINEAR_MAX_CHARS: usize = 20_000;
 // Slack asks for no more than this in one message.
-const SLACK_MAX_CHARS: usize = 3_900;
+const SLACK_MAX_CHARS: usize = 3_800;
 
 // In every answer Mood Code posts to Linear. It is part of a link, because Linear need not keep a hidden comment.
 pub const MARKER: &str = "mood-code-bot";
@@ -153,6 +153,12 @@ pub fn slack_body(text: &str, bot_name: &str) -> String {
     format!("*{}*: {text}", safe(bot_name).replace('*', ""))
 }
 
+// The app hears only messages that name it, so people have to know how to go on.
+pub fn slack_answer(text: &str, bot_name: &str, handle: &str) -> String {
+    let body = slack_body(text, bot_name);
+    format!("{body}\n\nTo write back, start your message with @Mood Code {handle}.")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,7 +231,11 @@ mod tests {
             body,
             "*Moss*: *Done*\n*Fixed* it &lt;!channel&gt; &lt;@U1&gt;. See the PR (https://github.com/a/b/pull/1)."
         );
-        assert!(slack_body(&"x".repeat(9_000), "Moss").chars().count() < 4_000);
+        let long = slack_answer(&"x".repeat(9_000), "Moss", "moss");
+        assert!(
+            long.chars().count() < 4_000
+                && long.ends_with("start your message with @Mood Code moss.")
+        );
     }
 
     #[test]

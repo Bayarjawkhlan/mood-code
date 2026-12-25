@@ -6,6 +6,7 @@ export const SLACK_SCOPES = [
   'chat:write',
   'groups:history',
   'groups:read',
+  'reactions:write',
   'users:read'
 ]
 

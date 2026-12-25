@@ -12710,6 +12710,10 @@ msgstr "How the jobs went…"
 msgid "How the thread list shows when a thread was last active."
 msgstr "How the thread list shows when a thread was last active."
 
+#: src/features/bots/components/service-channels.tsx:120
+msgid "How to ask: start each message with <0>@Mood Code {handle}</0>, also in a thread. Everybody needs to be on Who can ask, you too."
+msgstr "How to ask: start each message with <0>@Mood Code {handle}</0>, also in a thread. Everybody needs to be on Who can ask, you too."
+
 #: src/features/bots/components/service-channels.tsx:115
 msgid "How to ask: write <0>{mention}</0> in a comment, or add the label of the trigger. Others need to be on Who can ask."
 msgstr "How to ask: write <0>{mention}</0> in a comment, or add the label of the trigger. Others need to be on Who can ask."
@@ -12717,10 +12721,6 @@ msgstr "How to ask: write <0>{mention}</0> in a comment, or add the label of the
 #: src/features/bots/components/bot-access.tsx:265
 msgid "How to ask: write <0>{mention}</0> in an issue, a pull request or a comment on these repositories. Others need to be on Who can ask."
 msgstr "How to ask: write <0>{mention}</0> in an issue, a pull request or a comment on these repositories. Others need to be on Who can ask."
-
-#: src/features/bots/components/service-channels.tsx:120
-msgid "How to ask: write <0>@Mood Code {handle}</0> and what you want. Everybody needs to be on Who can ask, you too."
-msgstr "How to ask: write <0>@Mood Code {handle}</0> and what you want. Everybody needs to be on Who can ask, you too."
 
 #: src/features/schedules/components/github-fields.tsx:158
 msgid "How to compare"
@@ -24572,13 +24572,13 @@ msgstr "Starts once you have reviewed “{title}”"
 msgid "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 msgstr "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 
+#: src/features/bots/components/service-fields.tsx:97
+msgid "Starts when somebody on Who can ask begins a message there with <0>@Mood Code {handle}</0>. The name of the bot can be left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it."
+msgstr "Starts when somebody on Who can ask begins a message there with <0>@Mood Code {handle}</0>. The name of the bot can be left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it."
+
 #: src/features/bots/components/service-fields.tsx:59
 msgid "Starts when somebody on Who can ask writes <0>{mention}</0> in a comment. A mention from your own account always runs Supervised."
 msgstr "Starts when somebody on Who can ask writes <0>{mention}</0> in a comment. A mention from your own account always runs Supervised."
-
-#: src/features/bots/components/service-fields.tsx:97
-msgid "Starts when somebody on Who can ask writes <0>@Mood Code {handle}</0> there. The name of the bot can be left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it."
-msgstr "Starts when somebody on Who can ask writes <0>@Mood Code {handle}</0> there. The name of the bot can be left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it."
 
 #: src/features/jobs/labels.ts:429
 msgid "Starts when the factory runs again"

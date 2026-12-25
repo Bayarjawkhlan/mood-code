@@ -491,14 +491,12 @@ fn plain(text: &str, me: &Me) -> String {
         .replace("&amp;", "&")
 }
 
-// Where the app was named, and what follows it. A person writes `@Mood Code moss fix this`.
-fn after_mention<'a>(text: &'a str, me: &Me) -> Option<&'a str> {
-    let start = text.find(&format!("<@{}", me.user_id))?;
-    let rest = &text[start + 2 + me.user_id.len()..];
+// What stands before and after the name of the app.
+fn around_mention<'a>(text: &'a str, me: &Me) -> Option<(&'a str, &'a str)> {
+    let (before, rest) = text.split_once(&format!("<@{}", me.user_id))?;
     let is_whole = rest.starts_with('>') || rest.starts_with('|');
-    is_whole
-        .then(|| rest.find('>').map(|end| &rest[end + 1..]))
-        .flatten()
+    let (_, after) = rest.split_once('>').filter(|_| is_whole)?;
+    Some((before, after))
 }
 
 struct Listener<'a> {
@@ -586,9 +584,10 @@ async fn handle(
         inbox.cursor(CURSOR, now);
         inbox.is_new(CURSOR, &key, at, now)
     })?;
-    let Some(rest) = after_mention(&message.asks, me).filter(|_| is_new) else {
+    let Some((before, rest)) = around_mention(&message.asks, me).filter(|_| is_new) else {
         return Ok(false);
     };
+    let is_first = before.trim().is_empty();
     let here = listeners(bots, &message.channel, at);
     let person = |bot: &Bot| {
         access::admit_person(
@@ -598,21 +597,26 @@ async fn handle(
             &message.user,
         )
     };
-    let Some(Listener { bot, trigger }) = addressed(&here, rest) else {
+    let Some(Listener { bot, trigger }) = addressed(&here, rest).filter(|_| is_first) else {
         desk.drop_event(CURSOR, &key, at, None)?;
         // Only somebody who may ask a bot hears which ones there are.
         let is_known = bots.iter().filter(|bot| !bot.paused).any(|bot| {
             live_triggers(bot, Service::Slack).next().is_some() && person(bot).is_some()
         });
         if is_known {
-            let text = prompt::slack_body(&who_listens(&here), "Mood Code");
+            let text = if is_first {
+                who_listens(&here)
+            } else {
+                "To ask for something, start your message with @Mood Code.".into()
+            };
+            let text = prompt::slack_body(&text, "Mood Code");
             let posted = desk
                 .connections
                 .slack_post(&message.channel, &message.thread, &text)
                 .await;
             if let Err(failure) = posted {
                 let error = told(Service::Slack, failure, now);
-                eprintln!("Slack did not take the list of bots: {error}");
+                eprintln!("Slack did not take a note on how to ask: {error}");
             }
         }
         return Ok(false);
@@ -640,7 +644,7 @@ async fn handle(
     let thread = thread_before(desk, me, message, names).await;
     let access = level(bot, trigger, &admission, What::Mentioned);
     let words = plain(&message.text, me);
-    let told = Told {
+    let about = Told {
         service: Service::Slack,
         what: format!("{name} mentioned you in {channel}"),
         url: &url,
@@ -670,7 +674,7 @@ async fn handle(
         url: url.clone(),
         text: Some(clip(words.trim(), SHOWN_MAX_CHARS)),
         title: None,
-        prompt: prompt::prompt(trigger, &told, &admission, access, &bot.name),
+        prompt: prompt::prompt(trigger, &about, &admission, access, &bot.name),
         reply: true,
         received_at: now,
         state: RequestState::Queued,
@@ -681,7 +685,19 @@ async fn handle(
         owed: None,
         requester: Some(name),
     };
-    desk.start(CURSOR, &key, at, request, trigger)
+    let is_started = desk.start(CURSOR, &key, at, request, trigger)?;
+    if is_started {
+        let connections = desk.connections.clone();
+        let (channel, ts) = (message.channel.clone(), message.ts.clone());
+        // On its own, so the run waits neither for it nor for its failure.
+        tokio::spawn(async move {
+            if let Err(failure) = connections.slack_react(&channel, &ts).await {
+                let error = told(Service::Slack, failure, now_ms());
+                eprintln!("Slack did not take the reaction: {error}");
+            }
+        });
+    }
+    Ok(is_started)
 }
 
 fn channel_name(trigger: &Trigger, id: &str) -> String {
@@ -891,7 +907,7 @@ impl Reading {
             page.items
                 .iter()
                 .filter_map(|message| own_words(message, Some(&read.channel), me))
-                .filter(|message| after_mention(&message.asks, me).is_some()),
+                .filter(|message| around_mention(&message.asks, me).is_some()),
         );
         if let Some(cursor) = page.next {
             self.left.push_front(Read { cursor, ..read });
@@ -960,10 +976,13 @@ mod tests {
     #[test]
     fn the_app_has_to_be_named_in_the_text_itself() {
         let me = me();
-        assert_eq!(after_mention("hey <@U0APP> moss go", &me), Some(" moss go"));
-        assert_eq!(after_mention("<@U0APP|mood> go", &me), Some(" go"));
+        assert_eq!(
+            around_mention("hey <@U0APP> moss go", &me),
+            Some(("hey ", " moss go"))
+        );
+        assert_eq!(around_mention("<@U0APP|mood> go", &me), Some(("", " go")));
         for text in ["moss go", "@U0APP go", "<@U0APP2> go", "&lt;@U0APP&gt; go"] {
-            assert_eq!(after_mention(text, &me), None, "{text}");
+            assert_eq!(around_mention(text, &me), None, "{text}");
         }
     }
 
@@ -972,7 +991,7 @@ mod tests {
         let me = me();
         let asks = |event: Value| {
             let message = own_words(&event, None, &me).unwrap();
-            after_mention(&message.asks, &me).is_some()
+            around_mention(&message.asks, &me).is_some()
         };
         for text in [
             "&gt; <@U0APP> moss fix this\nwhat did he mean?",

@@ -95,9 +95,9 @@ export const SlackFields = ({ bot, when, onChange }: SlackFieldsProps) => {
         label={t`Channels`}
         hint={
           <Trans>
-            Starts when somebody on Who can ask writes{' '}
-            <span className='font-mono text-foreground'>@Mood Code {handle}</span> there. The name of the bot can be
-            left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it.
+            Starts when somebody on Who can ask begins a message there with{' '}
+            <span className='font-mono text-foreground'>@Mood Code {handle}</span>. The name of the bot can be left out
+            when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it.
           </Trans>
         }
       >

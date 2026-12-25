@@ -20,13 +20,14 @@ const PAGE_SIZE: &str = "200";
 const THREAD_PAGES_MAX: usize = 5;
 
 // What the manifest in `src/features/connections/slack-manifest.ts` asks for.
-const SCOPES: [&str; 7] = [
+const SCOPES: [&str; 8] = [
     "app_mentions:read",
     "channels:history",
     "channels:read",
     "chat:write",
     "groups:history",
     "groups:read",
+    "reactions:write",
     "users:read",
 ];
 
@@ -390,6 +391,21 @@ impl Connections {
             THREAD_PAGES_MAX,
         )
         .await
+    }
+
+    // Shows that somebody works on it. Past what `ask` notes: a limit on this sign may not hold an answer back.
+    pub async fn slack_react(&self, channel: &str, ts: &str) -> Result<(), Failure> {
+        self.may_ask(Service::Slack, false)?;
+        let key = self
+            .read_key(&SLACK_SLOTS[SLACK_BOT])
+            .await
+            .map_err(super::of_mood_code)?
+            .ok_or(Failure::Refused)?;
+        let params = [("channel", channel), ("timestamp", ts), ("name", "eyes")];
+        Slack::new(self.slack.base.clone(), key)?
+            .call::<Value>("reactions.add", &params)
+            .await
+            .map(drop)
     }
 
     // Resolves to the new message's time stamp, which is its id.

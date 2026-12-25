@@ -272,7 +272,7 @@ impl Desk {
                     .map_err(other)
             }
             Place::Slack { channel, thread } => {
-                let body = prompt::slack_body(&text, &bot.name);
+                let body = prompt::slack_answer(&text, &bot.name, &bot.handle);
                 self.connections
                     .slack_post(channel, thread, &body)
                     .await

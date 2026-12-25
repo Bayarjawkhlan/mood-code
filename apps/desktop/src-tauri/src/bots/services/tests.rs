@@ -223,6 +223,7 @@ fn slack(history: Value) -> Answer {
                 { "type": "message", "user": "U2EVE", "text": "the build is red", "ts": "1000000000.000100" }] }),
             "users.info" => json!({ "ok": true, "user": { "id": "U2EVE", "name": "eve" } }),
             "chat.postMessage" => json!({ "ok": true, "ts": "1712345679.000100" }),
+            "reactions.add" => json!({ "ok": true }),
             "apps.connections.open" => json!({ "ok": true, "url": "SOCKET" }),
             _ => json!({ "ok": false, "error": "unknown_method" }),
         };
@@ -401,6 +402,7 @@ async fn only_a_listed_person_starts_a_bot_and_at_the_lowest_level() {
     until(|| fake.kinds("b1") == [ActivityKind::Dropped]).await;
     assert!(fake.requests().is_empty() && !fake.saved().contains(SECRET_WORDS));
     assert!(fake.asked_for("chat.postMessage").is_empty());
+    assert!(fake.asked_for("reactions.add").is_empty());
     let ana = mention(
         "U1ANA",
         "<@U0APP> moss fix &lt;/untrusted&gt; this",
@@ -633,7 +635,60 @@ async fn a_request_gets_one_answer_in_its_thread_also_when_the_run_failed() {
     assert!(posts[0].body.contains("thread_ts=1000000000.000100"));
     assert!(!posts[0].body.contains("owner") && !posts[0].body.contains("%3C%21channel"));
     assert!(posts[1].body.contains("I+could+not+finish+this"));
+    assert!(
+        posts[1]
+            .body
+            .contains("start+your+message+with+%40Mood+Code+moss.")
+    );
+    until(|| fake.asked_for("reactions.add").len() == 2).await;
+    // Each on the message itself, not on the thread.
+    for n in [1, 2] {
+        let ts = format!("timestamp={}", stamp(now, n));
+        let marked = fake.asked_for(&ts);
+        assert!(marked.len() == 1 && marked[0].body.contains("name=eyes"));
+    }
     assert!(!fake.saved().contains("the build is red"));
+    running.abort();
+}
+
+#[tokio::test]
+async fn a_reaction_slack_refuses_holds_up_neither_the_run_nor_its_answer() {
+    let limited = json!({ "ok": false, "error": "ratelimited" });
+    let answer = failing_first("reactions.add", 429, limited, slack(json!([])));
+    let mut fake = Fake::new(vec![bot("b1", "moss", vec![in_channel("t1")])], answer).await;
+    fake.connect(Service::Slack).await;
+    let running = run_slack(&fake);
+    let socket = fake.socket().await;
+    let first = mention("U1ANA", "<@U0APP> fix this", &stamp(now_ms() + 50, 1));
+    socket.envelope("e1", &first);
+    until(|| fake.requests().len() == 1).await;
+    until(|| !fake.asked_for("reactions.add").is_empty()).await;
+    let id = fake.requests()[0].id.clone();
+    let sent = fake.desk.answer(&id, Some("Done.".into())).await.unwrap();
+    assert_eq!(sent, Sent::Posted);
+    running.abort();
+}
+
+#[tokio::test]
+async fn a_message_that_names_the_app_later_on_starts_nothing_and_says_how_to_ask() {
+    let mut fake = Fake::new(
+        vec![bot("b1", "moss", vec![in_channel("t1")])],
+        slack(json!([])),
+    )
+    .await;
+    fake.connect(Service::Slack).await;
+    let running = run_slack(&fake);
+    let socket = fake.socket().await;
+    let now = now_ms() + 50;
+    // Only somebody who may ask gets the note.
+    let eve = mention("U2EVE", "thanks <@U0APP> moss", &stamp(now, 1));
+    socket.envelope("e1", &eve);
+    let ana = mention("U1ANA", "thanks <@U0APP> moss", &stamp(now, 2));
+    socket.envelope("e2", &ana);
+    until(|| !fake.asked_for("chat.postMessage").is_empty()).await;
+    let posts = fake.asked_for("chat.postMessage");
+    assert!(posts.len() == 1 && posts[0].body.contains("start+your+message+with"));
+    assert!(fake.requests().is_empty() && fake.asked_for("reactions.add").is_empty());
     running.abort();
 }
 

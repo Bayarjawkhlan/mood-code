@@ -12710,6 +12710,10 @@ msgstr "Wie die Jobs liefen…"
 msgid "How the thread list shows when a thread was last active."
 msgstr "Wie die Thread-Liste anzeigt, wann ein Thread zuletzt aktiv war."
 
+#: src/features/bots/components/service-channels.tsx:120
+msgid "How to ask: start each message with <0>@Mood Code {handle}</0>, also in a thread. Everybody needs to be on Who can ask, you too."
+msgstr "So fragst du: Beginne jede Nachricht mit <0>@Mood Code {handle}</0>, auch in einem Thread. Alle müssen auf Wer fragen darf stehen, auch du."
+
 #: src/features/bots/components/service-channels.tsx:115
 msgid "How to ask: write <0>{mention}</0> in a comment, or add the label of the trigger. Others need to be on Who can ask."
 msgstr "So fragst du: Schreib <0>{mention}</0> in einen Kommentar oder füge das Label des Auslösers hinzu. Andere müssen auf Wer fragen darf stehen."
@@ -12717,10 +12721,6 @@ msgstr "So fragst du: Schreib <0>{mention}</0> in einen Kommentar oder füge das
 #: src/features/bots/components/bot-access.tsx:265
 msgid "How to ask: write <0>{mention}</0> in an issue, a pull request or a comment on these repositories. Others need to be on Who can ask."
 msgstr "So fragst du: Schreib <0>{mention}</0> in ein Issue, einen Pull Request oder einen Kommentar in diesen Repositories. Andere müssen auf Wer fragen darf stehen."
-
-#: src/features/bots/components/service-channels.tsx:120
-msgid "How to ask: write <0>@Mood Code {handle}</0> and what you want. Everybody needs to be on Who can ask, you too."
-msgstr "So fragst du: Schreib <0>@Mood Code {handle}</0> und was du willst. Alle müssen auf Wer fragen darf stehen, auch du."
 
 #: src/features/schedules/components/github-fields.tsx:158
 msgid "How to compare"
@@ -24572,13 +24572,13 @@ msgstr "Startet, sobald du „{title}“ geprüft hast"
 msgid "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 msgstr "Startet den Agenten im ACP-Modus. Setze einen Pfad oder ein Argument mit Leerzeichen in Anführungszeichen."
 
+#: src/features/bots/components/service-fields.tsx:97
+msgid "Starts when somebody on Who can ask begins a message there with <0>@Mood Code {handle}</0>. The name of the bot can be left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it."
+msgstr "Startet, wenn jemand auf Wer fragen darf dort eine Nachricht mit <0>@Mood Code {handle}</0> beginnt. Der Name des Bots kann wegfallen, wenn kein anderer Bot im Kanal zuhört. Fehlt ein Kanal? Schreib dort /invite @Mood Code."
+
 #: src/features/bots/components/service-fields.tsx:59
 msgid "Starts when somebody on Who can ask writes <0>{mention}</0> in a comment. A mention from your own account always runs Supervised."
 msgstr "Startet, wenn jemand auf Wer fragen darf <0>{mention}</0> in einen Kommentar schreibt. Eine Erwähnung von deinem eigenen Konto läuft immer Beaufsichtigt."
-
-#: src/features/bots/components/service-fields.tsx:97
-msgid "Starts when somebody on Who can ask writes <0>@Mood Code {handle}</0> there. The name of the bot can be left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it."
-msgstr "Startet, wenn jemand auf Wer fragen darf dort <0>@Mood Code {handle}</0> schreibt. Der Name des Bots kann wegfallen, wenn kein anderer Bot im Kanal zuhört. Fehlt ein Kanal? Schreib dort /invite @Mood Code."
 
 #: src/features/jobs/labels.ts:429
 msgid "Starts when the factory runs again"

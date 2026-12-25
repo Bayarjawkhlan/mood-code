@@ -12,14 +12,16 @@ import { Icon, type IconName } from '@/components/icon'
 import { SearchField } from '@/components/search-field'
 import { Txt } from '@/components/text'
 import { APP_VERSION } from '@/connection/session'
+import { CAN_PUSH } from '@/features/push/notifications'
 import { useHasLock } from '@/features/security/confirm-identity'
 import { ASK_LABELS } from '@/features/security/labels'
 import { ACCESS_LEVELS } from '@/features/settings/access-levels'
 import { LANGUAGE_NAMES, languageName } from '@/features/settings/languages'
-import { type SettingsPart, searchSettings } from '@/features/settings/search'
+import { NEEDS_PUSH, type SettingsPart, searchSettings } from '@/features/settings/search'
+import { SERVER_PAGES, type ServerPage, countOn, isVisible, visibleRows } from '@/features/settings/server-rows'
 import { useServerSettingsScreen } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
-import { type TogglePage, countOn } from '@/features/settings/toggles'
+import { wantedAlerts } from '@/stores/alerts'
 import { useActiveDesktop, useCapability, useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
@@ -64,24 +66,27 @@ export default function SettingsScreen() {
   const [query, setQuery] = useState('')
 
   const desktopName = desktop?.machineName ?? t`This computer`
-  const values = new Map(server?.toggles.map((toggle) => [toggle.key, toggle.value]))
   const partNames: Record<SettingsPart, string> = { phone: t`This phone`, desktop: desktopName }
 
   const theme = THEME_FAMILIES.find((family) => family.id === settings.theme)?.label ?? ''
   const scheme = { system: t`System`, light: t`Light`, dark: t`Dark` }[settings.appearance]
-  const alertsOn = Number(settings.alertApprovals) + Number(settings.alertFinished)
+  const alertsOn = wantedAlerts(settings).length
   const grouping = settings.threadGrouping === 'project' ? t`By project` : t`One list`
   const access = ACCESS_LEVELS.find((level) => level.value === server?.access)
   const accounts = server?.accounts.length
   const ofTotal = (on: number, total: number) => t`${on} of ${total} on`
-  const togglesOn = (page: TogglePage) => {
-    const { on, total } = countOn(page, values)
+  const togglesOn = (page: ServerPage) => {
+    if (!server) return undefined
+    const { on, total } = countOn(page, server)
     return total === 0 ? undefined : ofTotal(on, total)
   }
+  // Until the settings came it is not known what is missing, and most desktops have every page.
+  const hasPage = (page: ServerPage) =>
+    server === null || SERVER_PAGES[page].some(({ rows }) => visibleRows(rows, server).length > 0)
 
   const matches = searchSettings(t, query, {
-    toggle: (toggle) => server !== null && !values.has(toggle),
-    capability: (capability) => !(hello?.capabilities.includes(capability) ?? false)
+    row: (row) => server !== null && !isVisible(server, row),
+    need: (need) => (need === NEEDS_PUSH ? !CAN_PUSH : !(hello?.capabilities.includes(need) ?? false))
   })
 
   const results =
@@ -142,7 +147,7 @@ export default function SettingsScreen() {
           <GroupRow
             icon='bell'
             label={t`Notifications`}
-            value={ofTotal(alertsOn, 2)}
+            value={ofTotal(alertsOn, 4)}
             chevron
             onPress={() => router.push('/settings/notifications')}
           />
@@ -162,6 +167,8 @@ export default function SettingsScreen() {
             chevron
             onPress={() => router.push('/settings/organization')}
           />
+          <GroupRow icon='rows' label={t`Thread rows`} chevron onPress={() => router.push('/settings/thread-rows')} />
+          <GroupRow icon='swipe' label={t`Swipes`} chevron onPress={() => router.push('/settings/swipes')} />
           <GroupRow
             icon='bubble'
             label={t`Thread behavior`}
@@ -212,12 +219,28 @@ export default function SettingsScreen() {
             chevron
             onPress={() => router.push('/settings/agent-behavior')}
           />
+          {hasPage('subThreads') ? (
+            <GroupRow
+              icon='subagent'
+              label={t`Sub-threads`}
+              value={togglesOn('subThreads')}
+              chevron
+              onPress={() => router.push('/settings/sub-threads')}
+            />
+          ) : null}
           <GroupRow
-            icon='branch'
+            icon='pullRequest'
             label={t`Source control`}
             value={togglesOn('sourceControl')}
             chevron
             onPress={() => router.push('/settings/source-control')}
+          />
+          <GroupRow
+            icon='worktree'
+            label={t`Worktree rules`}
+            value={togglesOn('worktreeRules')}
+            chevron
+            onPress={() => router.push('/settings/worktree-rules')}
           />
           <GroupRow
             icon='person'

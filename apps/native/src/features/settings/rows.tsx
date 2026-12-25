@@ -83,6 +83,61 @@ export function ChoiceRow({ label, description, selected, separator, onSelect }:
   )
 }
 
+type NavProps = { label: string; value?: string; separator?: boolean; onPress: () => void }
+
+export function NavRow({ label, value, separator, onPress }: NavProps) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole='button'
+      style={({ pressed }) => ({ backgroundColor: pressed ? theme.selected : 'transparent' })}
+    >
+      <View
+        style={{
+          minHeight: 47,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          paddingLeft: 16,
+          paddingRight: 16
+        }}
+      >
+        <View style={{ flex: 1, paddingVertical: 12, gap: 2 }}>
+          <Txt>{label}</Txt>
+          {value ? (
+            <Txt variant='meta' tone='secondary' numberOfLines={2}>
+              {value}
+            </Txt>
+          ) : null}
+        </View>
+        <Icon name='chevronRight' size={13} color={theme.chevron} weight='semibold' />
+      </View>
+      {separator ? <Separator inset={16} /> : null}
+    </Pressable>
+  )
+}
+
+type BlockProps = { label: string; description?: string; separator?: boolean; children: ReactNode }
+
+// For a control too wide to stand beside its text.
+export function BlockRow({ label, description, separator, children }: BlockProps) {
+  return (
+    <View>
+      <View style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 12, paddingBottom: 6, gap: 2 }}>
+        <Txt>{label}</Txt>
+        {description ? (
+          <Txt variant='meta' tone='secondary'>
+            {description}
+          </Txt>
+        ) : null}
+        {children}
+      </View>
+      {separator ? <Separator inset={16} /> : null}
+    </View>
+  )
+}
+
 type SwitchProps = {
   icon?: IconName
   label: string

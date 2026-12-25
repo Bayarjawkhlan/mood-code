@@ -1,9 +1,9 @@
 import { useLingui } from '@lingui/react/macro'
 
-import { ServerTogglesPage } from '@/features/settings/server-settings'
-import { TOGGLE_PAGES } from '@/features/settings/toggles'
+import { ServerSettingsPage } from '@/features/settings/server-page'
+import { SERVER_PAGES } from '@/features/settings/server-rows'
 
 export default function MaintenanceScreen() {
   const { t } = useLingui()
-  return <ServerTogglesPage title={t`Maintenance`} sections={TOGGLE_PAGES.maintenance} />
+  return <ServerSettingsPage title={t`Maintenance`} sections={SERVER_PAGES.maintenance} />
 }

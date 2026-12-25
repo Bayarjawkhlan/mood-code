@@ -1,11 +1,27 @@
-import type { JobCard, ThreadSummary } from '@mood-code/protocol'
+import type { JobCard, PushEvent, ThreadSummary, TurnStatus } from '@mood-code/protocol'
 import { create } from 'zustand'
 
+import type { AppSettings } from '@/connection/storage'
 import { botOf } from '@/stores/bots'
 import { useConnection } from '@/stores/connection'
 import { isAskedInThread } from '@/stores/jobs'
 
-export type AlertKind = 'needsInput' | 'finished'
+export type AlertKind = PushEvent
+
+type AlertChoice = 'alertApprovals' | 'alertFinished' | 'alertFailed' | 'alertLimit'
+
+export const ALERT_SETTINGS: Record<AlertKind, AlertChoice> = {
+  needsInput: 'alertApprovals',
+  finished: 'alertFinished',
+  failed: 'alertFailed',
+  usageLimit: 'alertLimit'
+}
+
+const ALERT_KINDS: readonly AlertKind[] = ['needsInput', 'finished', 'failed', 'usageLimit']
+
+export function wantedAlerts(settings: Pick<AppSettings, AlertChoice>): AlertKind[] {
+  return ALERT_KINDS.filter((kind) => settings[ALERT_SETTINGS[kind]])
+}
 
 export type ToastKind = 'success' | 'failure' | 'working'
 
@@ -24,22 +40,35 @@ function waiting(thread: ThreadSummary) {
   return thread.pendingApprovals + (thread.pendingQuestions ?? 0)
 }
 
-function changeOf(before: ThreadSummary, after: ThreadSummary): AlertKind | null {
+export function changeOf(before: ThreadSummary, after: ThreadSummary): AlertKind | null {
   if (waiting(after) > waiting(before) || (after.status === 'waitingApproval' && before.status !== 'waitingApproval'))
     return 'needsInput'
+  if (after.limit && !before.limit) return 'usageLimit'
   if (before.status === 'running' && after.status !== 'running' && after.status !== 'waitingApproval') return 'finished'
   return null
 }
 
 // `open` is true while a screen shows the thread: what is on screen needs no alert.
 export function noticeThreadChange(before: ThreadSummary | undefined, after: ThreadSummary, open: boolean) {
-  const { bot } = after
-  if (!before || open || bot?.role === 'look') return
-  if (bot?.role === 'chat' && botOf(bot.botId)?.muted) return
+  if (!before || open) return
   const kind = changeOf(before, after)
-  if (!kind) return
-  const { alertApprovals, alertFinished } = useConnection.getState().settings
-  if (kind === 'needsInput' ? !alertApprovals : !alertFinished) return
+  if (kind) raise(kind, after)
+}
+
+// Whether a turn failed comes after the thread's change, which looks like any other end.
+export function noticeTurnEnd(thread: ThreadSummary | undefined, status: TurnStatus, open: boolean) {
+  if (!thread || open || status !== 'failed' || thread.limit) return
+  useAlerts.setState(({ alert }) =>
+    alert?.kind === 'finished' && alert.threadId === thread.id ? { alert: null } : { alert }
+  )
+  raise('failed', thread)
+}
+
+function raise(kind: AlertKind, after: ThreadSummary) {
+  const { bot } = after
+  if (bot?.role === 'look') return
+  if (bot?.role === 'chat' && botOf(bot.botId)?.muted) return
+  if (!useConnection.getState().settings[ALERT_SETTINGS[kind]]) return
   const chat = bot?.role === 'chat' ? { botId: bot.botId, isHome: bot.isHome } : undefined
   useAlerts.setState({
     alert: { id: ++counter, kind, threadId: after.id, title: after.title, ...(chat && { chat }) }

@@ -129,7 +129,7 @@ export const weekdayName = (day: number, style: 'long' | 'short' | 'narrow') =>
 
 export const WEEK: readonly number[] = [1, 2, 3, 4, 5, 6, 0]
 
-const clockText = (hour: number, minute: number) =>
+export const clockText = (hour: number, minute: number) =>
   new Intl.DateTimeFormat(i18n.locale, { hour: 'numeric', minute: '2-digit' }).format(
     new Date(2000, 0, 1, hour, minute)
   )

@@ -1,8 +1,9 @@
 import { Alert, View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
-import type { AccountActionKind, ProviderAccountView } from '@mood-code/protocol'
+import { type AccountActionKind, CAPABILITY_AGENT_SETTINGS, type ProviderAccountView } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
 
 import { GroupCard, GroupRow, SectionHeader } from '@/components/grouped'
 import { Txt } from '@/components/text'
@@ -10,12 +11,12 @@ import { errorMessage, request } from '@/connection/session'
 import { Footnote } from '@/features/settings/rows'
 import { ServerNotice, useServerSettingsScreen } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
-import { useActiveDesktop } from '@/stores/connection'
+import { useActiveDesktop, useCapability } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
-type CardProps = { account: ProviderAccountView; machine: string; separator: boolean }
+type CardProps = { account: ProviderAccountView; machine: string; hasModels: boolean; separator: boolean }
 
-function AccountCard({ account, machine, separator }: CardProps) {
+function AccountCard({ account, machine, hasModels, separator }: CardProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const name = account.name
@@ -73,6 +74,14 @@ function AccountCard({ account, machine, separator }: CardProps) {
           </Txt>
         ) : null}
       </View>
+      {hasModels ? (
+        <GroupRow
+          icon='sparkles'
+          label={t`Models`}
+          chevron
+          onPress={() => router.push({ pathname: '/settings/account-models', params: { providerId: account.id } })}
+        />
+      ) : null}
       {account.canSignIn ? <GroupRow icon='person' label={t`Sign in`} onPress={() => void run('signIn')} /> : null}
       {account.canSignOut ? <GroupRow icon='signOut' label={t`Sign out`} destructive onPress={signOut} /> : null}
     </View>
@@ -83,6 +92,7 @@ export default function ProviderAccountsScreen() {
   const { t } = useLingui()
   const desktop = useActiveDesktop()
   const { connected, supported, settings } = useServerSettingsScreen()
+  const hasModels = useCapability(CAPABILITY_AGENT_SETTINGS)
   // Settings show only while connected, so a desktop is always there; the brand covers the moment it is not.
   const machine = desktop?.machineName ?? 'Mood Code'
 
@@ -98,6 +108,7 @@ export default function ProviderAccountsScreen() {
                 key={account.id}
                 account={account}
                 machine={machine}
+                hasModels={hasModels}
                 separator={index < settings.accounts.length - 1}
               />
             ))}

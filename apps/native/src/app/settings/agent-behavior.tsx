@@ -1,9 +1,9 @@
 import { useLingui } from '@lingui/react/macro'
 
-import { ServerTogglesPage } from '@/features/settings/server-settings'
-import { TOGGLE_PAGES } from '@/features/settings/toggles'
+import { ServerSettingsPage } from '@/features/settings/server-page'
+import { SERVER_PAGES } from '@/features/settings/server-rows'
 
 export default function AgentBehaviorScreen() {
   const { t } = useLingui()
-  return <ServerTogglesPage title={t`Agent behavior`} sections={TOGGLE_PAGES.agentBehavior} />
+  return <ServerSettingsPage title={t`Agent behavior`} sections={SERVER_PAGES.agentBehavior} />
 }

@@ -121,6 +121,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           speechRecognitionPermission: SPEECH_PERMISSION
         }
       ],
+      // Prebuild adds this plugin with its push entitlement even when it is not listed, and a free Apple team cannot sign
+      // that entitlement. So it is listed, with remote notifications off until there is a project id.
+      ['expo-notifications', { enableRemoteNotifications: Boolean(easProjectId) }],
       [
         'expo-build-properties',
         {

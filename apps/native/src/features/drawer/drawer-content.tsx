@@ -14,6 +14,7 @@ import {
   CAPABILITY_PULL_REQUESTS,
   CAPABILITY_SCHEDULES,
   CAPABILITY_SEARCH,
+  CAPABILITY_SIMULATORS,
   type ProjectView
 } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
@@ -56,7 +57,8 @@ const PAGES: Record<DrawerPage, { title: MessageDescriptor; icon: IconName; href
   jobs: { title: msg`Jobs`, icon: 'jobs', href: '/jobs' },
   schedules: { title: msg`Automations`, icon: 'automation', href: '/schedules' },
   pulls: { title: msg`Pull requests`, icon: 'pullRequest', href: '/pulls' },
-  issues: { title: msg`Issues`, icon: 'issue', href: '/issues' }
+  issues: { title: msg`Issues`, icon: 'issue', href: '/issues' },
+  simulators: { title: msg`Simulators`, icon: 'simulator', href: '/simulators' }
 }
 
 const NO_BOTS: readonly BotView[] = []
@@ -108,6 +110,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const hasPulls = useKnownCapability(CAPABILITY_PULL_REQUESTS)
   const hasJobs = useKnownCapability(CAPABILITY_JOBS)
   const hasIssues = useKnownCapability(CAPABILITY_ISSUES)
+  const hasSimulators = useKnownCapability(CAPABILITY_SIMULATORS)
   const canSearchMessages = useKnownCapability(CAPABILITY_SEARCH)
   const desktopName = useActiveDesktop()?.machineName
   const connection = useConnectionLabel()
@@ -143,9 +146,12 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
       jobs: hasJobs,
       schedules: hasSchedules,
       pulls: hasPulls,
-      issues: hasIssues
+      issues: hasIssues,
+      simulators: hasSimulators
     }
-    const pages = (['inbox', 'threads', 'jobs', 'schedules', 'pulls', 'issues'] as const).filter((page) => shown[page])
+    const pages = (['inbox', 'threads', 'jobs', 'schedules', 'pulls', 'issues', 'simulators'] as const).filter(
+      (page) => shown[page]
+    )
     const hideSettled = settledSection === 'hidden'
     return drawerRows({
       pages,
@@ -168,6 +174,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
     hasInbox,
     hasJobs,
     hasIssues,
+    hasSimulators,
     hasSchedules,
     hasPulls,
     projects,

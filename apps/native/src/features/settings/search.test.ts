@@ -1,10 +1,11 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 
-import { searchSettings } from './search'
+import { NEEDS_PUSH, searchSettings } from './search'
+import type { ServerRow } from './server-rows'
 
 const t = (descriptor: MessageDescriptor) => descriptor.message ?? ''
-const none = { toggle: () => false, capability: () => false }
+const none = { row: () => false, need: () => false }
 
 const labels = (query: string, missing: Parameters<typeof searchSettings>[2] = none) =>
   searchSettings(t, query, missing).map((match) => match.label)
@@ -28,12 +29,27 @@ describe('searchSettings', () => {
 
   it('finds a desktop switch, and leaves it out when the desktop does not have it', () => {
     expect(labels('simulators')).toEqual(['Agents can use simulators'])
-    expect(labels('simulators', { ...none, toggle: (toggle) => toggle === 'agentsUseSimulators' })).toEqual([])
+    const missing = { ...none, row: (row: ServerRow) => row.type === 'toggle' && row.key === 'agentsUseSimulators' }
+    expect(labels('simulators', missing)).toEqual([])
+  })
+
+  it('finds every kind of agent setting, and no page the desktop has nothing for', () => {
+    expect(labels('fallback')).toEqual(['Fallback chain'])
+    expect(labels('squash')).toEqual([])
+    expect(labels('merge pull requests')).toEqual(['Merge pull requests with'])
+    expect(labels('reviewed')).toEqual(['Jobs are reviewed by'])
+    expect(labels('levels')).toEqual(['Levels of sub-threads'])
+    expect(labels('sub-threads', { ...none, row: () => true })).toEqual([])
+  })
+
+  it('names notifications while the app is closed only where they can work', () => {
+    expect(labels('closed')).toContain('While the app is closed')
+    expect(labels('closed', { ...none, need: (need) => need === NEEDS_PUSH })).toEqual([])
   })
 
   it('leaves out a screen the desktop has nothing for', () => {
     expect(labels('worktrees')).toContain('Worktrees')
-    expect(labels('worktrees', { ...none, capability: () => true })).not.toContain('Worktrees')
+    expect(labels('worktrees', { ...none, need: () => true })).not.toContain('Worktrees')
   })
 
   it('takes words in any order and ignores case', () => {

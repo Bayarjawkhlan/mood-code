@@ -10,6 +10,7 @@ import { Txt } from '@/components/text'
 import { chatTitle } from '@/features/bots/labels'
 import { markWords } from '@/features/search/mark-words'
 import { MarkedText } from '@/features/search/marked-text'
+import { plainParts } from '@/features/search/plain-parts'
 import { timeAgo } from '@/lib/time'
 import { useBot } from '@/stores/bots'
 import { useProject } from '@/stores/threads'
@@ -113,12 +114,7 @@ export function HitMatchRow({ match, onOpen }: { match: Match; onOpen: () => voi
         <Txt variant='caption' tone='secondary'>
           {subThreadId === undefined ? who : t`${who}, in a sub-thread`}
         </Txt>
-        <MarkedText
-          variant='meta'
-          tone='secondary'
-          numberOfLines={3}
-          parts={[{ text: before }, { text, isMatch: true }, { text: after }]}
-        />
+        <MarkedText variant='meta' tone='secondary' numberOfLines={3} parts={plainParts(before, text, after)} />
       </View>
       <View style={{ height: 0.5, marginLeft: 47, backgroundColor: theme.separator }} />
     </Pressable>

@@ -19,6 +19,8 @@ import { scheduleOnRN } from 'react-native-worklets'
 
 import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
+import type { SwipeAction } from '@/connection/row-settings'
+import { type SwipePlace, rowSwipes } from '@/features/threads/swipes'
 import {
   fork,
   markUnread,
@@ -33,6 +35,7 @@ import { rowAllows } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { readableTextOn } from '@/lib/color'
 import { openThread } from '@/lib/open-thread'
+import { useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
@@ -79,9 +82,18 @@ function SlotLabel({ label }: { label: string }) {
   )
 }
 
-function SnoozeSlot({ thread, metrics, onDone }: { thread: ThreadSummary; metrics: Metrics; onDone: () => void }) {
+type SlotLook = { metrics: Metrics; fill: string; iconColor: string; fade?: SharedValue<number> }
+
+function useSlotFade(fade: SharedValue<number> | undefined) {
+  return useAnimatedStyle(() => ({ opacity: fade ? 1 - fade.get() : 1 }))
+}
+
+type SnoozeSlotProps = SlotLook & { thread: ThreadSummary; onDone: () => void }
+
+function SnoozeSlot({ thread, metrics, fill, iconColor, fade, onDone }: SnoozeSlotProps) {
   const theme = useTheme()
   const { t } = useLingui()
+  const fadeStyle = useSlotFade(fade)
   const options = useThreads((state) => state.snoozeOptions)
   const actions: MenuAction[] =
     options.length > 0
@@ -106,27 +118,25 @@ function SnoozeSlot({ thread, metrics, onDone }: { thread: ThreadSummary; metric
         accessibilityLabel={t`Snooze`}
         style={{ width: metrics.slot, height: metrics.column, alignItems: 'center' }}
       >
-        <Circle metrics={metrics} fill={theme.selected}>
-          <Icon name='clock' size={metrics.icon} color={theme.text} weight='semibold' />
+        <Circle metrics={metrics} fill={fill}>
+          <Animated.View style={fadeStyle}>
+            <Icon name='clock' size={metrics.icon} color={iconColor} weight='semibold' />
+          </Animated.View>
         </Circle>
-        {metrics.labels ? <SlotLabel label={t`Snooze`} /> : null}
+        {metrics.labels ? (
+          <Animated.View style={fadeStyle}>
+            <SlotLabel label={t`Snooze`} />
+          </Animated.View>
+        ) : null}
       </View>
     </MenuView>
   )
 }
 
-type ButtonSlotProps = {
-  metrics: Metrics
-  label: string
-  icon: IconName
-  fill: string
-  iconColor: string
-  fade?: SharedValue<number>
-  onPress: () => void
-}
+type ButtonSlotProps = SlotLook & { label: string; short?: string; icon: IconName; onPress: () => void }
 
-function ButtonSlot({ metrics, label, icon, fill, iconColor, fade, onPress }: ButtonSlotProps) {
-  const fadeStyle = useAnimatedStyle(() => ({ opacity: fade ? 1 - fade.get() : 1 }))
+function ButtonSlot({ metrics, label, short, icon, fill, iconColor, fade, onPress }: ButtonSlotProps) {
+  const fadeStyle = useSlotFade(fade)
   return (
     <Pressable
       onPress={onPress}
@@ -146,7 +156,7 @@ function ButtonSlot({ metrics, label, icon, fill, iconColor, fade, onPress }: Bu
       </Circle>
       {metrics.labels ? (
         <Animated.View style={fadeStyle}>
-          <SlotLabel label={label} />
+          <SlotLabel label={short ?? label} />
         </Animated.View>
       ) : null}
     </Pressable>
@@ -206,12 +216,9 @@ export function useRowAccessibilityActions(thread: ThreadSummary) {
   return { accessibilityActions, onAccessibilityAction }
 }
 
-// The button a full swipe presses: Settle in the thread list, Mark as read or unread in the Inbox.
-export type SwipePrimary = 'settle' | 'read'
+type SwipeRowProps = { thread: ThreadSummary; place?: SwipePlace; compact?: boolean; children: ReactNode }
 
-type SwipeRowProps = { thread: ThreadSummary; primary?: SwipePrimary; compact?: boolean; children: ReactNode }
-
-export function SwipeRow({ thread, primary = 'settle', compact = false, children }: SwipeRowProps) {
+export function SwipeRow({ thread, place = 'list', compact = false, children }: SwipeRowProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const translation = useSharedValue(0)
@@ -225,18 +232,31 @@ export function SwipeRow({ thread, primary = 'settle', compact = false, children
   const settled = isSettled(thread)
   const snoozed = thread.status === 'snoozed'
   const metrics = settled || compact ? METRICS.compact : METRICS.regular
+  const swipeFirst = useConnection((state) => state.settings.swipeFirst)
+  const swipeSecond = useConnection((state) => state.settings.swipeSecond)
+  const swipeFull = useConnection((state) => state.settings.swipeFull)
   const allows = rowAllows(thread)
-  const canSnooze = !settled && allows.snooze
-  const slots = canSnooze ? 2 : 1
+  const { buttons, full: fullAction } = rowSwipes(
+    { swipeFirst, swipeSecond, swipeFull },
+    { settle: allows.settle, snooze: allows.snooze && !settled, pin: thread.actions?.pin === true, settled },
+    place
+  )
+  const slots = buttons.length
   const panel = slots * metrics.slot + EDGE
+  const canFull = fullAction !== null
   const onTint = readableTextOn(theme.tint)
-  const reads = primary === 'read' || !allows.settle
-  const primaryLabel = reads ? (thread.unread ? t`Mark as read` : t`Mark as unread`) : settled ? t`Restore` : t`Settle`
-  const primaryIcon: IconName = reads ? (thread.unread ? 'markRead' : 'markUnread') : settled ? 'restore' : 'check'
+
+  const looks: Record<Exclude<SwipeAction, 'snooze'>, { label: string; short?: string; icon: IconName }> = {
+    settle: settled ? { label: t`Restore`, icon: 'restore' } : { label: t`Settle`, icon: 'check' },
+    read: thread.unread
+      ? { label: t`Mark as read`, short: t`Read`, icon: 'markRead' }
+      : { label: t`Mark as unread`, short: t`Unread`, icon: 'markUnread' },
+    pin: thread.pinned ? { label: t`Unpin`, icon: 'unpin' } : { label: t`Pin`, icon: 'pin' }
+  }
 
   const reveal = () => {
     setRevealed(true)
-    if (canSnooze && !snoozed) void refreshSnoozeOptions()
+    if (buttons.includes('snooze') && !snoozed) void refreshSnoozeOptions()
   }
 
   const hide = () => {
@@ -255,28 +275,43 @@ export function SwipeRow({ thread, primary = 'settle', compact = false, children
     )
   }
 
-  const runPrimary = async () => {
-    if (reads) await markUnread(thread, !thread.unread)
-    else await settle(thread, !settled)
+  const act = async (action: SwipeAction) => {
+    switch (action) {
+      case 'settle':
+        await settle(thread, !settled)
+        break
+      case 'read':
+        await markUnread(thread, !thread.unread)
+        break
+      case 'pin':
+        await pin(thread, !thread.pinned)
+        break
+      case 'snooze':
+        await wake(thread)
+    }
     close()
   }
 
-  const pressPrimary = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-    void runPrimary()
+  const press = (action: SwipeAction) => {
+    if (action !== 'pin') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    void act(action)
+  }
+
+  const runFull = () => {
+    if (fullAction) void act(fullAction)
   }
 
   // The gesture's config is sent to the native handler whenever it changes, so it stays stable while a row
   // re-renders mid-swipe and reaches the latest thread through this ref.
-  const latest = useRef({ reveal, runPrimary })
+  const latest = useRef({ reveal, runFull })
   useEffect(() => {
-    latest.current = { reveal, runPrimary }
+    latest.current = { reveal, runFull }
   })
 
   const pan = usePanGesture(
     useMemo(() => {
       const onReveal = () => latest.current.reveal()
-      const onFullSwipe = () => void latest.current.runPrimary()
+      const onFullSwipe = () => latest.current.runFull()
       const onThreshold = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
       const onHidden = () => {
         setRevealed(false)
@@ -293,9 +328,10 @@ export function SwipeRow({ thread, primary = 'settle', compact = false, children
         },
         onUpdate: (event: { translationX: number }) => {
           'worklet'
-          const next = Math.min(0, start.get() + event.translationX)
+          const furthest = canFull ? -width.get() : -(panel + PILL_GAP)
+          const next = Math.max(furthest, Math.min(0, start.get() + event.translationX))
           translation.set(next)
-          const isFull = -next > Math.max(panel + 64, width.get() * 0.55)
+          const isFull = canFull && -next > Math.max(panel + 64, width.get() * 0.55)
           if (isFull === (full.get() === 1)) return
           full.set(isFull ? 1 : 0)
           expanded.set(withSpring(isFull ? 1 : 0, SPRING))
@@ -320,7 +356,7 @@ export function SwipeRow({ thread, primary = 'settle', compact = false, children
           )
         }
       }
-    }, [open, panel, start, translation, width, full, expanded])
+    }, [open, panel, canFull, start, translation, width, full, expanded])
   )
 
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: translation.get() }] }))
@@ -354,36 +390,23 @@ export function SwipeRow({ thread, primary = 'settle', compact = false, children
               { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingRight: EDGE }
             ]}
           >
-            <Animated.View style={slotStyle}>
-              <ButtonSlot
-                metrics={metrics}
-                label={primaryLabel}
-                icon={primaryIcon}
-                fill={theme.tint}
-                iconColor={onTint}
-                fade={expanded}
-                onPress={pressPrimary}
-              />
-            </Animated.View>
-            {canSnooze ? (
-              <Animated.View style={[slotStyle, secondaryStyle]}>
-                {snoozed ? (
-                  <ButtonSlot
-                    metrics={metrics}
-                    label={t`Wake`}
-                    icon='refresh'
-                    fill={theme.selected}
-                    iconColor={theme.text}
-                    onPress={() => {
-                      close()
-                      void wake(thread)
-                    }}
-                  />
-                ) : (
-                  <SnoozeSlot thread={thread} metrics={metrics} onDone={close} />
-                )}
-              </Animated.View>
-            ) : null}
+            {buttons.map((action, index) => {
+              const look: SlotLook =
+                index === 0
+                  ? { metrics, fill: theme.tint, iconColor: onTint, fade: expanded }
+                  : { metrics, fill: theme.selected, iconColor: theme.text }
+              return (
+                <Animated.View key={action} style={index === 0 ? slotStyle : [slotStyle, secondaryStyle]}>
+                  {action !== 'snooze' ? (
+                    <ButtonSlot {...look} {...looks[action]} onPress={() => press(action)} />
+                  ) : snoozed ? (
+                    <ButtonSlot {...look} label={t`Wake`} icon='refresh' onPress={() => press(action)} />
+                  ) : (
+                    <SnoozeSlot {...look} thread={thread} onDone={close} />
+                  )}
+                </Animated.View>
+              )
+            })}
           </View>
           <View pointerEvents='none' style={[StyleSheet.absoluteFill, { justifyContent: 'center' }]}>
             <View style={{ height: metrics.column }}>
@@ -402,7 +425,9 @@ export function SwipeRow({ thread, primary = 'settle', compact = false, children
                     pillStyle
                   ]}
                 >
-                  <Icon name={primaryIcon} size={metrics.icon} color={onTint} weight='semibold' />
+                  {fullAction && fullAction !== 'snooze' ? (
+                    <Icon name={looks[fullAction].icon} size={metrics.icon} color={onTint} weight='semibold' />
+                  ) : null}
                 </Animated.View>
               </Animated.View>
             </View>

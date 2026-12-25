@@ -8,6 +8,7 @@ import { Drawer, type DrawerNavigationOptions, getDrawerStatusFromState } from '
 import type { Gesture } from 'react-native-gesture-handler'
 
 import { DrawerContent } from '@/features/drawer/drawer-content'
+import { wasOpenedByPush } from '@/features/push/open'
 import { openThread } from '@/lib/open-thread'
 import { useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
@@ -40,7 +41,7 @@ function useOpenLastThread() {
     const { openLastThread, lastThreadId } = useConnection.getState().settings
     const known = lastThreadId !== null && useThreads.getState().threads[lastThreadId] !== undefined
     // A deep link or a tap that came first keeps its screen.
-    if (openLastThread && known && START_PAGES.includes(pathname)) openThread(lastThreadId)
+    if (openLastThread && known && !wasOpenedByPush() && START_PAGES.includes(pathname)) openThread(lastThreadId)
   }, [loaded, pathname])
 }
 
@@ -79,6 +80,7 @@ export default function MainDrawer() {
       <Drawer.Screen name='schedules' />
       <Drawer.Screen name='pulls' />
       <Drawer.Screen name='issues' />
+      <Drawer.Screen name='simulators' />
       <Drawer.Screen name='thread/[threadId]' />
       <Drawer.Screen name='bot/[botId]' />
     </Drawer>

@@ -4,7 +4,7 @@ import type { ThreadSorting } from '@/connection/storage'
 import { isHidden } from '@/features/projects/utils'
 import { type ThreadRing, mostUrgentRing, splitThreads } from '@/features/threads/utils'
 
-export type DrawerPage = 'inbox' | 'threads' | 'jobs' | 'schedules' | 'pulls' | 'issues'
+export type DrawerPage = 'inbox' | 'threads' | 'jobs' | 'schedules' | 'pulls' | 'issues' | 'simulators'
 
 type Heading = 'pinned' | 'projects' | 'loose'
 

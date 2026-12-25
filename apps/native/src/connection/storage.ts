@@ -8,6 +8,7 @@ import {
 import { DEFAULT_THEME_FAMILY, THEME_FAMILIES, type ThemeFamilyId } from '@mood-code/themes'
 import * as SecureStore from 'expo-secure-store'
 
+import { DEFAULT_ROW_SETTINGS, type RowSettings, knownRowSettings } from '@/connection/row-settings'
 import { MOCK_DESKTOP } from '@/dev/flag'
 import { randomBytes } from '@/lib/random'
 import { TEXT_SIZE } from '@/lib/text-size'
@@ -27,6 +28,8 @@ export type DesktopRecord = {
   appVersion: string | null
   // The last hello's capabilities, so pages gated on one stay put while the desktop is offline.
   capabilities?: string[]
+  // The push token this desktop was given last; the desktop never sends one back to compare with.
+  pushToken?: string | null
 }
 
 export type Appearance = 'system' | 'light' | 'dark'
@@ -45,7 +48,7 @@ export type SettledSection = 'collapsed' | 'expanded' | 'hidden'
 // How long a passed device check counts before a risky action asks again.
 export type IdentityAsk = 'always' | 'fiveMinutes' | 'never'
 
-export type AppSettings = {
+export type AppSettings = RowSettings & {
   appearance: Appearance
   language: Language
   activeDesktopId: string | null
@@ -64,12 +67,16 @@ export type AppSettings = {
   lastThreadId: string | null
   alertApprovals: boolean
   alertFinished: boolean
+  alertFailed: boolean
+  alertLimit: boolean
+  push: boolean
   identityAsk: IdentityAsk
   foldedProjects: string[]
   botsFolded: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  ...DEFAULT_ROW_SETTINGS,
   appearance: 'system',
   language: 'system',
   activeDesktopId: null,
@@ -87,6 +94,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastThreadId: null,
   alertApprovals: true,
   alertFinished: true,
+  alertFailed: true,
+  alertLimit: true,
+  push: false,
   identityAsk: 'fiveMinutes',
   foldedProjects: [],
   botsFolded: false
@@ -163,7 +173,8 @@ export function saveNotes(desktopId: string, notes: Record<string, ReviewNote[]>
 }
 
 export async function loadSettings(): Promise<AppSettings> {
-  const settings = { ...DEFAULT_SETTINGS, ...(await readJson<Partial<AppSettings>>(KEYS.settings)) }
+  const saved = await readJson<Partial<AppSettings>>(KEYS.settings)
+  const settings = { ...DEFAULT_SETTINGS, ...saved, ...knownRowSettings(saved ?? {}) }
   // A theme the desktop dropped since the phone saved it falls back to the default.
   const knownTheme = THEME_FAMILIES.some((family) => family.id === settings.theme)
   return knownTheme ? settings : { ...settings, theme: DEFAULT_THEME_FAMILY }

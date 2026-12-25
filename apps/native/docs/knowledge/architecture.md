@@ -24,6 +24,8 @@ All in `src/app/`.
 | `(main)/schedules.tsx`        | The desktop's automations; Pause all, New, and a menu each   |
 | `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
 | `(main)/issues.tsx`           | GitHub and Linear issues, with filters; picked ones become jobs |
+| `(main)/simulators.tsx`       | The computer's simulators and emulators; boot and shut down  |
+| `simulator/[deviceId].tsx`    | One device's screen, to watch, tap, swipe and type in        |
 | `(main)/thread/[threadId].tsx` | A thread: chat, approvals, queue, composer                  |
 | `(main)/bot/[botId].tsx`      | A bot: what waits for an answer, suggestions, chats, board, triggers, channels |
 | `bot/[botId]/item.tsx`        | Sheet: a board item with its note and comments, Mark done, Hand to the bot |
@@ -117,6 +119,34 @@ shows the new look and waits for a new yes. Never send the id of a look that is 
 - `found/[threadId].tsx` keeps its own items and never writes to the `transcripts` store, so live updates and a passage
   from the middle don't mix. It is a plain `ScrollView`: a virtualized list goes blank when a page joins above it.
 
+### Simulators
+
+- Pictures stay in the state of the device's page, only the newest one, and never in a store: nothing else renders for
+  them.
+- `src/features/simulators/geometry.ts` maps a touch to the device: `tapOn()` and `swipeOn()` take the frame the picture
+  is drawn in, zoomed and moved, and answer null for a touch beside it.
+- An input can take seconds. `inputs.ts` sends one at a time, keeps at most 8 in order and drops the rest after a failure.
+  A pending tap keeps its mark on the picture until the desktop answers.
+- `use-watch.ts` watches only while the page shows and the app is in front. `watchStep()` in `watch.ts` holds what is known
+  about the watch: the picture, how old it is, why it ended.
+- The page has no back swipe (`gestureEnabled: false`), because a swipe from the edge belongs to the device.
+
+### Settings of the computer
+
+- The rows are data in `src/features/settings/server-rows.ts`: what a page shows, what search finds and which rows a
+  desktop's answer has. A new setting is a row there. What asks before it changes is in `changes.ts` (`riskOf()`).
+- `fallbackChain` and `snoozePresets` are sent with the list that was on screen (`seen`). The desktop refuses a stale one
+  with `invalidState`; the phone then reads the settings again and says so.
+
+### Push
+
+- `CAN_PUSH` (`src/features/push/notifications.ts`) is true only in a build with an EAS project id, and nothing of push is
+  shown, asked or loaded without one.
+- `syncPush()` runs on every connection and compares the phone's choice, permission and token with the desktop's
+  `getPush`. Each desktop is told once it is connected.
+- A notification carries an id and nothing else. `openPushed()` waits for the connection and asks `openPush` what it is.
+  It does not say which paired desktop sent it, so an id from another one answers `notFound`, which opens the Inbox.
+
 ### Bots
 
 - Which threads belong to a bot is in `ThreadSummary.bot`. A bot's chats and looks are in the `threads` store like any
@@ -159,7 +189,9 @@ In `src/stores/`, in memory only:
 | `threads`     | Thread summaries by id, bots' chats and looks included, projects, snooze options        |
 | `bots`        | The bots in the desktop's order, the last page of each opened one, pictures by id       |
 | `transcripts` | Chat items per thread or sub-thread with paging; approvals, queue count and sub-threads |
-| `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` and `jobsChanged` events |
+| `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated`, `turnEnded` and `jobsChanged` events |
+| `simulators`  | The computer's simulators and emulators, and why some are missing                       |
+| `push`        | The phone's permission, the desktop that is registered, the last error                   |
 | `server-settings` | The paired desktop's settings view; `serverSettingsChanged` events replace it       |
 | `pull-requests` | The last pull request list and each opened pull request, kept for offline reading     |
 | `git`         | The last git status per thread, read by the header menu and the git screens             |
@@ -180,13 +212,15 @@ the desktop has `inbox.v1`, `jobs.v1`, `schedules.v1`, `pullRequests.v1` and `is
 they stay while it is offline. The parts of a thread follow the data too: the queue, the controls, the changes card and
 each thread action are shown only when the desktop sent them, so threads from another environment have fewer.
 `automations.v1`, `projects.v1`, `worktrees.v1`, `search.v1` and `sessions.v1` show what their name says, each on its own.
+`simulators.v1` shows Simulators in the drawer and **Open simulator** in a thread's menu.
 
 ## Mock desktop
 
 Start Metro with `EXPO_PUBLIC_MOCK_DESKTOP=1` to work without a computer. `src/dev/mock-desktop.ts` replaces the socket
 with an in-memory one and speaks the real protocol, with sample threads, files and a shell. Jobs and issues are in
 `mock-jobs.ts`, `mock-job-data.ts` and `mock-issues.ts`, automations in `mock-automations.ts`, projects and worktrees in
-`mock-projects.ts`, searches and sessions in `mock-search.ts`. Some looks there change once on purpose. The welcome screen then shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
+`mock-projects.ts`, searches and sessions in `mock-search.ts`, simulators in `mock-simulators.ts`, the agent settings in
+`mock-agent-settings.ts`, push in `mock-push.ts`. A prompt with "fail" or "limit" in it ends that way. Some looks there change once on purpose. The welcome screen then shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
 
 Release bundles leave the mock out only because every load of it is a dynamic `import()` behind an inline
 `process.env.EXPO_PUBLIC_MOCK_DESKTOP` check. Keep that shape.

@@ -1,9 +1,9 @@
 import { useLingui } from '@lingui/react/macro'
 
-import { ServerTogglesPage } from '@/features/settings/server-settings'
-import { TOGGLE_PAGES } from '@/features/settings/toggles'
+import { ServerSettingsPage } from '@/features/settings/server-page'
+import { SERVER_PAGES } from '@/features/settings/server-rows'
 
 export default function SourceControlScreen() {
   const { t } = useLingui()
-  return <ServerTogglesPage title={t`Source control`} sections={TOGGLE_PAGES.sourceControl} />
+  return <ServerSettingsPage title={t`Source control`} sections={SERVER_PAGES.sourceControl} />
 }

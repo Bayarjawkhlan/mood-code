@@ -1008,7 +1008,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent's questions, snooze, settle, mark read or unread) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal. The phone's thread
   list filters by environment (remembered across launches) and project in native menus, turns its header into the
-  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). Opening a thread on
+  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`), until Settings says
+  otherwise. Opening a thread on
   the phone marks it read on the desktop too, and a long press marks it unread or read (`unread.v1`). A new thread starts
   in one bottom sheet: **Choose project** (or **No project**) with a search field, then the same sheet turns into the
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
@@ -1042,22 +1043,29 @@ Chromium runtimes. One Tauri app cuts that memory.
   parts (spec `_root/0096`): **This phone**, kept on the phone, and one named after the paired desktop, which changes that
   desktop. A search field finds a setting on any screen by its label and opens that screen, and a row shows its current
   value. **This phone** has **Environments** (paired desktops with a status
-  dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
-  connected for a thread that needs an answer or finished its turn; no push), **Security** (when to ask for Face ID, a
+  dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (a switch each for a thread or
+  job that needs you, a finished turn, a failed one and a usage limit; they count for in-app alerts and for push), **Security** (when to ask for Face ID, a
   fingerprint or the passcode: every time, after 5 minutes, which is the default, or never, which itself needs the check;
   it says when the phone has no lock), **Appearance** (System, Light or Dark;
   the desktop's themes as light and dark pairs shared through `packages/themes`; text size; terminal font size),
   **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language; Phone language falls back to a recognizer locale of the same language, US
   English for English, when the phone's own region has none), **Language**,
   **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
-  hidden), **Thread behavior** (confirm before settling, open the last thread on launch) and **About**.
+  hidden), **Thread rows** (which parts a row shows, titles on one or two lines, with a preview), **Swipes** (what the two
+  buttons and a full swipe do), **Thread behavior** (confirm before settling, open the last thread on launch) and **About**.
   The desktop's part reads and changes its own settings (spec `_root/0044`): **Archived threads** (search, unarchive),
   **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
   workspace: the main folder, while a project's own default is on its page; default model per account with its CLI default; default access
-  level, Full access after a warning), **Source control** (the desktop's commit, worktree and pull request switches,
-  and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits), and **Worktrees** lists them all. The
+  level, Full access after a warning), **Source control** (the desktop's commit and pull request switches, how a pull
+  request is merged, and keep local main up to date), **Worktree rules** (when a settled thread's worktree is removed),
+  **Agent behavior** (titles and the other small helpers, suggested prompts, the fallback chain, usage limits, auto-settle,
+  snooze options, simulators), **Sub-threads** (levels, how many at once, other providers, coordinators) and
+  **Maintenance** (check for updates, continue after usage limits, keep the computer awake), and **Worktrees** lists them
+  all. An account's **Models** can be favourites or hidden. Removing worktrees, and removing them sooner, asks first;
+  letting coordinators approve is explained and asks for Face ID. A list that changed on the desktop meanwhile is shown
+  again instead of written over. Paths, commands and tokens stay on the computer. The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
   **Usage**, also in the drawer, shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
@@ -1106,7 +1114,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   state, whose, label and order, with search and more on scroll; several can be picked and added as jobs. An issue opens
   with its text and comments, and makes a job, opens the job it has, or starts a thread whose first message is prepared
   and marked as written by the issue's author.
-  **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, giving new threads,
+  **Simulators** (`simulators.v1`): a paired phone lists, boots and shuts down the computer's simulators and emulators,
+  from the drawer or a thread's menu. It watches one, and taps, swipes, types, presses keys and opens links in it. The
+  list says which thread uses a device. A tap shows at once where it landed and that it is on its way, as it can take
+  some seconds; when the last picture is older than 5 seconds, the phone says so. Watching stops when the app or the page
+  is left. Shutting down asks first.
+  **Notifications while the app is closed** (`push.v1`): a phone that is not connected can get one when a thread needs
+  you, finishes, fails or stops at a usage limit. They are off by default, go through Expo and Apple or Google, and never
+  say which thread ([ADR 0032](adr/0032-a-notification-names-nothing.md)). A tap opens the app, connects and goes to the
+  thread or job, or to the Inbox when it is gone. A build without an EAS project id has none of this.
+  **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, letting coordinators approve, giving new threads,
   one thread, a project, an automation or a bot's trigger Full access, adding a folder as a project, deleting a worktree
   whose work would be lost, merging a pull request or jobs, running a job's check that waits for a yes, taking a job as it is, starting somebody else's job as one's own, deleting a job's work, discarding a file and restoring files. One check counts for five minutes, also while the app is in
   the background, and a phone without a lock is let through.

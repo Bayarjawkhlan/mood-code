@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { AlertBanner } from '@/components/alert-banner'
 import { initSession } from '@/connection/session'
+import { usePushNotifications } from '@/features/push/use-push'
 import { activateLanguage, i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
 import { FONTS, FONT_ASSETS } from '@/theme/fonts'
@@ -35,6 +36,7 @@ let started = false
 
 function AppStack({ theme }: { theme: Palette }) {
   const { t } = useLingui()
+  usePushNotifications()
 
   const sheet = {
     presentation: 'formSheet' as const,
@@ -105,6 +107,7 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='project/[projectId]/file' options={{ headerShown: false }} />
       <Stack.Screen name='project/[projectId]/search' options={{ headerShown: false }} />
       <Stack.Screen name='project/[projectId]/worktrees' options={{ headerShown: false }} />
+      <Stack.Screen name='simulator/[deviceId]' options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name='worktree' options={sheet} />
       <Stack.Screen name='search' options={{ headerShown: false }} />
       <Stack.Screen name='found/[threadId]' options={{ headerShown: false }} />

@@ -17,6 +17,14 @@ msgstr "- Dunkles Design für die Einstellungen\n"
 msgid "“{name}” is hidden"
 msgstr "„{name}“ ist ausgeblendet"
 
+#: src/features/simulators/actions.ts:50
+msgid "“{user}” is using it. What its agent does there ends."
+msgstr "„{user}“ benutzt ihn. Was der Agent dort gerade macht, bricht ab."
+
+#: src/features/settings/server-rows.ts:160
+msgid "“Leave out” removes lines such as “Co-Authored-By: Claude” from new commits and pull requests."
+msgstr "„Weglassen“ entfernt Zeilen wie „Co-Authored-By: Claude“ aus neuen Commits und Pull Requests."
+
 #: src/features/chat/tool-run.tsx:92
 msgid "(no output)"
 msgstr "(keine Ausgabe)"
@@ -74,7 +82,7 @@ msgid "{0, plural, one {# worktree} other {# worktrees}}"
 msgstr "{0, plural, one {# Worktree} other {# Worktrees}}"
 
 #. placeholder {0}: repeat.every
-#: src/features/automations/trigger-card.tsx:192
+#: src/features/automations/trigger-card.tsx:175
 msgid "{0} minutes"
 msgstr "{0} Minuten"
 
@@ -101,6 +109,18 @@ msgstr "{allowedRules, plural, one {# Art von Anfrage ist immer erlaubt. Der Com
 #: src/features/issues/actions.ts:26
 msgid "{already, plural, one {# issue has a job already.} other {# issues have a job already.}}"
 msgstr "{already, plural, one {# Issue hat schon einen Job.} other {# Issues haben schon einen Job.}}"
+
+#: src/features/settings/snooze-text.ts:46
+msgid "{amount, plural, one {In # day} other {In # days}}"
+msgstr "{amount, plural, one {In # Tag} other {In # Tagen}}"
+
+#: src/features/settings/snooze-text.ts:44
+msgid "{amount, plural, one {In # hour} other {In # hours}}"
+msgstr "{amount, plural, one {In # Stunde} other {In # Stunden}}"
+
+#: src/features/settings/snooze-text.ts:42
+msgid "{amount, plural, one {In # minute} other {In # minutes}}"
+msgstr "{amount, plural, one {In # Minute} other {In # Minuten}}"
 
 #: src/app/bot/[botId]/item.tsx:137
 msgid "{askedBy} asked for this, so {name} works on it in a chat of its own, with the access {askedBy} has and not yours."
@@ -175,6 +195,10 @@ msgstr "{count, plural, one {# Job hinzugefügt} other {# Jobs hinzugefügt}}"
 #: src/features/notes/notes-bar.tsx:37
 msgid "{count, plural, one {# note} other {# notes}}"
 msgstr "{count, plural, one {# Notiz} other {# Notizen}}"
+
+#: src/features/settings/server-page.tsx:144
+msgid "{count, plural, one {# option} other {# options}}"
+msgstr "{count, plural, one {# Option} other {# Optionen}}"
 
 #: src/app/(main)/issues.tsx:456
 msgid "{count, plural, one {# picked} other {# picked}}"
@@ -292,9 +316,17 @@ msgstr "{date}, {status}"
 msgid "{date}, {status}, {duration}"
 msgstr "{date}, {status}, {duration}"
 
+#: src/features/settings/snooze-text.ts:37
+msgid "{day} at {time}"
+msgstr "{day} um {time}"
+
 #: src/features/jobs/times.ts:15
 msgid "{day}, {time}"
 msgstr "{day}, {time}"
+
+#: src/features/settings/server-settings.tsx:75
+msgid "{days, plural, one {The computer deletes the folder of a worktree # day after its last thread was settled.} other {The computer deletes the folder of a worktree # days after its last thread was settled.}}"
+msgstr "{days, plural, one {Der Computer löscht den Ordner eines Worktrees # Tag, nachdem sein letzter Thread erledigt wurde.} other {Der Computer löscht den Ordner eines Worktrees # Tage, nachdem sein letzter Thread erledigt wurde.}}"
 
 #: src/features/automations/labels.ts:161
 msgid "{days} at {time}"
@@ -308,7 +340,7 @@ msgstr "{days} T. {restHours} Std."
 msgid "{doneOmitted, plural, one {# older item is on the computer.} other {# older items are on the computer.}}"
 msgstr "{doneOmitted, plural, one {# älterer Eintrag ist auf dem Computer.} other {# ältere Einträge sind auf dem Computer.}}"
 
-#: src/features/automations/trigger-card.tsx:193
+#: src/features/automations/trigger-card.tsx:176
 msgid "{every} minutes"
 msgstr "{every} Minuten"
 
@@ -375,6 +407,10 @@ msgstr "{jobs, plural, one {# Job} other {# Jobs}}"
 msgid "{label}, {count}, {needsYou} need you"
 msgstr "{label}, {count}, {needsYou} brauchen dich"
 
+#: src/features/settings/number-row.tsx:139
+msgid "{label}, from {min} to {max}"
+msgstr "{label}, von {min} bis {max}"
+
 #: src/app/thread/[threadId]/proposal.tsx:38
 msgid "{label}, read this closely"
 msgstr "{label}, genau lesen"
@@ -382,6 +418,14 @@ msgstr "{label}, genau lesen"
 #: src/features/chat/utils.ts:139
 msgid "{label}: {summary}"
 msgstr "{label}: {summary}"
+
+#: src/features/settings/number-row.tsx:129
+msgid "{label}: fewer"
+msgstr "{label}: weniger"
+
+#: src/features/settings/number-row.tsx:155
+msgid "{label}: more"
+msgstr "{label}: mehr"
 
 #: src/app/job-factory.tsx:52
 msgid "{label}: one less"
@@ -402,6 +446,18 @@ msgstr "{leftOut, plural, one {# Datei wurde ausgelassen, weil sie zu groß oder
 #: src/app/(main)/issues.tsx:375
 msgid "{leftOut, plural, one {# more could not be shown here.} other {# more could not be shown here.}}"
 msgstr "{leftOut, plural, one {# weiteres konnte hier nicht gezeigt werden.} other {# weitere konnten hier nicht gezeigt werden.}}"
+
+#: src/features/push/push-section.tsx:71
+msgid "{machine} could not be set up."
+msgstr "{machine} konnte nicht eingerichtet werden."
+
+#: src/features/push/push-section.tsx:69
+msgid "{machine} hears about a change once it is connected."
+msgstr "{machine} erfährt von einer Änderung, sobald er verbunden ist."
+
+#: src/features/push/push-section.tsx:70
+msgid "{machine} runs a Mood Code that cannot send them yet. Update it."
+msgstr "Auf {machine} läuft ein Mood Code, der noch keine senden kann. Aktualisiere ihn."
 
 #. placeholder {0}: files.length
 #: src/app/project/[projectId]/search.tsx:183
@@ -439,6 +495,10 @@ msgstr "{name} ist {size} groß und kann nicht als Text angezeigt werden."
 #: src/app/new-thread.tsx:299
 msgid "{name} on {environment}"
 msgstr "{name} auf {environment}"
+
+#: src/app/simulator/[deviceId].tsx:167
+msgid "{name} was shut down"
+msgstr "{name} wurde heruntergefahren"
 
 #: src/features/files/file-tree.tsx:157
 msgid "{name}, changed"
@@ -480,7 +540,7 @@ msgstr "{omitted, plural, one {# weitere Datei steht nur auf dem Computer.} othe
 msgid "{omitted, plural, one {# more job is on the computer. Search finds it.} other {# more jobs are on the computer. Search finds them.}}"
 msgstr "{omitted, plural, one {# weiterer Job ist auf dem Computer. Die Suche findet ihn.} other {# weitere Jobs sind auf dem Computer. Die Suche findet sie.}}"
 
-#: src/app/settings/index.tsx:76
+#: src/app/settings/index.tsx:77
 msgid "{on} of {total} on"
 msgstr "{on} von {total} an"
 
@@ -508,7 +568,11 @@ msgstr "{projectName}, im eigenen Ordner"
 msgid "{queued, plural, one {# message queued · sends when this turn ends} other {# messages queued · sends when this turn ends}}"
 msgstr "{queued, plural, one {# Nachricht in Warteschlange · wird nach diesem Durchlauf gesendet} other {# Nachrichten in Warteschlange · werden nach diesem Durchlauf gesendet}}"
 
-#: src/features/threads/thread-row.tsx:177
+#: src/features/threads/thread-row.tsx:213
+msgid "{queued} queued"
+msgstr "{queued} in der Warteschlange"
+
+#: src/features/threads/thread-row.tsx:213
 msgid "{queued} queued · {preview}"
 msgstr "{queued} in Warteschlange · {preview}"
 
@@ -540,6 +604,10 @@ msgstr "{running} von {0} gleichzeitig"
 #: src/features/jobs/factory-line.tsx:18
 msgid "{running} of {total} at once"
 msgstr "{running} von {total} gleichzeitig"
+
+#: src/features/simulators/status-strip.tsx:103
+msgid "{runs}s"
+msgstr "{runs} s"
 
 #: src/app/settings/usage.tsx:212
 msgid "{shareText} of cost · {tokens} tokens"
@@ -620,6 +688,10 @@ msgstr "{unpushed, plural, one {# Commit nicht gepusht} other {# Commits nicht g
 msgid "{value} pt"
 msgstr "{value} pt"
 
+#: src/features/simulators/status-strip.tsx:108
+msgid "{waiting} more waiting"
+msgstr "{waiting} weitere warten"
+
 #: src/app/pull/index.tsx:111
 msgid "{who} merged this {when}"
 msgstr "{who} hat das {when} gemergt"
@@ -628,7 +700,7 @@ msgstr "{who} hat das {when} gemergt"
 msgid "{who} opened this {when}"
 msgstr "{who} hat das {when} eröffnet"
 
-#: src/features/search/hit-rows.tsx:114
+#: src/features/search/hit-rows.tsx:115
 msgid "{who}, in a sub-thread"
 msgstr "{who}, in einem Sub-Thread"
 
@@ -648,7 +720,7 @@ msgstr "Vor dem Agenten läuft ein Befehl. Der Agent startet nur, wenn er geling
 msgid "A computer that is gone"
 msgstr "Ein Computer, den es nicht mehr gibt"
 
-#: src/features/settings/toggles.ts:68
+#: src/features/settings/server-rows.ts:102
 msgid "A finished automation run moves to Settled."
 msgstr "Ein beendeter Automatisierungslauf wandert zu Erledigt."
 
@@ -692,7 +764,7 @@ msgstr "Ein Projekt kann seine Threads stattdessen in einem neuen Worktree start
 msgid "A review runs"
 msgstr "Ein Review läuft"
 
-#: src/app/settings/notifications.tsx:29
+#: src/app/settings/notifications.tsx:25
 msgid "A running thread finishes its turn."
 msgstr "Ein laufender Thread beendet seinen Durchlauf."
 
@@ -700,11 +772,19 @@ msgstr "Ein laufender Thread beendet seinen Durchlauf."
 msgid "A Settled row you tap to open."
 msgstr "Eine Zeile „Erledigt“, die du zum Öffnen antippst."
 
-#: src/app/settings/notifications.tsx:21
-msgid "A thread asks for an approval or an answer."
-msgstr "Ein Thread bittet um eine Freigabe oder eine Antwort."
+#: src/features/settings/server-rows.ts:81
+msgid "A small model names a thread from your first prompt. Off, the title is the prompt’s first line."
+msgstr "Ein kleines Modell benennt einen Thread nach deinem ersten Prompt. Aus: Der Titel ist die erste Zeile des Prompts."
 
-#: src/features/settings/toggles.ts:56
+#: src/features/settings/server-rows.ts:90
+msgid "A sub-thread may run on another provider whenever the agent asks. Off, only when your latest prompt names that provider."
+msgstr "Ein Sub-Thread darf auf einem anderen Anbieter laufen, wann immer der Agent darum bittet. Aus: nur, wenn dein letzter Prompt diesen Anbieter nennt."
+
+#: src/app/settings/notifications.tsx:19
+msgid "A thread asks for an approval or an answer, or a job waits for you."
+msgstr "Ein Thread bittet um eine Freigabe oder eine Antwort, oder ein Job wartet auf dich."
+
+#: src/features/settings/server-rows.ts:57
 msgid "A thread stopped by a usage limit is snoozed until the limit resets."
 msgstr "Ein Thread, den ein Nutzungslimit gestoppt hat, wird bis zum Reset des Limits zurückgestellt."
 
@@ -716,6 +796,10 @@ msgstr "Ein Thread, der in einem neuen Worktree startet, arbeitet auf seinem eig
 msgid "A thread’s own access is changed above its message box."
 msgstr "Den Zugriff eines einzelnen Threads änderst du über seinem Nachrichtenfeld."
 
+#: src/app/settings/notifications.tsx:31
+msgid "A turn ends with an error."
+msgstr "Ein Durchlauf endet mit einem Fehler."
+
 #: src/app/job/[jobId]/when.tsx:154
 msgid "A wave starts when the one before it is done."
 msgstr "Eine Welle startet, wenn die vorige fertig ist."
@@ -724,7 +808,7 @@ msgstr "Eine Welle startet, wenn die vorige fertig ist."
 msgid "A wave starts when the one before it is merged or closed."
 msgstr "Eine Welle startet, wenn die vorige gemergt oder geschlossen ist."
 
-#: src/features/settings/toggles.ts:24
+#: src/features/settings/server-rows.ts:25
 msgid "A worktree with uncommitted changes is never deleted, and its branch is always kept."
 msgstr "Ein Worktree mit nicht committeten Änderungen wird nie gelöscht, und sein Branch bleibt immer erhalten."
 
@@ -737,8 +821,8 @@ msgid "About {chars}k characters · {ago}"
 msgstr "Etwa {chars}k Zeichen · {ago}"
 
 #: src/app/settings/about.tsx:28
-#: src/app/settings/index.tsx:183
-#: src/features/settings/search.ts:64
+#: src/app/settings/index.tsx:190
+#: src/features/settings/search.ts:93
 msgid "About Mood Code"
 msgstr "Über Mood Code"
 
@@ -755,6 +839,10 @@ msgstr "Zugriff"
 #: src/features/threads/thread-controls.tsx:44
 msgid "Access level"
 msgstr "Zugriffsstufe"
+
+#: src/app/settings/helper.tsx:39
+msgid "Account"
+msgstr "Konto"
 
 #: src/app/settings/thread-behavior.tsx:16
 msgid "Actions"
@@ -795,6 +883,12 @@ msgstr "Projekt hinzufügen"
 msgid "Add a value to the instructions"
 msgstr "Einen Wert in die Anweisungen einsetzen"
 
+#: src/app/settings/fallback-chain.tsx:162
+#: src/app/settings/fallback-chain.tsx:170
+#: src/app/settings/fallback-chain.tsx:181
+msgid "Add account"
+msgstr "Konto hinzufügen"
+
 #: src/app/new-job.tsx:60
 msgid "Add and queue"
 msgstr "Hinzufügen und einreihen"
@@ -828,9 +922,21 @@ msgstr "Jobs hinzufügen"
 msgid "Add note"
 msgstr "Notiz hinzufügen"
 
+#: src/app/(main)/simulators.tsx:148
+msgid "Add one in Xcode or Android Studio on the computer, then come back."
+msgstr "Lege in Xcode oder Android Studio auf dem Computer einen an und komm dann zurück."
+
+#: src/app/settings/snooze-options.tsx:85
+msgid "Add option"
+msgstr "Option hinzufügen"
+
 #: src/app/add-project.tsx:271
 msgid "Add this folder"
 msgstr "Diesen Ordner hinzufügen"
+
+#: src/app/settings/account-models.tsx:39
+msgid "Add to favorites"
+msgstr "Zu Favoriten hinzufügen"
 
 #: src/app/new-job.tsx:61
 msgid "Add to Pending"
@@ -843,6 +949,10 @@ msgstr "Hinzugefügt"
 #: src/app/add-project.tsx:67
 msgid "added already"
 msgstr "schon hinzugefügt"
+
+#: src/app/settings/account-models.tsx:33
+msgid "Added by you"
+msgstr "Von dir hinzugefügt"
 
 #: src/features/jobs/result.tsx:246
 msgid "Added to Pending"
@@ -880,9 +990,9 @@ msgstr "Nach bestimmten Jobs"
 msgid "After every run"
 msgstr "Nach jedem Durchlauf"
 
-#: src/features/settings/toggles.ts:32
-msgid "After the days of inactivity set on the desktop. Checked at launch and every hour."
-msgstr "Nach den am Desktop eingestellten Tagen ohne Aktivität. Geprüft beim Start und jede Stunde."
+#: src/app/settings/snooze-option.tsx:87
+msgid "After some time"
+msgstr "Nach einiger Zeit"
 
 #: src/app/job/[jobId]/when.tsx:200
 msgid "After these jobs"
@@ -892,13 +1002,20 @@ msgstr "Nach diesen Jobs"
 msgid "Again after 1, 5 and 15 minutes, in the same run."
 msgstr "Erneut nach 1, 5 und 15 Minuten, im selben Durchlauf."
 
+#: src/app/settings/thread-rows.tsx:24
+#: src/features/settings/search.ts:70
+msgid "Age"
+msgstr "Alter"
+
 #: src/app/(main)/bot/[botId].tsx:105
 #: src/app/project/[projectId]/index.tsx:247
+#: src/app/settings/thread-rows.tsx:27
 #: src/features/automations/where.tsx:155
 #: src/features/chat/tool-runs.ts:159
 #: src/features/jobs/about.tsx:145
 #: src/features/jobs/form-fields.tsx:270
-#: src/features/search/hit-rows.tsx:104
+#: src/features/search/hit-rows.tsx:105
+#: src/features/settings/search.ts:70
 msgid "Agent"
 msgstr "Agent"
 
@@ -909,12 +1026,16 @@ msgid "Agent and model"
 msgstr "Agent und Modell"
 
 #: src/app/settings/agent-behavior.tsx:8
-#: src/app/settings/index.tsx:210
-#: src/features/settings/search.ts:75
+#: src/app/settings/index.tsx:217
+#: src/features/settings/search.ts:104
 msgid "Agent behavior"
 msgstr "Agentenverhalten"
 
-#: src/features/settings/toggles.ts:71
+#: src/features/settings/server-rows.ts:159
+msgid "Agent credits"
+msgstr "Nennung von Agenten"
+
+#: src/features/settings/server-rows.ts:105
 msgid "Agents can use simulators"
 msgstr "Agenten dürfen Simulatoren nutzen"
 
@@ -923,9 +1044,9 @@ msgstr "Agenten dürfen Simulatoren nutzen"
 msgid "Agents in new threads will run commands and change files without asking. Use it only in projects you trust."
 msgstr "Agenten in neuen Threads führen Befehle aus und ändern Dateien, ohne zu fragen. Nutze das nur in Projekten, denen du vertraust."
 
-#: src/app/settings/notifications.tsx:35
-msgid "Alerts show at the top of the screen while Mood Code is open and connected to the desktop, for threads you are not looking at. There are no push notifications: when the app is closed, nothing arrives."
-msgstr "Hinweise erscheinen oben auf dem Bildschirm, solange Mood Code geöffnet und mit dem Desktop verbunden ist, für Threads, die du gerade nicht ansiehst. Es gibt keine Push-Benachrichtigungen: Ist die App geschlossen, kommt nichts an."
+#: src/app/settings/notifications.tsx:62
+msgid "Alerts show at the top of the screen while Mood Code is open and connected, for threads you are not looking at."
+msgstr "Hinweise erscheinen oben am Bildschirm, solange Mood Code offen und verbunden ist, für Threads, die du gerade nicht ansiehst."
 
 #: src/app/(main)/issues.tsx:272
 #: src/app/(main)/pulls.tsx:164
@@ -988,6 +1109,10 @@ msgstr "Vollzugriff erlauben"
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
+#: src/features/settings/server-rows.ts:89
+msgid "Allow other providers for sub-threads"
+msgstr "Andere Anbieter für Sub-Threads erlauben"
+
 #: src/lib/pick-images.ts:34
 msgid "Allow the camera for Mood Code in Settings."
 msgstr "Erlaube Mood Code die Kamera in den Einstellungen."
@@ -995,6 +1120,20 @@ msgstr "Erlaube Mood Code die Kamera in den Einstellungen."
 #: src/lib/use-dictation.ts:50
 msgid "Allow the microphone and speech recognition for Mood Code in Settings."
 msgstr "Erlaube Mood Code in den Einstellungen das Mikrofon und die Spracherkennung."
+
+#: src/features/push/push-section.tsx:41
+msgid "Allow them in the phone’s own settings, then turn this on again."
+msgstr "Erlaube sie in den Einstellungen des Telefons und schalte das hier dann wieder ein."
+
+#: src/app/settings/notifications.tsx:37
+msgid "An account runs out, and the thread stops."
+msgstr "Ein Konto ist aufgebraucht, und der Thread hält an."
+
+#: src/app/settings/fallback-chain.tsx:63
+#: src/app/settings/helper.tsx:50
+#: src/features/settings/server-page.tsx:47
+msgid "An account that is gone"
+msgstr "Ein Konto, das es nicht mehr gibt"
 
 #: src/app/issue/index.tsx:189
 msgid "An agent gets this marked as text by {author}, not as your instructions."
@@ -1010,7 +1149,7 @@ msgstr "Eine Automatisierung startet einen Agenten von selbst: zu einer Zeit, we
 msgid "and {more} more"
 msgstr "und {more} weitere"
 
-#: src/features/automations/trigger-card.tsx:418
+#: src/features/automations/trigger-card.tsx:401
 msgid "And only when…"
 msgstr "Und nur wenn…"
 
@@ -1030,7 +1169,7 @@ msgstr "Anderer Plan"
 msgid "Another project"
 msgstr "Anderes Projekt"
 
-#: src/features/automations/trigger-card.tsx:406
+#: src/features/automations/trigger-card.tsx:389
 msgid "Another repository"
 msgstr "Anderes Repository"
 
@@ -1042,13 +1181,21 @@ msgstr "Andere Zeit"
 msgid "Answer"
 msgstr "Antworten"
 
+#: src/features/settings/server-rows.ts:125
+msgid "Any new prompt brings a settled thread back."
+msgstr "Jeder neue Prompt holt einen erledigten Thread zurück."
+
+#: src/features/settings/server-rows.ts:129
+msgid "Any new prompt counts as activity. A running thread keeps its worktree."
+msgstr "Jeder neue Prompt zählt als Aktivität. Ein laufender Thread behält seinen Worktree."
+
 #: src/app/settings/security.tsx:22
 msgid "Anyone who holds this unlocked phone can do everything."
 msgstr "Wer dieses entsperrte Telefon in der Hand hat, kann alles tun."
 
 #: src/app/settings/appearance.tsx:285
-#: src/app/settings/index.tsx:114
-#: src/features/settings/search.ts:25
+#: src/app/settings/index.tsx:119
+#: src/features/settings/search.ts:36
 msgid "Appearance"
 msgstr "Darstellung"
 
@@ -1092,13 +1239,13 @@ msgid "Approved"
 msgstr "Genehmigt"
 
 #: src/app/found/[threadId].tsx:128
-#: src/features/search/hit-rows.tsx:88
+#: src/features/search/hit-rows.tsx:89
 msgid "Archived"
 msgstr "Archiviert"
 
 #: src/app/settings/archived.tsx:125
-#: src/app/settings/index.tsx:233
-#: src/features/settings/search.ts:90
+#: src/app/settings/index.tsx:256
+#: src/features/settings/search.ts:121
 msgid "Archived threads"
 msgstr "Archivierte Threads"
 
@@ -1128,7 +1275,7 @@ msgstr "Nachfragen, bevor ein Wischen oder eine Aktion einen Thread erledigt."
 msgid "Ask before commands and file changes."
 msgstr "Fragt vor Befehlen und Dateiänderungen nach."
 
-#: src/features/settings/toggles.ts:11
+#: src/features/settings/server-rows.ts:12
 msgid "Ask before committing to the default branch"
 msgstr "Vor Commits auf den Standard-Branch nachfragen"
 
@@ -1146,13 +1293,17 @@ msgid "Ask for changes…"
 msgstr "Änderungen verlangen …"
 
 #: src/app/settings/security.tsx:38
-#: src/features/settings/search.ts:42
+#: src/features/settings/search.ts:59
 msgid "Ask for Face ID or passcode"
 msgstr "Nach Face ID oder Code fragen"
 
 #: src/features/jobs/labels.ts:44
 msgid "Ask it to hand in"
 msgstr "Um Abgabe bitten"
+
+#: src/features/settings/server-rows.ts:156
+msgid "Ask me"
+msgstr "Nachfragen"
 
 #: src/app/settings/security.tsx:52
 msgid "Asked before opening a terminal, allowing Full access for new threads, merging a pull request and discarding a file."
@@ -1170,7 +1321,7 @@ msgstr "Von {askedBy} gewünscht"
 msgid "Asked for by {name}"
 msgstr "Angefragt von {name}"
 
-#: src/features/automations/trigger-card.tsx:364
+#: src/features/automations/trigger-card.tsx:347
 msgid "Asked of the account that gh uses on the computer."
 msgstr "Angefragt beim Konto, das gh auf dem Computer benutzt."
 
@@ -1183,14 +1334,22 @@ msgstr "Zugewiesen an {0}"
 msgid "Assigned to me"
 msgstr "Mir zugewiesen"
 
-#: src/features/automations/trigger-card.tsx:159
-#: src/features/automations/trigger-card.tsx:222
+#: src/features/automations/trigger-card.tsx:142
+#: src/features/automations/trigger-card.tsx:205
 msgid "At"
 msgstr "Um"
+
+#: src/features/settings/server-rows.ts:141
+msgid "At 1, only the thread you started can start others."
+msgstr "Bei 1 kann nur der Thread, den du gestartet hast, andere starten."
 
 #: src/app/job/[jobId]/when.tsx:168
 msgid "At a time"
 msgstr "Zu einer Zeit"
+
+#: src/app/settings/snooze-option.tsx:67
+msgid "At most {maxDays} days."
+msgstr "Höchstens {maxDays} Tage."
 
 #: src/app/job-factory.tsx:109
 msgid "At once"
@@ -1223,19 +1382,15 @@ msgstr "Änderungen automatisch annehmen"
 msgid "Auto-approve edits, ask before other actions."
 msgstr "Änderungen automatisch genehmigen, vor anderen Aktionen nachfragen."
 
-#: src/features/settings/toggles.ts:105
-msgid "Auto-settle"
-msgstr "Automatisch erledigen"
-
-#: src/features/settings/toggles.ts:59
+#: src/features/settings/server-rows.ts:60
 msgid "Auto-settle inactive threads"
 msgstr "Inaktive Threads automatisch erledigen"
 
 #: src/app/schedule/[scheduleId].tsx:158
 #: src/app/schedule/[scheduleId].tsx:201
 #: src/app/schedule/[scheduleId].tsx:202
-#: src/features/automations/trigger-card.tsx:434
-#: src/features/automations/trigger-card.tsx:438
+#: src/features/automations/trigger-card.tsx:417
+#: src/features/automations/trigger-card.tsx:421
 msgid "Automation"
 msgstr "Automatisierung"
 
@@ -1245,12 +1400,12 @@ msgid "Automation actions"
 msgstr "Automatisierungsaktionen"
 
 #: src/app/(main)/thread/[threadId].tsx:191
-#: src/features/threads/thread-row.tsx:144
+#: src/features/threads/thread-row.tsx:164
 msgid "Automation run"
 msgstr "Automatisierungslauf"
 
 #: src/app/(main)/schedules.tsx:206
-#: src/features/drawer/drawer-content.tsx:57
+#: src/features/drawer/drawer-content.tsx:58
 msgid "Automations"
 msgstr "Automatisierungen"
 
@@ -1265,12 +1420,17 @@ msgstr "Automatisierungen brauchen eine neuere Desktop-App"
 #: src/app/worktree.tsx:108
 #: src/components/screen-header.tsx:42
 #: src/features/settings/settings-page.tsx:22
+#: src/features/simulators/control-bar.tsx:125
 msgid "Back"
 msgstr "Zurück"
 
 #: src/features/jobs/actions.ts:63
 msgid "Back in Pending."
 msgstr "Wieder in „Offen“."
+
+#: src/features/simulators/labels.ts:38
+msgid "Back is on its way"
+msgstr "Zurück ist unterwegs"
 
 #: src/app/(main)/thread/[threadId].tsx:316
 msgid "Back to {botName}"
@@ -1330,7 +1490,7 @@ msgstr "Buch"
 #: src/app/bot/[botId]/item.tsx:58
 #: src/app/bot/[botId]/trigger.tsx:89
 #: src/features/projects/look-picker.tsx:39
-#: src/features/threads/thread-row.tsx:146
+#: src/features/threads/thread-row.tsx:166
 msgid "Bot"
 msgstr "Bot"
 
@@ -1350,13 +1510,19 @@ msgstr "Bots ({count})"
 msgid "Bots ({count}), {status}"
 msgstr "Bots ({count}), {status}"
 
+#: src/app/settings/thread-rows.tsx:25
 #: src/features/jobs/about.tsx:172
+#: src/features/settings/search.ts:70
 msgid "Branch"
 msgstr "Branch"
 
 #: src/app/new-thread.tsx:400
 msgid "Branch {branch}"
 msgstr "Branch {branch}"
+
+#: src/features/settings/server-rows.ts:224
+msgid "Branches"
+msgstr "Branches"
 
 #: src/app/worktree.tsx:156
 #: src/features/worktrees/worktree-list.tsx:74
@@ -1367,7 +1533,7 @@ msgstr "Zurückholen"
 msgid "by {author}, updated {ago}"
 msgstr "von {author}, geändert {ago}"
 
-#: src/app/settings/index.tsx:73
+#: src/app/settings/index.tsx:74
 #: src/app/settings/organization.tsx:18
 msgid "By project"
 msgstr "Nach Projekt"
@@ -1392,7 +1558,7 @@ msgstr "Umsehen geht gerade nicht"
 #: src/app/pair.tsx:185
 #: src/app/project/[projectId]/index.tsx:90
 #: src/app/settings/environments.tsx:87
-#: src/app/settings/provider-accounts.tsx:58
+#: src/app/settings/provider-accounts.tsx:59
 #: src/app/terminal/[terminalId].tsx:148
 #: src/app/thread/[threadId]/branches.tsx:95
 #: src/app/thread/[threadId]/commit.tsx:114
@@ -1401,8 +1567,12 @@ msgstr "Umsehen geht gerade nicht"
 #: src/features/bots/actions.ts:131
 #: src/features/jobs/actions.ts:38
 #: src/features/jobs/sheet.tsx:19
+#: src/features/push/push-section.tsx:43
+#: src/features/push/push-section.tsx:59
 #: src/features/security/confirm-full-access.ts:14
 #: src/features/security/confirm-identity.ts:25
+#: src/features/settings/server-settings.tsx:54
+#: src/features/simulators/actions.ts:52
 #: src/features/threads/thread-actions.ts:38
 #: src/features/worktrees/actions.ts:63
 #: src/features/worktrees/remove-step.tsx:43
@@ -1455,7 +1625,7 @@ msgstr "Änderungen"
 msgid "Changes how jobs start"
 msgstr "Ändert, wie Jobs starten"
 
-#: src/app/settings/index.tsx:196
+#: src/app/settings/index.tsx:203
 msgid "Changes Mood Code on the computer, for every device."
 msgstr "Ändert Mood Code auf dem Computer, für alle Geräte."
 
@@ -1463,6 +1633,10 @@ msgstr "Ändert Mood Code auf dem Computer, für alle Geräte."
 #: src/features/pull-requests/badges.tsx:54
 msgid "Changes requested"
 msgstr "Änderungen angefordert"
+
+#: src/app/settings/snooze-options.tsx:43
+msgid "Changes this option"
+msgstr "Ändert diese Option"
 
 #: src/features/bots/channels.tsx:27
 msgid "Channels and last look"
@@ -1476,6 +1650,11 @@ msgstr "Chat"
 msgid "Chats and workers"
 msgstr "Chats und Worker"
 
+#: src/features/settings/server-rows.ts:172
+#: src/features/settings/server-rows.ts:178
+msgid "Cheapest"
+msgstr "Das günstigste"
+
 #: src/features/jobs/labels.ts:48
 msgid "Check again"
 msgstr "Erneut prüfen"
@@ -1484,7 +1663,7 @@ msgstr "Erneut prüfen"
 msgid "Check first"
 msgstr "Zuerst prüfen"
 
-#: src/features/settings/toggles.ts:80
+#: src/features/settings/server-rows.ts:114
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
@@ -1496,7 +1675,7 @@ msgstr "Checke zuerst einen Branch aus; HEAD ist losgelöst."
 msgid "Check the jobs"
 msgstr "Jobs durchsehen"
 
-#: src/app/settings/provider-accounts.tsx:34
+#: src/app/settings/provider-accounts.tsx:35
 msgid "Checking…"
 msgstr "Wird geprüft …"
 
@@ -1563,6 +1742,10 @@ msgstr "CI fehlgeschlagen"
 msgid "CI passed"
 msgstr "CI erfolgreich"
 
+#: src/features/settings/server-rows.ts:230
+msgid "Cleanup"
+msgstr "Aufräumen"
+
 #: src/app/(main)/issues.tsx:307
 #: src/app/(main)/pulls.tsx:199
 #: src/app/(main)/pulls.tsx:252
@@ -1589,18 +1772,23 @@ msgstr "CLI-Standard"
 #: src/app/terminal/[terminalId].tsx:242
 #: src/app/worktree.tsx:106
 #: src/features/settings/settings-page.tsx:23
+#: src/features/simulators/typing-bar.tsx:33
 msgid "Close"
 msgstr "Schließen"
 
-#: src/features/threads/swipe-row.tsx:419
+#: src/features/threads/swipe-row.tsx:444
 msgid "Close actions"
 msgstr "Aktionen schließen"
+
+#: src/features/settings/server-rows.ts:93
+msgid "Close finished sub-threads"
+msgstr "Fertige Sub-Threads schließen"
 
 #: src/features/jobs/job-menu.tsx:95
 msgid "Close it"
 msgstr "Schließen"
 
-#: src/app/(main)/_layout.tsx:69
+#: src/app/(main)/_layout.tsx:70
 msgid "Close menu"
 msgstr "Menü schließen"
 
@@ -1642,7 +1830,7 @@ msgid "Code"
 msgstr "Code"
 
 #: src/app/settings/appearance.tsx:357
-#: src/features/settings/search.ts:26
+#: src/features/settings/search.ts:37
 msgid "Code and diffs"
 msgstr "Code und Diffs"
 
@@ -1651,7 +1839,7 @@ msgid "Collapsed"
 msgstr "Eingeklappt"
 
 #: src/app/settings/appearance.tsx:286
-#: src/features/settings/search.ts:26
+#: src/features/settings/search.ts:37
 msgid "Color scheme"
 msgstr "Farbschema"
 
@@ -1691,7 +1879,7 @@ msgstr "Committen"
 msgid "Commit & push"
 msgstr "Committen & pushen"
 
-#: src/features/settings/toggles.ts:16
+#: src/features/settings/server-rows.ts:17
 msgid "Commit & push opens the generated message to change before it commits."
 msgstr "Commit & Push öffnet die erzeugte Nachricht zum Bearbeiten, bevor committet wird."
 
@@ -1715,6 +1903,10 @@ msgstr "Commit-Nachricht"
 msgid "Commit message. Leave it empty to have one written."
 msgstr "Commit-Nachricht. Leer lassen, um eine schreiben zu lassen."
 
+#: src/features/settings/server-rows.ts:175
+msgid "Commit messages are written by"
+msgstr "Commit-Nachrichten schreibt"
+
 #: src/features/git/git-menu.tsx:69
 msgid "Commit only"
 msgstr "Nur committen"
@@ -1730,7 +1922,7 @@ msgid "Commit…"
 msgstr "Committen…"
 
 #: src/features/jobs/changes.tsx:113
-#: src/features/settings/toggles.ts:93
+#: src/features/settings/server-rows.ts:211
 msgid "Commits"
 msgstr "Commits"
 
@@ -1759,16 +1951,16 @@ msgstr "Verglichen mit den Dateien, wie sie jetzt sind. Zieh nach unten, um neu 
 msgid "Computer"
 msgstr "Computer"
 
-#: src/features/automations/trigger-card.tsx:289
+#: src/features/automations/trigger-card.tsx:272
 msgid "Condition"
 msgstr "Bedingung"
 
 #: src/app/settings/thread-behavior.tsx:19
-#: src/features/settings/search.ts:53
+#: src/features/settings/search.ts:82
 msgid "Confirm before settling"
 msgstr "Vor dem Erledigen nachfragen"
 
-#: src/features/settings/server-settings.tsx:95
+#: src/features/settings/server-settings.tsx:153
 msgid "Connect to the desktop to see and change its settings."
 msgstr "Verbinde dich mit dem Desktop, um seine Einstellungen zu sehen und zu ändern."
 
@@ -1822,7 +2014,11 @@ msgstr "Verbindung: {label}"
 msgid "contains"
 msgstr "enthält"
 
-#: src/features/settings/toggles.ts:75
+#: src/features/push/push-section.tsx:60
+msgid "Continue"
+msgstr "Fortsetzen"
+
+#: src/features/settings/server-rows.ts:109
 msgid "Continue after usage limits"
 msgstr "Nach Nutzungslimits fortsetzen"
 
@@ -1930,6 +2126,10 @@ msgstr "Fabrik konnte nicht geändert werden"
 msgid "Could not change the item"
 msgstr "Eintrag konnte nicht geändert werden"
 
+#: src/app/settings/account-models.tsx:99
+msgid "Could not change the model"
+msgstr "Das Modell konnte nicht geändert werden"
+
 #: src/features/projects/actions.ts:22
 msgid "Could not change the project"
 msgstr "Das Projekt konnte nicht geändert werden"
@@ -1938,7 +2138,7 @@ msgstr "Das Projekt konnte nicht geändert werden"
 msgid "Could not change the queue"
 msgstr "Die Warteschlange konnte nicht geändert werden"
 
-#: src/features/settings/server-settings.tsx:35
+#: src/features/settings/server-settings.tsx:43
 msgid "Could not change the setting"
 msgstr "Die Einstellung konnte nicht geändert werden"
 
@@ -2027,7 +2227,7 @@ msgstr "Die Automatisierung konnte nicht geladen werden"
 msgid "Could not load the choices"
 msgstr "Auswahl konnte nicht geladen werden"
 
-#: src/features/settings/server-settings.tsx:61
+#: src/features/settings/server-settings.tsx:119
 msgid "Could not load the desktop’s settings"
 msgstr "Die Einstellungen des Desktops konnten nicht geladen werden"
 
@@ -2060,6 +2260,11 @@ msgstr "Job konnte nicht geladen werden"
 msgid "Could not load the jobs"
 msgstr "Jobs konnten nicht geladen werden"
 
+#: src/app/settings/account-models.tsx:112
+#: src/app/settings/helper.tsx:61
+msgid "Could not load the models"
+msgstr "Die Modelle konnten nicht geladen werden"
+
 #: src/app/thread/[threadId]/proposal.tsx:104
 msgid "Could not load the proposal"
 msgstr "Der Vorschlag konnte nicht geladen werden"
@@ -2067,6 +2272,10 @@ msgstr "Der Vorschlag konnte nicht geladen werden"
 #: src/app/job/[jobId]/report.tsx:80
 msgid "Could not load the report"
 msgstr "Bericht konnte nicht geladen werden"
+
+#: src/app/(main)/simulators.tsx:137
+msgid "Could not load the simulators"
+msgstr "Die Simulatoren konnten nicht geladen werden"
 
 #: src/app/(main)/bot/[botId].tsx:213
 msgid "Could not load this bot"
@@ -2116,6 +2325,10 @@ msgstr "Chat konnte nicht geöffnet werden"
 #: src/features/files/file-view.tsx:120
 msgid "Could not open the file"
 msgstr "Datei konnte nicht geöffnet werden"
+
+#: src/features/push/open.ts:77
+msgid "Could not open the notification"
+msgstr "Die Benachrichtigung konnte nicht geöffnet werden"
 
 #: src/app/add-project.tsx:167
 msgid "Could not open this folder"
@@ -2181,9 +2394,17 @@ msgstr "Suche nicht möglich"
 msgid "Could not search on {failedNames}."
 msgstr "Auf {failedNames} konnte nicht gesucht werden."
 
-#: src/app/settings/provider-accounts.tsx:49
+#: src/features/simulators/actions.ts:42
+msgid "Could not shut it down"
+msgstr "Herunterfahren fehlgeschlagen"
+
+#: src/app/settings/provider-accounts.tsx:50
 msgid "Could not sign out"
 msgstr "Abmelden fehlgeschlagen"
+
+#: src/app/simulator/[deviceId].tsx:142
+msgid "Could not start {name}"
+msgstr "{name} konnte nicht gestartet werden"
 
 #: src/features/bots/actions.ts:50
 msgid "Could not start a chat"
@@ -2193,7 +2414,7 @@ msgstr "Chat konnte nicht gestartet werden"
 msgid "Could not start it"
 msgstr "Starten fehlgeschlagen"
 
-#: src/app/settings/provider-accounts.tsx:49
+#: src/app/settings/provider-accounts.tsx:50
 msgid "Could not start the sign-in"
 msgstr "Die Anmeldung konnte nicht gestartet werden"
 
@@ -2243,6 +2464,10 @@ msgstr "Pull Requests konnten nicht geladen werden"
 msgid "Couldn't load this pull request"
 msgstr "Dieser Pull Request konnte nicht geladen werden"
 
+#: src/features/settings/server-rows.ts:133
+msgid "Counted from the last thread settled in the worktree. 0 removes it at once."
+msgstr "Gezählt ab dem zuletzt erledigten Thread im Worktree. 0 entfernt ihn sofort."
+
 #: src/features/automations/options.tsx:128
 msgid "Counts working time, not time spent waiting for you."
 msgstr "Zählt die Arbeitszeit, nicht das Warten auf dich."
@@ -2251,7 +2476,7 @@ msgstr "Zählt die Arbeitszeit, nicht das Warten auf dich."
 msgid "Create a merge commit"
 msgstr "Merge-Commit erstellen"
 
-#: src/features/settings/toggles.ts:35
+#: src/features/settings/server-rows.ts:36
 msgid "Create as draft"
 msgstr "Als Entwurf erstellen"
 
@@ -2264,8 +2489,12 @@ msgstr "Automatisierung erstellen"
 msgid "Created by me"
 msgstr "Von mir erstellt"
 
+#: src/features/settings/server-rows.ts:225
+msgid "Credits"
+msgstr "Nennungen"
+
 #: src/features/automations/labels.ts:44
-#: src/features/automations/trigger-card.tsx:203
+#: src/features/automations/trigger-card.tsx:186
 msgid "Cron pattern"
 msgstr "Cron-Muster"
 
@@ -2274,12 +2503,12 @@ msgid "Cron pattern {cron}"
 msgstr "Cron-Muster {cron}"
 
 #: src/app/settings/appearance.tsx:339
-#: src/features/settings/search.ts:26
+#: src/features/settings/search.ts:37
 msgid "Custom font size"
 msgstr "Eigene Schriftgröße"
 
 #: src/app/settings/appearance.tsx:281
-#: src/app/settings/index.tsx:71
+#: src/app/settings/index.tsx:72
 msgid "Dark"
 msgstr "Dunkel"
 
@@ -2287,18 +2516,45 @@ msgstr "Dunkel"
 msgid "Database"
 msgstr "Datenbank"
 
-#: src/features/automations/trigger-card.tsx:143
-#: src/features/automations/trigger-card.tsx:148
+#: src/app/settings/snooze-option.tsx:137
+#: src/app/settings/snooze-option.tsx:141
+msgid "Day"
+msgstr "Tag"
+
+#: src/features/automations/trigger-card.tsx:126
+#: src/features/automations/trigger-card.tsx:131
 msgid "Day of the month"
 msgstr "Tag des Monats"
+
+#: src/features/settings/snooze-text.ts:24
+msgid "Days"
+msgstr "Tage"
+
+#: src/features/settings/server-rows.ts:132
+msgid "Days after settling"
+msgstr "Tage nach dem Erledigen"
+
+#: src/features/settings/server-rows.ts:128
+msgid "Days of inactivity"
+msgstr "Tage ohne Aktivität"
+
+#: src/features/settings/server-rows.ts:124
+msgid "Days of inactivity before auto-settle"
+msgstr "Tage Inaktivität bis zum automatischen Erledigen"
+
+#: src/features/settings/server-rows.ts:177
+msgid "Default agent"
+msgstr "Standard-Agent"
 
 #: src/features/threads/model-menu.tsx:90
 msgid "Default effort"
 msgstr "Standard-Aufwand"
 
 #: src/app/settings/default-model.tsx:31
+#: src/app/settings/fallback-chain.tsx:116
+#: src/app/settings/fallback-chain.tsx:118
 #: src/app/settings/new-threads.tsx:74
-#: src/features/settings/search.ts:74
+#: src/features/settings/search.ts:103
 #: src/features/threads/model-menu.tsx:43
 #: src/features/threads/model-menu.tsx:74
 #: src/features/threads/model-menu.tsx:121
@@ -2306,12 +2562,12 @@ msgid "Default model"
 msgstr "Standardmodell"
 
 #: src/app/settings/new-threads.tsx:85
-#: src/features/settings/search.ts:72
+#: src/features/settings/search.ts:101
 msgid "Default permissions"
 msgstr "Standardberechtigungen"
 
 #: src/app/settings/new-threads.tsx:59
-#: src/features/settings/search.ts:72
+#: src/features/settings/search.ts:101
 msgid "Default workspace"
 msgstr "Standard-Arbeitsbereich"
 
@@ -2324,7 +2580,7 @@ msgstr "Löschen"
 msgid "Delete “{name}”?"
 msgstr "„{name}“ löschen?"
 
-#: src/features/settings/toggles.ts:23
+#: src/features/settings/server-rows.ts:24
 msgid "Delete a worktree when its thread is deleted"
 msgstr "Worktree löschen, wenn sein Thread gelöscht wird"
 
@@ -2379,11 +2635,11 @@ msgstr "Diese Notiz löschen?"
 msgid "Delete worktree"
 msgstr "Worktree löschen"
 
-#: src/features/settings/toggles.ts:31
+#: src/features/settings/server-rows.ts:32
 msgid "Delete worktrees of inactive threads"
 msgstr "Worktrees inaktiver Threads löschen"
 
-#: src/features/settings/toggles.ts:27
+#: src/features/settings/server-rows.ts:28
 msgid "Delete worktrees whose branch is merged"
 msgstr "Worktrees löschen, deren Branch gemergt ist"
 
@@ -2413,7 +2669,7 @@ msgid "Desktop app"
 msgstr "Desktop-App"
 
 #: src/app/settings/environments.tsx:116
-#: src/features/settings/search.ts:59
+#: src/features/settings/search.ts:88
 msgid "Desktops"
 msgstr "Desktops"
 
@@ -2432,7 +2688,7 @@ msgid "Dictation in the composer uses the phone’s own speech recognition. The 
 msgstr "Das Diktat im Eingabefeld nutzt die Spracherkennung des Telefons. Der Desktop bietet dem Telefon noch keine Transkription an; sobald er das tut, erscheint die Auswahl hier."
 
 #: src/app/settings/microphone.tsx:58
-#: src/features/settings/search.ts:34
+#: src/features/settings/search.ts:45
 msgid "Dictation language"
 msgstr "Diktiersprache"
 
@@ -2481,7 +2737,7 @@ msgstr "Verwerfen"
 msgid "Dismissed"
 msgstr "Verworfen"
 
-#: src/components/alert-banner.tsx:86
+#: src/components/alert-banner.tsx:99
 msgid "Dismisses the message"
 msgstr "Schließt die Meldung"
 
@@ -2537,7 +2793,7 @@ msgid "Down"
 msgstr "Nach unten"
 
 #: src/features/automations/labels.ts:66
-#: src/features/automations/trigger-card.tsx:297
+#: src/features/automations/trigger-card.tsx:280
 #: src/features/pull-requests/badges.tsx:24
 msgid "Draft"
 msgstr "Entwurf"
@@ -2545,6 +2801,10 @@ msgstr "Entwurf"
 #: src/app/(onboarding)/welcome.tsx:98
 msgid "Drive your desktop’s agent threads from your phone: read along, answer approvals, send prompts, open a terminal and browse files."
 msgstr "Steuere die Agent-Threads deines Desktops vom Telefon aus: mitlesen, Genehmigungen beantworten, Prompts senden, ein Terminal öffnen und Dateien durchsehen."
+
+#: src/features/simulators/status-strip.tsx:111
+msgid "Drop the rest"
+msgstr "Rest verwerfen"
 
 #: src/features/schedules/schedule-menu.tsx:57
 msgid "Duplicate"
@@ -2626,22 +2886,24 @@ msgid "End of the thread"
 msgstr "Ende des Threads"
 
 #: src/app/settings/environments.tsx:148
+#: src/app/settings/thread-rows.tsx:21
+#: src/features/settings/search.ts:70
 msgid "Environment"
 msgstr "Umgebung"
 
 #: src/app/settings/environments.tsx:113
-#: src/app/settings/index.tsx:176
-#: src/features/settings/search.ts:58
+#: src/app/settings/index.tsx:183
+#: src/features/settings/search.ts:87
 msgid "Environments"
 msgstr "Umgebungen"
 
-#: src/features/automations/trigger-card.tsx:363
-#: src/features/automations/trigger-card.tsx:368
+#: src/features/automations/trigger-card.tsx:346
+#: src/features/automations/trigger-card.tsx:351
 msgid "Event"
 msgstr "Ereignis"
 
-#: src/features/automations/trigger-card.tsx:188
-#: src/features/automations/trigger-card.tsx:191
+#: src/features/automations/trigger-card.tsx:171
+#: src/features/automations/trigger-card.tsx:174
 msgid "Every"
 msgstr "Alle"
 
@@ -2693,9 +2955,17 @@ msgstr "Jede Woche"
 msgid "Everyone’s"
 msgstr "Von allen"
 
+#: src/features/simulators/actions.ts:49
+msgid "Everything that is open on it ends, for whoever uses it at the computer too."
+msgstr "Alles, was darauf offen ist, wird beendet, auch für den, der ihn am Computer benutzt."
+
 #: src/features/jobs/actions.ts:199
 msgid "Everything the job changed is committed."
 msgstr "Alles, was der Job geändert hat, ist committet."
+
+#: src/features/simulators/typing-bar.tsx:37
+msgid "example.com or myapp://page"
+msgstr "beispiel.de oder meineapp://seite"
 
 #: src/features/jobs/result.tsx:71
 msgid "exit code {code}"
@@ -2738,7 +3008,16 @@ msgstr "fehlgeschlagen"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: src/features/settings/toggles.ts:20
+#: src/app/settings/fallback-chain.tsx:75
+#: src/features/settings/server-rows.ts:190
+msgid "Fallback chain"
+msgstr "Ausweichkette"
+
+#: src/app/settings/account-models.tsx:33
+msgid "Favorite"
+msgstr "Favorit"
+
+#: src/features/settings/server-rows.ts:21
 msgid "Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used."
 msgstr "Erst fetchen, dann vom neuesten Stand des Basis-Branches auf dem Remote abzweigen. Ohne Remote oder offline wird der lokale Branch genutzt."
 
@@ -2836,7 +3115,7 @@ msgstr "Abschließen"
 msgid "Finish and delete its work"
 msgstr "Abschließen und seine Arbeit löschen"
 
-#: src/app/settings/provider-accounts.tsx:46
+#: src/app/settings/provider-accounts.tsx:47
 msgid "Finish signing in to {name} on the desktop: a terminal tab there runs the sign-in, which may open its browser."
 msgstr "Schließe die Anmeldung bei {name} am Desktop ab: Ein Terminal-Tab dort startet die Anmeldung, die eventuell den Browser öffnet."
 
@@ -2849,13 +3128,19 @@ msgctxt "jobs"
 msgid "Finished"
 msgstr "Fertig"
 
-#: src/components/alert-banner.tsx:74
+#: src/components/alert-banner.tsx:43
 msgid "Finished its turn"
 msgstr "Durchlauf beendet"
 
 #: src/features/jobs/actions.ts:77
 msgid "Finished."
 msgstr "Abgeschlossen."
+
+#: src/app/settings/swipes.tsx:55
+#: src/app/settings/swipes.tsx:57
+#: src/features/settings/search.ts:76
+msgid "First button"
+msgstr "Erste Taste"
 
 #: src/app/new-thread.tsx:422
 msgid "First prompt"
@@ -2878,6 +3163,22 @@ msgstr "Schriftgröße"
 msgid "For {requester}"
 msgstr "Für {requester}"
 
+#: src/features/settings/server-rows.ts:176
+msgid "For an empty message box, and for the title and text of a pull request."
+msgstr "Für ein leeres Nachrichtenfeld und für Titel und Text eines Pull Requests."
+
+#: src/features/settings/server-rows.ts:137
+msgid "For one thread’s agent. More wait for a free place."
+msgstr "Für den Agenten eines Threads. Weitere warten auf einen freien Platz."
+
+#: src/features/push/push-section.tsx:102
+msgid "For the events above. They never say which thread it is. Each paired computer is set up when the phone connects to it."
+msgstr "Für die Ereignisse oben. Sie sagen nie, um welchen Thread es geht. Jeder gekoppelte Computer wird eingerichtet, wenn sich das Telefon mit ihm verbindet."
+
+#: src/app/settings/thread-rows.tsx:119
+msgid "For the lists of threads and the Inbox. What needs you, a running turn and a usage limit always show."
+msgstr "Für die Listen der Threads und den Eingang. Was dich braucht, ein laufender Durchlauf und ein Nutzungslimit sind immer zu sehen."
+
 #: src/app/settings/environments.tsx:88
 msgid "Forget"
 msgstr "Vergessen"
@@ -2887,7 +3188,7 @@ msgid "Forget {name}?"
 msgstr "{name} vergessen?"
 
 #: src/app/settings/environments.tsx:108
-#: src/features/settings/search.ts:59
+#: src/features/settings/search.ts:88
 msgid "Forget desktop"
 msgstr "Desktop vergessen"
 
@@ -2895,7 +3196,7 @@ msgstr "Desktop vergessen"
 msgid "Forget what it may always do?"
 msgstr "Vergessen, was sie immer darf?"
 
-#: src/features/threads/swipe-row.tsx:164
+#: src/features/threads/swipe-row.tsx:174
 #: src/features/threads/thread-actions.ts:148
 msgid "Fork"
 msgstr "Forken"
@@ -2904,13 +3205,17 @@ msgstr "Forken"
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
-#: src/features/threads/thread-menu.tsx:60
+#: src/features/threads/thread-menu.tsx:69
 msgid "Fork thread"
 msgstr "Thread forken"
 
 #: src/features/threads/thread-actions.ts:120
 msgid "Forking the thread…"
 msgstr "Thread wird geforkt…"
+
+#: src/features/settings/snooze-text.ts:16
+msgid "Friday"
+msgstr "Freitag"
 
 #: src/app/worktree.tsx:211
 #: src/features/worktrees/worktree-list.tsx:68
@@ -2958,7 +3263,7 @@ msgstr "Fuchsia"
 
 #: src/features/security/confirm-full-access.ts:22
 #: src/features/settings/access-levels.ts:21
-#: src/features/settings/search.ts:72
+#: src/features/settings/search.ts:101
 msgid "Full access"
 msgstr "Vollzugriff"
 
@@ -3054,7 +3359,7 @@ msgid "Green"
 msgstr "Grün"
 
 #: src/app/settings/organization.tsx:32
-#: src/features/settings/search.ts:47
+#: src/features/settings/search.ts:64
 msgid "Group threads"
 msgstr "Threads gruppieren"
 
@@ -3087,8 +3392,13 @@ msgstr "Zurückgehalten"
 msgid "Held back, because all automations are paused."
 msgstr "Zurückgehalten, weil alle Automatisierungen pausiert sind."
 
+#: src/features/settings/server-settings.tsx:41
+msgid "Here is how it is now. Look at it, then make your change again."
+msgstr "So ist sie jetzt. Sieh sie dir an und mach deine Änderung dann noch einmal."
+
 #: src/app/project/[projectId]/index.tsx:195
 #: src/app/project/[projectId]/index.tsx:200
+#: src/app/settings/account-models.tsx:33
 #: src/app/settings/organization.tsx:27
 msgid "Hidden"
 msgstr "Ausgeblendet"
@@ -3104,6 +3414,10 @@ msgstr "Ausgeblendete Projekte ({count})"
 #: src/features/projects/project-menu.tsx:39
 msgid "Hide"
 msgstr "Ausblenden"
+
+#: src/app/settings/account-models.tsx:42
+msgid "Hide in menus"
+msgstr "In Menüs ausblenden"
 
 #: src/features/jobs/result.tsx:276
 msgid "Hide its plan"
@@ -3135,6 +3449,7 @@ msgid "Hold to pick several"
 msgstr "Halten, um mehrere auszuwählen"
 
 #: src/app/add-project.tsx:216
+#: src/features/simulators/control-bar.tsx:123
 msgid "Home"
 msgstr "Home"
 
@@ -3142,9 +3457,26 @@ msgstr "Home"
 msgid "Home chat"
 msgstr "Home-Chat"
 
-#: src/features/automations/trigger-card.tsx:308
+#: src/features/simulators/labels.ts:36
+msgid "Home is on its way"
+msgstr "Home ist unterwegs"
+
+#: src/features/settings/snooze-text.ts:23
+msgid "Hours"
+msgstr "Stunden"
+
+#: src/features/automations/trigger-card.tsx:291
 msgid "How it compares"
 msgstr "Wie verglichen wird"
+
+#: src/app/settings/snooze-option.tsx:98
+#: src/app/settings/snooze-option.tsx:106
+msgid "How long"
+msgstr "Wie lange"
+
+#: src/app/settings/thread-rows.tsx:24
+msgid "How long ago something happened in it."
+msgstr "Wie lange es her ist, dass darin etwas passiert ist."
 
 #: src/components/status-ring.tsx:23
 #: src/features/bots/labels.ts:56
@@ -3213,9 +3545,17 @@ msgstr "Wird importiert…"
 msgid "In a new worktree"
 msgstr "In einem neuen Worktree"
 
+#: src/features/settings/server-rows.ts:244
+msgid "In a thread"
+msgstr "In einem Thread"
+
 #: src/app/job/[jobId]/when.tsx:150
 msgid "In a wave"
 msgstr "In einer Welle"
+
+#: src/app/settings/snooze-options.tsx:31
+msgid "In every snooze menu"
+msgstr "In jedem Zurückstellen-Menü"
 
 #. placeholder {0}: view.wave
 #: src/app/job/[jobId]/when.tsx:144
@@ -3226,6 +3566,10 @@ msgstr "Wenn er dran ist, Welle {0}"
 #: src/app/job-factory.tsx:130
 msgid "In one project"
 msgstr "In einem Projekt"
+
+#: src/app/settings/swipes.tsx:74
+msgid "In the Inbox, Settle and Mark as read change places, because a thread leaves it once it is read. A settled thread can only be restored. A swipe to the right opens the menu."
+msgstr "Im Eingang tauschen „Erledigen“ und „Als gelesen markieren“ die Plätze, weil ein Thread ihn verlässt, sobald er gelesen ist. Ein erledigter Thread lässt sich nur wiederherstellen. Ein Wischen nach rechts öffnet das Menü."
 
 #: src/app/project/[projectId]/index.tsx:174
 msgid "In the list"
@@ -3240,17 +3584,16 @@ msgstr "Im Ordner des Projekts"
 msgid "In wave {wave}"
 msgstr "In Welle {wave}"
 
-#: src/app/settings/notifications.tsx:16
-#: src/features/settings/search.ts:40
-msgid "In-app alerts"
-msgstr "Hinweise in der App"
+#: src/features/settings/server-rows.ts:69
+msgid "Inactivity does not settle a thread that waits for a review or a merge."
+msgstr "Inaktivität erledigt keinen Thread, der auf ein Review oder einen Merge wartet."
 
-#: src/features/settings/toggles.ts:64
+#: src/features/settings/server-rows.ts:65
 msgid "Inactivity does not settle a thread whose last reply you have not opened."
 msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du noch nicht geöffnet hast."
 
 #: src/app/(main)/inbox.tsx:66
-#: src/features/drawer/drawer-content.tsx:54
+#: src/features/drawer/drawer-content.tsx:55
 msgid "Inbox"
 msgstr "Eingang"
 
@@ -3258,7 +3601,7 @@ msgstr "Eingang"
 msgid "Indigo"
 msgstr "Indigo"
 
-#: src/app/settings/index.tsx:129
+#: src/app/settings/index.tsx:134
 #: src/app/settings/keyboard.tsx:25
 msgid "Insert new line"
 msgstr "Neue Zeile einfügen"
@@ -3305,7 +3648,7 @@ msgid "Issue state"
 msgstr "Status der Issues"
 
 #: src/app/(main)/issues.tsx:405
-#: src/features/drawer/drawer-content.tsx:59
+#: src/features/drawer/drawer-content.tsx:60
 msgid "Issues"
 msgstr "Issues"
 
@@ -3329,6 +3672,10 @@ msgstr "Sie wurde inzwischen auf dem Computer geändert. Deine Änderungen sind 
 msgid "It did not answer. Try again in a moment."
 msgstr "Keine Antwort. Versuche es gleich noch einmal."
 
+#: src/features/settings/server-rows.ts:85
+msgid "It does not go to sleep while a thread or an automation runs. The display may still sleep."
+msgstr "Er schläft nicht ein, solange ein Thread oder eine Automatisierung läuft. Der Bildschirm darf trotzdem ausgehen."
+
 #: src/features/automations/actions.ts:178
 msgid "It has full access: its agent runs commands and changes files without asking, also while nobody is there."
 msgstr "Sie hat Vollzugriff: Ihr Agent führt Befehle aus und ändert Dateien, ohne zu fragen, auch wenn niemand da ist."
@@ -3351,10 +3698,18 @@ msgstr "Er wird erneut geprüft."
 msgid "It is no longer on the board."
 msgstr "Er ist nicht mehr auf dem Board."
 
+#: src/app/simulator/[deviceId].tsx:135
+msgid "It is no longer on the computer."
+msgstr "Es ist nicht mehr auf dem Computer."
+
 #: src/features/jobs/actions.ts:76
 #: src/features/jobs/actions.ts:370
 msgid "It is not merged."
 msgstr "Es wird nicht gemergt."
+
+#: src/features/push/open.ts:54
+msgid "It is too old, or it came from another paired computer. Switch to that one in Environments."
+msgstr "Sie ist zu alt, oder sie kam von einem anderen gekoppelten Computer. Wechsle unter „Umgebungen“ zu ihm."
 
 #: src/features/issues/labels.ts:9
 msgid "It is turned off on the computer. Turn it on in Settings."
@@ -3428,7 +3783,7 @@ msgstr "Sie war zu groß für das Telefon. Prüfe Text und Bilder, bevor du sie 
 msgid "Item"
 msgstr "Eintrag"
 
-#: src/features/automations/trigger-card.tsx:491
+#: src/features/automations/trigger-card.tsx:474
 msgid "Its address and token are made on the computer: open the automation there once it is saved. Calls are refused until then."
 msgstr "Adresse und Token entstehen auf dem Computer: Öffne die Automatisierung dort, sobald sie gespeichert ist. Bis dahin werden Aufrufe abgelehnt."
 
@@ -3527,6 +3882,14 @@ msgstr "Sein Thread"
 msgid "Its threads stay. Find it again under Hidden projects."
 msgstr "Seine Threads bleiben. Du findest es unter „Ausgeblendete Projekte“ wieder."
 
+#: src/components/alert-banner.tsx:44
+msgid "Its turn failed"
+msgstr "Der Durchlauf ist fehlgeschlagen"
+
+#: src/features/settings/server-rows.ts:184
+msgid "Its usual model"
+msgstr "Ihr übliches Modell"
+
 #: src/features/automations/about.tsx:155
 msgid "Its web call has no token yet, so calls are refused. Make one on the computer: open this automation there."
 msgstr "Ihr Web-Aufruf hat noch kein Token, deshalb werden Aufrufe abgelehnt. Erstelle eines auf dem Computer: Öffne diese Automatisierung dort."
@@ -3562,9 +3925,14 @@ msgstr "Job: {title}, {state}"
 
 #: src/app/(main)/jobs.tsx:315
 #: src/app/jobs-merge.tsx:86
-#: src/features/drawer/drawer-content.tsx:56
+#: src/features/drawer/drawer-content.tsx:57
+#: src/features/settings/server-rows.ts:245
 msgid "Jobs"
 msgstr "Jobs"
+
+#: src/features/settings/server-rows.ts:181
+msgid "Jobs are reviewed by"
+msgstr "Reviews für Jobs macht"
 
 #: src/app/(main)/jobs.tsx:186
 msgid "Jobs that an agent works on show here."
@@ -3580,6 +3948,7 @@ msgstr "gerade eben"
 
 #: src/app/project/[projectId]/remove.tsx:62
 #: src/features/jobs/landing.tsx:77
+#: src/features/settings/server-rows.ts:156
 #: src/features/worktrees/remove-step.tsx:114
 msgid "Keep it"
 msgstr "Behalten"
@@ -3588,15 +3957,27 @@ msgstr "Behalten"
 msgid "Keep it from being cleaned up"
 msgstr "Vor dem Aufräumen schützen"
 
-#: src/features/settings/toggles.ts:51
+#: src/features/settings/server-rows.ts:52
 msgid "Keep local main up to date"
 msgstr "Lokalen main aktuell halten"
+
+#: src/features/settings/server-rows.ts:84
+msgid "Keep the computer awake while agents work"
+msgstr "Den Computer wach halten, solange Agenten arbeiten"
+
+#: src/app/settings/thread-rows.tsx:55
+msgid "Keep the draft when the connection drops while a message is being sent"
+msgstr "Den Entwurf behalten, wenn beim Senden einer Nachricht die Verbindung abbricht"
 
 #: src/app/automation-improvement.tsx:147
 msgid "Keep the old ones"
 msgstr "Die alten behalten"
 
-#: src/features/settings/toggles.ts:63
+#: src/features/settings/server-rows.ts:68
+msgid "Keep threads with an open pull request"
+msgstr "Threads mit offenem Pull Request behalten"
+
+#: src/features/settings/server-rows.ts:64
 msgid "Keep threads with unread replies"
 msgstr "Threads mit ungelesenen Antworten behalten"
 
@@ -3604,13 +3985,14 @@ msgstr "Threads mit ungelesenen Antworten behalten"
 msgid "kept"
 msgstr "geschützt"
 
-#: src/app/settings/index.tsx:110
+#: src/app/settings/index.tsx:115
 msgid "Kept on this phone only."
 msgstr "Bleibt nur auf diesem Telefon."
 
-#: src/app/settings/index.tsx:128
+#: src/app/settings/index.tsx:133
 #: src/app/settings/keyboard.tsx:14
-#: src/features/settings/search.ts:29
+#: src/features/settings/search.ts:40
+#: src/features/simulators/control-bar.tsx:129
 msgid "Keyboard"
 msgstr "Tastatur"
 
@@ -3633,9 +4015,9 @@ msgstr "Label"
 msgid "Labels"
 msgstr "Labels"
 
-#: src/app/settings/index.tsx:121
+#: src/app/settings/index.tsx:126
 #: src/app/settings/language.tsx:14
-#: src/features/settings/search.ts:28
+#: src/features/settings/search.ts:39
 msgid "Language"
 msgstr "Sprache"
 
@@ -3652,6 +4034,10 @@ msgstr "Letzter Durchlauf: {lastStatus}, {lastAge}"
 msgid "Last turn"
 msgstr "Letzter Durchlauf"
 
+#: src/features/settings/server-rows.ts:151
+msgid "Last used"
+msgstr "Zuletzt verwendet"
+
 #: src/app/settings/thread-behavior.tsx:26
 msgid "Launch"
 msgstr "Start"
@@ -3659,6 +4045,14 @@ msgstr "Start"
 #: src/app/pull/reply.tsx:24
 msgid "Leave a comment"
 msgstr "Schreib einen Kommentar"
+
+#: src/features/settings/server-rows.ts:161
+msgid "Leave as they are"
+msgstr "So lassen"
+
+#: src/features/settings/server-rows.ts:161
+msgid "Leave out"
+msgstr "Weglassen"
 
 #: src/features/usage/limit-card.tsx:71
 msgid "left"
@@ -3672,6 +4066,18 @@ msgstr "Nach links"
 msgid "Legal"
 msgstr "Rechtliches"
 
+#: src/features/settings/server-settings.tsx:92
+msgid "Let agents approve for you?"
+msgstr "Agenten für dich freigeben lassen?"
+
+#: src/features/settings/server-settings.tsx:97
+msgid "Let agents approve permissions"
+msgstr "Agenten dürfen Berechtigungen erteilen"
+
+#: src/features/settings/server-rows.ts:97
+msgid "Let coordinators approve permissions"
+msgstr "Koordinatoren dürfen Berechtigungen erteilen"
+
 #: src/app/worktree.tsx:260
 msgid "Let it be cleaned up"
 msgstr "Aufräumen erlauben"
@@ -3681,7 +4087,7 @@ msgstr "Aufräumen erlauben"
 msgid "Let it run on Auto"
 msgstr "Auf Auto laufen lassen"
 
-#: src/features/settings/toggles.ts:15
+#: src/features/settings/server-rows.ts:16
 msgid "Let me edit the commit message first"
 msgstr "Commit-Nachricht vorher bearbeiten"
 
@@ -3699,23 +4105,31 @@ msgstr "Agent lösen lassen"
 msgid "Let the agent solve it…"
 msgstr "Agent lösen lassen …"
 
+#: src/features/settings/server-settings.tsx:96
+msgid "Let them approve"
+msgstr "Erlauben"
+
 #: src/features/projects/look-picker.tsx:108
 msgid "Letters"
 msgstr "Buchstaben"
 
+#: src/features/settings/server-rows.ts:140
+msgid "Levels of sub-threads"
+msgstr "Ebenen von Sub-Threads"
+
 #: src/app/settings/about.tsx:54
 #: src/app/settings/licenses.tsx:30
-#: src/features/settings/search.ts:67
+#: src/features/settings/search.ts:96
 msgid "Licenses"
 msgstr "Lizenzen"
 
 #: src/app/settings/appearance.tsx:280
-#: src/app/settings/index.tsx:71
+#: src/app/settings/index.tsx:72
 msgid "Light"
 msgstr "Hell"
 
 #: src/app/settings/usage.tsx:81
-#: src/features/settings/search.ts:91
+#: src/features/settings/search.ts:122
 msgid "Limits"
 msgstr "Limits"
 
@@ -3734,6 +4148,18 @@ msgstr "Linear"
 #: src/features/notes/labels.ts:8
 msgid "Lines {from}–{to}"
 msgstr "Zeilen {from}–{to}"
+
+#: src/features/simulators/control-bar.tsx:136
+msgid "Link"
+msgstr "Link"
+
+#: src/features/simulators/labels.ts:32
+msgid "Link is on its way"
+msgstr "Link ist unterwegs"
+
+#: src/features/simulators/typing-bar.tsx:39
+msgid "Link to open"
+msgstr "Link zum Öffnen"
 
 #: src/features/chat/tool-runs.ts:141
 msgid "Listed"
@@ -3817,6 +4243,10 @@ msgstr "Job wird geladen …"
 msgid "Loading the jobs…"
 msgstr "Jobs werden geladen …"
 
+#: src/app/settings/account-models.tsx:113
+msgid "Loading the models…"
+msgstr "Modelle werden geladen…"
+
 #: src/app/job/[jobId]/output.tsx:43
 msgid "Loading the output…"
 msgstr "Ausgabe wird geladen …"
@@ -3829,6 +4259,11 @@ msgstr "Vorschlag wird geladen…"
 msgid "Loading the report…"
 msgstr "Bericht wird geladen …"
 
+#: src/app/(main)/simulators.tsx:129
+#: src/app/simulator/[deviceId].tsx:130
+msgid "Loading the simulators…"
+msgstr "Simulatoren werden geladen…"
+
 #: src/app/automation-templates.tsx:103
 msgid "Loading the templates…"
 msgstr "Vorlagen werden geladen…"
@@ -3839,9 +4274,23 @@ msgid "Loading the thread…"
 msgstr "Thread wird geladen…"
 
 #: src/app/(main)/threads.tsx:256
-#: src/features/drawer/drawer-content.tsx:298
+#: src/features/drawer/drawer-content.tsx:305
 msgid "Loading threads…"
 msgstr "Threads werden geladen…"
+
+#: src/features/simulators/control-bar.tsx:143
+#: src/features/simulators/control-bar.tsx:147
+msgid "Lock"
+msgstr "Sperren"
+
+#: src/features/simulators/labels.ts:42
+msgid "Lock is on its way"
+msgstr "Sperren ist unterwegs"
+
+#: src/app/settings/thread-rows.tsx:106
+#: src/features/settings/search.ts:70
+msgid "Long titles"
+msgstr "Lange Titel"
 
 #: src/features/bots/channels.tsx:40
 #: src/features/bots/channels.tsx:40
@@ -3902,14 +4351,14 @@ msgstr "Erstellt mit"
 msgid "Main folder"
 msgstr "Hauptordner"
 
-#: src/app/settings/index.tsx:243
+#: src/app/settings/index.tsx:266
 #: src/app/settings/maintenance.tsx:8
-#: src/features/settings/search.ts:92
+#: src/features/settings/search.ts:123
 msgid "Maintenance"
 msgstr "Wartung"
 
 #: src/features/threads/thread-actions.ts:152
-#: src/features/threads/thread-menu.tsx:64
+#: src/features/threads/thread-menu.tsx:73
 msgid "Make a job"
 msgstr "Job anlegen"
 
@@ -3918,15 +4367,19 @@ msgid "Make an automation?"
 msgstr "Eine Automatisierung erstellen?"
 
 #: src/features/bots/bot-menu.tsx:30
-#: src/features/threads/swipe-row.tsx:159
-#: src/features/threads/swipe-row.tsx:234
+#: src/features/threads/swipe-row.tsx:169
+#: src/features/threads/swipe-row.tsx:252
 #: src/features/threads/thread-actions.ts:155
 msgid "Mark as read"
 msgstr "Als gelesen markieren"
 
+#: src/app/settings/swipes.tsx:18
+msgid "Mark as read or unread"
+msgstr "Als gelesen oder ungelesen markieren"
+
 #: src/features/bots/bot-menu.tsx:30
-#: src/features/threads/swipe-row.tsx:160
-#: src/features/threads/swipe-row.tsx:234
+#: src/features/threads/swipe-row.tsx:170
+#: src/features/threads/swipe-row.tsx:253
 #: src/features/threads/thread-actions.ts:156
 msgid "Mark as unread"
 msgstr "Als ungelesen markieren"
@@ -3935,7 +4388,7 @@ msgstr "Als ungelesen markieren"
 msgid "Mark done"
 msgstr "Als fertig markieren"
 
-#: src/app/settings/index.tsx:122
+#: src/app/settings/index.tsx:127
 #: src/app/settings/language.tsx:17
 msgid "Match system"
 msgstr "Wie System"
@@ -3986,6 +4439,10 @@ msgstr "#{number} mergen?"
 msgid "Merge all…"
 msgstr "Alle mergen …"
 
+#: src/features/settings/server-rows.ts:151
+msgid "Merge commit"
+msgstr "Merge-Commit"
+
 #: src/app/worktree.tsx:251
 #: src/features/worktrees/merge-step.tsx:124
 msgid "Merge into {base}"
@@ -4011,6 +4468,10 @@ msgstr "Trotzdem mergen"
 #: src/features/jobs/landing.tsx:142
 msgid "Merge it…"
 msgstr "Mergen …"
+
+#: src/features/settings/server-rows.ts:149
+msgid "Merge pull requests with"
+msgstr "Pull Requests mergen mit"
 
 #: src/features/jobs/look.ts:125
 msgid "Merge the job"
@@ -4048,7 +4509,7 @@ msgstr "In {target} gemergt, {ago}"
 msgid "Merged into parent"
 msgstr "In den übergeordneten Thread zusammengeführt"
 
-#: src/features/settings/toggles.ts:28
+#: src/features/settings/server-rows.ts:29
 msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim Start und jede Stunde."
 
@@ -4085,9 +4546,9 @@ msgstr "Nachrichten, Beschriftungen und Überschriften passen sich dieser Größ
 msgid "met"
 msgstr "erfüllt"
 
-#: src/app/settings/index.tsx:135
+#: src/app/settings/index.tsx:140
 #: src/app/settings/microphone.tsx:49
-#: src/features/settings/search.ts:33
+#: src/features/settings/search.ts:44
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -4095,11 +4556,16 @@ msgstr "Mikrofon"
 msgid "Minimal"
 msgstr "Minimal"
 
-#: src/features/automations/trigger-card.tsx:171
-#: src/features/automations/trigger-card.tsx:174
+#: src/features/automations/trigger-card.tsx:154
+#: src/features/automations/trigger-card.tsx:157
 msgid "Minute"
 msgstr "Minute"
 
+#: src/features/settings/snooze-text.ts:22
+msgid "Minutes"
+msgstr "Minuten"
+
+#: src/app/settings/helper.tsx:60
 #: src/app/settings/new-threads.tsx:78
 #: src/features/threads/model-menu.tsx:126
 msgid "Model"
@@ -4110,7 +4576,23 @@ msgstr "Modell"
 msgid "Model and effort"
 msgstr "Modell und Aufwand"
 
-#: src/features/automations/trigger-card.tsx:144
+#: src/app/settings/fallback-chain.tsx:115
+msgid "Model for {name}"
+msgstr "Modell für {name}"
+
+#: src/app/settings/account-models.tsx:91
+#: src/app/settings/account-models.tsx:91
+#: src/app/settings/account-models.tsx:120
+#: src/app/settings/provider-accounts.tsx:80
+#: src/features/settings/search.ts:112
+msgid "Models"
+msgstr "Modelle"
+
+#: src/features/settings/snooze-text.ts:12
+msgid "Monday"
+msgstr "Montag"
+
+#: src/features/automations/trigger-card.tsx:127
 msgid "Months without that day are left out."
 msgstr "Monate ohne diesen Tag werden ausgelassen."
 
@@ -4150,10 +4632,24 @@ msgstr "Weitere Optionen"
 msgid "Most comments"
 msgstr "Meiste Kommentare"
 
+#: src/app/settings/fallback-chain.tsx:143
+msgid "Move {name} down"
+msgstr "{name} nach unten verschieben"
+
+#: src/app/settings/fallback-chain.tsx:137
+msgid "Move {name} up"
+msgstr "{name} nach oben verschieben"
+
+#: src/app/settings/account-models.tsx:44
 #: src/features/chat/queue-list.tsx:51
 msgid "Move down"
 msgstr "Nach unten"
 
+#: src/app/simulator/[deviceId].tsx:203
+msgid "Move the picture with two fingers."
+msgstr "Verschiebe das Bild mit zwei Fingern."
+
+#: src/app/settings/account-models.tsx:43
 #: src/features/chat/queue-list.tsx:50
 msgid "Move up"
 msgstr "Nach oben"
@@ -4181,12 +4677,12 @@ msgid "Name and look"
 msgstr "Name und Aussehen"
 
 #: src/features/bots/chats.tsx:41
-#: src/features/threads/thread-row.tsx:50
+#: src/features/threads/thread-row.tsx:53
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
 #: src/features/bots/chats.tsx:42
-#: src/features/threads/thread-row.tsx:41
+#: src/features/threads/thread-row.tsx:44
 msgid "Needs input"
 msgstr "Eingabe nötig"
 
@@ -4208,9 +4704,9 @@ msgstr "braucht dich"
 msgid "Needs you"
 msgstr "Braucht dich"
 
-#: src/app/settings/notifications.tsx:20
-#: src/components/alert-banner.tsx:74
-#: src/features/settings/search.ts:40
+#: src/app/settings/notifications.tsx:18
+#: src/components/alert-banner.tsx:42
+#: src/features/settings/search.ts:52
 msgid "Needs your answer"
 msgstr "Braucht deine Antwort"
 
@@ -4253,9 +4749,13 @@ msgstr "Neue Notiz"
 msgid "New project, automation or session"
 msgstr "Neues Projekt, neue Automatisierung oder Sitzung"
 
-#: src/features/settings/toggles.ts:36
+#: src/features/settings/server-rows.ts:37
 msgid "New pull requests open as drafts, so nobody is asked to review them yet."
 msgstr "Neue Pull Requests starten als Entwurf, damit noch niemand um ein Review gebeten wird."
+
+#: src/app/settings/snooze-option.tsx:80
+msgid "New snooze option"
+msgstr "Neue Zurückstell-Option"
 
 #: src/app/(main)/inbox.tsx:67
 #: src/app/(main)/pulls.tsx:145
@@ -4263,23 +4763,23 @@ msgstr "Neue Pull Requests starten als Entwurf, damit noch niemand um ein Review
 #: src/app/(main)/threads.tsx:169
 #: src/app/new-thread.tsx:330
 #: src/app/project/[projectId]/index.tsx:132
-#: src/features/drawer/drawer-content.tsx:319
-#: src/features/drawer/drawer-content.tsx:334
+#: src/features/drawer/drawer-content.tsx:326
+#: src/features/drawer/drawer-content.tsx:341
 #: src/features/projects/project-menu.tsx:24
 msgid "New thread"
 msgstr "Neuer Thread"
 
-#: src/app/settings/index.tsx:203
+#: src/app/settings/index.tsx:210
 #: src/app/settings/new-threads.tsx:55
-#: src/features/settings/search.ts:71
+#: src/features/settings/search.ts:100
 msgid "New threads"
 msgstr "Neue Threads"
 
-#: src/features/settings/toggles.ts:72
+#: src/features/settings/server-rows.ts:106
 msgid "New threads get tools to boot a simulator, tap, type and take screenshots."
 msgstr "Neue Threads bekommen Werkzeuge, um einen Simulator zu starten, zu tippen, zu schreiben und Screenshots zu machen."
 
-#: src/app/settings/provider-accounts.tsx:56
+#: src/app/settings/provider-accounts.tsx:57
 msgid "New threads on {machine} cannot use this account until it signs in again."
 msgstr "Neue Threads auf {machine} können dieses Konto erst nach einer erneuten Anmeldung nutzen."
 
@@ -4299,6 +4799,10 @@ msgstr "Neue Welle {wave}"
 #: src/app/new-thread.tsx:394
 msgid "New worktree from {branch}"
 msgstr "Neuer Worktree von {branch}"
+
+#: src/features/settings/server-rows.ts:228
+msgid "New worktrees"
+msgstr "Neue Worktrees"
 
 #: src/app/(main)/issues.tsx:297
 msgid "Newest"
@@ -4325,10 +4829,14 @@ msgstr "Als Nächstes: {text}"
 msgid "Next: merge {nextTitle}"
 msgstr "Weiter: {nextTitle} mergen"
 
-#: src/features/automations/trigger-card.tsx:298
-#: src/features/automations/trigger-card.tsx:301
+#: src/features/automations/trigger-card.tsx:281
+#: src/features/automations/trigger-card.tsx:284
 msgid "No"
 msgstr "Nein"
+
+#: src/app/settings/fallback-chain.tsx:83
+msgid "No account yet. A thread stops at a usage limit, and can go on after the reset."
+msgstr "Noch kein Konto. Ein Thread hält am Nutzungslimit an und kann nach dem Zurücksetzen weitermachen."
 
 #: src/app/(onboarding)/welcome.tsx:177
 msgid "No account. The phone talks only to your computer, encrypted."
@@ -4359,7 +4867,7 @@ msgstr "Keine archivierten Threads"
 msgid "No automations yet"
 msgstr "Noch keine Automatisierungen"
 
-#: src/features/drawer/drawer-content.tsx:296
+#: src/features/drawer/drawer-content.tsx:303
 msgid "No bot, project or thread matches."
 msgstr "Kein Bot, Projekt oder Thread passt."
 
@@ -4421,7 +4929,7 @@ msgstr "Keine Limits anzuzeigen"
 msgid "No loaded file matches. Open more folders to search inside them."
 msgstr "Keine geladene Datei passt. Öffne weitere Ordner, um darin zu suchen."
 
-#: src/app/settings/index.tsx:152
+#: src/app/settings/index.tsx:157
 msgid "No lock is set"
 msgstr "Keine Sperre eingerichtet"
 
@@ -4478,11 +4986,11 @@ msgstr "Kein Kopplungslink"
 #: src/app/thread/[threadId]/files.tsx:43
 #: src/features/automations/where.tsx:107
 #: src/features/automations/where.tsx:110
-#: src/features/drawer/drawer-content.tsx:64
+#: src/features/drawer/drawer-content.tsx:66
 #: src/features/files/file-view.tsx:116
 #: src/features/jobs/about.tsx:138
 #: src/features/jobs/job-row.tsx:63
-#: src/features/threads/thread-row.tsx:144
+#: src/features/threads/thread-row.tsx:164
 msgid "No project"
 msgstr "Kein Projekt"
 
@@ -4494,7 +5002,7 @@ msgstr "Kein Projekt liegt auf GitHub"
 msgid "No project matches."
 msgstr "Kein Projekt passt."
 
-#: src/features/drawer/drawer-content.tsx:297
+#: src/features/drawer/drawer-content.tsx:304
 msgid "No project or thread matches."
 msgstr "Kein Projekt oder Thread passt."
 
@@ -4514,7 +5022,7 @@ msgstr "Keine Sitzung enthält diese Wörter."
 msgid "No sessions"
 msgstr "Keine Sitzungen"
 
-#: src/app/settings/index.tsx:90
+#: src/app/settings/index.tsx:95
 msgid "No setting matches."
 msgstr "Keine Einstellung passt."
 
@@ -4525,6 +5033,10 @@ msgstr "Für {projectName} ist noch keine Shell offen."
 #: src/app/(main)/thread/[threadId].tsx:92
 msgid "No shells are open for this project yet."
 msgstr "Für dieses Projekt ist noch keine Shell offen."
+
+#: src/app/(main)/simulators.tsx:147
+msgid "No simulators"
+msgstr "Keine Simulatoren"
 
 #: src/features/worktrees/worktree-row.tsx:23
 msgid "no thread"
@@ -4541,6 +5053,14 @@ msgstr "Keine Worktrees"
 #: src/features/automations/labels.ts:215
 msgid "None"
 msgstr "Keine"
+
+#: src/features/settings/server-page.tsx:142
+msgid "None: a thread stops at a usage limit"
+msgstr "Keine: Ein Thread hält am Nutzungslimit an"
+
+#: src/features/simulators/control-bar.tsx:117
+msgid "Normal"
+msgstr "Normal"
 
 #: src/app/thread/[threadId]/changes.tsx:196
 #: src/features/git/git-menu.tsx:41
@@ -4575,11 +5095,11 @@ msgstr "nicht begonnen"
 #: src/app/settings/about.tsx:35
 #: src/app/settings/archived.tsx:104
 #: src/app/settings/usage.tsx:84
-#: src/features/settings/server-settings.tsx:95
+#: src/features/settings/server-settings.tsx:153
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
-#: src/app/settings/index.tsx:197
+#: src/app/settings/index.tsx:204
 msgid "Not connected. These settings show once it is."
 msgstr "Nicht verbunden. Diese Einstellungen erscheinen, sobald die Verbindung steht."
 
@@ -4587,7 +5107,7 @@ msgstr "Nicht verbunden. Diese Einstellungen erscheinen, sobald die Verbindung s
 msgid "Not copied"
 msgstr "Nicht kopiert"
 
-#: src/app/settings/provider-accounts.tsx:30
+#: src/app/settings/provider-accounts.tsx:31
 msgid "Not installed on the desktop."
 msgstr "Am Desktop nicht installiert."
 
@@ -4633,7 +5153,7 @@ msgstr "Nicht gesendet"
 msgid "Not set"
 msgstr "Nicht festgelegt"
 
-#: src/app/settings/provider-accounts.tsx:28
+#: src/app/settings/provider-accounts.tsx:29
 #: src/app/settings/usage.tsx:275
 msgid "Not signed in."
 msgstr "Nicht angemeldet."
@@ -4667,6 +5187,10 @@ msgstr "Notizen nicht gesendet"
 msgid "Notes queued"
 msgstr "Notizen eingereiht"
 
+#: src/app/settings/swipes.tsx:20
+msgid "Nothing"
+msgstr "Nichts"
+
 #: src/app/job/[jobId]/look.tsx:156
 #: src/app/jobs-merge.tsx:131
 msgid "Nothing can be done here as it is now."
@@ -4681,6 +5205,10 @@ msgstr "Nichts weicht vom Anfang ab."
 #: src/app/sessions.tsx:107
 msgid "Nothing found"
 msgstr "Nichts gefunden"
+
+#: src/features/push/open.ts:53
+msgid "Nothing found for that notification"
+msgstr "Zu dieser Benachrichtigung wurde nichts gefunden"
 
 #: src/app/(main)/bot/[botId].tsx:144
 msgid "Nothing here yet"
@@ -4756,11 +5284,20 @@ msgstr "Nichts wartet"
 msgid "Nothing was changed. Try again."
 msgstr "Es wurde nichts geändert. Versuche es noch einmal."
 
-#: src/app/settings/index.tsx:144
-#: src/app/settings/notifications.tsx:15
-#: src/features/settings/search.ts:39
+#: src/app/settings/index.tsx:149
+#: src/app/settings/notifications.tsx:46
+#: src/features/push/push-section.tsx:83
+#: src/features/settings/search.ts:50
 msgid "Notifications"
 msgstr "Benachrichtigungen"
+
+#: src/features/push/push-section.tsx:40
+msgid "Notifications are turned off for Mood Code"
+msgstr "Benachrichtigungen sind für Mood Code ausgeschaltet"
+
+#: src/features/push/push-section.tsx:56
+msgid "Notify you while the app is closed?"
+msgstr "Benachrichtigen, während die App geschlossen ist?"
 
 #: src/features/jobs/stages.tsx:17
 #: src/lib/time.ts:11
@@ -4770,6 +5307,7 @@ msgstr "jetzt"
 
 #: src/features/bots/labels.ts:36
 #: src/features/bots/triggers.tsx:44
+#: src/features/simulators/labels.ts:8
 msgid "Off"
 msgstr "Aus"
 
@@ -4777,9 +5315,17 @@ msgstr "Aus"
 msgid "Off: every commit is kept."
 msgstr "Aus: Jeder Commit bleibt."
 
-#: src/features/settings/toggles.ts:12
+#: src/features/push/push-section.tsx:67
+msgid "Off. Nothing arrives while Mood Code is closed."
+msgstr "Aus. Solange Mood Code geschlossen ist, kommt nichts an."
+
+#: src/features/settings/server-rows.ts:13
 msgid "Offers to check out a feature branch first when you commit on main."
 msgstr "Bietet an, zuerst einen Feature-Branch auszuchecken, wenn du auf main committest."
+
+#: src/features/settings/server-rows.ts:77
+msgid "Offers what to send next in an empty message box, also on this phone. Claude and Codex use a little of your usage limit for it."
+msgstr "Schlägt in einem leeren Nachrichtenfeld vor, was du als Nächstes senden kannst, auch auf diesem Telefon. Claude und Codex verbrauchen dafür ein wenig von deinem Nutzungslimit."
 
 #: src/features/threads/environment-menu.tsx:48
 msgid "offline"
@@ -4802,6 +5348,10 @@ msgstr "Offline: Du siehst den zuletzt geladenen Stand. Aktionen sind wieder mö
 #: src/app/terminal/[terminalId].tsx:186
 msgid "Offline. Input resumes when the desktop reconnects."
 msgstr "Offline. Eingaben gehen weiter, sobald der Desktop wieder verbunden ist."
+
+#: src/features/simulators/status-strip.tsx:96
+msgid "OK"
+msgstr "OK"
 
 #: src/features/notes/labels.ts:7
 msgid "Old line {from}"
@@ -4829,6 +5379,10 @@ msgstr "An"
 msgid "on {environment}"
 msgstr "auf {environment}"
 
+#: src/app/settings/snooze-option.tsx:92
+msgid "On a day, at a time"
+msgstr "An einem Tag, zu einer Uhrzeit"
+
 #: src/features/automations/labels.ts:30
 msgid "On a schedule"
 msgstr "Nach Zeitplan"
@@ -4840,6 +5394,10 @@ msgstr "Bei einem Web-Aufruf"
 #: src/features/automations/labels.ts:166
 msgid "On day {day} of the month at {time}"
 msgstr "Am {day}. des Monats um {time}"
+
+#: src/features/push/push-section.tsx:73
+msgid "On for {machine}."
+msgstr "An für {machine}."
 
 #: src/features/automations/labels.ts:32
 msgid "On GitHub"
@@ -4853,13 +5411,21 @@ msgstr "Auf keinem Branch"
 msgid "On pace"
 msgstr "Im Plan"
 
-#: src/features/settings/toggles.ts:48
+#: src/features/settings/server-rows.ts:49
 msgid "On the desktop, after creating it. Otherwise a notice links to it."
 msgstr "Am Desktop, nach dem Erstellen. Sonst verlinkt ein Hinweis darauf."
+
+#: src/features/simulators/control-bar.tsx:159
+msgid "On this phone"
+msgstr "Auf diesem Telefon"
 
 #: src/features/automations/labels.ts:31
 msgid "Once"
 msgstr "Einmalig"
+
+#: src/features/settings/server-rows.ts:73
+msgid "Once every open pull request of the thread is merged. Pinned threads stay."
+msgstr "Sobald jeder offene Pull Request des Threads gemergt ist. Angeheftete Threads bleiben."
 
 #: src/app/settings/security.tsx:21
 msgid "One check covers the next 5 minutes."
@@ -4869,7 +5435,11 @@ msgstr "Eine Prüfung gilt für die nächsten 5 Minuten."
 msgid "One job for each item of the list. You see them before they are added."
 msgstr "Ein Job für jeden Punkt der Liste. Du siehst sie, bevor sie hinzugefügt werden."
 
-#: src/app/settings/index.tsx:73
+#: src/app/settings/thread-rows.tsx:31
+msgid "One line"
+msgstr "Eine Zeile"
+
+#: src/app/settings/index.tsx:74
 #: src/app/settings/organization.tsx:17
 msgid "One list"
 msgstr "Eine Liste"
@@ -4881,6 +5451,14 @@ msgstr "Ein oder zwei Buchstaben für das Symbol. Lass es leer, um sie aus dem N
 #: src/features/notes/actions.ts:24
 msgid "One prompt carries at most {MAX_REVIEW_NOTES} notes. Send these to the agent first."
 msgstr "Ein Prompt fasst höchstens {MAX_REVIEW_NOTES} Notizen. Sende diese zuerst an den Agenten."
+
+#: src/features/settings/server-rows.ts:170
+msgid "Only Claude and Codex can. A thread on another agent keeps its first line until you pick one here."
+msgstr "Das können nur Claude und Codex. Ein Thread mit einem anderen Agenten behält seine erste Zeile, bis du hier einen auswählst."
+
+#: src/app/settings/thread-rows.tsx:25
+msgid "Only for a thread with its own worktree."
+msgstr "Nur für einen Thread mit eigenem Worktree."
 
 #: src/app/worktree.tsx:218
 msgid "Only here"
@@ -4911,7 +5489,7 @@ msgstr "Nur der Name hat sich geändert, vorher {oldPath}"
 msgid "Only when you start it."
 msgstr "Nur wenn du sie startest."
 
-#: src/features/automations/trigger-card.tsx:418
+#: src/features/automations/trigger-card.tsx:401
 msgid "Only when…"
 msgstr "Nur wenn…"
 
@@ -4942,7 +5520,7 @@ msgstr "Im Browser öffnen"
 
 #: src/app/issue/index.tsx:58
 #: src/features/threads/thread-actions.ts:150
-#: src/features/threads/thread-menu.tsx:62
+#: src/features/threads/thread-menu.tsx:71
 msgid "Open its job"
 msgstr "Seinen Job öffnen"
 
@@ -4978,10 +5556,18 @@ msgstr "Auf GitHub öffnen"
 msgid "Open project"
 msgstr "Projekt öffnen"
 
+#: src/features/push/push-section.tsx:44
+msgid "Open settings"
+msgstr "Einstellungen öffnen"
+
 #: src/app/(onboarding)/scan.tsx:34
 #: src/lib/pick-images.ts:36
 msgid "Open Settings"
 msgstr "Einstellungen öffnen"
+
+#: src/features/threads/thread-menu.tsx:57
+msgid "Open simulator"
+msgstr "Simulator öffnen"
 
 #: src/app/thread/[threadId]/proposal.tsx:168
 msgid "Open the automation"
@@ -5000,7 +5586,7 @@ msgid "Open the last run"
 msgstr "Letzten Durchlauf öffnen"
 
 #: src/app/settings/thread-behavior.tsx:29
-#: src/features/settings/search.ts:53
+#: src/features/settings/search.ts:82
 msgid "Open the last thread"
 msgstr "Letzten Thread öffnen"
 
@@ -5008,7 +5594,11 @@ msgstr "Letzten Thread öffnen"
 msgid "Open the link {link}"
 msgstr "Link {link} öffnen"
 
-#: src/features/settings/toggles.ts:47
+#: src/features/push/push-section.tsx:91
+msgid "Open the phone’s settings"
+msgstr "Einstellungen des Telefons öffnen"
+
+#: src/features/settings/server-rows.ts:48
 msgid "Open the pull request in the browser"
 msgstr "Pull Request im Browser öffnen"
 
@@ -5016,7 +5606,7 @@ msgstr "Pull Request im Browser öffnen"
 msgid "Opening…"
 msgstr "Wird geöffnet…"
 
-#: src/features/drawer/drawer-content.tsx:366
+#: src/features/drawer/drawer-content.tsx:373
 msgid "Opens Environments"
 msgstr "Öffnet die Umgebungen"
 
@@ -5036,13 +5626,13 @@ msgstr "Öffnet den Bot"
 msgid "Opens the item"
 msgstr "Öffnet den Eintrag"
 
-#: src/components/alert-banner.tsx:81
+#: src/components/alert-banner.tsx:94
 #: src/features/jobs/job-bar.tsx:29
 #: src/features/jobs/job-row.tsx:91
 msgid "Opens the job"
 msgstr "Öffnet den Job"
 
-#: src/components/alert-banner.tsx:85
+#: src/components/alert-banner.tsx:98
 #: src/features/pull-requests/pr-row.tsx:33
 msgid "Opens the pull request"
 msgstr "Öffnet den Pull Request"
@@ -5065,16 +5655,16 @@ msgid "Opens the sub-thread"
 msgstr "Öffnet den Sub-Thread"
 
 #: src/app/worktree.tsx:44
-#: src/components/alert-banner.tsx:83
+#: src/components/alert-banner.tsx:96
 #: src/features/bots/chats.tsx:55
 #: src/features/bots/waiting.tsx:32
-#: src/features/search/hit-rows.tsx:53
-#: src/features/threads/thread-row.tsx:156
+#: src/features/search/hit-rows.tsx:54
+#: src/features/threads/thread-row.tsx:237
 #: src/features/worktrees/worktree-list.tsx:55
 msgid "Opens the thread"
 msgstr "Öffnet den Thread"
 
-#: src/features/search/hit-rows.tsx:109
+#: src/features/search/hit-rows.tsx:110
 msgid "Opens the thread at this message"
 msgstr "Öffnet den Thread bei dieser Nachricht"
 
@@ -5102,9 +5692,9 @@ msgstr "Orange"
 msgid "Order"
 msgstr "Reihenfolge"
 
-#: src/app/settings/index.tsx:160
+#: src/app/settings/index.tsx:165
 #: src/app/settings/organization.tsx:31
-#: src/features/settings/search.ts:46
+#: src/features/settings/search.ts:63
 msgid "Organization"
 msgstr "Ordnung"
 
@@ -5132,7 +5722,7 @@ msgstr "Über Plan"
 msgid "Overlap, missed runs, tries, what to tell you"
 msgstr "Überschneidung, verpasste Durchläufe, Versuche, Benachrichtigungen"
 
-#: src/features/automations/trigger-card.tsx:393
+#: src/features/automations/trigger-card.tsx:376
 msgid "owner/name"
 msgstr "besitzer/name"
 
@@ -5141,7 +5731,7 @@ msgid "Package"
 msgstr "Paket"
 
 #: src/app/settings/environments.tsx:114
-#: src/features/settings/search.ts:59
+#: src/features/settings/search.ts:88
 msgid "Pair another desktop"
 msgstr "Weiteren Desktop koppeln"
 
@@ -5220,11 +5810,15 @@ msgctxt "jobs"
 msgid "Pending"
 msgstr "Offen"
 
+#: src/features/settings/server-rows.ts:270
+msgid "Permissions"
+msgstr "Berechtigungen"
+
 #: src/features/projects/look-picker.tsx:35
 msgid "Phone"
 msgstr "Telefon"
 
-#: src/app/settings/index.tsx:136
+#: src/app/settings/index.tsx:141
 #: src/app/settings/microphone.tsx:61
 msgid "Phone language"
 msgstr "Sprache des Telefons"
@@ -5240,7 +5834,7 @@ msgid "Pick a project"
 msgstr "Projekt wählen"
 
 #: src/features/automations/labels.ts:186
-#: src/features/automations/trigger-card.tsx:439
+#: src/features/automations/trigger-card.tsx:422
 msgid "Pick an automation"
 msgstr "Automatisierung wählen"
 
@@ -5252,12 +5846,21 @@ msgstr "Issues auswählen"
 msgid "Pick issues to add as jobs"
 msgstr "Issues auswählen und als Jobs hinzufügen"
 
+#: src/features/simulators/control-bar.tsx:168
+msgid "Picture"
+msgstr "Bild"
+
 #: src/features/projects/project-menu.tsx:32
-#: src/features/threads/swipe-row.tsx:163
+#: src/features/threads/swipe-row.tsx:173
+#: src/features/threads/swipe-row.tsx:254
 #: src/features/threads/thread-actions.ts:143
-#: src/features/threads/thread-menu.tsx:54
+#: src/features/threads/thread-menu.tsx:63
 msgid "Pin"
 msgstr "Anheften"
+
+#: src/app/settings/swipes.tsx:19
+msgid "Pin or unpin"
+msgstr "Anheften oder lösen"
 
 #: src/features/projects/look-picker.tsx:27
 msgid "Pink"
@@ -5265,7 +5868,7 @@ msgstr "Pink"
 
 #: src/app/project/[projectId]/index.tsx:178
 #: src/app/project/[projectId]/index.tsx:184
-#: src/features/drawer/drawer-content.tsx:64
+#: src/features/drawer/drawer-content.tsx:66
 msgid "Pinned"
 msgstr "Angeheftet"
 
@@ -5290,6 +5893,20 @@ msgstr "Punkt {number}"
 msgid "Point the camera at the code in Settings → Devices"
 msgstr "Richte die Kamera auf den Code unter Einstellungen → Geräte"
 
+#: src/features/settings/server-rows.ts:274
+msgid "Power"
+msgstr "Energie"
+
+#: src/features/simulators/typing-bar.tsx:66
+msgid "Press Return on the device"
+msgstr "Return auf dem Gerät drücken"
+
+#: src/app/settings/thread-rows.tsx:26
+#: src/app/settings/thread-rows.tsx:80
+#: src/features/settings/search.ts:70
+msgid "Preview"
+msgstr "Vorschau"
+
 #: src/app/terminal/[terminalId].tsx:89
 msgid "process exited"
 msgstr "Prozess beendet"
@@ -5303,10 +5920,12 @@ msgstr "Prozess mit Code {code} beendet"
 #: src/app/project/[projectId]/index.tsx:58
 #: src/app/project/[projectId]/index.tsx:314
 #: src/app/session/import.tsx:110
+#: src/app/settings/thread-rows.tsx:19
 #: src/features/jobs/about.tsx:134
 #: src/features/jobs/form-fields.tsx:47
 #: src/features/jobs/form-fields.tsx:224
 #: src/features/jobs/landing.tsx:135
+#: src/features/settings/search.ts:70
 msgid "Project"
 msgstr "Projekt"
 
@@ -5317,7 +5936,7 @@ msgid "Project name"
 msgstr "Projektname"
 
 #: src/app/(main)/bot/[botId].tsx:108
-#: src/features/drawer/drawer-content.tsx:64
+#: src/features/drawer/drawer-content.tsx:66
 msgid "Projects"
 msgstr "Projekte"
 
@@ -5330,22 +5949,22 @@ msgid "Proposal"
 msgstr "Vorschlag"
 
 #: src/app/settings/about.tsx:37
-#: src/features/settings/search.ts:65
+#: src/features/settings/search.ts:94
 msgid "Protocol"
 msgstr "Protokoll"
 
-#: src/app/settings/index.tsx:224
-#: src/app/settings/provider-accounts.tsx:90
-#: src/features/settings/search.ts:80
+#: src/app/settings/index.tsx:247
+#: src/app/settings/provider-accounts.tsx:100
+#: src/features/settings/search.ts:111
 msgid "Provider accounts"
 msgstr "Anbieterkonten"
 
 #: src/app/settings/usage.tsx:184
-#: src/features/settings/search.ts:91
+#: src/features/settings/search.ts:122
 msgid "Providers"
 msgstr "Anbieter"
 
-#: src/features/threads/thread-row.tsx:99
+#: src/features/threads/thread-row.tsx:105
 msgid "Pull request #{number}"
 msgstr "Pull Request #{number}"
 
@@ -5375,8 +5994,8 @@ msgid "Pull request state"
 msgstr "Status des Pull Requests"
 
 #: src/app/(main)/pulls.tsx:144
-#: src/features/drawer/drawer-content.tsx:58
-#: src/features/settings/toggles.ts:99
+#: src/features/drawer/drawer-content.tsx:59
+#: src/features/settings/server-rows.ts:215
 msgid "Pull requests"
 msgstr "Pull Requests"
 
@@ -5504,6 +6123,7 @@ msgstr "Erreichbar über {activeName}"
 
 #: src/components/status-ring.tsx:30
 #: src/features/chat/tool-runs.ts:139
+#: src/features/threads/swipe-row.tsx:252
 msgid "Read"
 msgstr "Gelesen"
 
@@ -5569,10 +6189,18 @@ msgstr "Die Nutzungsprotokolle des Desktops werden gelesen …"
 msgid "Reading the session…"
 msgstr "Sitzung wird gelesen…"
 
+#: src/features/settings/server-rows.ts:182
+msgid "Reads a job’s changes before they come to you. No other account is ever tried on its own."
+msgstr "Liest die Änderungen eines Jobs, bevor sie zu dir kommen. Ein anderes Konto wird nie von selbst versucht."
+
 #: src/features/jobs/attention.tsx:93
 #: src/features/jobs/away-card.tsx:122
 msgid "Ready to look at"
 msgstr "Bereit zum Ansehen"
+
+#: src/features/settings/server-rows.ts:151
+msgid "Rebase"
+msgstr "Rebase"
 
 #: src/features/pull-requests/actions.ts:16
 msgid "Rebase and merge"
@@ -5592,6 +6220,7 @@ msgstr "Rezept"
 msgid "Red"
 msgstr "Rot"
 
+#: src/app/(main)/simulators.tsx:188
 #: src/app/settings/worktrees.tsx:17
 msgid "Refresh"
 msgstr "Aktualisieren"
@@ -5613,6 +6242,7 @@ msgstr "Release veröffentlicht"
 msgid "Remove"
 msgstr "Entfernen"
 
+#: src/app/settings/fallback-chain.tsx:149
 #: src/features/chat/thumbnail.tsx:26
 msgid "Remove {name}"
 msgstr "{name} entfernen"
@@ -5621,14 +6251,26 @@ msgstr "{name} entfernen"
 msgid "Remove {name}?"
 msgstr "{name} entfernen?"
 
+#: src/app/settings/snooze-options.tsx:67
+msgid "Remove {text}"
+msgstr "{text} entfernen"
+
 #: src/features/pairing/offline-banner.tsx:48
 msgid "Remove desktop"
 msgstr "Desktop entfernen"
+
+#: src/app/settings/account-models.tsx:38
+msgid "Remove from favorites"
+msgstr "Aus Favoriten entfernen"
 
 #: src/app/project/[projectId]/index.tsx:303
 #: src/app/project/[projectId]/remove.tsx:56
 msgid "Remove from the list"
 msgstr "Aus der Liste entfernen"
+
+#: src/features/settings/server-rows.ts:156
+msgid "Remove it after some days"
+msgstr "Nach einigen Tagen entfernen"
 
 #: src/features/jobs/form-fields.tsx:151
 msgid "Remove point {number}"
@@ -5638,27 +6280,55 @@ msgstr "Punkt {number} entfernen"
 msgid "Remove project"
 msgstr "Projekt entfernen"
 
-#: src/features/automations/trigger-card.tsx:316
+#: src/features/settings/server-settings.tsx:81
+msgid "Remove settled worktrees?"
+msgstr "Erledigte Worktrees entfernen?"
+
+#: src/features/settings/server-settings.tsx:87
+msgid "Remove sooner"
+msgstr "Früher entfernen"
+
+#: src/features/automations/trigger-card.tsx:299
 msgid "Remove the condition"
 msgstr "Bedingung entfernen"
 
-#: src/features/automations/trigger-card.tsx:482
+#: src/features/settings/server-settings.tsx:81
+msgid "Remove them"
+msgstr "Entfernen"
+
+#: src/features/settings/server-settings.tsx:85
+msgid "Remove worktrees sooner?"
+msgstr "Worktrees früher entfernen?"
+
+#: src/features/automations/trigger-card.tsx:465
 msgid "Remove: {label}"
 msgstr "Entfernen: {label}"
 
-#: src/features/settings/search.ts:87
+#: src/features/settings/server-page.tsx:133
+msgid "Removed"
+msgstr "Entfernt"
+
+#: src/features/settings/search.ts:118
 #: src/features/worktrees/worktree-list.tsx:174
 msgid "Removed lately"
 msgstr "Kürzlich entfernt"
+
+#: src/app/settings/fallback-chain.tsx:66
+msgid "Removed on the computer, so it is skipped."
+msgstr "Auf dem Computer entfernt, deshalb wird es übersprungen."
 
 #: src/app/automation-improvement.tsx:123
 msgid "Removed: {text}"
 msgstr "Entfernt: {text}"
 
+#: src/features/settings/server-rows.ts:155
+msgid "Removing keeps the branch. A worktree with changes or commits that would be lost always stays."
+msgstr "Der Branch bleibt beim Entfernen. Ein Worktree mit Änderungen oder Commits, die verloren gingen, bleibt immer."
+
 #: src/app/thread/[threadId]/rename.tsx:24
-#: src/features/threads/swipe-row.tsx:162
+#: src/features/threads/swipe-row.tsx:172
 #: src/features/threads/thread-actions.ts:139
-#: src/features/threads/thread-menu.tsx:49
+#: src/features/threads/thread-menu.tsx:58
 msgid "Rename"
 msgstr "Umbenennen"
 
@@ -5670,8 +6340,8 @@ msgstr "Thread umbenennen"
 msgid "Reopen"
 msgstr "Wieder öffnen"
 
-#: src/features/automations/trigger-card.tsx:124
-#: src/features/automations/trigger-card.tsx:128
+#: src/features/automations/trigger-card.tsx:107
+#: src/features/automations/trigger-card.tsx:111
 msgid "Repeats"
 msgstr "Wiederholt sich"
 
@@ -5688,7 +6358,7 @@ msgstr "Das Bild ersetzen?"
 msgid "Report"
 msgstr "Bericht"
 
-#: src/features/automations/trigger-card.tsx:391
+#: src/features/automations/trigger-card.tsx:374
 msgid "Repository"
 msgstr "Repository"
 
@@ -5701,9 +6371,9 @@ msgstr "Änderungen anfordern"
 msgid "Resets in {until}"
 msgstr "Reset in {until}"
 
-#: src/features/threads/swipe-row.tsx:170
-#: src/features/threads/swipe-row.tsx:234
-#: src/features/threads/thread-menu.tsx:70
+#: src/features/threads/swipe-row.tsx:180
+#: src/features/threads/swipe-row.tsx:250
+#: src/features/threads/thread-menu.tsx:79
 msgid "Restore"
 msgstr "Wiederherstellen"
 
@@ -5737,8 +6407,12 @@ msgstr "Jetzt erneut versuchen"
 msgid "Return inserts a new line. The send button sends the message."
 msgstr "Return fügt eine neue Zeile ein. Der Senden-Knopf sendet die Nachricht."
 
+#: src/features/simulators/labels.ts:40
+msgid "Return is on its way"
+msgstr "Return ist unterwegs"
+
 #: src/app/settings/keyboard.tsx:15
-#: src/features/settings/search.ts:29
+#: src/features/settings/search.ts:40
 msgid "Return key"
 msgstr "Return-Taste"
 
@@ -5862,6 +6536,7 @@ msgstr "Prüfung ausführen …"
 #: src/features/bots/labels.ts:45
 #: src/features/pull-requests/badges.tsx:30
 #: src/features/schedules/utils.ts:38
+#: src/features/simulators/labels.ts:10
 msgid "Running"
 msgstr "Läuft"
 
@@ -5892,9 +6567,14 @@ msgstr "Läuft mit „{access}“"
 msgid "Runs with {level}"
 msgstr "Läuft mit „{level}“"
 
+#: src/features/settings/snooze-text.ts:17
+msgid "Saturday"
+msgstr "Samstag"
+
 #: src/app/automation-editor.tsx:293
 #: src/app/job/[jobId]/edit.tsx:52
 #: src/app/project/[projectId]/name.tsx:41
+#: src/app/settings/snooze-option.tsx:167
 #: src/app/thread/[threadId]/note.tsx:47
 #: src/app/thread/[threadId]/queued.tsx:24
 msgid "Save"
@@ -5916,7 +6596,7 @@ msgstr "Ablehnen und weitermachen"
 msgid "Scan a new code"
 msgstr "Neuen Code scannen"
 
-#: src/app/_layout.tsx:61
+#: src/app/_layout.tsx:63
 #: src/app/(onboarding)/welcome.tsx:162
 msgid "Scan QR code"
 msgstr "QR-Code scannen"
@@ -5924,6 +6604,14 @@ msgstr "QR-Code scannen"
 #: src/app/pair.tsx:116
 msgid "Scan the code on your computer again."
 msgstr "Scanne den Code auf deinem Computer erneut."
+
+#: src/features/simulators/control-bar.tsx:144
+msgid "Screen lock"
+msgstr "Bildschirmsperre"
+
+#: src/features/simulators/device-view.tsx:160
+msgid "Screen of {name}"
+msgstr "Bildschirm von {name}"
 
 #: src/features/drawer/drawer-row.tsx:200
 #: src/features/drawer/drawer-row.tsx:202
@@ -5938,7 +6626,7 @@ msgstr "Alle Nachrichten durchsuchen"
 msgid "Search archived threads"
 msgstr "Archivierte Threads durchsuchen"
 
-#: src/features/drawer/drawer-content.tsx:312
+#: src/features/drawer/drawer-content.tsx:319
 msgid "Search bots, projects, threads"
 msgstr "Bots, Projekte, Threads suchen"
 
@@ -5976,11 +6664,11 @@ msgstr "Nachrichten durchsuchen"
 msgid "Search projects"
 msgstr "Projekte durchsuchen"
 
-#: src/features/drawer/drawer-content.tsx:312
+#: src/features/drawer/drawer-content.tsx:319
 msgid "Search projects and threads"
 msgstr "Projekte und Threads suchen"
 
-#: src/app/settings/index.tsx:256
+#: src/app/settings/index.tsx:279
 msgid "Search settings"
 msgstr "Einstellungen durchsuchen"
 
@@ -6026,10 +6714,16 @@ msgstr "Suche im Web nach {target}"
 msgid "Searching…"
 msgstr "Suche läuft …"
 
+#: src/app/settings/swipes.tsx:62
+#: src/app/settings/swipes.tsx:64
+#: src/features/settings/search.ts:76
+msgid "Second button"
+msgstr "Zweite Taste"
+
 #: src/app/settings/about.tsx:40
-#: src/app/settings/index.tsx:151
+#: src/app/settings/index.tsx:156
 #: src/app/settings/security.tsx:31
-#: src/features/settings/search.ts:42
+#: src/features/settings/search.ts:59
 msgid "Security"
 msgstr "Sicherheit"
 
@@ -6046,6 +6740,7 @@ msgid "Selects the line for a note"
 msgstr "Wählt die Zeile für eine Notiz aus"
 
 #: src/app/(main)/thread/[threadId].tsx:297
+#: src/features/simulators/typing-bar.tsx:70
 msgid "Send"
 msgstr "Senden"
 
@@ -6053,7 +6748,7 @@ msgstr "Senden"
 msgid "Send {name} its first message. Its chats, longer work and triggers then show here."
 msgstr "Schick {name} die erste Nachricht. Danach stehen hier Chats, längere Arbeiten und Auslöser."
 
-#: src/app/settings/index.tsx:129
+#: src/app/settings/index.tsx:134
 #: src/app/settings/keyboard.tsx:18
 msgid "Send message"
 msgstr "Nachricht senden"
@@ -6110,21 +6805,26 @@ msgstr "Von dir ausgelöst"
 msgid "Set off by you on {place}"
 msgstr "Von dir auf {place} ausgelöst"
 
-#: src/app/settings/index.tsx:254
-#: src/features/drawer/drawer-content.tsx:384
+#: src/features/push/push-section.tsx:72
+msgid "Setting up {machine}…"
+msgstr "{machine} wird eingerichtet…"
+
+#: src/app/settings/index.tsx:277
+#: src/features/drawer/drawer-content.tsx:391
 #: src/features/jobs/about.tsx:132
 #: src/features/jobs/form-fields.tsx:221
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: src/features/threads/swipe-row.tsx:172
-#: src/features/threads/swipe-row.tsx:234
+#: src/app/settings/swipes.tsx:16
+#: src/features/threads/swipe-row.tsx:182
+#: src/features/threads/swipe-row.tsx:250
 #: src/features/threads/thread-actions.ts:39
-#: src/features/threads/thread-menu.tsx:70
+#: src/features/threads/thread-menu.tsx:79
 msgid "Settle"
 msgstr "Erledigen"
 
-#: src/features/settings/toggles.ts:67
+#: src/features/settings/server-rows.ts:101
 msgid "Settle finished automation runs"
 msgstr "Beendete Automatisierungsläufe erledigen"
 
@@ -6132,13 +6832,17 @@ msgstr "Beendete Automatisierungsläufe erledigen"
 msgid "Settle this thread?"
 msgstr "Diesen Thread erledigen?"
 
+#: src/features/settings/server-rows.ts:72
+msgid "Settle threads whose pull request was merged"
+msgstr "Threads erledigen, deren Pull Request gemergt wurde"
+
 #: src/features/drawer/drawer-row.tsx:257
-#: src/features/threads/thread-row.tsx:239
+#: src/features/threads/thread-row.tsx:296
 msgid "Settled"
 msgstr "Erledigt"
 
 #: src/features/drawer/drawer-row.tsx:258
-#: src/features/threads/thread-row.tsx:239
+#: src/features/threads/thread-row.tsx:296
 msgid "Settled ({count})"
 msgstr "Erledigt ({count})"
 
@@ -6147,7 +6851,7 @@ msgid "Settled ({settledCount})"
 msgstr "Erledigt ({settledCount})"
 
 #: src/app/settings/organization.tsx:59
-#: src/features/settings/search.ts:47
+#: src/features/settings/search.ts:64
 msgid "Settled section"
 msgstr "Bereich „Erledigt“"
 
@@ -6159,13 +6863,21 @@ msgstr "Erledigte Threads stehen immer unter den anderen."
 msgid "Settled threads show only when you search."
 msgstr "Erledigte Threads erscheinen nur bei einer Suche."
 
-#: src/features/settings/toggles.ts:60
+#: src/features/settings/server-rows.ts:61
 msgid "Settles threads with no activity and no running turn, at launch and every hour."
 msgstr "Erledigt Threads ohne Aktivität und ohne laufenden Durchlauf, beim Start und stündlich."
+
+#: src/features/settings/server-rows.ts:248
+msgid "Settling"
+msgstr "Erledigen"
 
 #: src/app/job/[jobId]/report.tsx:94
 msgid "Share the report"
 msgstr "Bericht teilen"
+
+#: src/features/simulators/control-bar.tsx:118
+msgid "Sharp, a little slower"
+msgstr "Scharf, etwas langsamer"
 
 #: src/app/(main)/thread/[threadId].tsx:88
 msgid "Shells running in {projectName}"
@@ -6219,6 +6931,14 @@ msgstr "Alles anzeigen"
 msgid "Show fewer"
 msgstr "Weniger zeigen"
 
+#: src/app/settings/thread-rows.tsx:89
+msgid "Show in a row"
+msgstr "In einer Zeile zeigen"
+
+#: src/app/settings/account-models.tsx:41
+msgid "Show in menus"
+msgstr "In Menüs anzeigen"
+
 #: src/features/projects/project-menu.tsx:38
 msgid "Show in the list"
 msgstr "In der Liste anzeigen"
@@ -6256,6 +6976,10 @@ msgstr "In deiner Zeit angezeigt. Der Computer richtet sich nach der Uhr von {ti
 msgid "Shows each tool call"
 msgstr "Zeigt jeden Tool-Aufruf"
 
+#: src/app/(main)/simulators.tsx:45
+msgid "Shows its screen"
+msgstr "Zeigt den Bildschirm"
+
 #: src/features/git/changes-card.tsx:31
 msgid "Shows the changes of this turn"
 msgstr "Zeigt die Änderungen dieses Durchlaufs"
@@ -6280,6 +7004,23 @@ msgstr "Zeigt die Aktion zum Zurückholen aus dem Archiv"
 msgid "Shows the whole thought"
 msgstr "Zeigt den ganzen Gedanken"
 
+#: src/features/simulators/actions.ts:53
+msgid "Shut down"
+msgstr "Herunterfahren"
+
+#: src/features/simulators/control-bar.tsx:181
+msgctxt "simulator bar"
+msgid "Shut down"
+msgstr "Ausschalten"
+
+#: src/features/simulators/actions.ts:47
+msgid "Shut down {name}?"
+msgstr "{name} herunterfahren?"
+
+#: src/features/simulators/labels.ts:11
+msgid "Shutting down…"
+msgstr "Wird heruntergefahren…"
+
 #: src/features/automations/options.tsx:54
 msgid "Side by side needs a new worktree per run. Without one it skips."
 msgstr "Gleichzeitig geht nur mit einem neuen Worktree pro Durchlauf. Ohne ihn wird übersprungen."
@@ -6288,26 +7029,26 @@ msgstr "Gleichzeitig geht nur mit einem neuen Worktree pro Durchlauf. Ohne ihn w
 msgid "Side thread"
 msgstr "Neben-Thread"
 
-#: src/app/settings/provider-accounts.tsx:76
-#: src/features/settings/search.ts:81
+#: src/app/settings/provider-accounts.tsx:85
+#: src/features/settings/search.ts:112
 msgid "Sign in"
 msgstr "Anmelden"
 
-#: src/app/settings/provider-accounts.tsx:59
-#: src/app/settings/provider-accounts.tsx:77
-#: src/features/settings/search.ts:81
+#: src/app/settings/provider-accounts.tsx:60
+#: src/app/settings/provider-accounts.tsx:86
+#: src/features/settings/search.ts:112
 msgid "Sign out"
 msgstr "Abmelden"
 
-#: src/app/settings/provider-accounts.tsx:55
+#: src/app/settings/provider-accounts.tsx:56
 msgid "Sign out of {name}?"
 msgstr "Von {name} abmelden?"
 
-#: src/app/settings/provider-accounts.tsx:45
+#: src/app/settings/provider-accounts.tsx:46
 msgid "Sign-in opened on {machine}"
 msgstr "Anmeldung auf {machine} geöffnet"
 
-#: src/app/settings/provider-accounts.tsx:26
+#: src/app/settings/provider-accounts.tsx:27
 msgid "Signed in."
 msgstr "Angemeldet."
 
@@ -6315,15 +7056,23 @@ msgstr "Angemeldet."
 msgid "Signed out"
 msgstr "Abgemeldet"
 
-#: src/app/settings/provider-accounts.tsx:106
+#: src/app/settings/provider-accounts.tsx:117
 msgid "Signing in runs the provider’s own sign-in on the desktop, which may need its browser. Emails stay hidden on the phone."
 msgstr "Die Anmeldung startet die eigene Anmeldung des Anbieters am Desktop, die eventuell dessen Browser braucht. E-Mail-Adressen bleiben auf dem Telefon verborgen."
 
-#: src/features/settings/toggles.ts:106
+#: src/app/simulator/[deviceId].tsx:74
+msgid "Simulator"
+msgstr "Simulator"
+
+#: src/app/(main)/simulators.tsx:186
+#: src/features/drawer/drawer-content.tsx:61
+#: src/features/settings/server-rows.ts:258
 msgid "Simulators"
 msgstr "Simulatoren"
 
 #: src/app/worktree.tsx:224
+#: src/features/simulators/control-bar.tsx:154
+#: src/features/simulators/control-bar.tsx:155
 msgid "Size"
 msgstr "Größe"
 
@@ -6365,27 +7114,42 @@ msgstr "Schiefer"
 msgid "Slowed down"
 msgstr "Gebremst"
 
-#: src/features/threads/swipe-row.tsx:106
-#: src/features/threads/swipe-row.tsx:112
-#: src/features/threads/swipe-row.tsx:168
+#: src/features/simulators/control-bar.tsx:116
+msgid "Small, uses less data"
+msgstr "Klein, braucht weniger Daten"
+
+#: src/app/settings/swipes.tsx:17
+#: src/features/settings/server-rows.ts:246
+#: src/features/threads/swipe-row.tsx:118
+#: src/features/threads/swipe-row.tsx:128
+#: src/features/threads/swipe-row.tsx:178
 msgid "Snooze"
 msgstr "Zurückstellen"
 
-#: src/features/threads/swipe-row.tsx:92
-#: src/features/threads/swipe-row.tsx:198
+#: src/app/settings/snooze-option.tsx:80
+msgid "Snooze option"
+msgstr "Zurückstell-Option"
+
+#: src/app/settings/snooze-options.tsx:27
+#: src/features/settings/server-rows.ts:193
+msgid "Snooze options"
+msgstr "Zurückstell-Optionen"
+
+#: src/features/threads/swipe-row.tsx:104
+#: src/features/threads/swipe-row.tsx:208
 msgid "Snooze until"
 msgstr "Zurückstellen bis"
 
-#: src/features/settings/toggles.ts:55
+#: src/features/settings/server-rows.ts:56
 msgid "Snooze until limits reset"
 msgstr "Bis zum Reset der Limits zurückstellen"
 
 #: src/components/status-ring.tsx:28
-#: src/features/threads/thread-row.tsx:71
+#: src/features/threads/thread-row.tsx:74
 msgid "Snoozed"
 msgstr "Zurückgestellt"
 
-#: src/features/threads/thread-row.tsx:71
+#: src/features/threads/thread-row.tsx:74
 msgid "Snoozed · {until}"
 msgstr "Zurückgestellt · {until}"
 
@@ -6411,13 +7175,13 @@ msgid "Something changed since you looked, so nothing was done. Look again."
 msgstr "Seit du hingesehen hast, hat sich etwas geändert, also ist nichts passiert. Sieh es dir noch einmal an."
 
 #: src/app/settings/organization.tsx:46
-#: src/features/settings/search.ts:47
+#: src/features/settings/search.ts:64
 msgid "Sort threads by"
 msgstr "Threads sortieren nach"
 
-#: src/app/settings/index.tsx:217
+#: src/app/settings/index.tsx:233
 #: src/app/settings/source-control.tsx:8
-#: src/features/settings/search.ts:76
+#: src/features/settings/search.ts:106
 msgid "Source control"
 msgstr "Versionsverwaltung"
 
@@ -6428,6 +7192,10 @@ msgstr "Spracherkennung"
 #: src/features/jobs/about.tsx:174
 msgid "Spent"
 msgstr "Verbraucht"
+
+#: src/features/settings/server-rows.ts:151
+msgid "Squash"
+msgstr "Squash"
 
 #: src/features/pull-requests/actions.ts:14
 msgid "Squash and merge"
@@ -6461,9 +7229,13 @@ msgstr "Als meinen starten"
 msgid "Start for them"
 msgstr "Für die Person starten"
 
-#: src/features/settings/toggles.ts:19
+#: src/features/settings/server-rows.ts:20
 msgid "Start from the remote branch"
 msgstr "Vom Remote-Branch starten"
+
+#: src/app/simulator/[deviceId].tsx:175
+msgid "Start it again"
+msgstr "Neu starten"
 
 #: src/app/settings/new-threads.tsx:63
 msgid "Start new threads in the project’s own folder."
@@ -6516,16 +7288,28 @@ msgstr "Dort weitermachen, wo du aufgehört hast, statt im Eingang."
 msgid "Starting"
 msgstr "Startet"
 
+#: src/app/simulator/[deviceId].tsx:42
+msgid "Starting {name}"
+msgstr "{name} wird gestartet"
+
 #: src/features/chat/tool-runs.ts:123
 msgid "Starting an agent"
 msgstr "Starte einen Agenten"
 
-#: src/features/automations/trigger-card.tsx:447
-#: src/features/automations/trigger-card.tsx:450
+#: src/features/simulators/labels.ts:9
+msgid "Starting…"
+msgstr "Wird gestartet…"
+
+#: src/features/automations/trigger-card.tsx:430
+#: src/features/automations/trigger-card.tsx:433
 #: src/features/jobs/about.tsx:146
 #: src/features/jobs/about.tsx:147
 msgid "Starts"
 msgstr "Start"
+
+#: src/app/(main)/simulators.tsx:45
+msgid "Starts it and shows its screen"
+msgstr "Startet ihn und zeigt den Bildschirm"
 
 #: src/app/new-thread.tsx:382
 msgid "Starts the thread in its own checkout on a new branch"
@@ -6534,6 +7318,10 @@ msgstr "Startet den Thread in einem eigenen Checkout auf einem neuen Branch"
 #: src/features/automations/labels.ts:73
 msgid "starts with"
 msgstr "beginnt mit"
+
+#: src/features/simulators/labels.ts:12
+msgid "State unknown"
+msgstr "Zustand unbekannt"
 
 #: src/features/chat/tool-run.tsx:91
 msgid "Still running…"
@@ -6594,6 +7382,10 @@ msgstr "Stoppen …"
 msgid "Stopped"
 msgstr "Gestoppt"
 
+#: src/components/alert-banner.tsx:45
+msgid "Stopped at a usage limit"
+msgstr "An einem Nutzungslimit angehalten"
+
 #: src/features/jobs/actions.ts:66
 msgid "Stopped."
 msgstr "Gestoppt."
@@ -6608,6 +7400,17 @@ msgstr "Gestoppt. Sieh dir an, was da ist."
 #: src/components/status-ring.tsx:29
 msgid "Sub-thread"
 msgstr "Sub-Thread"
+
+#: src/app/settings/index.tsx:225
+#: src/app/settings/sub-threads.tsx:8
+#: src/features/settings/search.ts:105
+#: src/features/settings/server-rows.ts:262
+msgid "Sub-threads"
+msgstr "Sub-Threads"
+
+#: src/features/settings/server-rows.ts:136
+msgid "Sub-threads running at once"
+msgstr "Gleichzeitig laufende Sub-Threads"
 
 #: src/features/chat/chat-item.tsx:129
 msgid "Subagent"
@@ -6625,9 +7428,17 @@ msgstr "Erfolgreich"
 msgid "Suggest improvements after a run"
 msgstr "Nach einem Durchlauf Verbesserungen vorschlagen"
 
+#: src/features/settings/server-rows.ts:76
+msgid "Suggest prompts"
+msgstr "Prompts vorschlagen"
+
 #: src/features/bots/suggestions.tsx:70
 msgid "Suggestions"
 msgstr "Vorschläge"
+
+#: src/features/settings/snooze-text.ts:18
+msgid "Sunday"
+msgstr "Sonntag"
 
 #: src/features/settings/access-levels.ts:10
 msgid "Supervised"
@@ -6636,6 +7447,26 @@ msgstr "Beaufsichtigt"
 #: src/features/settings/access-levels.ts:19
 msgid "Supported providers approve routine actions; others still ask."
 msgstr "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterhin nach."
+
+#: src/app/settings/swipes.tsx:52
+msgid "Swipe a thread to the left"
+msgstr "Einen Thread nach links wischen"
+
+#: src/app/settings/swipes.tsx:69
+#: src/app/settings/swipes.tsx:70
+#: src/features/settings/search.ts:76
+msgid "Swipe all the way"
+msgstr "Ganz durchwischen"
+
+#: src/features/simulators/labels.ts:28
+msgid "Swipe is on its way"
+msgstr "Wischen ist unterwegs"
+
+#: src/app/settings/index.tsx:171
+#: src/app/settings/swipes.tsx:51
+#: src/features/settings/search.ts:75
+msgid "Swipes"
+msgstr "Wischgesten"
 
 #: src/app/thread/[threadId]/branches.tsx:94
 #: src/features/git/actions.ts:173
@@ -6656,7 +7487,7 @@ msgid "Switched branch"
 msgstr "Branch gewechselt"
 
 #: src/app/settings/appearance.tsx:279
-#: src/app/settings/index.tsx:71
+#: src/app/settings/index.tsx:72
 msgid "System"
 msgstr "System"
 
@@ -6693,9 +7524,21 @@ msgstr "Tippe auf einen Desktop, um ihn zu nutzen oder zu vergessen. Das Telefon
 msgid "Tap a line to write a note to the agent."
 msgstr "Tippe auf eine Zeile, um dem Agenten eine Notiz zu schreiben."
 
+#: src/app/settings/account-models.tsx:134
+msgid "Tap a model to change it. Favorites come first in the model menus, and hidden ones are left out."
+msgstr "Tippe auf ein Modell, um es zu ändern. Favoriten stehen in den Modellmenüs vorn, ausgeblendete fehlen dort."
+
 #: src/features/notes/selection-bar.tsx:38
 msgid "Tap another line for a range"
 msgstr "Tippe für einen Bereich auf eine weitere Zeile"
+
+#: src/features/simulators/labels.ts:26
+msgid "Tap is on its way"
+msgstr "Tippen ist unterwegs"
+
+#: src/app/simulator/[deviceId].tsx:203
+msgid "Tap or swipe on the picture."
+msgstr "Tippe oder wische auf dem Bild."
 
 #: src/features/files/file-tree.tsx:202
 msgid "Tap to retry."
@@ -6713,6 +7556,10 @@ msgstr "Sag {name}, worum es sich kümmern soll. Danach stehen hier Chats, läng
 #: src/features/automations/options.tsx:101
 msgid "Tell me"
 msgstr "Benachrichtigen"
+
+#: src/app/settings/notifications.tsx:47
+msgid "Tell me when"
+msgstr "Sag mir Bescheid, wenn"
 
 #: src/app/automation-templates.tsx:47
 msgid "Template"
@@ -6734,7 +7581,7 @@ msgstr "Terminal"
 msgid "Terminal {count}"
 msgstr "Terminal {count}"
 
-#: src/features/threads/thread-menu.tsx:48
+#: src/features/threads/thread-menu.tsx:56
 msgid "Terminals"
 msgstr "Terminals"
 
@@ -6758,10 +7605,18 @@ msgstr "Text"
 msgid "Text in any file"
 msgstr "Text in einer Datei"
 
+#: src/features/simulators/labels.ts:30
+msgid "Text is on its way"
+msgstr "Text ist unterwegs"
+
 #: src/app/settings/appearance.tsx:325
-#: src/features/settings/search.ts:26
+#: src/features/settings/search.ts:37
 msgid "Text size"
 msgstr "Textgröße"
+
+#: src/features/simulators/typing-bar.tsx:39
+msgid "Text to type"
+msgstr "Text zum Eingeben"
 
 #: src/features/automations/where.tsx:141
 msgid "That computer is offline, so a run then is skipped."
@@ -6772,9 +7627,21 @@ msgstr "Dieser Computer ist offline, ein Durchlauf wird dann übersprungen."
 msgid "That did not work"
 msgstr "Das hat nicht geklappt"
 
+#: src/features/settings/server-settings.tsx:80
+msgid "That goes for worktrees settled earlier too."
+msgstr "Das gilt auch für Worktrees, die schon früher erledigt wurden."
+
+#: src/features/simulators/typing-bar.tsx:74
+msgid "That is not a link yet."
+msgstr "Das ist noch kein Link."
+
 #: src/features/pairing/pending-link.ts:24
 msgid "That is not a Mood Code pairing link. On the computer, open Settings → Devices → Pair a phone."
 msgstr "Das ist kein Kopplungslink von Mood Code. Öffne am Computer Einstellungen → Geräte → Telefon koppeln."
+
+#: src/app/settings/fallback-chain.tsx:188
+msgid "That is the most a chain can have: {max} accounts."
+msgstr "Mehr passt nicht in eine Kette: {max} Konten."
 
 #: src/app/job/[jobId]/when.tsx:240
 msgid "That time has passed, so it starts right away."
@@ -6808,7 +7675,7 @@ msgstr "Der Agent arbeitet. Committen, Pushen und Verwerfen gehen nach diesem Du
 msgid "The agent is working. Switch branch after this turn."
 msgstr "Der Agent arbeitet. Wechsle den Branch nach diesem Durchlauf."
 
-#: src/features/settings/toggles.ts:44
+#: src/features/settings/server-rows.ts:45
 msgid "The agent reads the branch’s commits and changes. Without it, the commits give the text."
 msgstr "Der Agent liest die Commits und Änderungen des Branches. Ohne ihn kommt der Text aus den Commits."
 
@@ -6840,6 +7707,10 @@ msgstr "Der Chat des Bots"
 #: src/features/pull-requests/actions.ts:52
 msgid "The branch is deleted after the merge."
 msgstr "Der Branch wird nach dem Merge gelöscht."
+
+#: src/features/settings/server-rows.ts:183
+msgid "The builder’s own model"
+msgstr "Das Modell, das ihn gebaut hat"
 
 #: src/features/chat/prompt-actions.ts:38
 msgid "The chat went back, the files did not"
@@ -6873,6 +7744,14 @@ msgstr "Die Prüfung läuft."
 msgid "The check wrote nothing."
 msgstr "Die Prüfung hat nichts ausgegeben."
 
+#: src/features/settings/server-rows.ts:193
+msgid "The choices in every snooze menu."
+msgstr "Die Auswahl in jedem Zurückstellen-Menü."
+
+#: src/features/settings/server-settings.tsx:73
+msgid "The computer deletes the folder of a worktree as soon as all its threads are settled."
+msgstr "Der Computer löscht den Ordner eines Worktrees, sobald alle seine Threads erledigt sind."
+
 #: src/features/jobs/actions.ts:91
 msgid "The computer did nothing. Look at the job again."
 msgstr "Der Computer hat nichts getan. Sieh dir den Job noch einmal an."
@@ -6889,7 +7768,11 @@ msgstr "Der Computer ist abgemeldet. Melde dich zuerst dort an."
 msgid "The computer it runs on is no longer connected. Edit it to pick another one."
 msgstr "Der Computer, auf dem sie läuft, ist nicht mehr verbunden. Bearbeite sie, um einen anderen zu wählen."
 
-#: src/features/settings/toggles.ts:81
+#: src/app/settings/thread-rows.tsx:22
+msgid "The computer it runs on, when there is more than one."
+msgstr "Der Computer, auf dem er läuft, wenn es mehr als einen gibt."
+
+#: src/features/settings/server-rows.ts:115
 msgid "The desktop checks for a new Mood Code at launch and every 6 hours."
 msgstr "Der Desktop sucht beim Start und alle 6 Stunden nach einer neuen Version von Mood Code."
 
@@ -6901,7 +7784,7 @@ msgstr "Der Desktop konnte die Anmeldung dieses Kontos nicht lesen."
 msgid "The desktop did not answer."
 msgstr "Der Computer hat nicht geantwortet."
 
-#: src/features/threads/swipe-row.tsx:89
+#: src/features/threads/swipe-row.tsx:101
 msgid "The desktop has no snooze options set."
 msgstr "Auf dem Desktop sind keine Zurückstell-Optionen eingerichtet."
 
@@ -6917,9 +7800,17 @@ msgstr "Der Desktop startet den Thread mit seinem Standard-Agenten und den Einst
 msgid "The diff is cut short here. See the rest on the computer."
 msgstr "Der Diff ist hier gekürzt. Den Rest siehst du am Computer."
 
+#: src/app/settings/thread-rows.tsx:68
+msgid "The draft stays now, and it is sent once the phone is back."
+msgstr "Der Entwurf bleibt jetzt und wird gesendet, sobald das Telefon wieder verbunden ist."
+
 #: src/features/git/actions.ts:150
 msgid "The file goes back to its last committed version. This can’t be undone."
 msgstr "Die Datei kehrt zu ihrer zuletzt committeten Version zurück. Das lässt sich nicht rückgängig machen."
+
+#: src/features/simulators/status-strip.tsx:106
+msgid "The first one can take a minute, while the computer gets ready."
+msgstr "Das erste kann eine Minute dauern, bis der Computer bereit ist."
 
 #: src/features/issues/labels.ts:10
 msgid "The GitHub CLI is not installed on the computer."
@@ -6941,6 +7832,14 @@ msgstr "Die Liste"
 msgid "The main folder of {projectName}"
 msgstr "Der Hauptordner von {projectName}"
 
+#: src/app/settings/thread-rows.tsx:27
+msgid "The mark of Claude, Codex or another agent."
+msgstr "Das Zeichen von Claude, Codex oder einem anderen Agenten."
+
+#: src/app/settings/snooze-options.tsx:89
+msgid "The menus show the soonest first, on the computer and on this phone. A weekday means the next one after today. One option always stays."
+msgstr "Die Menüs zeigen die frühesten zuerst, auf dem Computer und auf diesem Telefon. Ein Wochentag meint den nächsten nach heute. Eine Option bleibt immer."
+
 #: src/app/jobs-merge.tsx:86
 #: src/features/jobs/actions.ts:74
 msgid "The merge has begun."
@@ -6958,6 +7857,10 @@ msgstr "Die Notiz ist hier gekürzt. Ganz steht sie auf dem Computer."
 msgid "The pairing link is incomplete. Copy it again from the desktop, or scan the QR code."
 msgstr "Der Kopplungslink ist unvollständig. Kopiere ihn erneut vom Desktop oder scanne den QR-Code."
 
+#: src/features/push/push-section.tsx:68
+msgid "The phone does not allow them."
+msgstr "Das Telefon erlaubt sie nicht."
+
 #: src/features/pairing/offline-banner.tsx:49
 msgid "The phone forgets this desktop. Pair again from its Settings → Devices."
 msgstr "Das Telefon vergisst diesen Desktop. Kopple erneut über seine Einstellungen → Geräte."
@@ -6965,6 +7868,10 @@ msgstr "Das Telefon vergisst diesen Desktop. Kopple erneut über seine Einstellu
 #: src/features/notes/actions.ts:42
 msgid "The phone has no room for more unsent notes. Send or discard some first."
 msgstr "Auf dem Telefon ist kein Platz für weitere nicht gesendete Notizen. Sende oder verwirf zuerst einige."
+
+#: src/app/simulator/[deviceId].tsx:167
+msgid "The pictures stopped"
+msgstr "Es kommen keine Bilder mehr"
 
 #: src/features/chat/prompt-actions.ts:80
 msgid "The project’s files go back to how they were before this message. Changes made since then are lost, also ones you made yourself. The chat stays: this agent can’t take its conversation back."
@@ -7027,6 +7934,10 @@ msgstr "Die Suche dauerte zu lange und wurde abgebrochen, einige Dateien wurden 
 msgid "The shell on the desktop stops."
 msgstr "Die Shell auf dem Desktop wird beendet."
 
+#: src/app/settings/thread-rows.tsx:26
+msgid "The start of the last reply."
+msgstr "Der Anfang der letzten Antwort."
+
 #: src/app/automation-improvement.tsx:96
 msgid "The suggestion changed since you opened it. This is the new one."
 msgstr "Der Vorschlag hat sich geändert, seit du ihn geöffnet hast. Das ist der neue."
@@ -7062,6 +7973,10 @@ msgstr "Der Text ist hier gekürzt. Den Rest siehst du auf dem Computer."
 #: src/app/bot/[botId]/trigger.tsx:154
 msgid "The text is cut short here. The computer has all of it."
 msgstr "Der Text ist hier gekürzt. Ganz steht er auf dem Computer."
+
+#: src/features/settings/server-rows.ts:171
+msgid "The thread’s own account"
+msgstr "Das Konto des Threads"
 
 #: src/features/bots/actions.ts:191
 msgid "The trigger is removed. It never runs."
@@ -7110,8 +8025,12 @@ msgstr "Der Worktree wurde entfernt, sein Branch ist noch da. Er kommt auch von 
 msgid "Their branches are kept. A thread you go on with gets its worktree again by itself."
 msgstr "Ihre Branches bleiben. Ein Thread, mit dem du weitermachst, bekommt seinen Worktree von selbst zurück."
 
+#: src/features/settings/server-settings.tsx:64
+msgid "Their branches stay. A worktree with uncommitted changes, unpushed commits, a running thread or a pin is never removed."
+msgstr "Ihre Branches bleiben. Ein Worktree mit nicht committeten Änderungen, nicht gepushten Commits, einem laufenden Thread oder einem angehefteten Thread wird nie entfernt."
+
 #: src/app/settings/appearance.tsx:300
-#: src/features/settings/search.ts:26
+#: src/features/settings/search.ts:37
 msgid "Themes"
 msgstr "Themes"
 
@@ -7167,6 +8086,10 @@ msgstr "Diese Notizen gehören zu Zeilen, die dieses Diff nicht zeigt."
 msgid "These notes go with it"
 msgstr "Diese Notizen gehen mit"
 
+#: src/app/(main)/simulators.tsx:196
+msgid "These run on the computer. Starting one can take a minute, and the first start some minutes."
+msgstr "Sie laufen auf dem Computer. Einen zu starten kann eine Minute dauern, beim ersten Mal einige Minuten."
+
 #: src/app/jobs-merge.tsx:118
 msgid "These stay out"
 msgstr "Das bleibt draußen"
@@ -7213,9 +8136,9 @@ msgstr "Das committet direkt auf {branch}, den Standard-Branch."
 
 #: src/app/(main)/threads.tsx:81
 #: src/app/add-project.tsx:198
-#: src/app/settings/index.tsx:66
+#: src/app/settings/index.tsx:68
 #: src/features/automations/where.tsx:96
-#: src/features/drawer/drawer-content.tsx:304
+#: src/features/drawer/drawer-content.tsx:311
 #: src/features/threads/environment-menu.tsx:44
 #: src/features/threads/environment-menu.tsx:47
 msgid "This computer"
@@ -7225,13 +8148,17 @@ msgstr "Dieser Computer"
 msgid "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
 msgstr "Mood Code auf diesem Desktop ist zu alt, um archivierte Threads zu teilen. Aktualisiere es und komm dann zurück."
 
-#: src/features/settings/server-settings.tsx:100
+#: src/features/settings/server-settings.tsx:158
 msgid "This desktop’s Mood Code is too old to share its settings. Update it, then come back."
 msgstr "Mood Code auf diesem Desktop ist zu alt, um seine Einstellungen zu teilen. Aktualisiere es und komm dann zurück."
 
 #: src/app/settings/usage.tsx:89
 msgid "This desktop’s Mood Code is too old to share its usage. Update it, then come back."
 msgstr "Mood Code auf diesem Desktop ist zu alt, um seine Nutzung zu teilen. Aktualisiere es und komm dann zurück."
+
+#: src/app/simulator/[deviceId].tsx:202
+msgid "This device only shows its screen. It takes no taps from here."
+msgstr "Dieses Gerät zeigt nur seinen Bildschirm. Von hier nimmt es kein Tippen an."
 
 #: src/app/pull/file.tsx:32
 msgid "This file is no longer in the pull request"
@@ -7261,13 +8188,17 @@ msgstr "Diesen Eintrag gibt es nicht mehr"
 msgid "This job is gone"
 msgstr "Diesen Job gibt es nicht mehr"
 
-#: src/components/alert-banner.tsx:78
+#: src/components/alert-banner.tsx:91
 msgid "This job needs you"
 msgstr "Dieser Job braucht dich"
 
 #: src/features/pairing/pending-link.ts:28
 msgid "This link comes from a newer Mood Code. Update the app on your phone."
 msgstr "Dieser Link stammt von einer neueren Version von Mood Code. Aktualisiere die App auf deinem Telefon."
+
+#: src/features/settings/server-settings.tsx:40
+msgid "This list changed on the computer"
+msgstr "Diese Liste wurde auf dem Computer geändert"
 
 #: src/features/chat/prompt-actions.ts:61
 msgid "This message and everything after it leave the chat, and its text goes back into the message box. The files stay as they are now."
@@ -7289,7 +8220,15 @@ msgstr "Dieses Mood Code kann seine Worktrees noch nicht auf dem Telefon zeigen.
 msgid "This note is gone"
 msgstr "Diese Notiz gibt es nicht mehr"
 
-#: src/app/settings/index.tsx:68
+#: src/app/simulator/[deviceId].tsx:43
+msgid "This often takes a minute, and the first time some minutes. You can leave this page. The computer keeps starting it."
+msgstr "Das dauert oft eine Minute und beim ersten Mal einige Minuten. Du kannst diese Seite verlassen. Der Computer startet ihn weiter."
+
+#: src/app/settings/snooze-option.tsx:68
+msgid "This option is there already."
+msgstr "Diese Option gibt es schon."
+
+#: src/app/settings/index.tsx:69
 #: src/app/settings/microphone.tsx:52
 msgid "This phone"
 msgstr "Dieses Telefon"
@@ -7308,9 +8247,13 @@ msgstr "Auf diesem Telefon ist keine Spracherkennung eingeschaltet."
 
 #: src/app/pair.tsx:41
 #: src/app/settings/about.tsx:44
-#: src/features/settings/search.ts:65
+#: src/features/settings/search.ts:94
 msgid "This phone’s key"
 msgstr "Schlüssel dieses Telefons"
+
+#: src/features/simulators/status-strip.tsx:118
+msgid "This picture is old. The last one came {silent}s ago."
+msgstr "Dieses Bild ist alt. Das letzte kam vor {silent} s."
 
 #: src/app/project/[projectId]/index.tsx:57
 msgid "This project is gone"
@@ -7335,6 +8278,10 @@ msgstr "Diese Sitzung ist sehr lang, deshalb fehlt ihr Anfang."
 #: src/app/terminal/[terminalId].tsx:185
 msgid "This shell has exited."
 msgstr "Diese Shell wurde beendet."
+
+#: src/app/simulator/[deviceId].tsx:134
+msgid "This simulator is gone"
+msgstr "Diesen Simulator gibt es nicht mehr"
 
 #: src/app/thread/[threadId]/changes.tsx:153
 msgid "This thread has changed no files."
@@ -7384,15 +8331,21 @@ msgstr "Gedanke"
 msgid "Thread"
 msgstr "Thread"
 
-#: src/features/threads/thread-menu.tsx:97
+#: src/features/threads/thread-menu.tsx:107
 msgid "Thread actions"
 msgstr "Thread-Aktionen"
 
-#: src/app/settings/index.tsx:167
+#: src/app/settings/index.tsx:174
 #: src/app/settings/thread-behavior.tsx:15
-#: src/features/settings/search.ts:52
+#: src/features/settings/search.ts:81
 msgid "Thread behavior"
 msgstr "Thread-Verhalten"
+
+#: src/app/settings/index.tsx:170
+#: src/app/settings/thread-rows.tsx:77
+#: src/features/settings/search.ts:69
+msgid "Thread rows"
+msgstr "Thread-Zeilen"
 
 #: src/app/thread/[threadId]/rename.tsx:20
 #: src/app/thread/[threadId]/rename.tsx:21
@@ -7400,10 +8353,14 @@ msgid "Thread title"
 msgstr "Thread-Titel"
 
 #: src/app/(main)/threads.tsx:164
-#: src/features/drawer/drawer-content.tsx:55
+#: src/features/drawer/drawer-content.tsx:56
 #: src/features/jobs/about.tsx:176
 msgid "Threads"
 msgstr "Threads"
+
+#: src/features/push/notifications.ts:30
+msgid "Threads and jobs"
+msgstr "Threads und Jobs"
 
 #: src/app/(main)/inbox.tsx:81
 msgid "Threads that wait for you, are working, or finished without being read show here."
@@ -7425,6 +8382,14 @@ msgstr "Seine Arbeit wegwerfen"
 msgid "Throw away its work…"
 msgstr "Seine Arbeit wegwerfen …"
 
+#: src/features/settings/snooze-text.ts:15
+msgid "Thursday"
+msgstr "Donnerstag"
+
+#: src/app/settings/snooze-option.tsx:150
+msgid "Time"
+msgstr "Zeit"
+
 #: src/features/automations/options.tsx:127
 #: src/features/automations/options.tsx:132
 msgid "Time limit"
@@ -7441,6 +8406,14 @@ msgstr "Titel"
 msgid "Title of what started the run"
 msgstr "Titel dessen, was den Durchlauf gestartet hat"
 
+#: src/features/settings/server-rows.ts:243
+msgid "Titles"
+msgstr "Titel"
+
+#: src/features/settings/server-rows.ts:169
+msgid "Titles are written by"
+msgstr "Titel schreibt"
+
 #: src/app/session/index.tsx:188
 msgid "To read only"
 msgstr "Nur zum Lesen"
@@ -7448,6 +8421,10 @@ msgstr "Nur zum Lesen"
 #: src/features/jobs/labels.ts:27
 msgid "To review"
 msgstr "Zu prüfen"
+
+#: src/features/settings/snooze-text.ts:10
+msgid "Today"
+msgstr "Heute"
 
 #: src/features/jobs/times.ts:11
 msgid "Today {time}"
@@ -7468,6 +8445,10 @@ msgstr "Tokens im Zeitverlauf"
 #: src/app/settings/usage.tsx:170
 msgid "Tokens processed"
 msgstr "Verarbeitete Tokens"
+
+#: src/features/settings/snooze-text.ts:11
+msgid "Tomorrow"
+msgstr "Morgen"
 
 #: src/features/jobs/times.ts:12
 msgid "Tomorrow {time}"
@@ -7491,9 +8472,13 @@ msgid "Tool"
 msgstr "Tool"
 
 #: src/app/settings/microphone.tsx:50
-#: src/features/settings/search.ts:34
+#: src/features/settings/search.ts:45
 msgid "Transcribes on"
 msgstr "Transkribiert auf"
+
+#: src/app/settings/fallback-chain.tsx:79
+msgid "Tried in this order"
+msgstr "In dieser Reihenfolge versucht"
 
 #: src/app/bot/[botId]/trigger.tsx:73
 #: src/features/bots/labels.ts:32
@@ -7513,6 +8498,7 @@ msgstr "Auslöser"
 #: src/app/(main)/issues.tsx:353
 #: src/app/(main)/jobs.tsx:256
 #: src/app/(main)/pulls.tsx:230
+#: src/app/(main)/simulators.tsx:139
 #: src/app/add-project.tsx:169
 #: src/app/automation-editor.tsx:106
 #: src/app/automation-improvement.tsx:64
@@ -7531,6 +8517,9 @@ msgstr "Auslöser"
 #: src/app/search.tsx:118
 #: src/app/session/index.tsx:138
 #: src/app/sessions.tsx:98
+#: src/app/settings/account-models.tsx:114
+#: src/app/simulator/[deviceId].tsx:136
+#: src/app/simulator/[deviceId].tsx:144
 #: src/app/thread/[threadId]/changes.tsx:202
 #: src/app/thread/[threadId]/proposal.tsx:106
 #: src/app/worktree.tsx:183
@@ -7541,6 +8530,7 @@ msgstr "Auslöser"
 #: src/features/git/diff-body.tsx:111
 #: src/features/jobs/changes.tsx:73
 #: src/features/looks/look-body.tsx:30
+#: src/features/push/push-section.tsx:93
 #: src/features/worktrees/worktree-list.tsx:122
 msgid "Try again"
 msgstr "Erneut versuchen"
@@ -7555,6 +8545,10 @@ msgstr "Versuche ein anderes Wort oder lösche die Suche."
 msgid "Try another word."
 msgstr "Versuche ein anderes Wort."
 
+#: src/features/settings/snooze-text.ts:13
+msgid "Tuesday"
+msgstr "Dienstag"
+
 #: src/app/bot/[botId]/trigger.tsx:168
 #: src/app/thread/[threadId]/proposal.tsx:164
 #: src/features/bots/actions.ts:192
@@ -7565,8 +8559,13 @@ msgstr "Ablehnen"
 msgid "Turn down “{name}”?"
 msgstr "„{name}“ ablehnen?"
 
-#: src/app/settings/notifications.tsx:28
-#: src/features/settings/search.ts:40
+#: src/app/settings/notifications.tsx:30
+#: src/features/settings/search.ts:54
+msgid "Turn failed"
+msgstr "Durchlauf fehlgeschlagen"
+
+#: src/app/settings/notifications.tsx:24
+#: src/features/settings/search.ts:53
 msgid "Turn finished"
 msgstr "Durchlauf beendet"
 
@@ -7592,7 +8591,11 @@ msgstr "Mit Vollzugriff einschalten"
 msgid "Turned down"
 msgstr "Abgelehnt"
 
-#: src/app/settings/provider-accounts.tsx:32
+#: src/app/settings/fallback-chain.tsx:67
+msgid "Turned off on the computer, so it is skipped."
+msgstr "Auf dem Computer ausgeschaltet, deshalb wird es übersprungen."
+
+#: src/app/settings/provider-accounts.tsx:33
 msgid "Turned off on the desktop."
 msgstr "Am Desktop ausgeschaltet."
 
@@ -7600,13 +8603,33 @@ msgstr "Am Desktop ausgeschaltet."
 msgid "Turned off, what runs goes on and nothing new starts."
 msgstr "Ausgeschaltet läuft weiter, was läuft, und nichts Neues startet."
 
+#: src/features/simulators/control-bar.tsx:163
+msgid "Twice as large"
+msgstr "Doppelt so groß"
+
+#: src/app/settings/thread-rows.tsx:32
+msgid "Two lines"
+msgstr "Zwei Zeilen"
+
+#: src/features/settings/server-rows.ts:94
+msgid "Two minutes after its result reached the parent, a sub-thread settles and its agent ends. A new prompt brings it back."
+msgstr "Zwei Minuten nachdem sein Ergebnis beim übergeordneten Thread angekommen ist, wird ein Sub-Thread erledigt und sein Agent beendet. Ein neuer Prompt holt ihn zurück."
+
+#: src/app/settings/snooze-option.tsx:66
+msgid "Type a number, 1 or more."
+msgstr "Gib eine Zahl ein, 1 oder mehr."
+
+#: src/features/simulators/typing-bar.tsx:37
+msgid "Type into the field"
+msgstr "In das Feld eingeben"
+
 #: src/features/chat/question-card.tsx:173
 msgid "Type your own answer, or leave this blank to use the selected option"
 msgstr "Schreib deine eigene Antwort oder lass das Feld leer, um die gewählte Option zu nehmen"
 
 #: src/app/found/[threadId].tsx:208
 #: src/app/settings/archived.tsx:41
-#: src/features/settings/search.ts:90
+#: src/features/settings/search.ts:121
 msgid "Unarchive"
 msgstr "Aus dem Archiv holen"
 
@@ -7622,7 +8645,7 @@ msgstr "Nicht committete Änderungen kommen mit. Git verweigert, wenn sie übers
 msgid "Under pace"
 msgstr "Unter Plan"
 
-#: src/components/alert-banner.tsx:142
+#: src/components/alert-banner.tsx:155
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -7646,19 +8669,34 @@ msgstr "Rückgängig …"
 msgid "Undoing the merge into {target}…"
 msgstr "Merge in {target} wird rückgängig gemacht …"
 
+#: src/app/settings/snooze-option.tsx:122
+#: src/app/settings/snooze-option.tsx:125
+msgid "Unit"
+msgstr "Einheit"
+
+#: src/features/simulators/control-bar.tsx:148
+msgid "Unlock"
+msgstr "Entsperren"
+
+#: src/features/simulators/labels.ts:44
+msgid "Unlock is on its way"
+msgstr "Entsperren ist unterwegs"
+
 #: src/features/bots/bot-menu.tsx:27
 msgid "Unmute"
 msgstr "Stummschaltung aufheben"
 
 #: src/features/projects/project-menu.tsx:31
-#: src/features/threads/swipe-row.tsx:163
+#: src/features/threads/swipe-row.tsx:173
+#: src/features/threads/swipe-row.tsx:254
 #: src/features/threads/thread-actions.ts:143
-#: src/features/threads/thread-menu.tsx:54
+#: src/features/threads/thread-menu.tsx:63
 msgid "Unpin"
 msgstr "Lösen"
 
 #: src/app/(main)/inbox.tsx:32
 #: src/features/drawer/drawer-row.tsx:335
+#: src/features/threads/swipe-row.tsx:253
 msgid "Unread"
 msgstr "Ungelesen"
 
@@ -7677,7 +8715,7 @@ msgstr "Aktualisiere Mood Code auf dem Computer, um Pull Requests hier zu sehen.
 #: src/app/settings/archived.tsx:108
 #: src/app/settings/usage.tsx:88
 #: src/app/settings/worktrees.tsx:22
-#: src/features/settings/server-settings.tsx:99
+#: src/features/settings/server-settings.tsx:157
 msgid "Update the desktop"
 msgstr "Desktop aktualisieren"
 
@@ -7689,7 +8727,7 @@ msgstr "die To-do-Liste aktualisiert"
 msgid "Updated the to-do list"
 msgstr "To-do-Liste aktualisiert"
 
-#: src/features/settings/toggles.ts:108
+#: src/features/settings/server-rows.ts:273
 msgid "Updates"
 msgstr "Updates"
 
@@ -7697,23 +8735,25 @@ msgstr "Updates"
 msgid "Updating the to-do list"
 msgstr "Aktualisiere die To-do-Liste"
 
-#: src/app/settings/index.tsx:240
+#: src/app/settings/index.tsx:263
 #: src/app/settings/usage.tsx:80
 #: src/app/settings/usage.tsx:104
-#: src/features/drawer/drawer-content.tsx:381
-#: src/features/settings/search.ts:91
+#: src/features/drawer/drawer-content.tsx:388
+#: src/features/settings/search.ts:122
 msgid "Usage"
 msgstr "Nutzung"
 
-#: src/features/threads/thread-row.tsx:60
+#: src/app/settings/notifications.tsx:36
+#: src/features/settings/search.ts:55
+#: src/features/threads/thread-row.tsx:63
 msgid "Usage limit"
 msgstr "Nutzungslimit"
 
-#: src/features/threads/thread-row.tsx:60
+#: src/features/threads/thread-row.tsx:63
 msgid "Usage limit · {resets}"
 msgstr "Nutzungslimit · {resets}"
 
-#: src/features/settings/toggles.ts:104
+#: src/features/settings/server-rows.ts:242
 msgid "Usage limits"
 msgstr "Nutzungslimits"
 
@@ -7733,7 +8773,7 @@ msgstr "Demo-Desktop verwenden"
 msgid "Use the new instructions"
 msgstr "Neue Anweisungen verwenden"
 
-#: src/features/settings/toggles.ts:39
+#: src/features/settings/server-rows.ts:40
 msgid "Use the repository’s template"
 msgstr "Vorlage des Repositorys verwenden"
 
@@ -7749,6 +8789,11 @@ msgstr "Vorlage verwenden"
 msgid "used {server}"
 msgstr "{server} verwendet"
 
+#: src/app/(main)/simulators.tsx:68
+#: src/features/simulators/status-strip.tsx:126
+msgid "Used by {users}"
+msgstr "Benutzt von {users}"
+
 #: src/features/chat/tool-runs.ts:126
 msgid "Using {server}: {title}"
 msgstr "Verwende {server}: {title}"
@@ -7757,12 +8802,12 @@ msgstr "Verwende {server}: {title}"
 msgid "Using {title}"
 msgstr "Verwende {title}"
 
-#: src/features/automations/trigger-card.tsx:321
+#: src/features/automations/trigger-card.tsx:304
 msgid "Value"
 msgstr "Wert"
 
 #: src/app/settings/about.tsx:29
-#: src/features/settings/search.ts:65
+#: src/features/settings/search.ts:94
 msgid "Versions"
 msgstr "Versionen"
 
@@ -7782,6 +8827,10 @@ msgstr "Auf ihn warten"
 msgid "Wait for my answer"
 msgstr "Auf meine Antwort warten"
 
+#: src/features/simulators/status-strip.tsx:95
+msgid "Wait until the last ones are done."
+msgstr "Warte, bis die letzten fertig sind."
+
 #: src/features/bots/labels.ts:22
 msgid "Waiting"
 msgstr "Wartet"
@@ -7790,6 +8839,10 @@ msgstr "Wartet"
 msgctxt "jobs"
 msgid "Waiting"
 msgstr "Wartet"
+
+#: src/app/simulator/[deviceId].tsx:201
+msgid "Waiting for a new picture…"
+msgstr "Warten auf ein neues Bild…"
 
 #: src/app/pair.tsx:129
 msgid "Waiting for approval on {machine}"
@@ -7806,16 +8859,22 @@ msgstr "Warte auf Genehmigung auf deinem Computer"
 #: src/app/(main)/jobs.tsx:259
 #: src/app/(main)/pulls.tsx:237
 #: src/app/(main)/schedules.tsx:250
+#: src/app/(main)/simulators.tsx:129
 #: src/app/(main)/threads.tsx:256
 #: src/app/issue/index.tsx:137
 #: src/app/job/[jobId]/index.tsx:80
 #: src/app/pull/index.tsx:165
 #: src/app/schedule/[scheduleId].tsx:171
 #: src/app/session/index.tsx:133
+#: src/app/simulator/[deviceId].tsx:147
 #: src/features/chat/transcript-list.tsx:106
 #: src/features/git/git-menu.tsx:40
 msgid "Waiting for the desktop…"
 msgstr "Warte auf den Desktop…"
+
+#: src/app/simulator/[deviceId].tsx:149
+msgid "Waiting for the first picture…"
+msgstr "Warten auf das erste Bild…"
 
 #: src/features/bots/waiting.tsx:114
 msgid "Waiting for your answer"
@@ -7833,15 +8892,27 @@ msgstr "Wartet auf deine Antwort"
 msgid "Waits while the bot is paused"
 msgstr "Wartet, solange der Bot pausiert ist"
 
-#: src/features/threads/swipe-row.tsx:168
-#: src/features/threads/swipe-row.tsx:373
+#: src/features/threads/swipe-row.tsx:178
+#: src/features/threads/swipe-row.tsx:403
 msgid "Wake"
 msgstr "Aufwecken"
+
+#: src/app/settings/snooze-option.tsx:84
+msgid "Wake the thread"
+msgstr "Den Thread wecken"
+
+#: src/app/simulator/[deviceId].tsx:175
+msgid "Watch again"
+msgstr "Wieder ansehen"
 
 #: src/app/job/[jobId]/when.tsx:182
 #: src/features/jobs/labels.ts:21
 msgid "Wave {wave}"
 msgstr "Welle {wave}"
+
+#: src/features/settings/snooze-text.ts:14
+msgid "Wednesday"
+msgstr "Mittwoch"
 
 #: src/features/automations/labels.ts:38
 msgid "Weekdays"
@@ -7863,6 +8934,10 @@ msgstr "Wöchentlich · {label}"
 msgid "What {name} is told"
 msgstr "Was {name} gesagt wird"
 
+#: src/features/settings/server-rows.ts:150
+msgid "What a merge starts on. When the repository does not allow it, one that it allows."
+msgstr "Womit ein Merge beginnt. Wenn das Repository es nicht erlaubt, eine Art, die es erlaubt."
+
 #: src/features/jobs/about.tsx:198
 msgid "What happened"
 msgstr "Was passiert ist"
@@ -7879,7 +8954,7 @@ msgstr "Was er für die Prüfung geändert hat"
 msgid "What it does"
 msgstr "Aufgabe"
 
-#: src/features/automations/trigger-card.tsx:323
+#: src/features/automations/trigger-card.tsx:306
 msgid "What it has to be"
 msgstr "Was es sein muss"
 
@@ -7939,6 +9014,10 @@ msgstr "Was dieser Sub-Thread geändert hat, kommt in den Ordner des Threads dar
 msgid "What to build and what to keep in mind, in Markdown."
 msgstr "Was gebaut werden soll und worauf zu achten ist, in Markdown."
 
+#: src/features/push/push-section.tsx:98
+msgid "What went wrong"
+msgstr "Was schiefging"
+
 #: src/features/worktrees/remove-step.tsx:88
 msgid "What would be lost"
 msgstr "Was verloren ginge"
@@ -7950,9 +9029,25 @@ msgstr "Was verloren ginge"
 msgid "When"
 msgstr "Wann"
 
-#: src/features/settings/toggles.ts:76
+#: src/features/settings/server-settings.tsx:94
+msgid "When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to its own access level. You can still answer first. Protected files, commands with raised rights and work that somebody else asked for always wait for you."
+msgstr "Wenn ein Sub-Thread um eine Berechtigung bittet, darf der Agent seines übergeordneten Threads sie einmal erteilen oder ablehnen, höchstens bis zu seiner eigenen Zugriffsstufe. Du kannst immer noch zuerst antworten. Geschützte Dateien, Befehle mit erhöhten Rechten und Arbeit, um die jemand anderes gebeten hat, warten immer auf dich."
+
+#: src/features/settings/server-rows.ts:98
+msgid "When a sub-thread asks for permission, its parent thread’s agent may answer for you."
+msgstr "Wenn ein Sub-Thread um eine Berechtigung bittet, darf der Agent seines übergeordneten Threads für dich antworten."
+
+#: src/app/settings/fallback-chain.tsx:189
+msgid "When a thread’s account hits its usage limit, the thread moves to the next account here that has room and goes on. A new thread whose account is used up starts on the first one."
+msgstr "Wenn das Konto eines Threads sein Nutzungslimit erreicht, wechselt der Thread zum nächsten Konto hier, das noch Platz hat, und macht weiter. Ein neuer Thread, dessen Konto aufgebraucht ist, startet auf dem ersten."
+
+#: src/features/settings/server-rows.ts:110
 msgid "When a turn stops on a usage limit, the desktop sends “Continue” once the limit resets."
 msgstr "Stoppt ein Durchlauf an einem Nutzungslimit, sendet der Desktop „Continue“, sobald das Limit zurückgesetzt ist."
+
+#: src/features/settings/server-rows.ts:154
+msgid "When every thread in a worktree is settled"
+msgstr "Wenn alle Threads in einem Worktree erledigt sind"
 
 #: src/features/automations/labels.ts:77
 msgid "When it finishes"
@@ -7962,13 +9057,17 @@ msgstr "Wenn sie fertig ist"
 msgid "When should it run?"
 msgstr "Wann soll sie laufen?"
 
-#: src/features/settings/toggles.ts:52
+#: src/features/settings/server-rows.ts:53
 msgid "When the desktop fetches, the local default branch moves up to the remote’s, unless it has commits or uncommitted changes of its own."
 msgstr "Wenn der Desktop fetcht, rückt der lokale Standard-Branch auf den Stand des Remotes vor, außer er hat eigene Commits oder nicht committete Änderungen."
 
-#: src/features/settings/toggles.ts:40
+#: src/features/settings/server-rows.ts:41
 msgid "When the repository has a pull request template, the description starts from it."
 msgstr "Hat das Repository eine Pull-Request-Vorlage, beginnt die Beschreibung damit."
+
+#: src/features/settings/server-rows.ts:33
+msgid "When the thread has had no activity for some days. Checked at launch and every hour."
+msgstr "Wenn im Thread einige Tage nichts passiert ist. Wird beim Start und jede Stunde geprüft."
 
 #: src/app/job/[jobId]/when.tsx:105
 #: src/app/job/[jobId]/when.tsx:135
@@ -7986,6 +9085,10 @@ msgstr "Wann: {when}\n"
 #: src/features/jobs/labels.ts:39
 msgid "When…"
 msgstr "Wann …"
+
+#: src/features/settings/server-rows.ts:191
+msgid "Where a thread goes on when its account hits a usage limit."
+msgstr "Wo ein Thread weitermacht, wenn sein Konto ein Nutzungslimit erreicht."
 
 #: src/app/automation-editor.tsx:385
 msgid "Where and who"
@@ -8015,9 +9118,18 @@ msgstr "Für welches Projekt sind sie?"
 msgid "Which wave"
 msgstr "Welche Welle"
 
+#: src/features/push/push-section.tsx:78
+#: src/features/settings/search.ts:56
+msgid "While the app is closed"
+msgstr "Während die App geschlossen ist"
+
 #: src/features/jobs/away-card.tsx:84
 msgid "While you were away"
 msgstr "Während du weg warst"
+
+#: src/features/simulators/control-bar.tsx:162
+msgid "Whole screen"
+msgstr "Ganzer Bildschirm"
 
 #: src/app/(main)/issues.tsx:279
 msgid "Whose issues"
@@ -8050,7 +9162,7 @@ msgstr "{length} gearbeitet"
 #: src/features/bots/labels.ts:54
 #: src/features/chat/chat-item.tsx:87
 #: src/features/chat/transcript-list.tsx:33
-#: src/features/threads/thread-row.tsx:32
+#: src/features/threads/thread-row.tsx:35
 msgid "Working"
 msgstr "Arbeitet"
 
@@ -8070,15 +9182,15 @@ msgstr "Arbeitet in"
 msgid "Worktree"
 msgstr "Worktree"
 
-#: src/features/threads/thread-menu.tsx:40
+#: src/features/threads/thread-menu.tsx:48
 msgid "Worktree {branch}"
 msgstr "Worktree {branch}"
 
-#: src/features/threads/thread-menu.tsx:41
+#: src/features/threads/thread-menu.tsx:49
 msgid "Worktree {branch}, {unmergedFiles, plural, one {# file not merged} other {# files not merged}}"
 msgstr "Worktree {branch}, {unmergedFiles, plural, one {# Datei nicht zusammengeführt} other {# Dateien nicht zusammengeführt}}"
 
-#: src/features/threads/thread-menu.tsx:39
+#: src/features/threads/thread-menu.tsx:47
 msgid "Worktree {branch}, removed"
 msgstr "Worktree {branch}, entfernt"
 
@@ -8086,26 +9198,39 @@ msgstr "Worktree {branch}, entfernt"
 msgid "Worktree deleted"
 msgstr "Worktree gelöscht"
 
-#: src/features/threads/thread-menu.tsx:38
+#: src/app/settings/index.tsx:240
+#: src/app/settings/worktree-rules.tsx:8
+#: src/features/settings/search.ts:107
+msgid "Worktree rules"
+msgstr "Worktree-Regeln"
+
+#: src/features/threads/thread-menu.tsx:46
 msgid "Worktree, made with the first message"
 msgstr "Worktree, entsteht mit der ersten Nachricht"
 
 #: src/app/project/[projectId]/index.tsx:164
 #: src/app/project/[projectId]/worktrees.tsx:43
-#: src/app/settings/index.tsx:238
+#: src/app/settings/index.tsx:261
 #: src/app/settings/worktrees.tsx:16
-#: src/features/settings/search.ts:86
-#: src/features/settings/toggles.ts:95
+#: src/features/settings/search.ts:117
 msgid "Worktrees"
 msgstr "Worktrees"
+
+#: src/features/settings/server-settings.tsx:86
+msgid "Worktrees that are older than this are deleted within the hour."
+msgstr "Ältere Worktrees werden innerhalb einer Stunde gelöscht."
 
 #: src/features/notes/selection-bar.tsx:42
 msgid "Write note"
 msgstr "Notiz schreiben"
 
-#: src/features/settings/toggles.ts:43
+#: src/features/settings/server-rows.ts:44
 msgid "Write the title and description with the commit message agent"
 msgstr "Titel und Beschreibung mit dem Commit-Nachrichten-Agenten schreiben"
+
+#: src/features/settings/server-rows.ts:80
+msgid "Write thread titles"
+msgstr "Thread-Titel schreiben"
 
 #: src/app/thread/[threadId]/commit.tsx:99
 msgid "Writing and committing…"
@@ -8127,8 +9252,8 @@ msgstr "Geschrieben"
 msgid "Yellow"
 msgstr "Gelb"
 
-#: src/features/automations/trigger-card.tsx:298
-#: src/features/automations/trigger-card.tsx:300
+#: src/features/automations/trigger-card.tsx:281
+#: src/features/automations/trigger-card.tsx:283
 msgid "Yes"
 msgstr "Ja"
 
@@ -8138,7 +9263,7 @@ msgstr "Gestern {time}"
 
 #: src/app/bot/[botId]/item.tsx:110
 #: src/features/bots/labels.ts:96
-#: src/features/search/hit-rows.tsx:104
+#: src/features/search/hit-rows.tsx:105
 msgid "You"
 msgstr "Du"
 
@@ -8153,6 +9278,10 @@ msgstr "Dein Zugriff"
 #: src/features/jobs/actions.ts:69
 msgid "Your answer went to its agent."
 msgstr "Deine Antwort ging an seinen Agenten."
+
+#: src/features/push/push-section.tsx:57
+msgid "Your computer then sends a short text such as “A thread needs you” through Expo and Apple or Google. They see when it is sent, to which phone, and your computer’s internet address. They never see which thread, project or computer it is about."
+msgstr "Dein Computer schickt dann einen kurzen Text wie „Ein Thread braucht dich“ über Expo und Apple oder Google. Sie sehen, wann er gesendet wird, an welches Telefon, und die Internetadresse deines Computers. Sie sehen nie, um welchen Thread, welches Projekt oder welchen Computer es geht."
 
 #: src/app/project/[projectId]/index.tsx:256
 msgid "Your last pick"

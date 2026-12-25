@@ -42,6 +42,7 @@ const ICONS = {
   markRead: ['envelope.open', 'drafts'],
   markUnread: ['envelope.badge', 'mark_email_unread'],
   pin: ['pin.fill', 'push_pin'],
+  unpin: ['pin.slash', 'keep_off'],
   desktop: ['desktopcomputer', 'computer'],
   phone: ['iphone', 'smartphone'],
   paintbrush: ['paintbrush', 'palette'],
@@ -131,7 +132,20 @@ const ICONS = {
   eyeOff: ['eye.slash', 'visibility_off'],
   history: ['clock.arrow.trianglehead.counterclockwise.rotate.90', 'history'],
   worktree: ['arrow.triangle.branch', 'account_tree'],
-  calendar: ['calendar', 'event']
+  calendar: ['calendar', 'event'],
+  simulator: ['iphone.gen3', 'phone_iphone'],
+  tablet: ['ipad', 'tablet_android'],
+  watch: ['applewatch', 'watch'],
+  tv: ['tv', 'tv'],
+  headset: ['visionpro', 'head_mounted_device'],
+  home: ['circle.square', 'home'],
+  power: ['power', 'power_settings_new'],
+  size: ['arrow.up.left.and.arrow.down.right', 'open_in_full'],
+  swipe: ['hand.draw', 'swipe'],
+  rows: ['list.bullet.rectangle', 'view_list'],
+  fallback: ['arrow.triangle.swap', 'swap_calls'],
+  star: ['star.fill', 'star'],
+  coffee: ['cup.and.saucer', 'coffee']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

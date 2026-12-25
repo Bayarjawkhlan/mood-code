@@ -98,7 +98,7 @@ export default function InboxScreen() {
       )
     if (item.type === 'job') return <JobRow card={item.card} project={projectById.get(item.card.projectId ?? '')} />
     return (
-      <ThreadRow thread={item.thread} project={projectById.get(item.thread.projectId ?? '')} now={now} swipe='read' />
+      <ThreadRow thread={item.thread} project={projectById.get(item.thread.projectId ?? '')} now={now} place='inbox' />
     )
   }
 

@@ -18,6 +18,7 @@ import {
 } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 
+import { ClockField } from '@/components/clock-field'
 import { GroupCard } from '@/components/grouped'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
@@ -95,24 +96,6 @@ function Weekdays({ picked, onChange }: { picked: readonly number[]; onChange: (
   )
 }
 
-function Clock({ hour, minute, onChange }: { hour: number; minute: number; onChange: (h: number, m: number) => void }) {
-  const theme = useTheme()
-  const { i18n } = useLingui()
-  return (
-    <View style={{ paddingRight: 8 }}>
-      <DateTimePicker
-        value={new Date(2000, 0, 1, hour, minute)}
-        mode='time'
-        display='compact'
-        locale={i18n.locale}
-        themeVariant={theme.scheme}
-        accentColor={theme.tint}
-        onValueChange={(_, date) => onChange(date.getHours(), date.getMinutes())}
-      />
-    </View>
-  )
-}
-
 function RepeatFields({ when, onChange }: WhenProps<'schedule'>) {
   const { t } = useLingui()
   const { repeat } = when
@@ -158,7 +141,7 @@ function RepeatFields({ when, onChange }: WhenProps<'schedule'>) {
         <Setting
           label={t`At`}
           trailing={
-            <Clock
+            <ClockField
               hour={repeat.hour}
               minute={repeat.minute}
               onChange={(hour, minute) => set({ ...repeat, hour, minute })}

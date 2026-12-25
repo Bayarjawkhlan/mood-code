@@ -11,17 +11,20 @@ import { ProjectIcon } from '@/components/project-icon'
 import { ProviderMark } from '@/components/provider-mark'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import type { RowPart } from '@/connection/row-settings'
 import { chatTitle } from '@/features/bots/labels'
-import { type SwipePrimary, SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
+import { SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
+import type { SwipePlace } from '@/features/threads/swipes'
 import { showRowActions } from '@/features/threads/thread-actions'
 import { runningSubagents, subagentsRunningLabel } from '@/features/threads/utils'
 import { openThread } from '@/lib/open-thread'
 import { relativeTime, untilTime } from '@/lib/time'
 import { useBot } from '@/stores/bots'
+import { useConnection } from '@/stores/connection'
 import { isOnBotPage } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
-function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
+function StatusLabel({ thread, now, age }: { thread: ThreadSummary; now: number; age: boolean }) {
   const theme = useTheme()
   const { t } = useLingui()
   if (thread.status === 'running')
@@ -73,12 +76,15 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
       </View>
     )
   }
+  if (!age && !thread.unread) return null
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       {thread.unread ? <StatusRing state='doneUnread' size={10} decorative /> : null}
-      <Txt variant='label' tone='secondary' style={{ fontVariant: ['tabular-nums'] }}>
-        {relativeTime(t, thread.lastActivityAt, now)}
-      </Txt>
+      {age ? (
+        <Txt variant='label' tone='secondary' style={{ fontVariant: ['tabular-nums'] }}>
+          {relativeTime(t, thread.lastActivityAt, now)}
+        </Txt>
+      ) : null}
     </View>
   )
 }
@@ -125,30 +131,105 @@ function SubagentsBadge({ counts }: { counts: TurnSubThreadsView }) {
   )
 }
 
-type RowProps = {
+function BranchLine({ branch }: { branch: string }) {
+  const theme = useTheme()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <Icon name='branch' size={11} color={theme.textSecondary} />
+      <Txt variant='caption' mono tone='secondary' numberOfLines={1} ellipsizeMode='middle' style={{ flexShrink: 1 }}>
+        {branch}
+      </Txt>
+    </View>
+  )
+}
+
+type BodyProps = {
   thread: ThreadSummary
   project: ProjectView | undefined
   environment?: string
   now: number
-  swipe?: SwipePrimary
 }
 
-export const ThreadRow = memo(function ThreadRow({ thread, project, environment, now, swipe }: RowProps) {
+export function ThreadRowBody({ thread, project, environment, now }: BodyProps) {
   const theme = useTheme()
   const { t } = useLingui()
-  const faded = thread.status === 'running'
-  const queued = thread.queued
-  const preview = thread.preview || ' '
+  const parts = useConnection((state) => state.settings.rowParts)
+  const titleLines = useConnection((state) => state.settings.titleLines)
   const bot = useBot(thread.bot?.botId)
+  const shows = (part: RowPart) => parts.includes(part)
+  const faded = thread.status === 'running' ? 0.55 : 1
+  const queued = thread.queued
+  const preview = shows('preview') ? thread.preview || ' ' : ''
   const onBotPage = isOnBotPage(thread)
   const projectName = thread.scheduleId ? t`Automation run` : (project?.name ?? t`No project`)
   const place = onBotPage
     ? (bot?.name ?? t`Bot`)
-    : [projectName, bot?.name, environment].filter((part) => part !== undefined).join(' · ')
-  const actions = useRowAccessibilityActions(thread)
+    : [shows('project') ? projectName : undefined, bot?.name, shows('environment') ? environment : undefined]
+        .filter((part) => part !== undefined)
+        .join(' · ')
+  const branch = shows('branch') && thread.worktree?.state !== 'removed' ? thread.worktree?.branch : undefined
   const subagents = runningSubagents(thread)
+  const agent = shows('agent') ? <ProviderMark agent={thread.agent} /> : null
+  const pin = thread.pinned ? <Icon name='pin' size={11} color={theme.textTertiary} /> : null
+  const status = <StatusLabel thread={thread} now={now} age={shows('age')} />
+  const hasTop = place !== ''
+  const hasBottom = preview !== '' || queued > 0 || subagents !== null || thread.pullRequest !== undefined
+
   return (
-    <SwipeRow thread={thread} primary={swipe}>
+    <View style={{ paddingLeft: 17, paddingTop: 15, paddingBottom: 14, paddingRight: 18, gap: 5 }}>
+      {hasTop ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: faded }}>
+            {onBotPage && bot ? (
+              <BotFace face={bot.face} size={20} />
+            ) : shows('project') ? (
+              <ProjectIcon project={project} size={14} />
+            ) : null}
+            <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ flexShrink: 1 }}>
+              {place}
+            </Txt>
+            {pin}
+          </View>
+          {status}
+        </View>
+      ) : null}
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Txt variant='rowTitle' weight='medium' numberOfLines={titleLines} style={{ flex: 1, opacity: faded }}>
+            {chatTitle(t, thread)}
+          </Txt>
+          {hasTop ? null : pin}
+          {hasTop ? null : status}
+          {hasBottom ? null : agent}
+        </View>
+        {branch === undefined ? null : (
+          <View style={{ opacity: faded }}>
+            <BranchLine branch={branch} />
+          </View>
+        )}
+        {hasBottom ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, opacity: faded }}>
+            <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>
+              {queued === 0 ? preview : preview === '' ? t`${queued} queued` : t`${queued} queued · ${preview}`}
+            </Txt>
+            {subagents ? <SubagentsBadge counts={subagents} /> : null}
+            {thread.pullRequest ? <PullRequestBadge pullRequest={thread.pullRequest} /> : null}
+            {agent}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  )
+}
+
+type RowProps = BodyProps & { place?: SwipePlace }
+
+export const ThreadRow = memo(function ThreadRow({ thread, project, environment, now, place }: RowProps) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  const actions = useRowAccessibilityActions(thread)
+  return (
+    <SwipeRow thread={thread} place={place}>
       <Pressable
         onPress={() => openThread(thread.id)}
         onLongPress={() => showRowActions(thread)}
@@ -157,38 +238,14 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
         {...actions}
         style={({ pressed }) => ({ backgroundColor: pressed ? theme.surfaceGroup : theme.background })}
       >
-        <View style={{ paddingLeft: 17, paddingTop: 15, paddingBottom: 14, paddingRight: 18, gap: 5 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: faded ? 0.55 : 1 }}>
-              {onBotPage && bot ? <BotFace face={bot.face} size={20} /> : <ProjectIcon project={project} size={14} />}
-              <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ flexShrink: 1 }}>
-                {place}
-              </Txt>
-              {thread.pinned ? <Icon name='pin' size={11} color={theme.textTertiary} /> : null}
-            </View>
-            <StatusLabel thread={thread} now={now} />
-          </View>
-          <View style={{ opacity: faded ? 0.55 : 1, gap: 4 }}>
-            <Txt variant='rowTitle' weight='medium' numberOfLines={2}>
-              {chatTitle(t, thread)}
-            </Txt>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-              <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>
-                {thread.queued > 0 ? t`${queued} queued · ${preview}` : preview}
-              </Txt>
-              {subagents ? <SubagentsBadge counts={subagents} /> : null}
-              {thread.pullRequest ? <PullRequestBadge pullRequest={thread.pullRequest} /> : null}
-              <ProviderMark agent={thread.agent} />
-            </View>
-          </View>
-        </View>
+        <ThreadRowBody thread={thread} project={project} environment={environment} now={now} />
       </Pressable>
       <View style={{ height: 0.5, backgroundColor: theme.separator, marginLeft: 17 }} />
     </SwipeRow>
   )
 })
 
-export const SettledRow = memo(function SettledRow({ thread, project, now }: RowProps) {
+export const SettledRow = memo(function SettledRow({ thread, project, now }: Omit<BodyProps, 'environment'>) {
   const theme = useTheme()
   const { t } = useLingui()
   const actions = useRowAccessibilityActions(thread)

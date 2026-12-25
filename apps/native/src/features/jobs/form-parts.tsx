@@ -92,10 +92,12 @@ type MenuProps = {
   leading?: ReactNode
   options: readonly { id: string; label: string; hint?: string }[]
   selected: string | null
+  // Starts at the edge of the text above it, for a menu on a line of its own.
+  flush?: boolean
   onChoose: (id: string) => void
 }
 
-export function MenuValue({ label, value, leading, options, selected, onChoose }: MenuProps) {
+export function MenuValue({ label, value, leading, options, selected, flush = false, onChoose }: MenuProps) {
   const theme = useTheme()
   const actions: MenuAction[] = options.map((option) => ({
     id: option.id,
@@ -115,10 +117,10 @@ export function MenuValue({ label, value, leading, options, selected, onChoose }
         accessibilityRole='button'
         accessibilityLabel={label}
         accessibilityValue={{ text: value }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 8 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: flush ? 0 : 8 }}
       >
         {leading}
-        <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ maxWidth: 270 }}>
+        <Txt variant='meta' tone={flush ? 'tint' : 'secondary'} numberOfLines={1} style={{ maxWidth: 270 }}>
           {value}
         </Txt>
         <Icon name='chevronUpDown' size={10} color={theme.textSecondary} weight='semibold' />
@@ -137,6 +139,7 @@ export function AddRow({ label, onPress }: { label: string; onPress: () => void 
       style={({ pressed }) => ({
         minHeight: 48,
         paddingHorizontal: 14,
+        paddingVertical: 8,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,

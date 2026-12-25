@@ -3,13 +3,20 @@ import { View } from 'react-native'
 import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { CAPABILITY_JOBS, CAPABILITY_WORKTREES, type ThreadSummary, type ThreadWorktreeView } from '@mood-code/protocol'
+import {
+  CAPABILITY_JOBS,
+  CAPABILITY_SIMULATORS,
+  CAPABILITY_WORKTREES,
+  type ThreadSummary,
+  type ThreadWorktreeView
+} from '@mood-code/protocol'
 import { router } from 'expo-router'
 
 import { GlassCircleFace } from '@/components/glass'
 import { chatTitle } from '@/features/bots/labels'
 import { makeJobOfThread } from '@/features/jobs/actions'
 import { canMakeJob } from '@/features/jobs/board'
+import { openSimulatorOf } from '@/features/simulators/actions'
 import { fork, openRename, pin, settle } from '@/features/threads/thread-actions'
 import { rowAllows } from '@/features/threads/utils'
 import { openJob, openThread } from '@/lib/open-thread'
@@ -31,6 +38,7 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
   const hasJobs = useKnownCapability(CAPABILITY_JOBS)
   const job = useJobOfThread(thread.id)
   const hasWorktrees = useCapability(CAPABILITY_WORKTREES)
+  const hasSimulators = useCapability(CAPABILITY_SIMULATORS)
   const { worktree } = thread
   const attributes = { disabled: !connected }
 
@@ -46,6 +54,7 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
       ? [{ id: 'worktree', title: worktreeLine(worktree), image: 'arrow.triangle.branch' as const }]
       : []),
     ...(onTerminals ? [{ id: 'terminals', title: t`Terminals`, image: 'apple.terminal' as const }] : []),
+    ...(hasSimulators ? [{ id: 'simulator', title: t`Open simulator`, image: 'iphone' as const, attributes }] : []),
     ...(allowed?.rename ? [{ id: 'rename', title: t`Rename`, image: 'pencil' as const, attributes }] : []),
     ...(allowed?.pin
       ? [
@@ -78,6 +87,7 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
 
   const run = (id: string) => {
     if (id === 'terminals') onTerminals?.()
+    if (id === 'simulator') void openSimulatorOf(thread.id)
     if (id === 'worktree') router.push({ pathname: '/worktree', params: { threadId: thread.id } })
     if (id === 'rename') openRename(thread.id)
     if (id === 'pin') void pin(thread, !thread.pinned)

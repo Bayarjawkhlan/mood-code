@@ -15,7 +15,7 @@ import {
 } from '@mood-code/protocol'
 import { type ProtocolClient, RequestError } from '@mood-code/protocol/client'
 
-import { noticeJobChange, noticeThreadChange } from '@/stores/alerts'
+import { noticeJobChange, noticeThreadChange, noticeTurnEnd } from '@/stores/alerts'
 import { setBotHome, setBotHomeError, setBotPicture, setBots, useBots } from '@/stores/bots'
 import { setChoice, setChoiceOptions, setQueue, setSuggestions } from '@/stores/composer'
 import { useConnection } from '@/stores/connection'
@@ -50,6 +50,7 @@ import {
   useTranscripts
 } from '@/stores/transcripts'
 
+export type SimulatorEvent = Extract<Event, { type: 'simulatorPicture' | 'simulatorUnchanged' | 'simulatorWatchEnded' }>
 type TerminalListener = { output: (data: string) => void; exited: (code: number | null) => void }
 
 const PAGE = 50
@@ -65,6 +66,7 @@ let boardAsk = 0
 const pictureAsks = new Set<string>()
 const projectPictureAsks = new Set<string>()
 const detailRefreshes = new Map<string, ReturnType<typeof setTimeout>>()
+const simulatorListeners = new Set<(event: SimulatorEvent) => void>()
 const terminalListeners = new Map<string, Set<TerminalListener>>()
 let active: ProtocolClient | null = null
 let unsubscribe: (() => void) | null = null
@@ -138,9 +140,12 @@ function handleEvent(event: Event) {
         questions: detail.questions.filter((question) => question.requestId !== event.requestId)
       }))
       return
-    case 'turnEnded':
+    case 'turnEnded': {
+      const thread = useThreads.getState().threads[event.threadId]
+      noticeTurnEnd(thread, event.status, thread !== undefined && isOnScreen(thread))
       patchThread(event.threadId, { turnStartedAt: null })
       return
+    }
     case 'desktopStatus':
       useConnection.setState((state) =>
         state.hello ? { hello: { ...state.hello, desktopReady: event.ready } } : state
@@ -197,6 +202,14 @@ function handleEvent(event: Event) {
         event.type
       )
       setServerSettings(event.settings)
+      return
+    case 'simulatorPicture':
+      assertShape(typeof event.picture === 'string' && event.width > 0 && event.height > 0, event.type)
+      for (const listener of simulatorListeners) listener(event)
+      return
+    case 'simulatorUnchanged':
+    case 'simulatorWatchEnded':
+      for (const listener of simulatorListeners) listener(event)
       return
     case 'queueChanged':
       assertShape(Array.isArray(event.queue), event.type)
@@ -573,6 +586,13 @@ export function unwatchThread(threadId: string) {
   }
   watched.delete(threadId)
   void active?.request({ type: 'unwatchThread', threadId }).catch(() => undefined)
+}
+
+export function listenSimulator(listener: (event: SimulatorEvent) => void) {
+  simulatorListeners.add(listener)
+  return () => {
+    simulatorListeners.delete(listener)
+  }
 }
 
 export function listenTerminal(terminalId: string, listener: TerminalListener) {

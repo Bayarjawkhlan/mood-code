@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 
 import { Pressable, View } from 'react-native'
 
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { router } from 'expo-router'
 import Animated from 'react-native-reanimated'
@@ -14,7 +16,7 @@ import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { appear, disappear } from '@/lib/motion'
 import { openJob, openThread } from '@/lib/open-thread'
-import { type InAppAlert, dismissAlert, useAlerts } from '@/stores/alerts'
+import { type AlertKind, type InAppAlert, dismissAlert, useAlerts } from '@/stores/alerts'
 import { useBot } from '@/stores/bots'
 import { HAIRLINE, RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
@@ -28,10 +30,19 @@ const WORKING_VISIBLE_MS = 70_000
 const VISIBLE: Record<InAppAlert['kind'], number> = {
   needsInput: VISIBLE_MS,
   finished: VISIBLE_MS,
+  failed: VISIBLE_MS,
+  usageLimit: VISIBLE_MS,
   jobNeedsYou: VISIBLE_MS,
   success: VISIBLE_MS,
   failure: FAILURE_VISIBLE_MS,
   working: WORKING_VISIBLE_MS
+}
+
+const ALERT_TEXTS: Record<AlertKind, MessageDescriptor> = {
+  needsInput: msg`Needs your answer`,
+  finished: msg`Finished its turn`,
+  failed: msg`Its turn failed`,
+  usageLimit: msg`Stopped at a usage limit`
 }
 
 export function AlertBanner() {
@@ -52,7 +63,7 @@ export function AlertBanner() {
   if (!alert) return null
 
   const toast = 'message' in alert ? alert : null
-  const threadId = alert.kind === 'needsInput' || alert.kind === 'finished' ? alert.threadId : null
+  const threadId = 'threadId' in alert ? alert.threadId : null
   const jobId = alert.kind === 'jobNeedsYou' ? alert.jobId : null
   const pullRequest = toast?.pullRequest
   const undo = toast?.undo
@@ -69,9 +80,11 @@ export function AlertBanner() {
   }
 
   const needsYou = alert.kind === 'needsInput' || alert.kind === 'jobNeedsYou'
-  const icon = needsYou ? 'approval' : alert.kind === 'failure' ? 'warning' : 'checkCircle'
-  const tone = needsYou ? theme.warning : alert.kind === 'failure' ? theme.danger : theme.success
-  const change = alert.kind === 'needsInput' ? t`Needs your answer` : t`Finished its turn`
+  const failed = alert.kind === 'failure' || alert.kind === 'failed'
+  const limited = alert.kind === 'usageLimit'
+  const icon = needsYou ? 'approval' : failed ? 'warning' : limited ? 'limit' : 'checkCircle'
+  const tone = needsYou || limited ? theme.warning : failed ? theme.danger : theme.success
+  const change = 'threadId' in alert ? t(ALERT_TEXTS[alert.kind]) : ''
   const chatName = bot && !chat?.isHome ? alert.title : ''
   const threadText = chatName ? `${change} · ${chatName}` : change
   const detail =

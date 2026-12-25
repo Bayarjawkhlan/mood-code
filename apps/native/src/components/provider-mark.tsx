@@ -16,6 +16,7 @@ export function ProviderMark({ agent, size = 16 }: { agent: string; size?: numbe
       )}
       <Txt
         weight='semibold'
+        maxFontSizeMultiplier={1}
         color={theme.text}
         style={{ position: 'absolute', right: -2, bottom: -2, fontSize: 6.5, lineHeight: 8 }}
       >

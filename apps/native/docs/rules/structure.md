@@ -5,7 +5,7 @@
 | Folder                    | Holds                                                                            |
 | ------------------------- | -------------------------------------------------------------------------------- |
 | `src/app/`                | Expo Router routes: the screens and `_layout.tsx`                                |
-| `src/features/<feature>/` | UI and helpers one feature owns (`automations`, `bots`, `chat`, `drawer`, `files`, `git`, `inbox`, `issues`, `jobs`, `looks`, `notes`, `pairing`, `projects`, `pull-requests`, `schedules`, `search`, `security`, `sessions`, `settings`, `terminal`, `threads`, `usage`, `worktrees`) |
+| `src/features/<feature>/` | UI and helpers one feature owns (`automations`, `bots`, `chat`, `drawer`, `files`, `git`, `inbox`, `issues`, `jobs`, `looks`, `notes`, `pairing`, `projects`, `pull-requests`, `push`, `schedules`, `search`, `security`, `sessions`, `settings`, `simulators`, `terminal`, `threads`, `usage`, `worktrees`) |
 | `src/components/`         | UI shared across screens and features                                            |
 | `src/connection/`         | The socket, session, sync and secure storage                                     |
 | `src/stores/`             | Every Zustand store                                                              |
@@ -36,7 +36,8 @@ check ([architecture](../knowledge/architecture.md#mock-desktop)).
 - A page reached from the drawer goes in `src/app/(main)/` and gets a `Drawer.Screen` entry in its `_layout.tsx`.
 - Every other screen has a `Stack.Screen` entry in `src/app/_layout.tsx` with its presentation and header options.
   [Which is which](../knowledge/architecture.md#the-drawer-and-what-is-pushed-over-it).
-- A new row on a settings screen adds its label to `src/features/settings/search.ts`, or the search misses it.
+- A new row on a settings screen adds its label to `src/features/settings/search.ts`, or the search misses it. A setting
+  of the computer goes in `server-rows.ts` beside it, and search finds it there.
 
 ## Native code
 

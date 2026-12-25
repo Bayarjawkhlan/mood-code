@@ -15,6 +15,7 @@ import type {
 } from '@mood-code/protocol'
 
 import type { MockSchedule } from '@/dev/mock-schedules'
+import { EVENT_LABELS } from '@/features/automations/labels'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -107,7 +108,7 @@ function whenText(when: AutomationWhen): string {
     case 'once':
       return `once at ${new Date(when.at).toLocaleString()}`
     case 'github':
-      return `when GitHub says ${when.event}${when.repos.length > 0 ? ` in ${when.repos.join(', ')}` : ''}`
+      return `when GitHub says “${EVENT_LABELS[when.event].message ?? when.event}”${when.repos.length > 0 ? ` in ${when.repos.join(', ')}` : ''}`
     case 'webCall':
       return 'when a web call comes in'
     case 'after':

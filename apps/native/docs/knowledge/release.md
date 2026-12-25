@@ -45,6 +45,9 @@ An agent does not do these. Run them from `apps/native` with the EAS CLI (`pnpm 
 
 ### Notifications while the app is closed
 
+`expo-notifications` adds the push entitlement to an iOS build by itself, even when `app.config.ts` leaves it out. So the
+config lists it with `enableRemoteNotifications` on only when `EAS_PROJECT_ID` is set.
+
 The desktop sends them through Expo's push service ([ADR 0032](../../../../docs/adr/0032-a-notification-names-nothing.md)). They work
 only after these steps, which need the four above.
 

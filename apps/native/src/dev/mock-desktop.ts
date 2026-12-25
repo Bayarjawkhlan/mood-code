@@ -1,6 +1,7 @@
 import {
   type ApprovalView,
   type AutomationBotTrigger,
+  CAPABILITY_AGENT_SETTINGS,
   CAPABILITY_ARCHIVE,
   CAPABILITY_AUTOMATIONS,
   CAPABILITY_BOTS,
@@ -14,12 +15,14 @@ import {
   CAPABILITY_PROJECTS,
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_PULL_REQUESTS,
+  CAPABILITY_PUSH,
   CAPABILITY_REVIEW_NOTES,
   CAPABILITY_RUNS_ON,
   CAPABILITY_SCHEDULES,
   CAPABILITY_SEARCH,
   CAPABILITY_SERVER_SETTINGS,
   CAPABILITY_SESSIONS,
+  CAPABILITY_SIMULATORS,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
   CAPABILITY_THREAD_ACTIONS,
@@ -54,6 +57,7 @@ import {
   type TerminalView,
   type ThreadChoice,
   type ThreadSummary,
+  type TurnStatus,
   type UsageRange,
   type UsageView
 } from '@mood-code/protocol'
@@ -76,6 +80,13 @@ import {
 
 import { setSocketFactory } from '@/connection/socket'
 import { type DesktopEnd, memorySocketPair, unreachableSocket } from '@/dev/memory-socket'
+import {
+  AGENT_TOGGLES,
+  MORE_ACCOUNTS,
+  agentSettings,
+  answerModels,
+  changeAgentSetting
+} from '@/dev/mock-agent-settings'
 import { PROPOSAL_NOTICES, createMockAutomations, moreSchedules } from '@/dev/mock-automations'
 import { botThreadRefusal, createMockBots } from '@/dev/mock-bots'
 import { answerChanges, nextTurn, turnTotals } from '@/dev/mock-changes'
@@ -105,9 +116,11 @@ import { createMockIssues } from '@/dev/mock-issues'
 import { createMockJobs } from '@/dev/mock-jobs'
 import { createMockProjects } from '@/dev/mock-projects'
 import { answerPullRequests } from '@/dev/mock-pull-requests'
+import { answerPush } from '@/dev/mock-push'
 import { type MockSchedule, mockInbox, mockRunThread, mockSchedules, scheduleView } from '@/dev/mock-schedules'
 import { createMockSearch } from '@/dev/mock-search'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
+import { createMockSimulators } from '@/dev/mock-simulators'
 import { randomBytes } from '@/lib/random'
 import { isOnBotPage } from '@/stores/threads'
 
@@ -118,7 +131,13 @@ const PAIR_APPROVAL_DELAY_MS = 3500
 
 type Answer = { result: CommandResult } | { error: ProtocolError } | null
 
-type Connection = { send: (event: Event) => void; watching: Set<string> }
+const simulators = createMockSimulators()
+
+type Connection = {
+  send: (event: Event) => void
+  watching: Set<string>
+  simulators: ReturnType<typeof simulators.connect>
+}
 
 type Turn = { timers: ReturnType<typeof setTimeout>[]; assistantId: string | null }
 
@@ -418,13 +437,12 @@ function stream(threadId: string, itemId: string, text: string, startMs: number,
   return at + 100
 }
 
-function endTurn(threadId: string, status: 'done' | 'stopped', preview: string) {
+function endTurn(threadId: string, status: TurnStatus, preview: string, isLimit = false) {
   const turn = turns.get(threadId)
   for (const timer of turn?.timers ?? []) clearTimeout(timer)
   turns.delete(threadId)
   const thread = threads.get(threadId)
   const durationMs = thread?.turnStartedAt ? Date.now() - thread.turnStartedAt : null
-  broadcast({ type: 'turnEnded', threadId, status, durationMs, costUsd: 0.04 }, threadId)
   if (thread?.turnSubThreads) {
     const { turnSubThreads: _ended, ...rest } = thread
     threads.set(threadId, rest)
@@ -449,8 +467,10 @@ function endTurn(threadId: string, status: 'done' | 'stopped', preview: string) 
     turnStartedAt: null,
     lastActivityAt: Date.now(),
     queued: queue.length,
-    preview
+    preview,
+    limit: isLimit ? { resetsAt: Date.now() + 95 * 60_000 } : null
   })
+  broadcast({ type: 'turnEnded', threadId, status, durationMs, costUsd: 0.04 })
   if (next) setTimeout(() => runTurn(threadId, next.text, next.imageCount), 1200)
 }
 
@@ -551,7 +571,9 @@ function runTurn(
   turnFor(threadId).assistantId = assistantId
   later(threadId, 1500, () => append(threadId, { kind: 'assistant', id: assistantId, text: '' }))
   const answer = reply(text)
-  stream(threadId, assistantId, answer, 1600, () => endTurn(threadId, 'done', answer.slice(0, 90)))
+  const isLimit = /\blimit\b/i.test(text)
+  const status = isLimit || /\bfail\b/i.test(text) ? 'failed' : 'done'
+  stream(threadId, assistantId, answer, 1600, () => endTurn(threadId, status, answer.slice(0, 90), isLimit))
 }
 
 function runSeededStream(threadId: string) {
@@ -687,27 +709,36 @@ let serverSettings: ServerSettingsView = {
       plan: null,
       canSignIn: true,
       canSignOut: false
-    }
+    },
+    ...MORE_ACCOUNTS
   ],
-  toggles: MOCK_TOGGLES.map((key) => ({ key, value: key !== 'commitEditFirst' && key !== 'autoSettle' }))
+  toggles: [
+    ...MOCK_TOGGLES.map((key) => ({ key, value: key !== 'commitEditFirst' && key !== 'autoSettle' })),
+    ...Object.entries(AGENT_TOGGLES).map(([key, value]) => ({ key, value }))
+  ],
+  agents: agentSettings()
 }
 
-function changeSetting(change: SettingChange): ServerSettingsView | null {
+function changeSetting(change: SettingChange): ServerSettingsView | Answer {
   switch (change.setting) {
     case 'access':
       return { ...serverSettings, access: change.access }
     case 'defaultModel':
       return { ...serverSettings, defaultModel: change.pick ?? null }
     case 'toggle':
-      if (!MOCK_TOGGLES.includes(change.key)) return null
+      if (!serverSettings.toggles.some(({ key }) => key === change.key))
+        return refuse('That setting is not known here.')
       return {
         ...serverSettings,
         toggles: serverSettings.toggles.map((toggle) =>
           toggle.key === change.key ? { ...toggle, value: change.value } : toggle
         )
       }
-    default:
-      return null
+    default: {
+      const refused = changeAgentSetting(change)
+      serverSettings = { ...serverSettings, agents: agentSettings() }
+      return refused ?? serverSettings
+    }
   }
 }
 
@@ -763,7 +794,7 @@ function cleanPath(path: string): string | null {
   return parts.includes('..') ? null : parts.join('/')
 }
 
-function answer(command: Command, connection: Connection): Answer {
+function answer(command: Command, connection: Connection): Answer | Promise<Answer> {
   const refusal = 'threadId' in command ? botThreadRefusal(command, threads.get(command.threadId ?? '')) : null
   if (refusal) return refusal
   switch (command.type) {
@@ -1017,7 +1048,7 @@ function answer(command: Command, connection: Connection): Answer {
       return { result: { type: 'getServerSettings', settings: serverSettings } }
     case 'setServerSetting': {
       const next = changeSetting(command.change)
-      if (!next) return { error: { code: 'badRequest', message: 'not allowed', retryable: false } }
+      if (next === null || 'error' in next || 'result' in next) return next
       serverSettings = next
       broadcast({ type: 'serverSettingsChanged', settings: next })
       return { result: { type: 'setServerSetting', settings: next } }
@@ -1414,6 +1445,22 @@ function answer(command: Command, connection: Connection): Answer {
     case 'getSession':
     case 'importSession':
       return search?.answer(command) ?? notFound('search')
+    case 'listAccountModels':
+    case 'setAccountModel':
+      return answerModels(command)
+    case 'listSimulators':
+    case 'openSimulator':
+    case 'shutDownSimulator':
+    case 'watchSimulator':
+    case 'unwatchSimulator':
+    case 'sendSimulatorInput':
+      return connection.simulators.answer(command)
+    case 'registerPush':
+    case 'unregisterPush':
+    case 'getPush':
+    case 'openPush':
+    case 'setAppActive':
+      return answerPush(command, jobs?.needsYou()[0]?.id)
     default:
       return { error: { code: 'unknownCommand', message: 'The demo desktop does not do that yet.', retryable: false } }
   }
@@ -1427,12 +1474,15 @@ function serve(end: DesktopEnd) {
   const send = (envelope: Envelope) => {
     if (ciphers && !closed) end.send(ciphers.sealer.seal(utf8Encode(JSON.stringify(envelope))))
   }
+  const sendEvent = (event: Event) => send({ protocolVersion: PROTOCOL_VERSION, kind: 'event', event })
   const connection: Connection = {
-    send: (event) => send({ protocolVersion: PROTOCOL_VERSION, kind: 'event', event }),
-    watching: new Set()
+    send: sendEvent,
+    watching: new Set(),
+    simulators: simulators.connect(sendEvent)
   }
   end.onClose(() => {
     closed = true
+    connection.simulators.stop()
     connections.delete(connection)
   })
 
@@ -1523,7 +1573,10 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_PROJECTS,
                 CAPABILITY_WORKTREES,
                 CAPABILITY_SEARCH,
-                CAPABILITY_SESSIONS
+                CAPABILITY_SESSIONS,
+                CAPABILITY_SIMULATORS,
+                CAPABILITY_AGENT_SETTINGS,
+                CAPABILITY_PUSH
               ],
               desktopReady: true,
               serverTime: Date.now()
@@ -1532,19 +1585,20 @@ function serve(end: DesktopEnd) {
         })
         return
       }
-      const outcome = answer(envelope.command, connection)
-      if (!outcome) return
       const id = envelope.id
-      setTimeout(
-        () =>
-          send({
-            protocolVersion: PROTOCOL_VERSION,
-            kind: 'reply',
-            id,
-            outcome: 'result' in outcome ? { status: 'ok', ...outcome } : { status: 'error', ...outcome }
-          }),
-        40 + Math.floor(randomBytes(1)[0] ?? 0) / 4
-      )
+      void Promise.resolve(answer(envelope.command, connection)).then((outcome) => {
+        if (!outcome) return
+        setTimeout(
+          () =>
+            send({
+              protocolVersion: PROTOCOL_VERSION,
+              kind: 'reply',
+              id,
+              outcome: 'result' in outcome ? { status: 'ok', ...outcome } : { status: 'error', ...outcome }
+            }),
+          40 + Math.floor(randomBytes(1)[0] ?? 0) / 4
+        )
+      })
     } catch {
       end.close(CLOSE_CODES.badFrame)
     }

@@ -1,8 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Alert } from 'react-native'
 
-import { msg } from '@lingui/core/macro'
+import { msg, plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import {
   CAPABILITY_NEW_THREAD,
@@ -11,16 +11,16 @@ import {
   type ServerSettingsView,
   type SettingChange
 } from '@mood-code/protocol'
+import { RequestError } from '@mood-code/protocol/client'
 
-import { GroupCard, SectionHeader } from '@/components/grouped'
 import { errorMessage, request } from '@/connection/session'
+import { confirmIdentity } from '@/features/security/confirm-identity'
 import { i18n } from '@/locales/i18n'
 import { useCapability, useConnection } from '@/stores/connection'
 import { setServerSettings, useServerSettings } from '@/stores/server-settings'
 
-import { Notice, SwitchRow } from './rows'
-import { SettingsPage } from './settings-page'
-import { TOGGLES, type ToggleSection, visibleToggles } from './toggles'
+import { riskOf, withChange } from './changes'
+import { Notice } from './rows'
 
 async function loadServerSettings() {
   const { settings } = await request({ type: 'getServerSettings' })
@@ -31,23 +31,81 @@ export async function changeServerSetting(change: SettingChange) {
   try {
     const { settings } = await request({ type: 'setServerSetting', change })
     setServerSettings(settings)
+    return true
   } catch (error) {
-    Alert.alert(i18n._(msg`Could not change the setting`), errorMessage(error))
+    const isStale = 'seen' in change && error instanceof RequestError && error.code === 'invalidState'
     await loadServerSettings().catch(() => undefined)
+    if (isStale)
+      Alert.alert(
+        i18n._(msg`This list changed on the computer`),
+        i18n._(msg`Here is how it is now. Look at it, then make your change again.`)
+      )
+    else Alert.alert(i18n._(msg`Could not change the setting`), errorMessage(error))
+    return false
   }
 }
 
-function withToggle(settings: ServerSettingsView, key: string, value: boolean): ServerSettingsView {
-  return {
-    ...settings,
-    toggles: settings.toggles.map((toggle) => (toggle.key === key ? { ...toggle, value } : toggle))
+function asked(title: string, message: string, yes: string) {
+  return new Promise<boolean>((resolve) => {
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
+        { text: yes, style: 'destructive', onPress: () => resolve(true) }
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    )
+  })
+}
+
+async function mayChange(settings: ServerSettingsView, change: SettingChange) {
+  const staying = i18n._(
+    msg`Their branches stay. A worktree with uncommitted changes, unpushed commits, a running thread or a pin is never removed.`
+  )
+  switch (riskOf(settings, change)) {
+    case null:
+      return true
+    case 'removesWorktrees': {
+      const days = settings.agents?.numbers.find(({ key }) => key === 'worktreeSettledDays')?.value ?? 0
+      const when =
+        days === 0
+          ? i18n._(msg`The computer deletes the folder of a worktree as soon as all its threads are settled.`)
+          : i18n._(
+              msg`${plural(days, {
+                one: 'The computer deletes the folder of a worktree # day after its last thread was settled.',
+                other: 'The computer deletes the folder of a worktree # days after its last thread was settled.'
+              })}`
+            )
+      const past = i18n._(msg`That goes for worktrees settled earlier too.`)
+      return asked(i18n._(msg`Remove settled worktrees?`), `${when} ${past} ${staying}`, i18n._(msg`Remove them`))
+    }
+    case 'removesSooner':
+      return asked(
+        i18n._(msg`Remove worktrees sooner?`),
+        `${i18n._(msg`Worktrees that are older than this are deleted within the hour.`)} ${staying}`,
+        i18n._(msg`Remove sooner`)
+      )
+    case 'agentsApprove':
+      return (
+        (await asked(
+          i18n._(msg`Let agents approve for you?`),
+          i18n._(
+            msg`When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to its own access level. You can still answer first. Protected files, commands with raised rights and work that somebody else asked for always wait for you.`
+          ),
+          i18n._(msg`Let them approve`)
+        )) && (await confirmIdentity(i18n._(msg`Let agents approve permissions`)))
+      )
   }
 }
 
-function setServerToggle(key: string, value: boolean) {
+// Shows the change at once; the desktop's answer confirms it, and a failure loads what is stored.
+export async function applyServerSetting(change: SettingChange) {
+  const before = useServerSettings.getState().settings
+  if (!before || !(await mayChange(before, change))) return false
   const current = useServerSettings.getState().settings
-  if (current) setServerSettings(withToggle(current, key, value))
-  void changeServerSetting({ setting: 'toggle', key, value })
+  if (current) setServerSettings(withChange(current, change))
+  return changeServerSetting(change)
 }
 
 export function useServerSettingsScreen({ quiet = false }: { quiet?: boolean } = {}) {
@@ -101,43 +159,4 @@ export function ServerNotice({ connected, supported }: { connected: boolean; sup
       />
     )
   return null
-}
-
-export function ServerTogglesPage({ title, sections }: { title: string; sections: readonly ToggleSection[] }) {
-  const { t } = useLingui()
-  const { connected, supported, settings } = useServerSettingsScreen()
-  const values = new Map(settings?.toggles.map((toggle) => [toggle.key, toggle.value]))
-
-  const content = sections.flatMap((section): ReactNode[] => {
-    const keys = visibleToggles(section.keys, values)
-    if (keys.length === 0) return []
-    const heading = t(section.title)
-    return [
-      <SectionHeader key={`${heading}-header`} title={heading} />,
-      <GroupCard key={heading}>
-        {keys.map((key, index) => {
-          const text = TOGGLES[key]
-          if (!text) return null
-          return (
-            <SwitchRow
-              key={key}
-              icon={text.icon}
-              label={t(text.label)}
-              description={t(text.description)}
-              value={values.get(key) === true}
-              separator={index < keys.length - 1}
-              onChange={(value) => setServerToggle(key, value)}
-            />
-          )
-        })}
-      </GroupCard>
-    ]
-  })
-
-  return (
-    <SettingsPage title={title}>
-      <ServerNotice connected={connected} supported={supported} />
-      {content}
-    </SettingsPage>
-  )
 }

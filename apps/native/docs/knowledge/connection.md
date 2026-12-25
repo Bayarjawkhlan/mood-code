@@ -43,6 +43,9 @@ How the phone pairs with a desktop and stays in step with it. The protocol itsel
 Close codes and `hsError` frames travel in plaintext and can be forged: they are shown to the user and nothing more.
 Only the encrypted `deviceRevoked` event removes a desktop automatically.
 
+Forgetting a desktop on the phone first asks it to stop push (`unregisterPush`, 3 s at most). A desktop that cannot be
+reached keeps the phone's push address until it revokes the phone.
+
 ## Sync
 
 - On every connection: projects, threads and snooze options are fetched, and each watched thread is watched again with
@@ -62,6 +65,10 @@ Only the encrypted `deviceRevoked` event removes a desktop automatically.
   pull to refresh, first without sizes and then with them.
 - A newer `searchThreads` ends the older one with `invalidState`, which is ignored. A page can be empty and still have a
   `nextCursor`, so pages are read until something shows. `searchInFiles` is cancelled by its `searchId`.
+- `setAppActive` tells the desktop when the app leaves the front and comes back, so it knows when to send a push. An older
+  desktop answers `unknownCommand`, which is ignored.
+- Simulator events go to `listenSimulator()` listeners. A watch does not survive a lost connection: the page watches again.
+- `serverSettingsChanged` replaces the desktop's settings whole.
 - A thread screen calls `watchThread` and `unwatchThread`; the calls are counted, so two screens can share a thread.
 - A watched thread also loads its queue and its model, effort and access when the desktop lists `composer.v1` and
   `threadChoice.v1`; `queueChanged`, `threadChoiceChanged` and `suggestedPromptsChanged` replace them. Suggested prompts

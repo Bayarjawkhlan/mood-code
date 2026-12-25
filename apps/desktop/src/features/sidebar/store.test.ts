@@ -14,7 +14,8 @@ const EMPTY = {
   projectsByHand: [],
   pinnedWorktrees: [],
   pinOrder: { keys: [], at: 0 },
-  settledOpen: true
+  settledOpen: true,
+  foldedSections: []
 }
 
 describe('parseRail', () => {
@@ -56,6 +57,23 @@ describe('parseRail', () => {
 
   it('remembers that the Settled list was folded', () => {
     expect(parseRail({ settledOpen: false }, projects, []).settledOpen).toBe(false)
+  })
+
+  it('remembers the folded sections it knows', () => {
+    const { foldedSections } = parseRail({ foldedSections: ['projects', 'bots', 'bots', 'gone', 3] }, projects, [])
+    expect(foldedSections).toEqual(['bots', 'projects'])
+    expect(parseRail({ foldedSections: 'bots' }, projects, []).foldedSections).toEqual([])
+  })
+})
+
+describe('sections', () => {
+  it('goes back to the first rows when it is folded, and opens to show every row', () => {
+    const { toggleSection, showWholeSection } = useRail.getState()
+    showWholeSection('bots')
+    toggleSection('bots')
+    expect(useRail.getState()).toMatchObject({ foldedSections: ['bots'], wholeSections: [] })
+    showWholeSection('bots')
+    expect(useRail.getState()).toMatchObject({ foldedSections: [], wholeSections: ['bots'] })
   })
 })
 

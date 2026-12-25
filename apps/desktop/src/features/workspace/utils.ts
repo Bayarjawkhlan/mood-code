@@ -519,7 +519,7 @@ export const changeProjectImage = async (project: Project) => {
   if (typeof selected !== 'string') return
   try {
     const image = await saveProjectImage(project.id, await ipc.imageDataUrl(selected))
-    useWorkspace.getState().updateProject(project.id, { image, icon: null })
+    useWorkspace.getState().updateProject(project.id, { image, icon: null, imageCheckedAt: Date.now() })
   } catch (error) {
     toast.error(String(error))
   }

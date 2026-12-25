@@ -1,4 +1,5 @@
 import type { CommandResult, ErrorCode, Outcome } from '@mood-code/protocol'
+import { useEnvironments } from '@/features/environments/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { isLocal } from './desktop'
 
@@ -22,6 +23,15 @@ export const localThread = (threadId: string) => {
 
 export const projectOf = (projectId: string) =>
   useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && isLocal(candidate))
+
+export const environmentNameOf = (environmentId: string | undefined) =>
+  environmentId === undefined
+    ? {}
+    : {
+        environmentName:
+          useEnvironments.getState().environments.find((environment) => environment.id === environmentId)?.name ??
+          environmentId
+      }
 
 export const noThread = (threadId: string) => failure('notFound', `No thread ${threadId}`)
 export const noProject = (projectId: string) => failure('notFound', `No project ${projectId}`)

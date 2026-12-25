@@ -309,6 +309,15 @@ impl Remote {
         self.changed();
     }
 
+    // A second connection of the same phone goes on with what the first one asked.
+    fn device_gone(&self, device_id: &str) {
+        if self.0.hub.conn_of(device_id).is_none() {
+            self.0.bridge.send(BridgeMessage::DeviceGone {
+                device_id: device_id.to_owned(),
+            });
+        }
+    }
+
     fn send_watch_set(&self) {
         self.0.bridge.send(BridgeMessage::WatchSet {
             thread_ids: self.0.hub.watch_set(),
@@ -872,6 +881,13 @@ pub async fn remote_project_folder(path: String) -> AppResult<String> {
             .map_err(|error| AppError::msg(error.message))
     })
     .await
+}
+
+#[tauri::command]
+pub async fn remote_project_choices(path: String) -> AppResult<Outcome> {
+    let home = crate::providers::accounts::home()
+        .ok_or_else(|| AppError::msg("This computer has no home folder."))?;
+    blocking(move || Ok(outcome(files::project_choices(&home, &path)))).await
 }
 
 #[tauri::command]

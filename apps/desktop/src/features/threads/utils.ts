@@ -82,6 +82,7 @@ import type {
   Prompt,
   PromptRequest,
   QueuedPrompt,
+  RemovedWorktree,
   SubThread,
   SubThreadStatus,
   Thread,
@@ -723,6 +724,12 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
   }
 }
 
+export const bringBackWorktree = async (threadId: string, project: Project, removed: RemovedWorktree) => {
+  const restored = await restoreWorktree(threadId, project, removed)
+  if (restored.notice !== null) appendNotice(threadId, restored.notice, 'info')
+  return restored
+}
+
 const resolveCwd = async (asked: Thread) => {
   await removalOf(asked)
   const thread = findThread(asked.id) ?? asked
@@ -733,9 +740,7 @@ const resolveCwd = async (asked: Thread) => {
     if (!project) throw new Error(t`This thread’s project was removed.`)
     if (thread.worktree) return createThreadWorktree(thread, project)
     if (!thread.removedWorktree) return project.path
-    const { path, notice } = await restoreWorktree(thread.id, project, thread.removedWorktree)
-    if (notice !== null) appendNotice(thread.id, notice, 'info')
-    return path
+    return (await bringBackWorktree(thread.id, project, thread.removedWorktree)).path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
   const scratchPath = await ipc.scratchDir(scratchOwnerId(thread))

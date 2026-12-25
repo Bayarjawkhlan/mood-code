@@ -38,6 +38,7 @@ import {
   MESSAGE_TEXT_MAX_BYTES,
   PREVIEW_MAX_CHARS
 } from './constants'
+import { fingerprintOf } from './fingerprint'
 import { phoneStatus } from './schedule-views'
 import { toApprovalView, toQuestionView } from './thread-views'
 
@@ -208,11 +209,7 @@ const toWorkPlace = (bot: Bot, workIn: WorkIn): BotWorkPlace => {
 export const proposalText = (bot: Bot, { anchorAt: _moves, ...trigger }: Trigger) =>
   JSON.stringify([trigger, toWorkPlace(bot, trigger.workIn), lowerAccess(trigger.access, bot.accessOwner)])
 
-// Whoever asked for the trigger could aim for a collision, so `hash` is not enough here.
-export const proposalFingerprint = async (bot: Bot, trigger: Trigger) => {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proposalText(bot, trigger)))
-  return Array.from(new Uint8Array(digest, 0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
+export const proposalFingerprint = (bot: Bot, trigger: Trigger) => fingerprintOf(proposalText(bot, trigger))
 
 export const withFingerprints = async (home: BotHomeView, bot: Bot): Promise<BotHomeView> => {
   const waiting = bot.triggers.filter((trigger) => trigger.proposal !== null)
@@ -228,7 +225,7 @@ export const withFingerprints = async (home: BotHomeView, bot: Bot): Promise<Bot
   }
 }
 
-const toTriggerView = (bot: Bot, trigger: Trigger, run: TriggerRun | undefined): BotTriggerView => {
+export const toTriggerView = (bot: Bot, trigger: Trigger, run: TriggerRun | undefined): BotTriggerView => {
   // The owner answers a proposal by what it says, so nothing of it may be left out.
   const prompt = trigger.proposal
     ? { text: trigger.prompt, truncated: false }

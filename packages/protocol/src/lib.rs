@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod automations;
 pub mod bots;
 pub mod changes;
 pub mod commands;
@@ -10,10 +11,14 @@ pub mod git;
 pub mod inbox;
 pub mod issues;
 pub mod jobs;
+pub mod projects;
 pub mod pull_requests;
 pub mod schedules;
+pub mod search;
+pub mod sessions;
 pub mod settings;
 pub mod views;
+pub mod worktrees;
 
 #[cfg(feature = "crypto")]
 pub mod cipher;
@@ -62,4 +67,9 @@ pub mod capability {
     pub const BOTS: &str = "bots.v1";
     pub const JOBS: &str = "jobs.v1";
     pub const ISSUES: &str = "issues.v1";
+    pub const AUTOMATIONS: &str = "automations.v1";
+    pub const PROJECTS: &str = "projects.v1";
+    pub const WORKTREES: &str = "worktrees.v1";
+    pub const SEARCH: &str = "search.v1";
+    pub const SESSIONS: &str = "sessions.v1";
 }

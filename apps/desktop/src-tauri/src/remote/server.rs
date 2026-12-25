@@ -655,6 +655,7 @@ async fn run_session(
     remote.0.bridge.forget_conn(conn);
     remote.0.file_watches.forget_conn(conn);
     remote.touch(&device_id, true);
+    remote.device_gone(&device_id);
     remote.connections_changed();
 }
 

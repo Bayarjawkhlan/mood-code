@@ -11,13 +11,14 @@ export const toThreadChoice = ({ instanceId, model, effort, access }: ModelChoic
   access
 })
 
-type Offered = {
+export type Offered = {
   agent: AgentKind
   // The accounts the thread can go on with, as the desktop's picker lets it.
   instances: ReadonlyArray<ProviderInstance>
   modelsOf: (instance: ProviderInstance) => ReadonlyArray<CatalogModel>
   catalogOf: (instance: ProviderInstance) => Catalog | undefined
   canChangeAccess: boolean
+  noAccount?: string
 }
 
 type Change = { model?: ModelPick; access?: Access }
@@ -38,7 +39,11 @@ export const movableInstances = (
 
 const withModel = (current: ModelChoice, pick: ModelPick, offered: Offered): NextChoice => {
   const instance = offered.instances.find((candidate) => candidate.id === pick.providerId)
-  if (!instance) return refuse('invalidState', 'This thread cannot go on with that account. Start a new thread for it.')
+  if (!instance)
+    return refuse(
+      'invalidState',
+      offered.noAccount ?? 'This thread cannot go on with that account. Start a new thread for it.'
+    )
   const isSame = pick.providerId === current.instanceId && pick.model === current.model
   if (pick.model === null) {
     if (pick.effort !== null) return refuse('badRequest', 'Pick a model to set its effort.')

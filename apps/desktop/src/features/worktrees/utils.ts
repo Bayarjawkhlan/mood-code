@@ -293,33 +293,36 @@ const sharersOf = (thread: Thread) => {
   return target === null ? [thread] : threadsOn(useWorkspace.getState().threads, target)
 }
 
-const refusesWhileRunning = (thread: Thread) => {
+export const runningProblem = (thread: Thread) => {
   const running = [thread, ...sharersOf(thread)].find((candidate) => candidate.turnStartedAt !== null)
-  if (!running) return false
+  if (!running) return null
   const { title } = running
-  toast.error(t`Stop the agent first`, {
-    description:
-      running.id === thread.id
-        ? t`The thread is still running in this worktree.`
-        : t`“${title}” is still running in this worktree.`
-  })
-  return true
+  return running.id === thread.id
+    ? t`The thread is still running in this worktree.`
+    : t`“${title}” is still running in this worktree.`
+}
+
+const refusesWhileRunning = (thread: Thread) => {
+  const problem = runningProblem(thread)
+  if (problem !== null) toast.error(t`Stop the agent first`, { description: problem })
+  return problem !== null
+}
+
+// Null without a worktree to merge or while an agent works in it; throws what Git says.
+export const mergeThreadWorktree = async (threadId: string, squash: boolean) => {
+  const thread = findThread(threadId)
+  const project = thread ? projectOf(thread) : null
+  const worktree = thread?.worktree
+  if (!thread || !project || !worktree?.path || runningProblem(thread) !== null) return null
+  return ipc.worktreeMerge(project.path, worktree.path, worktree.branch, worktree.base, squash, thread.title)
 }
 
 export const mergeWorktree = async (threadId: string, squash: boolean) => {
   const thread = findThread(threadId)
-  const project = thread ? projectOf(thread) : null
-  const worktree = thread?.worktree
-  if (!thread || !project || !worktree?.path || refusesWhileRunning(thread)) return false
+  if (!thread || refusesWhileRunning(thread)) return false
   try {
-    const result = await ipc.worktreeMerge(
-      project.path,
-      worktree.path,
-      worktree.branch,
-      worktree.base,
-      squash,
-      thread.title
-    )
+    const result = await mergeThreadWorktree(threadId, squash)
+    if (result === null) return false
     const { base, commit } = result
     toast.success(t`Merged into ${base}`, { description: commit })
     return true
@@ -337,22 +340,36 @@ export const createWorktreePullRequest = (threadId: string) => {
   startCommit(path, 'createPr')
 }
 
+type Removal = { force: boolean; keepBranch?: boolean; onRemoved?: (branchDeleted: boolean) => void }
+
 export const deleteThreadWorktree = async (threadId: string, force: boolean, options?: { keepBranch?: boolean }) => {
   const asked = findThread(threadId)
   if (asked) await removalOf(asked)
   const thread = findThread(threadId)
+  if (!thread || !projectOf(thread) || (thread.worktree && refusesWhileRunning(thread))) return false
+  const problem = await removeThreadWorktree(threadId, { ...options, force })
+  if (problem !== null) toast.error(t`Could not delete the worktree`, { description: problem })
+  return problem === null
+}
+
+// Resolves to why the worktree stays, for whoever asked to tell.
+export const removeThreadWorktree = async (threadId: string, options: Removal): Promise<string | null> => {
+  const asked = findThread(threadId)
+  if (asked) await removalOf(asked)
+  const thread = findThread(threadId)
   const project = thread ? projectOf(thread) : null
-  if (!thread || !project) return false
+  if (!thread || !project) return t`Its thread or its project is gone.`
   const { worktree } = thread
   // The removal it waited for did the work.
-  if (!worktree) return true
-  if (refusesWhileRunning(thread)) return false
+  if (!worktree) return null
+  const running = runningProblem(thread)
+  if (running !== null) return running
   const target = worktreeTarget(worktree)
   if (target === null) {
     await leaveWorktree(threadId, project.path)
-    return true
+    return null
   }
-  const keepBranch = options?.keepBranch === true
+  const { force, keepBranch = false, onRemoved } = options
   try {
     await holdTurnsWhile(target, async () => {
       // Without a branch the remove leaves it alone; with one it deletes it only when merged.
@@ -363,16 +380,16 @@ export const deleteThreadWorktree = async (threadId: string, force: boolean, opt
         keepBranch ? null : worktree.base,
         force
       )
+      onRemoved?.(branchDeleted)
       const { branch } = worktree
       toast.success(t`Worktree deleted`, {
         description: branchDeleted || keepBranch ? undefined : t`The branch ${branch} keeps its unmerged commits.`
       })
       await forgetWorktree(target, { remembers: false })
     })
-    return true
+    return null
   } catch (error) {
-    toast.error(t`Could not delete the worktree`, { description: errorText(error) })
-    return false
+    return errorText(error)
   }
 }
 
@@ -460,12 +477,17 @@ const threadOfWorktree = (threads: Array<Thread>, path: string) =>
 export const isStaleWorktree = (entry: WorktreeEntry, threads: Array<Thread>) =>
   entry.missing || threadOfWorktree(threads, entry.path) === null
 
+export const removeThreadlessWorktree = async (project: Project, entry: UnusedWorktree, force: boolean) => {
+  const removed = await ipc.worktreeRemove(project.path, entry.path, entry.branch, null, force)
+  useRail.getState().dropWorktreePin(entry.path)
+  return removed
+}
+
 export const deleteListedWorktree = async (project: Project, entry: UnusedWorktree, force: boolean) => {
   const thread = threadOfWorktree(useWorkspace.getState().threads, entry.path)
   if (thread) return deleteThreadWorktree(thread.id, force)
   try {
-    await ipc.worktreeRemove(project.path, entry.path, entry.branch, null, force)
-    useRail.getState().dropWorktreePin(entry.path)
+    await removeThreadlessWorktree(project, entry, force)
     toast.success(t`Worktree deleted`)
     return true
   } catch (error) {

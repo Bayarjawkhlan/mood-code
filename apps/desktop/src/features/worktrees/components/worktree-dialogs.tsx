@@ -1,3 +1,4 @@
+import { useLingui as useCatalog } from '@lingui/react'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useState } from 'react'
@@ -19,18 +20,11 @@ import type { Project, Thread } from '@/features/workspace/types'
 import type { WorktreeState } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { GitMergeIcon } from 'lucide-react'
+import { afterwardsNote, mergeQuestion, removalQuestion } from '../questions'
 import { useWorktreeDialog } from '../store'
 import { threadsOn, worktreeTarget } from '../targets'
 import type { UnusedWorktree } from '../types'
-import {
-  deleteListedWorktree,
-  deleteThreadWorktree,
-  ignoredLabel,
-  mergeWorktree,
-  readWorktreeState,
-  uncommittedLabel,
-  unmergedLabel
-} from '../utils'
+import { deleteListedWorktree, deleteThreadWorktree, ignoredLabel, mergeWorktree, readWorktreeState } from '../utils'
 
 export const WorktreeDialogs = () => {
   const request = useWorktreeDialog((state) => state.request)
@@ -98,20 +92,13 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
   const ignored = state ? ignoredLabel(state.ignored) : null
   const branch = thread.worktree?.branch ?? ''
   const title = thread.title
+  const question = mergeQuestion({ branch, base })
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            <Trans>Merge into {base}?</Trans>
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            <Trans>
-              Brings the commits of <span className='font-mono'>{branch}</span> into{' '}
-              <span className='font-mono'>{base}</span>. If the two conflict nothing is merged and the worktree stays as
-              it is.
-            </Trans>
-          </AlertDialogDescription>
+          <AlertDialogTitle>{question.title}</AlertDialogTitle>
+          <AlertDialogDescription>{question.text}</AlertDialogDescription>
         </AlertDialogHeader>
         <RadioGroup
           value={mode}
@@ -147,9 +134,7 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
             />
             <span className='flex flex-col gap-0.5'>
               <Trans>Delete the worktree</Trans>
-              <span className='text-xs text-muted-foreground'>
-                <AfterwardsNote threads={sharers.length} />
-              </span>
+              <span className='text-xs text-muted-foreground'>{afterwardsNote(sharers.length)}</span>
               {deletesWorktree && ignored !== null ? <span className='text-xs text-warn'>{ignored}</span> : null}
             </span>
           </Label>
@@ -196,19 +181,6 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
     </AlertDialog>
   )
 }
-
-const AfterwardsNote = ({ threads }: { threads: number }) =>
-  threads > 1 ? (
-    <Trans>
-      Its {threads} threads stay and work in the project folder from now on. Their turn snapshots are deleted, so their
-      files can no longer be rolled back.
-    </Trans>
-  ) : (
-    <Trans>
-      The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its files can no
-      longer be rolled back.
-    </Trans>
-  )
 
 const DeleteThreadWorktreeDialog = ({ thread, onClose }: DialogProps) => {
   const sharers = useSharers(thread)
@@ -269,8 +241,9 @@ const DeleteDialog = ({ root, path, base, branch, threads, onDelete, onClose }: 
     }
   }, [root, path, base])
 
+  useCatalog()
+
   const uncommitted = state?.uncommitted ?? 0
-  const unmerged = state?.unmerged ?? 0
   const needsSecondConfirm = uncommitted > 0 && !isConfirming
 
   const handleDelete = async () => {
@@ -285,62 +258,19 @@ const DeleteDialog = ({ root, path, base, branch, threads, onDelete, onClose }: 
   }
 
   const isRunning = threads.some((thread) => thread.turnStartedAt !== null)
-  const changes = uncommittedLabel(uncommitted)
-  const commits = unmergedLabel(unmerged)
-  const ignored = state ? ignoredLabel(state.ignored) : null
+  const { title, lines, confirm } = removalQuestion({ state, branch, threads })
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            <Trans>Delete this worktree?</Trans>
-          </AlertDialogTitle>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription className='flex flex-col gap-2'>
-            {isRunning ? (
-              <span>
-                <Trans>The agent is still working in it. Stop the thread first.</Trans>
+            {lines.map(({ text, isWarning }) => (
+              <span key={text} className={cn(isWarning && 'text-warn')}>
+                {text}
               </span>
-            ) : state === null || !state.exists ? (
-              <span>
-                <Trans>Its folder is already gone; Mood Code forgets it and prunes git’s record of it.</Trans>
-              </span>
-            ) : (
-              <>
-                <span>
-                  {uncommitted > 0 ? (
-                    <Trans>Its folder is deleted with {changes}, which are lost.</Trans>
-                  ) : (
-                    <Trans>Its folder is deleted. It has no uncommitted changes.</Trans>
-                  )}
-                </span>
-                {ignored === null ? null : (
-                  <span className='text-warn'>
-                    <Trans>{ignored}. Files git ignores are on no branch.</Trans>
-                  </span>
-                )}
-                {branch === null ? null : (
-                  <span>
-                    {unmerged > 0 ? (
-                      <Trans>
-                        The branch {branch} is kept with its {commits}.
-                      </Trans>
-                    ) : (
-                      <Trans>The branch {branch} is deleted too, once its work is in the base branch.</Trans>
-                    )}
-                  </span>
-                )}
-                {threads.length > 0 ? (
-                  <span>
-                    <AfterwardsNote threads={threads.length} />
-                  </span>
-                ) : null}
-              </>
-            )}
-            {isConfirming ? (
-              <span className='font-medium text-destructive'>
-                <Trans>Delete the worktree and lose {changes}? This cannot be undone.</Trans>
-              </span>
-            ) : null}
+            ))}
+            {isConfirming ? <span className='font-medium text-destructive'>{confirm}</span> : null}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

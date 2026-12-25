@@ -134,7 +134,7 @@ A desktop that lists `schedules.v1` answers `listSchedules` (name, next run, pau
 run), `getScheduleHistory` (a schedule's runs, newest first), `runSchedule`, `setScheduleEnabled` (pause and resume)
 and `markScheduleRead`. `schedulesChanged` carries the whole list whenever a schedule or one of its runs changes. A run
 is a thread like any other, read and answered with the `threads.v1` commands; its `ThreadSummary` carries
-`scheduleId`, and a client keeps such threads out of its thread list. Creating and editing schedules is desktop-only.
+`scheduleId`, and a client keeps such threads out of its thread list. Creating and editing them needs `automations.v1`.
 
 A desktop that lists `composer.v1` gives a client what its message box has. `listComposerCommands` is the `/` menu of a
 thread, or of a new thread with a project and an account. A `sendPrompt` or `startThread` whose text starts with `/`
@@ -222,17 +222,21 @@ branches are set up on the desktop only. Every text (`label`, `text`, `title` of
   and an unknown one is `invalidState`. `start` and `delete` can be sent without a `lookId`: they go through when the
   desktop would ask nothing, and otherwise answer with the look. A `finish` look without lines needs no question.
 - **What is lost.** `loss` names the branch, its commits, the changed and the ignored files that would be deleted, and
-  other threads that share the worktree. `null` means there is nothing to lose. `stop` says with `loses` how much goes:
+  other threads that share the worktree. `null` means there is nothing to lose, or that Git could not read the worktree;
+  `lines` says which, and an unread worktree cannot be deleted. `stop` says with `loses` how much goes:
   `nothing` keeps the worktree, the others are possible only when `worktreeText` or `branchText` is there. `finish` deletes
-  the work only with `deleteWork: true`, possible when `deleteWorkText` is there. If the agent changed more after the yes,
-  the work is kept.
+  the work only with `deleteWork: true`, possible when `deleteWorkText` is there. If any file or commit is another one
+  after the yes, the work is kept.
 - **Merging.** `merge` repeats the look's `proof.commit`, `target` and `asIs`; one that is not in the look is `badRequest`. `asIs: true` means the desktop would merge only after a warning: the check or the review
   its recipe asks for did not pass, is missing or is old, or files are in no commit. `canMerge: false` has the reason in `lines`, and
   `canLetAgentMerge` offers the agent for a conflict. `done: true` means that the merge has begun. How it went comes with
   the card and with `state.projects[].lastMerge`. `previewJobsMerge` and `mergeJobs` do the same for every ready job of a
-  project, or for one collected `branch`. `going` lists each job with its commit.
+  project, or for one collected `branch`. `going` lists each job with its commit. While a job is merged or waits for its
+  turn, `cancelMerge` is its only action, and none is left once the branch moves. When the job's branch is not the one that
+  was confirmed, the merge stops with that reason on the card, and `merge` with a new look starts another.
 - **Undo.** `queueJob` and some acts answer with an `undoId`; `undoJobMove` takes the job back while nothing else happened
-  to it. It is null when there is nothing to take back, as for a job that started at once because there was room. A merge is
+  to it, for 15 minutes and until the desktop switches phones off. It is null when there is nothing to take back, as for a
+  job that started at once because there was room, or a deleted job that had images: that `delete` asks first. A merge is
   taken back with `undoJobsMerge` and the `commit` of `lastMerge`, as long as the target still ends in it.
   `keepJobsMerge` says that it stays.
 - **Whose work it is.** A job that somebody else asked for has `askedBy` with their name and access, and runs with that access
@@ -247,15 +251,20 @@ branches are set up on the desktop only. Every text (`label`, `text`, `title` of
 - **Changes.** `getJobChanges` lists the files and commits of a job at one `commit`, and `getJobChangePatch` returns a file's
   patch at that commit, so a patch always belongs to the list. `askChanges` takes a text, `ReviewNoteInput` notes, or both.
 - **Checks.** `check.asksFor` means that the project's check, or a file it runs, is not yet allowed. `allowCheck` sends its
-  `tree` back and allows only what `check.inputs` showed. The command itself is allowed on the desktop only.
+  `tree` and its `at` back and allows only what `check.inputs` showed. Without Git `tree` is null, and `at` alone says which
+  files were shown. The command itself is allowed on the desktop only.
 - **Adding.** `readJobList` splits a pasted list as the desktop does, without adding anything. `addJobs` adds up to 100 jobs or
   none. `addJobFromThread` makes one from a thread and `addJobFollowUps` from the follow-ups of a hand-in, by index, with the
   `at` of that hand-in.
+- **Sending again.** `addJobs`, `addJobFollowUps`, `copyJob`, `addJobsFromIssues`, `queueJob`, `undoJobMove` and `actOnJob` take
+  a `requestId` of up to 64 characters. Make a new one for each thing the user does, and send the same command with the same
+  id again only when no answer came. For 15 minutes the desktop then gives the first answer, or waits for it, and does
+  nothing twice. An id that belongs to another command is `badRequest`. Without an id a retried `addJobs` adds the jobs
+  again.
 - **Refusals.** `notFound` for a job, thread, project or merge that is gone. `invalidState`, with a sentence to show, for an act
   that is not offered now, a project without Git where Git is needed, a second merge in the same project, and a project
   on an environment: a job can only be in a project that is open on this computer itself. `badRequest` for a value out of
-  its limits, which are in `ts/index.ts`. A retried `addJobs` after a lost answer adds the jobs again, so ask for the
-  board first.
+  its limits, which are in `ts/index.ts`.
 
 A desktop that lists `issues.v1` lets a client read issues through the desktop's own GitHub CLI and Linear key, and make jobs
 from them. No token is sent.
@@ -270,6 +279,72 @@ from them. No token is sent.
 - **Jobs.** `addJobsFromIssues` makes jobs in `projectId` from up to 50 issues; the GitHub ones must be of one repository.
   The desktop remembers the project for a Linear team, as `IssueTeam.projectId`. `already` counts the issues that have a job,
   `failed` lists those that could not be read, and `problem` says why. A job from somebody else's issue has `textBy`.
+
+A desktop that lists `automations.v1` lets a client make and change automations (the schedules of `schedules.v1`). Texts such as
+`sentence` and `problem` are in the desktop's language. Every way to run or change one is a command of the desktop's own.
+
+- **Reading.** `getAutomation` returns the `draft` as the editor holds it and its `version`. `hasCheck` says that a command
+  runs before the agent, `allowedRules` counts what its runs may always do and `webCallToken` says whether the token exists.
+  The commands and the token itself stay on the desktop. `ScheduleView.when` is the line for a list, and
+  `listSchedules.allPaused` says that all of them are held back.
+- **Making.** `newAutomationDraft` gives an empty draft or a template from `listAutomationTemplates`. A template with a
+  `check` runs that command on the desktop: show it whole and send the `templateId` with `createAutomation`. No other command
+  can be added. `environments` are the choices for `runsOn`; one with `canRun: false` cannot be picked.
+- **Editing.** `reviewAutomation` says what is wrong (`problem`), when it would run and how many always-allowed rules a save
+  drops (`losesRules`; ask before that). `saveAutomation` needs the `version` it was read with. When the automation changed
+  since, the answer is `invalidState`: read it again. Keep each trigger's `id`. The access level in the draft is the owner's pick.
+- **Testing.** `testAutomation` runs the draft at once with its access, without saving the changes, and answers when the run has begun. A
+  new one is made first, paused, so its id comes back; go on with `saveAutomation` for that id.
+- **Proposals.** A notice in a transcript with a `proposal` is an automation that an agent wants to make, change, delete or
+  run. `getAutomationProposal` returns all of it; `exact` details are commands or instructions, to be shown letter by letter,
+  and `risky` ones need a mark. A yes sends the `fingerprint` back, a no needs none. `invalidState` means that it changed or was
+  answered: read it again. An `improvement` works the same with `answerAutomationImprovement`.
+- **Sending again.** `createAutomation`, `testAutomation` and `duplicateAutomation` take a `requestId`, as in `jobs.v1`.
+- **Bots.** `listBotTriggers` lists the triggers of every bot. They are switched and answered with the `bots.v1` commands.
+
+A desktop that lists `projects.v1` lets a client add, change and remove projects. `projectsChanged` carries the whole list.
+
+- **List.** `ProjectView.hidden`, `icon` and `pictureId` are new. `icon` is a name from `PROJECT_ICONS`; `getProjectPicture`
+  returns a small version of the picture, to be kept until the id changes. `listProjects` has hidden projects too.
+- **Adding.** `listFolders` lists one folder of the home folder, `""` being home itself. Folders that start with a dot and links
+  are left out and refused. `addProject` takes a path in that form; `isNew: false` means it was a project already. Both take an
+  `environmentId`.
+- **Changing.** `changeProject` makes one change at a time. A project on an environment can only be hidden or shown here.
+- **Removing.** `previewProjectRemoval` returns the question and `removeProject` takes its id as `lookId`. `done: false` comes
+  with a new question. The folder on the disk is never touched, but the threads leave Mood Code.
+
+A desktop that lists `worktrees.v1` lets a client look after the worktrees of its threads.
+
+- **List.** `listWorktrees` returns those that exist and the `removed` ones that can come back. `withSize` measures the
+  folders, which can take long, so ask for it in a second request. No event follows a change: ask again after an act.
+  `ThreadSummary.worktree` says where one thread works.
+- **Removing.** `previewWorktreeRemoval` names what is lost. Show all `lines`, and ask once more with `confirm` when it is
+  there. `losesWork` asks for Face ID. `removeWorktree` looks again and answers `done: false` with the new question when
+  anything moved. A branch with commits that are not merged is kept.
+- **Merging.** `previewWorktreeMerge` and `mergeWorktree` bring the commits into the base branch. `deleteBranch` needs
+  `removeWorktree`. After a conflict nothing is merged and the answer is `invalidState` with the reason. `problem` in a good
+  answer says why the worktree stayed. `mergeIntoParent` is for a thread whose `worktree.intoParent` is true.
+- **Keeping.** `keepWorktree` protects one from every cleanup, and `bringBackWorktree` makes a removed one again.
+
+A desktop that lists `search.v1` searches for a client.
+
+- **Threads.** `searchThreads` looks in titles and in what the user and the agent wrote, archived threads and bot chats
+  included. `match.itemId` goes to `getTranscript` as `around`, with its `subThreadId`; `after` then pages to newer items while
+  `hasNewer` is true. A page can have few hits, or none, and still a `nextCursor`. A new search of the same client ends the one
+  before with `invalidState`. Threads on an environment are found by title. Search their text with an `environmentId` from
+  `environments`, one request each, and drop a thread that is already in the list.
+- **Files.** `searchInFiles` is the desktop's search in a project. The client counts `searchId` up; a newer search or
+  `cancelSearchInFiles` ends the one before, which then answers `stopped: true`. So does closing the connection.
+
+A desktop that lists `sessions.v1` finds sessions that the agents' own command lines kept on the desktop.
+
+- **List.** `searchSessions` returns them newest first, with a `snippet` for a query. `total` and `counts` are over all
+  sources, also when `source` asks for one. `indexing: true` means that the desktop
+  still reads new ones: ask again after a second or two. The sessions of an environment are not listed.
+- **Reading.** `getSession` returns the newest page of the text, and older ones with `before`. It takes only a session
+  that `searchSessions` returned since the desktop's window was opened; anything else is `notFound`.
+- **Importing.** `importSession` makes a thread. `resume: true` goes on in the same session and needs `canResume`.
+  `isNew: false` returns the thread it was imported as before.
 
 ## Plaintext signals are advisory
 

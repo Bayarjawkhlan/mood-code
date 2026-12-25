@@ -2352,6 +2352,7 @@ export type RemoteBridgeMessage =
   | { type: 'command'; dispatchId: number; deviceId: string; command: Command }
   | { type: 'watchSet'; threadIds: Array<string> }
   | { type: 'connections'; count: number; desktops: number }
+  | { type: 'deviceGone'; deviceId: string }
 
 export type EnvironmentStatus =
   | { state: 'connecting' }
@@ -3113,6 +3114,7 @@ export const ipc = {
   jobCommit: (worktree: string, branch: string, message: string) =>
     invoke<JobCommitted>('job_commit', { worktree, branch, message }),
   jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
+  jobFingerprint: (worktree: string) => invoke<string | null>('job_fingerprint', { worktree }),
   jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
   jobReportSave: (jobId: string, text: string) => invoke<void>('job_report_save', { jobId, text }),
   jobReportRead: (jobId: string) => invoke<string>('job_report_read', { jobId }),
@@ -3360,6 +3362,7 @@ export const ipc = {
   remoteFilesUnwatch: (deviceId: string, projectId: string) =>
     invoke<void>('remote_files_unwatch', { deviceId, projectId }),
   // Rejects unless the folder, relative to home, is a real folder inside it.
+  remoteProjectChoices: (path: string) => invoke<Outcome>('remote_project_choices', { path }),
   remoteProjectFolder: (path: string) => invoke<string>('remote_project_folder', { path }),
   remoteMirrorFolder: (projectId: string) => invoke<string>('remote_mirror_folder', { projectId }),
   // The ids phones use for an environment's terminals; null once too many are relayed.

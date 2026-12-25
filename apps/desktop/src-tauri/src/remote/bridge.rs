@@ -21,7 +21,8 @@ const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 // A phone's commit can write its message, commit, push and open a pull request in one reply, each under git's own limit.
 const GIT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(7 * 60);
 // Rewinding, forking and changing the account may start the CLI first, and a comparison reads the whole folder.
-// The questions before a job's action ask Git, and issues come over the network.
+// The questions before a job's action ask Git, and issues come over the network. So do worktrees, searches and sessions,
+// and what goes to an environment can wait for it.
 const SLOW_DISPATCH_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_THREAD_ID_BYTES: usize = 128;
 const DESKTOP_ONLY: &str = "Only a paired desktop can do that.";
@@ -36,7 +37,7 @@ pub enum BridgeMessage {
     Command {
         dispatch_id: u64,
         device_id: String,
-        command: Command,
+        command: Box<Command>,
     },
     WatchSet {
         thread_ids: Vec<String>,
@@ -44,6 +45,9 @@ pub enum BridgeMessage {
     Connections {
         count: usize,
         desktops: usize,
+    },
+    DeviceGone {
+        device_id: String,
     },
 }
 
@@ -379,7 +383,28 @@ fn dispatch(session: &Session, id: String, command: Command) {
         | Command::ListIssues { .. }
         | Command::ListIssueLabels { .. }
         | Command::GetIssue { .. }
-        | Command::AddJobsFromIssues { .. } => SLOW_DISPATCH_TIMEOUT,
+        | Command::AddJobsFromIssues { .. }
+        | Command::GetAutomation { .. }
+        | Command::NewAutomationDraft { .. }
+        | Command::ReviewAutomation { .. }
+        | Command::CreateAutomation { .. }
+        | Command::SaveAutomation { .. }
+        | Command::TestAutomation { .. }
+        | Command::AnswerAutomationProposal { .. }
+        | Command::ListFolders { .. }
+        | Command::AddProject { .. }
+        | Command::ListWorktrees { .. }
+        | Command::PreviewWorktreeRemoval { .. }
+        | Command::RemoveWorktree { .. }
+        | Command::PreviewWorktreeMerge { .. }
+        | Command::MergeWorktree { .. }
+        | Command::MergeIntoParent { .. }
+        | Command::BringBackWorktree { .. }
+        | Command::SearchThreads { .. }
+        | Command::SearchInFiles { .. }
+        | Command::SearchSessions { .. }
+        | Command::GetSession { .. }
+        | Command::ImportSession { .. } => SLOW_DISPATCH_TIMEOUT,
         _ => DISPATCH_TIMEOUT,
     };
     let Some(dispatch_id) = bridge.begin(Dispatch {
@@ -393,7 +418,7 @@ fn dispatch(session: &Session, id: String, command: Command) {
     let message = BridgeMessage::Command {
         dispatch_id,
         device_id: session.device_id.clone(),
-        command,
+        command: Box::new(command),
     };
     if !bridge.send(message) {
         bridge.finish(dispatch_id);
@@ -501,6 +526,11 @@ pub fn capabilities() -> Vec<String> {
         capability::BOTS,
         capability::JOBS,
         capability::ISSUES,
+        capability::AUTOMATIONS,
+        capability::PROJECTS,
+        capability::WORKTREES,
+        capability::SEARCH,
+        capability::SESSIONS,
     ]
     .into_iter()
     .map(String::from)

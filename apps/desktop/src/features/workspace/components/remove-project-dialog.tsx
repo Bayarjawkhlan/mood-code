@@ -1,4 +1,5 @@
-import { Plural, Trans } from '@lingui/react/macro'
+import { useLingui } from '@lingui/react'
+import { Trans } from '@lingui/react/macro'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
+import { removeProjectQuestion } from '../project-rules'
 import { useWorkspace } from '../store'
 import type { Project } from '../types'
 import { removeProject } from '../utils'
@@ -16,9 +18,13 @@ import { removeProject } from '../utils'
 type RemoveProjectDialogProps = { project: Project | null; onClose: () => void; onRemoved?: () => void }
 
 export const RemoveProjectDialog = ({ project, onClose, onRemoved }: RemoveProjectDialogProps) => {
+  // Read again when the language changes: the question is made outside this component.
+  useLingui()
   const threadCount = useWorkspace(
     (state) => state.threads.filter((thread) => project !== null && thread.projectId === project.id).length
   )
+
+  const question = project && removeProjectQuestion(project, threadCount)
 
   const handleRemove = () => {
     if (!project) return
@@ -30,20 +36,8 @@ export const RemoveProjectDialog = ({ project, onClose, onRemoved }: RemoveProje
     <AlertDialog open={project !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent size='sm'>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            <Trans>Remove {project?.name}?</Trans>
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {threadCount === 0 ? (
-              <Trans>The folder stays on disk.</Trans>
-            ) : (
-              <Plural
-                value={threadCount}
-                one='Its # thread is removed from Mood Code. The folder stays on disk.'
-                other='Its # threads are removed from Mood Code. The folder stays on disk.'
-              />
-            )}
-          </AlertDialogDescription>
+          <AlertDialogTitle>{question?.title}</AlertDialogTitle>
+          <AlertDialogDescription>{question?.text}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>

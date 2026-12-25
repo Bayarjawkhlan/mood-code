@@ -20,7 +20,7 @@ import { useRail } from '@/features/sidebar/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
-import type { Bot, Face } from '@/lib/ipc'
+import type { Bot } from '@/lib/ipc'
 import {
   mayHandOver,
   pictureId,
@@ -34,6 +34,7 @@ import {
 import type { BotFacts } from './bot-views'
 import { BOT_HOME_CHECK_MS } from './constants'
 import { errorText, failure, ok } from './lookup'
+import { partsOf, thumbnailShelf } from './thumbnails'
 
 type BotCommand = CommandOf<
   | 'listBots'
@@ -101,33 +102,17 @@ const getHome = async (bot: Bot): Promise<Outcome> => {
   return ok({ type: 'getBotHome', home: await withFingerprints(withNextRuns(home, next), current) })
 }
 
-type Thumbnail = { id: string; mediaType: string; dataBase64: string }
-
-const thumbnails = new Map<string, Thumbnail>()
-
-const partsOf = (dataUrl: string) => {
-  const match = /^data:([\w/+.-]+);base64,(.+)$/s.exec(dataUrl)
-  return match?.[1] && match[2] ? { mediaType: match[1], dataBase64: match[2] } : null
-}
-
-const thumbnailOf = async (bot: Bot, face: Extract<Face, { type: 'picture' }>) => {
-  const id = pictureId(face)
-  const known = thumbnails.get(bot.id)
-  if (known?.id === id) return known
-  const saved = partsOf(face.dataUrl)
-  if (!saved) return null
+const thumbnailOf = thumbnailShelf(async (dataUrl) => {
+  const saved = partsOf(dataUrl)
+  if (!saved) return ''
   const bytes = Uint8Array.from(atob(saved.dataBase64), (char) => char.charCodeAt(0))
-  const small = partsOf(await pictureFrom(new Blob([bytes], { type: saved.mediaType })))
-  if (!small) return null
-  const made = { id, ...small }
-  thumbnails.set(bot.id, made)
-  return made
-}
+  return pictureFrom(new Blob([bytes], { type: saved.mediaType }))
+})
 
 const getPicture = async (bot: Bot): Promise<Outcome> => {
   const face = faceOf(bot)
   if (face.type === 'drawn') return failure('invalidState', 'This bot has a drawn face.')
-  const picture = await thumbnailOf(bot, face)
+  const picture = await thumbnailOf(bot.id, pictureId(face), () => Promise.resolve(face.dataUrl))
   if (!picture) return failure('internal', 'The picture could not be read.')
   const { id, mediaType, dataBase64 } = picture
   return ok({ type: 'getBotPicture', pictureId: id, mediaType, dataBase64 })

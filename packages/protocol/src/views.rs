@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::actions::{PromptActions, ThreadActions};
+use crate::automations::AutomationProposalRef;
 use crate::bots::{PromptRequestView, ThreadBotView};
 use crate::changes::TurnChanges;
+use crate::worktrees::ThreadWorktreeView;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -99,6 +101,10 @@ pub struct ThreadSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub bot: Option<ThreadBotView>,
+    // Missing for a thread without one, and for a worktree nothing was done in (`worktrees.v1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub worktree: Option<ThreadWorktreeView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,6 +148,17 @@ pub struct ProjectView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub environment_name: Option<String>,
+    // The next three need `projects.v1`. Hidden from the desktop's sidebar; its agents keep running.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub hidden: bool,
+    // One of `PROJECT_ICONS`; it wins over a picture, and without both the tile shows the short name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub picture_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,6 +261,10 @@ pub enum ChatItemView {
         id: String,
         text: String,
         tone: NoticeTone,
+        // An agent asks to change an automation; `getAutomationProposal` has all of it (`automations.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        proposal: Option<AutomationProposalRef>,
     },
     Memory {
         id: String,

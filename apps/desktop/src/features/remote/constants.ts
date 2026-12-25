@@ -43,13 +43,46 @@ export const JOB_FINDINGS_MAX = 100
 export const JOB_REPORT_MAX_BYTES = 1024 * 1024
 export const JOB_LOOK_KEPT_MS = 15 * 60 * 1000
 export const JOB_LOOKS_KEPT = 50
+export const JOB_UNDO_KEPT_MS = 15 * 60 * 1000
 export const JOB_UNDOS_KEPT = 20
+// Versions of jobs that phones were given, whole. A phone is told to ask again for one that goes out of the list.
+export const JOBS_SHOWN_MAX = 50
 export const JOB_COMMITS_NAMED = 50
 export const JOB_COMMITS_MAX = 200
 export const JOBS_AWAY_NAMED = 20
 
 export const ISSUE_COMMENTS_MAX = 30
 export const ISSUE_COMMENT_MAX_BYTES = 16 * 1024
+
+// A page comes back after this long with what it found so far, and the phone asks for the next one.
+export const THREAD_SEARCH_PAGE_MS = 1_500
+// Below one frame at 60 Hz, so the desktop stays smooth while thousands of threads are read.
+export const THREAD_SEARCH_SLICE_MS = 8
+export const MATCH_BEFORE_CHARS = 60
+export const MATCH_AFTER_CHARS = 140
+
+export const FILE_SEARCH_MATCHES_MAX = 2_000
+export const FILE_SEARCH_FILES_MAX = 500
+export const FILE_SEARCH_MAX_BYTES = 1024 * 1024
+// Under the bridge's 60 s dispatch timeout, so what was found still arrives.
+export const FILE_SEARCH_STOP_MS = 30_000
+export const FILE_SEARCH_CANCEL_AGAIN_MS = 250
+
+export const SESSION_TEXT_MAX_CHARS = 500
+// Sessions a phone was shown, and the only ones it may open.
+export const SESSIONS_KNOWN_MAX = 2_000
+export const SESSION_REFRESH_MS = 15_000
+export const SESSION_KEPT_MS = 60_000
+
+export const LOOK_KEPT_MS = 15 * 60 * 1000
+export const LOOKS_KEPT = 50
+
+// A one-time automation further ahead than this is a wrong number, not a plan.
+export const MAX_ONCE_AHEAD_MS = 5 * 365 * 24 * 60 * 60 * 1000
+
+// Long enough for a phone that lost its connection to send a request again.
+export const ANSWERS_KEPT_MS = 15 * 60 * 1000
+export const ANSWERS_KEPT = 50
 
 export const ADDRESS_REFRESH_MS = 30_000
 

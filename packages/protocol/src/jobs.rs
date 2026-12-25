@@ -411,13 +411,14 @@ pub struct JobCheckInput {
 }
 
 // Set on `asksFor` while the check of a job someone else asked for waits for the user's yes; `allowCheck` sends `tree`
-// back.
+// and `at` back. `at` is when the desktop looked at the files: without Git there is no tree, and only it tells them apart.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct JobCheckAsk {
     pub by: String,
     pub tree: Option<String>,
+    pub at: u64,
 }
 
 // `command` is the one the user confirmed on the desktop, null when the project has none. `output` is the end of a long
@@ -878,6 +879,7 @@ pub enum JobAct {
     },
     AllowCheck {
         tree: Option<String>,
+        at: u64,
     },
     CheckAgain,
     TakeAsIs {

@@ -2,19 +2,16 @@ import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 import type {
-  ChatItemView,
   Command,
   ComposerTarget,
   Event,
   InboxView,
   Outcome,
-  ProjectView,
   ServerSettingsView,
   SubThreadView,
   ThreadStatus,
   ThreadSummary
 } from '@mood-code/protocol'
-import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
 import { isOnBotPage, isUnlisted } from '@/features/bots/chats'
 import { computeBlocker } from '@/features/environments/compute'
 import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
@@ -28,7 +25,6 @@ import {
   retainRemoteThread,
   trackRelayedTerminal
 } from '@/features/environments/utils'
-import { soulFolder } from '@/features/memory/tree'
 import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
 import { pickerModels, providerLabel } from '@/features/models/utils'
 import { childrenOf } from '@/features/orchestration/views'
@@ -39,9 +35,8 @@ import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { onGuess, suggestedPrompts } from '@/features/suggested-prompts/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
-import { actionsOf, promptActions } from '@/features/threads/actions'
+import { actionsOf } from '@/features/threads/actions'
 import { SIDE_QUESTION_COMMAND } from '@/features/threads/constants'
-import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { workFolds } from '@/features/threads/tool-runs'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
@@ -59,12 +54,10 @@ import {
 } from '@/features/threads/utils'
 import { isHiddenThread } from '@/features/workspace/order'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Project, SubThread, Thread, UserItem } from '@/features/workspace/types'
+import type { ChatItem, SubThread, Thread } from '@/features/workspace/types'
 import {
   lastActivityAt,
   listOrderAt,
-  projectColor,
-  projectShortName,
   runningSubagents,
   setThreadArchived,
   setThreadUnread,
@@ -78,7 +71,6 @@ import { compactAge } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
-  MemoryChange,
   RemoteBridgeMessage,
   RemoteConfigPatch,
   RemoteDevice,
@@ -88,45 +80,48 @@ import type {
   RemoteStatus
 } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
-import { botThreadRefusal, toPromptRequestView, toThreadBotView } from './bot-views'
+import { answerOnce, forgetAnswers } from './answers'
+import { handleAutomationCommand } from './automations'
+import { botThreadRefusal, toThreadBotView } from './bot-views'
 import { botEvents, handleBotCommand, onBotStores, owesHomeCheck, startBotEvents, stopBotEvents } from './bots'
 import { handleChangesCommand } from './changes'
 import { handleChoiceCommand, loadCatalogs } from './choice'
 import { toThreadChoice } from './choice-views'
-import { byteLength, clipBytes } from './clip'
 import { handleComposerCommand, newThreadPromptRefusal, threadPromptRefusal } from './composer'
 import { plainSlash, refusedSlash, slashName, toQueueViews } from './composer-views'
 import {
   LIMITS_WAIT_MS,
   MAX_PHONE_TERMINALS,
   MAX_SNOOZE_MS,
-  MESSAGE_TEXT_MAX_BYTES,
   PEER_LABELS,
   PREVIEW_MAX_CHARS,
   PUBLISH_INTERVAL_MS,
   RUNNING_SUMMARY_INTERVAL_MS,
   SNOOZE_RECHECK_TICKS,
-  TAILSCALE_URL,
-  THINKING_TEXT_MAX_BYTES,
-  TOOL_DETAIL_MAX_BYTES,
-  TOOL_OUTPUT_MAX_BYTES,
-  TRANSCRIPT_PAGE_MAX_BYTES
+  TAILSCALE_URL
 } from './constants'
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
+import { handleFileSearchCommand, stopFileSearch } from './file-search'
 import { handleGitCommand } from './git'
 import { handleIssueCommand } from './issues'
+import { forgetUndos } from './job-acts'
 import { jobEvents, onJobStores, owesJobCheck, startJobEvents, stopJobEvents } from './job-board'
 import { handleJobCommand } from './jobs'
-import { errorText, failure, liveThread, noProject, noThread, ok, projectOf } from './lookup'
+import { environmentNameOf, errorText, failure, liveThread, noProject, noThread, ok, projectOf } from './lookup'
 import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
+import { toProjectView } from './project-views'
+import { handleProjectCommand } from './projects'
 import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRepos } from './pull-requests'
 import { sendReviewNotes } from './review-notes'
-import { currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
+import { allPaused, currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
+import { handleSessionCommand } from './sessions'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
 import { handleThreadAction } from './thread-actions'
+import { searchThreads, stopThreadSearch } from './thread-search'
 import { toApprovalView, toQuestionView, turnSubThreads } from './thread-views'
+import { toChatItemView, transcriptPage } from './transcript-views'
 import type {
   DesktopPublished,
   PublishInput,
@@ -135,6 +130,8 @@ import type {
   PublishedTranscript,
   TranscriptKey
 } from './types'
+import { toThreadWorktree } from './worktree-views'
+import { handleWorktreeCommand, relayWorktreeCommand } from './worktrees'
 
 const NO_APPROVALS: ReadonlyArray<PendingApproval> = []
 const NO_QUESTIONS: ReadonlyArray<PendingQuestion> = []
@@ -166,15 +163,6 @@ const pullRequestOf = (thread: Thread): Pick<ThreadSummary, 'pullRequest'> => {
   const linked = useSettings.getState().scmProviders.includes('github') ? latestPullRequest(thread) : null
   return linked?.state ? { pullRequest: { repo: linked.repo, number: linked.number, state: linked.state } } : {}
 }
-
-const environmentNameOf = (environmentId: string | undefined) =>
-  environmentId === undefined
-    ? {}
-    : {
-        environmentName:
-          useEnvironments.getState().environments.find((environment) => environment.id === environmentId)?.name ??
-          environmentId
-      }
 
 const runsOnOf = (thread: Thread): Pick<ThreadSummary, 'runsOn'> => {
   if (thread.runsOn === undefined || thread.environmentId !== undefined) return {}
@@ -227,18 +215,8 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   ...runsOnOf(thread),
   ...(thread.schedule?.role === 'run' && { scheduleId: thread.schedule.scheduleId }),
   actions: actionsOf(thread),
-  ...botOf(thread)
-})
-
-const toProjectView = (project: Project): ProjectView => ({
-  id: project.id,
-  name: project.name,
-  path: project.remotePath ?? project.path,
-  shortName: projectShortName(project),
-  color: projectColor(project).id,
-  pinned: project.pinned,
-  archived: project.archived === true,
-  ...environmentNameOf(project.environmentId)
+  ...botOf(thread),
+  ...toThreadWorktree(thread, useWorkspace.getState().threads)
 })
 
 const toSubThreadView = (sub: SubThread): SubThreadView => ({
@@ -250,155 +228,6 @@ const toSubThreadView = (sub: SubThread): SubThreadView => ({
   createdAt: sub.createdAt,
   endedAt: sub.endedAt ?? null
 })
-
-const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
-
-const memorySummary = ({ kind, path, label }: MemoryChange) => {
-  const project = soulFolder(path)
-  return `${MEMORY_VERBS[kind]} ${project === null ? '' : `${project}’s soul: `}${label}`
-}
-
-type WorkFolds = ReturnType<typeof workFolds>
-
-const turnChangesOf = ({ fileSnapshot, changes }: UserItem) =>
-  changes && fileSnapshot.kind === 'turn' ? { turnChanges: { turn: fileSnapshot.turn, ...changes } } : {}
-
-const promptActionsOf = (item: UserItem) => {
-  const actions = promptActions(item)
-  return Object.values(actions).some(Boolean) ? { actions } : {}
-}
-
-const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, folds: WorkFolds): ChatItemView => {
-  switch (item.kind) {
-    case 'user': {
-      const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
-      const imageCount = item.images.length
-      const workFold = folds.get(item.id)
-      return {
-        kind: 'user',
-        id: item.id,
-        text,
-        imageCount,
-        ...(truncated && { textTruncated: true }),
-        ...(workFold && { workFold }),
-        ...turnChangesOf(item),
-        ...promptActionsOf(item),
-        ...(item.request && { request: toPromptRequestView(item.request) })
-      }
-    }
-    case 'assistant': {
-      const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
-      return { kind: 'assistant', id: item.id, text, ...(truncated && { textTruncated: true }) }
-    }
-    case 'tool': {
-      const output = item.output === null ? null : clipBytes(item.output, TOOL_OUTPUT_MAX_BYTES)
-      return {
-        kind: 'tool',
-        id: item.id,
-        name: item.name,
-        detail: clipBytes(item.detail, TOOL_DETAIL_MAX_BYTES).text,
-        output: output?.text ?? null,
-        outputTruncated: output?.truncated ?? false,
-        isError: item.isError,
-        ...(item.added !== undefined && { added: item.added }),
-        ...(item.removed !== undefined && { removed: item.removed })
-      }
-    }
-    case 'thinking': {
-      const { text, truncated } = clipBytes(item.text, THINKING_TEXT_MAX_BYTES)
-      return { kind: 'thinking', id: item.id, text, ...(truncated && { textTruncated: true }) }
-    }
-    case 'subThread': {
-      const sub = subThreads.find((candidate) => candidate.id === item.subThreadId)
-      return {
-        kind: 'subThread',
-        id: item.id,
-        subThreadId: item.subThreadId,
-        subKind: sub?.kind ?? 'subagent',
-        title: sub?.title ?? 'Sub-thread',
-        status: sub?.status ?? 'stopped'
-      }
-    }
-    case 'notice':
-      return { kind: 'notice', id: item.id, text: clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES).text, tone: item.tone }
-    case 'questions': {
-      const text = questionsSummary(item.questions, item.answers)
-      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
-    }
-    case 'memory':
-      return {
-        kind: 'memory',
-        id: item.id,
-        summary: memorySummary(item.change),
-        undone: item.undone
-      }
-    case 'handoff': {
-      const { target } = item
-      const text =
-        item.sendAt === null
-          ? `Hand-off to ${target} is waiting to be sent from the desktop.`
-          : `Hand-off to ${target} sends on its own in a moment.`
-      return { kind: 'notice', id: item.id, text, tone: 'info' }
-    }
-    case 'threadQuestion': {
-      const { title, question, answer } = item
-      const text = `${title} asks: ${question}${answer ? `\nAnswer: ${answer.text}` : ''}`
-      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
-    }
-    case 'threadHandoff': {
-      const { title, status } = item
-      const text = {
-        asking: `Hand-off to ${title} waits for your answer on the desktop.`,
-        sent: `Handed off to ${title}.`,
-        declined: `Hand-off to ${title} was declined.`
-      }[status]
-      return { kind: 'notice', id: item.id, text, tone: 'info' }
-    }
-    case 'automationProposal': {
-      const { sentence, status } = item
-      const text = {
-        asking: `Waits for your answer on the desktop: ${sentence}`,
-        allowed: `Allowed: ${sentence}`,
-        declined: `Declined: ${sentence}`,
-        expired: `Not answered in time: ${sentence}`
-      }[status]
-      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
-    }
-    case 'threadResult': {
-      const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
-      return { kind: 'assistant', id: item.id, text, ...(truncated && { textTruncated: true }) }
-    }
-  }
-}
-
-type TranscriptPage = { ok: true; items: Array<ChatItemView>; hasMore: boolean } | { ok: false; reason: 'staleCursor' }
-
-// Oldest first; `before` is an item id, and the page stops early once it would pass the byte budget.
-const transcriptPage = (
-  items: ReadonlyArray<ChatItem>,
-  subThreads: ReadonlyArray<SubThread>,
-  before: string | null,
-  limit: number | null
-): TranscriptPage => {
-  const end = before === null ? items.length : items.findIndex((item) => item.id === before)
-  if (end < 0) return { ok: false, reason: 'staleCursor' }
-  const wanted = Math.min(Math.max(limit ?? DEFAULT_TRANSCRIPT_LIMIT, 1), MAX_TRANSCRIPT_LIMIT)
-  const page: Array<ChatItemView> = []
-  let bytes = 0
-  let start = end
-  const folds = workFolds(items)
-  while (start > 0 && page.length < wanted) {
-    const item = items[start - 1]
-    if (!item) break
-    const view = toChatItemView(item, subThreads, folds)
-    const size = byteLength(JSON.stringify(view))
-    if (page.length > 0 && bytes + size > TRANSCRIPT_PAGE_MAX_BYTES) break
-    bytes += size
-    page.push(view)
-    start--
-  }
-  return { ok: true, items: page.reverse(), hasMore: start > 0 }
-}
 
 const transcriptKey = (threadId: string, subThreadId: string | null): TranscriptKey =>
   subThreadId === null ? threadId : `${threadId}/${subThreadId}`
@@ -663,6 +492,9 @@ const nextEpoch = (key: TranscriptKey) => {
   return epochOf(key)
 }
 
+const summaryNow = (thread: Thread) =>
+  toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, Date.now())
+
 const listThreads = (keep: (thread: Thread) => boolean, statuses: ReadonlyArray<ThreadStatus> | null = null) => {
   const now = Date.now()
   return useWorkspace
@@ -708,6 +540,12 @@ const openTerminalFor = async (deviceId: string, cwd: string, cwdKey: string, co
     opening.set(deviceId, (opening.get(deviceId) ?? 1) - 1)
   }
 }
+
+// Archived threads can be read too, on the computer they are on.
+const readableThread = (threadId: string) =>
+  useWorkspace
+    .getState()
+    .threads.find((thread) => thread.id === threadId && (thread.archivedAt === null || isLocal(thread)))
 
 const remoteThreadKey = (threadId: string) => {
   const thread = liveThread(threadId)
@@ -850,6 +688,21 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
       await fetchRemoteThread(threadId)
       return ok({ type: 'startThread', threadId })
     }
+    case 'listWorktrees':
+    case 'previewWorktreeRemoval':
+    case 'removeWorktree':
+    case 'previewWorktreeMerge':
+    case 'mergeWorktree':
+    case 'mergeIntoParent':
+    case 'keepWorktree':
+    case 'bringBackWorktree':
+      return relayWorktreeCommand(command)
+    // An automation asks and is answered on the computer its thread is on.
+    case 'getAutomationProposal':
+    case 'answerAutomationProposal': {
+      const key = remoteThreadKey(command.threadId)
+      return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
+    }
     case 'fileList':
     case 'fileRead': {
       const key = remoteProjectKey(command.projectId)
@@ -902,7 +755,7 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
     case 'listBotThreads':
       return ok({ type: 'listBotThreads', threads: listThreads(isOnBotPage) })
     case 'getThread': {
-      const thread = liveThread(command.threadId)
+      const thread = readableThread(command.threadId)
       if (!thread) return noThread(command.threadId)
       const pending = pendingOf(thread.id)
       const asked = questionsOf(thread.id)
@@ -916,15 +769,20 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
       })
     }
     case 'getTranscript': {
-      const thread = liveThread(command.threadId)
+      const thread = readableThread(command.threadId)
       if (!thread) return noThread(command.threadId)
+      const starts = (['before', 'after', 'around'] as const).flatMap((type) => {
+        const itemId = command[type] ?? null
+        return itemId === null ? [] : [{ type, itemId }]
+      })
+      if (starts.length > 1) return failure('badRequest', 'Ask for items before, after or around one, not several.')
       const subThreadId = command.subThreadId ?? null
       const sub = subThreadId === null ? null : thread.subThreads.find((candidate) => candidate.id === subThreadId)
       if (sub === undefined) return failure('notFound', `No sub-thread ${subThreadId ?? ''}`)
       const page = transcriptPage(
         sub?.items ?? thread.items,
         thread.subThreads,
-        command.before ?? null,
+        starts[0] ?? null,
         command.limit ?? null
       )
       if (!page.ok) return failure('staleCursor', 'That item is gone; fetch the transcript again.')
@@ -932,6 +790,7 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
         type: 'getTranscript',
         items: page.items,
         hasMore: page.hasMore,
+        ...(page.hasNewer && starts[0]?.type !== 'before' && { hasNewer: true }),
         epoch: epochOf(transcriptKey(thread.id, subThreadId))
       })
     }
@@ -1179,13 +1038,55 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
     case 'keepJobsMerge':
     case 'setJobFactory':
     case 'dismissJobsAway':
-      return handleJobCommand(command)
+      return answerOnce(command, deviceId, () => handleJobCommand(command))
     case 'getIssueSources':
     case 'listIssues':
     case 'listIssueLabels':
     case 'getIssue':
     case 'addJobsFromIssues':
-      return handleIssueCommand(command)
+      return answerOnce(command, deviceId, () => handleIssueCommand(command))
+    case 'getAutomation':
+    case 'listAutomationTemplates':
+    case 'newAutomationDraft':
+    case 'reviewAutomation':
+    case 'createAutomation':
+    case 'saveAutomation':
+    case 'testAutomation':
+    case 'duplicateAutomation':
+    case 'deleteAutomation':
+    case 'setAutomationSuggests':
+    case 'answerAutomationImprovement':
+    case 'setSchedulesPaused':
+    case 'getAutomationProposal':
+    case 'answerAutomationProposal':
+    case 'listBotTriggers':
+      return answerOnce(command, deviceId, () => handleAutomationCommand(command))
+    case 'getProject':
+    case 'getProjectPicture':
+    case 'listFolders':
+    case 'addProject':
+    case 'changeProject':
+    case 'previewProjectRemoval':
+    case 'removeProject':
+      return handleProjectCommand(command)
+    case 'listWorktrees':
+    case 'previewWorktreeRemoval':
+    case 'removeWorktree':
+    case 'previewWorktreeMerge':
+    case 'mergeWorktree':
+    case 'mergeIntoParent':
+    case 'keepWorktree':
+    case 'bringBackWorktree':
+      return handleWorktreeCommand(command)
+    case 'searchThreads':
+      return searchThreads(command, deviceId, summaryNow)
+    case 'searchInFiles':
+    case 'cancelSearchInFiles':
+      return handleFileSearchCommand(command, deviceId)
+    case 'searchSessions':
+    case 'getSession':
+    case 'importSession':
+      return handleSessionCommand(command)
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
@@ -1310,6 +1211,7 @@ let published = emptyPublished()
 let publishedSettings: ServerSettingsView | null = null
 let publishedInbox: InboxView | null = null
 let publishedSchedules: string | null = null
+let publishedProjects: { from: ReadonlyArray<unknown>; json: string } | null = null
 let schedulesPass = 0
 let desktopPublished: DesktopPublished | null = null
 let desktops = 0
@@ -1342,7 +1244,7 @@ const tick = () => {
   const inbox = currentInbox(Date.now())
   if (publishedInbox !== null && !sameView(publishedInbox, inbox)) events.push({ type: 'inboxChanged', inbox })
   publishedInbox = inbox
-  events.push(...botEvents(Date.now()), ...jobEvents(Date.now()))
+  events.push(...projectEvents(), ...botEvents(Date.now()), ...jobEvents(Date.now()))
   if (owesHomeCheck() || owesJobCheck()) dirty = true
   publishSchedules()
   if (desktops > 0) {
@@ -1361,16 +1263,30 @@ onGuess((threadId) => {
     .catch((error: unknown) => console.error('Remote publish failed', error))
 })
 
+// Projects change far less often than threads, so they are only compared when their list is another one.
+const projectEvents = (): Array<Event> => {
+  const { projects } = useWorkspace.getState()
+  const { environments } = useEnvironments.getState()
+  const from = [projects, environments]
+  if (publishedProjects?.from.every((value, index) => value === from[index])) return []
+  const views = projects.map(toProjectView)
+  const json = JSON.stringify(views)
+  const isChanged = publishedProjects !== null && publishedProjects.json !== json
+  publishedProjects = { from, json }
+  return isChanged ? [{ type: 'projectsChanged', projects: views }] : []
+}
+
 // Next runs come from the scheduler in Rust, so the list is published on its own once they arrive.
 const publishSchedules = () => {
   const pass = ++schedulesPass
   scheduleViews()
     .then((schedules) => {
       if (pass !== schedulesPass || timer === null) return
-      const json = JSON.stringify(schedules)
+      const paused = allPaused()
+      const json = JSON.stringify([schedules, paused])
       const changed = publishedSchedules !== null && publishedSchedules !== json
       publishedSchedules = json
-      return changed ? ipc.remotePublish([{ type: 'schedulesChanged', schedules }]) : undefined
+      return changed ? ipc.remotePublish([{ type: 'schedulesChanged', schedules, ...paused }]) : undefined
     })
     .catch((error: unknown) => console.error('Remote publish failed', error))
 }
@@ -1381,6 +1297,7 @@ const startPublisher = () => {
   published = diffPublished(emptyPublished(), publishInput(), nextEpoch).next
   publishedSettings = currentServerSettings()
   publishedInbox = currentInbox(Date.now())
+  projectEvents()
   startBotEvents()
   startJobEvents()
   const markDirty = () => {
@@ -1388,6 +1305,7 @@ const startPublisher = () => {
   }
   stopListening = [
     useWorkspace.subscribe(markDirty),
+    useEnvironments.subscribe(markDirty),
     useApprovals.subscribe(markDirty),
     useQuestions.subscribe(markDirty),
     useProviders.subscribe(markDirty),
@@ -1409,6 +1327,7 @@ const stopPublisher = () => {
   publishedSettings = null
   publishedInbox = null
   publishedSchedules = null
+  publishedProjects = null
   stopBotEvents()
   stopJobEvents()
   desktopPublished = null
@@ -1458,6 +1377,10 @@ const handleBridgeMessage = (message: RemoteBridgeMessage) => {
       else stopPublisher()
       setDesktops(message.desktops)
       return
+    case 'deviceGone':
+      stopThreadSearch(message.deviceId)
+      stopFileSearch(message.deviceId)
+      return
     case 'watchSet':
       setWatched(message.threadIds)
       return
@@ -1482,13 +1405,22 @@ const greetPhones = (status: RemoteStatus | null) => {
   }
 }
 
+const forgetPhones = () => {
+  forgetUndos()
+  forgetAnswers()
+}
+
 export const watchRemote = () => {
   ipc.remoteAttach(handleBridgeMessage).catch((error: unknown) => console.error('Remote attach failed', error))
   const unlisten = ipc.onRemoteChanged(() => void useRemote.getState().refresh())
-  const stopGreeting = useRemote.subscribe((state) => greetPhones(state.status))
+  const stopGreeting = useRemote.subscribe(({ status }) => {
+    greetPhones(status)
+    if (status?.enabled === false) forgetPhones()
+  })
   void useRemote.getState().refresh()
   return () => {
     stopPublisher()
+    forgetPhones()
     stopGreeting()
     void unlisten.then((stop) => stop())
   }

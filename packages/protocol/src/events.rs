@@ -9,7 +9,7 @@ use crate::inbox::InboxView;
 use crate::jobs::{JobBoardState, JobCard};
 use crate::schedules::ScheduleView;
 use crate::settings::ServerSettingsView;
-use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
+use crate::views::{ApprovalView, ChatItemView, ProjectView, QuestionView, ThreadSummary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -156,6 +156,13 @@ pub enum Event {
     // The whole list, sent when any schedule or its runs change (`schedules.v1`); a shown History fetches again.
     SchedulesChanged {
         schedules: Vec<ScheduleView>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        all_paused: bool,
+    },
+    // The whole list, sent when a project is added, removed or changed (`projects.v1`).
+    ProjectsChanged {
+        projects: Vec<ProjectView>,
     },
     // The whole list in the rail's order, sent when any row changes (`bots.v1`).
     BotsChanged {
@@ -233,6 +240,7 @@ impl Event {
             | Self::ServerSettingsChanged { .. }
             | Self::InboxChanged { .. }
             | Self::SchedulesChanged { .. }
+            | Self::ProjectsChanged { .. }
             | Self::BotsChanged { .. }
             | Self::BotHomeChanged { .. }
             | Self::JobsChanged { .. }
@@ -275,6 +283,7 @@ impl Event {
             | Self::ServerSettingsChanged { .. }
             | Self::InboxChanged { .. }
             | Self::SchedulesChanged { .. }
+            | Self::ProjectsChanged { .. }
             | Self::BotsChanged { .. }
             | Self::BotHomeChanged { .. }
             | Self::JobsChanged { .. }

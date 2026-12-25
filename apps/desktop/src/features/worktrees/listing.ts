@@ -20,14 +20,15 @@ const isMadeFor = (project: Project, entry: WorktreeEntry) => entry.path.include
 
 export const listWorktrees = async (
   projects: ReadonlyArray<Project>,
-  location: string
+  location: string,
+  withSize = false
 ): Promise<Array<ListedWorktree>> => {
   const found = new Map<string, ListedWorktree>()
   const waiting = [...projects]
   const work = async () => {
     for (let project = waiting.shift(); project; project = waiting.shift()) {
       // A project folder that is gone or not a git repository has none.
-      const entries = await ipc.worktreeList(project.path, location, false).catch(() => [])
+      const entries = await ipc.worktreeList(project.path, location, withSize).catch(() => [])
       for (const entry of entries) {
         if (!found.has(entry.path) || isMadeFor(project, entry)) found.set(entry.path, { project, entry })
       }

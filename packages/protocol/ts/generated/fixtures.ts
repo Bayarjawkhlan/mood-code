@@ -885,7 +885,8 @@ export const commands = [
           }
         ]
       }
-    ]
+    ],
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
   },
   {
     "type": "addJobFromThread",
@@ -897,11 +898,17 @@ export const commands = [
     "at": 1766649000000,
     "picks": [
       0
-    ]
+    ],
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
   },
   {
     "type": "copyJob",
     "jobId": "job-1"
+  },
+  {
+    "type": "copyJob",
+    "jobId": "job-1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
   },
   {
     "type": "editJob",
@@ -937,7 +944,8 @@ export const commands = [
     "when": {
       "type": "wave",
       "wave": 2
-    }
+    },
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
   },
   {
     "type": "queueJob",
@@ -1005,7 +1013,8 @@ export const commands = [
     "jobId": "job-1",
     "act": {
       "type": "pause"
-    }
+    },
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
   },
   {
     "type": "actOnJob",
@@ -1054,7 +1063,8 @@ export const commands = [
     "jobId": "job-1",
     "act": {
       "type": "allowCheck",
-      "tree": "4b825dc6"
+      "tree": "4b825dc6",
+      "at": 1766647000000
     }
   },
   {
@@ -1174,6 +1184,11 @@ export const commands = [
     "undoId": "undo-1"
   },
   {
+    "type": "undoJobMove",
+    "undoId": "undo-1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
     "type": "previewJobsMerge",
     "projectId": "p1"
   },
@@ -1277,7 +1292,846 @@ export const commands = [
         "id": "lin-1"
       }
     ],
-    "projectId": "p1"
+    "projectId": "p1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "getTranscript",
+    "threadId": "thr-1",
+    "around": "item-12",
+    "limit": 50
+  },
+  {
+    "type": "getTranscript",
+    "threadId": "thr-1",
+    "after": "item-40"
+  },
+  {
+    "type": "getAutomation",
+    "scheduleId": "sch-1"
+  },
+  {
+    "type": "listAutomationTemplates"
+  },
+  {
+    "type": "newAutomationDraft"
+  },
+  {
+    "type": "newAutomationDraft",
+    "templateId": "morning-summary",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "reviewAutomation",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "reviewAutomation",
+    "scheduleId": "sch-1",
+    "draft": {
+      "name": "Nightly",
+      "description": "",
+      "instructions": "Run the tests.",
+      "place": {
+        "type": "folder",
+        "path": "/Users/me/notes"
+      },
+      "workspace": "checkout",
+      "runsOn": "env-1",
+      "choice": {
+        "providerId": "claude:default",
+        "model": null,
+        "effort": null
+      },
+      "access": "supervised",
+      "triggers": [
+        {
+          "id": "a",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "minutes",
+              "every": 15
+            }
+          }
+        },
+        {
+          "id": "b",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "hourly",
+              "minute": 5
+            }
+          }
+        },
+        {
+          "id": "c",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "daily",
+              "hour": 2,
+              "minute": 30
+            }
+          }
+        },
+        {
+          "id": "d",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekdays",
+              "hour": 9,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "id": "e",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "monthly",
+              "day": 1,
+              "hour": 9,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "id": "f",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "custom",
+              "cron": "0 9 * * 1-5"
+            }
+          }
+        },
+        {
+          "id": "g",
+          "when": {
+            "type": "once",
+            "at": 1765152000000
+          }
+        },
+        {
+          "id": "h",
+          "when": {
+            "type": "webCall"
+          }
+        },
+        {
+          "id": "i",
+          "when": {
+            "type": "after",
+            "scheduleId": "sch-1",
+            "outcome": "succeeded"
+          }
+        }
+      ],
+      "missed": {
+        "type": "skip"
+      },
+      "overlap": "wait",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "continue",
+      "ifAsked": "wait",
+      "tell": "never"
+    }
+  },
+  {
+    "type": "createAutomation",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "createAutomation",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "templateId": "flaky-tests",
+    "paused": true
+  },
+  {
+    "type": "saveAutomation",
+    "scheduleId": "sch-1",
+    "version": "5d41402abc4b2a76",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "testAutomation",
+    "draft": {
+      "name": "",
+      "description": "",
+      "instructions": "",
+      "place": {
+        "type": "noFolder"
+      },
+      "workspace": "none",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": null,
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [],
+      "missed": {
+        "type": "run"
+      },
+      "overlap": "skip",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "testAutomation",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41",
+    "scheduleId": "sch-1",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "templateId": "flaky-tests",
+    "triggerId": "tr-2"
+  },
+  {
+    "type": "duplicateAutomation",
+    "scheduleId": "sch-1"
+  },
+  {
+    "type": "duplicateAutomation",
+    "scheduleId": "sch-1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "deleteAutomation",
+    "scheduleId": "sch-1"
+  },
+  {
+    "type": "setAutomationSuggests",
+    "scheduleId": "sch-1",
+    "suggests": true
+  },
+  {
+    "type": "answerAutomationImprovement",
+    "scheduleId": "sch-1",
+    "apply": true,
+    "fingerprint": "5d41402abc4b2a76"
+  },
+  {
+    "type": "setSchedulesPaused",
+    "paused": true
+  },
+  {
+    "type": "getAutomationProposal",
+    "threadId": "thr-1",
+    "proposalId": "prop-1"
+  },
+  {
+    "type": "answerAutomationProposal",
+    "threadId": "thr-1",
+    "proposalId": "prop-1",
+    "approve": true,
+    "fingerprint": "5d41402abc4b2a76"
+  },
+  {
+    "type": "answerAutomationProposal",
+    "threadId": "thr-1",
+    "proposalId": "prop-1",
+    "approve": false
+  },
+  {
+    "type": "listBotTriggers"
+  },
+  {
+    "type": "getProject",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "getProjectPicture",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "listFolders",
+    "path": ""
+  },
+  {
+    "type": "listFolders",
+    "path": "work",
+    "environmentId": "env-1"
+  },
+  {
+    "type": "addProject",
+    "path": "work/api"
+  },
+  {
+    "type": "addProject",
+    "path": "server",
+    "environmentId": "env-1"
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "name",
+      "name": "Mood"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "shortName",
+      "shortName": "MC"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "shortName",
+      "shortName": null
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "color",
+      "color": "teal"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "icon",
+      "icon": "rocket"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "icon",
+      "icon": null
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "pinned",
+      "pinned": true
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "hidden",
+      "hidden": true
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "archived",
+      "archived": false
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "model",
+      "model": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      }
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "access",
+      "access": "autoEdits"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "followLast"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "worktreeDefault",
+      "on": false
+    }
+  },
+  {
+    "type": "previewProjectRemoval",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "removeProject",
+    "projectId": "proj-1",
+    "lookId": "look-1"
+  },
+  {
+    "type": "listWorktrees"
+  },
+  {
+    "type": "listWorktrees",
+    "projectId": "proj-1",
+    "withSize": true
+  },
+  {
+    "type": "previewWorktreeRemoval",
+    "worktree": {
+      "type": "thread",
+      "threadId": "thr-1"
+    }
+  },
+  {
+    "type": "previewWorktreeRemoval",
+    "worktree": {
+      "type": "listed",
+      "projectId": "proj-1",
+      "worktreeId": "9f2c4b1a"
+    }
+  },
+  {
+    "type": "removeWorktree",
+    "worktree": {
+      "type": "thread",
+      "threadId": "thr-1"
+    },
+    "lookId": "look-1"
+  },
+  {
+    "type": "previewWorktreeMerge",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "mergeWorktree",
+    "threadId": "thr-1",
+    "lookId": "look-2",
+    "squash": true,
+    "removeWorktree": true,
+    "deleteBranch": false
+  },
+  {
+    "type": "mergeIntoParent",
+    "threadId": "thr-2"
+  },
+  {
+    "type": "keepWorktree",
+    "worktree": {
+      "type": "listed",
+      "projectId": "proj-1",
+      "worktreeId": "9f2c4b1a"
+    },
+    "keep": true
+  },
+  {
+    "type": "bringBackWorktree",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "searchThreads",
+    "query": "csv export"
+  },
+  {
+    "type": "searchThreads",
+    "query": "csv export",
+    "cursor": "[1,1765065600000,\"thr-9\"]",
+    "limit": 20,
+    "environmentId": "env-1"
+  },
+  {
+    "type": "searchInFiles",
+    "projectId": "proj-1",
+    "searchId": 1,
+    "query": {
+      "pattern": "TODO"
+    }
+  },
+  {
+    "type": "searchInFiles",
+    "projectId": "proj-1",
+    "searchId": 2,
+    "query": {
+      "pattern": "fn \\w+",
+      "matchCase": true,
+      "wholeWord": true,
+      "isRegex": true,
+      "include": [
+        "src/**"
+      ],
+      "exclude": [
+        "*.lock"
+      ]
+    }
+  },
+  {
+    "type": "cancelSearchInFiles",
+    "projectId": "proj-1",
+    "searchId": 2
+  },
+  {
+    "type": "searchSessions",
+    "query": ""
+  },
+  {
+    "type": "searchSessions",
+    "query": "login",
+    "source": "codex",
+    "offset": 50,
+    "limit": 50
+  },
+  {
+    "type": "getSession",
+    "source": "claude",
+    "id": "0c9d"
+  },
+  {
+    "type": "getSession",
+    "source": "codex",
+    "id": "7f1e",
+    "before": 120
+  },
+  {
+    "type": "importSession",
+    "source": "claude",
+    "id": "0c9d",
+    "place": {
+      "type": "folder"
+    },
+    "resume": true
+  },
+  {
+    "type": "importSession",
+    "source": "gemini",
+    "id": "1a2b",
+    "place": {
+      "type": "noProject"
+    },
+    "resume": false
+  },
+  {
+    "type": "importSession",
+    "source": "opencode",
+    "id": "1a2c",
+    "place": {
+      "type": "project",
+      "projectId": "proj-1"
+    },
+    "resume": false
   }
 ] satisfies Array<Command>
 
@@ -3751,7 +4605,8 @@ export const results = [
         "inputs": [],
         "asksFor": {
           "by": "ana-k",
-          "tree": "4b825dc6"
+          "tree": "4b825dc6",
+          "at": 1766647000000
         }
       },
       "review": null,
@@ -4383,6 +5238,1147 @@ export const results = [
       }
     ],
     "problem": "Linear did not answer."
+  },
+  {
+    "type": "listProjects",
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "hidden": true,
+        "icon": "rocket"
+      },
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      }
+    ]
+  },
+  {
+    "type": "listThreads",
+    "threads": [
+      {
+        "id": "thr-1",
+        "projectId": "proj-1",
+        "title": "Add the CSV export",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/csv-export-1a2b",
+          "base": "main",
+          "state": "here"
+        }
+      },
+      {
+        "id": "thr-2",
+        "projectId": "proj-1",
+        "title": "Write the tests",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/tests-9c1d",
+          "base": "mood/csv-export-1a2b",
+          "state": "here",
+          "intoParent": true,
+          "unmergedFiles": 4
+        }
+      },
+      {
+        "id": "thr-1",
+        "projectId": "proj-1",
+        "title": "Add the CSV export",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/x",
+          "base": "main",
+          "state": "planned"
+        }
+      },
+      {
+        "id": "thr-1",
+        "projectId": "proj-1",
+        "title": "Add the CSV export",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/x",
+          "base": "main",
+          "state": "removed"
+        }
+      }
+    ]
+  },
+  {
+    "type": "listSchedules",
+    "schedules": [
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      },
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Paused",
+        "projectId": "proj-1",
+        "problem": "The folder is gone."
+      }
+    ],
+    "allPaused": true
+  },
+  {
+    "type": "getTranscript",
+    "items": [
+      {
+        "kind": "notice",
+        "id": "prop-1",
+        "text": "Waits for your answer on the desktop: Every day at 02:00, Claude runs the tests.",
+        "tone": "info",
+        "proposal": {
+          "id": "prop-1",
+          "status": "asking"
+        }
+      }
+    ],
+    "hasMore": true,
+    "hasNewer": true,
+    "epoch": "b1f0:0"
+  },
+  {
+    "type": "getAutomation",
+    "automation": {
+      "schedule": {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      },
+      "draft": {
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "instructions": "Sum up what changed.",
+        "place": {
+          "type": "project",
+          "projectId": "proj-1"
+        },
+        "workspace": "worktree",
+        "runsOn": null,
+        "choice": {
+          "providerId": "claude:default",
+          "model": "claude-sonnet-5",
+          "effort": null
+        },
+        "access": "auto",
+        "triggers": [
+          {
+            "id": "tr-1",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "weekly",
+                "weekdays": [
+                  1,
+                  3
+                ],
+                "hour": 8,
+                "minute": 0
+              }
+            }
+          },
+          {
+            "when": {
+              "type": "github",
+              "event": "pullRequestOpened",
+              "repos": [
+                "mood/code"
+              ],
+              "filters": [
+                {
+                  "field": "draft",
+                  "op": "is",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        ],
+        "missed": {
+          "type": "within",
+          "hours": 4
+        },
+        "overlap": "skip",
+        "retries": 1,
+        "timeLimitMinutes": 30,
+        "session": "fresh",
+        "ifAsked": "refuse",
+        "tell": "problems"
+      },
+      "version": "5d41402abc4b2a76",
+      "sentence": "Mondays and Wednesdays at 08:00, Claude works in Mood Code.",
+      "nextTimes": [
+        1765152000000
+      ],
+      "completed": false,
+      "problem": null,
+      "hasCheck": true,
+      "allowedRules": 2,
+      "webCallToken": null,
+      "suggestsImprovements": true,
+      "improvement": {
+        "lines": [
+          {
+            "kind": "same",
+            "text": "Sum up what changed."
+          },
+          {
+            "kind": "removed",
+            "text": "Be short."
+          },
+          {
+            "kind": "added",
+            "text": "Use three lines."
+          }
+        ],
+        "fingerprint": "7d793037a0760186"
+      },
+      "deleteText": "“Morning summary”, its instructions and its history are removed."
+    }
+  },
+  {
+    "type": "getAutomation",
+    "automation": {
+      "schedule": {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Paused",
+        "projectId": "proj-1",
+        "problem": "The folder is gone."
+      },
+      "draft": {
+        "name": "Nightly",
+        "description": "",
+        "instructions": "Run the tests.",
+        "place": {
+          "type": "folder",
+          "path": "/Users/me/notes"
+        },
+        "workspace": "checkout",
+        "runsOn": "env-1",
+        "choice": {
+          "providerId": "claude:default",
+          "model": null,
+          "effort": null
+        },
+        "access": "supervised",
+        "triggers": [
+          {
+            "id": "a",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "minutes",
+                "every": 15
+              }
+            }
+          },
+          {
+            "id": "b",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "hourly",
+                "minute": 5
+              }
+            }
+          },
+          {
+            "id": "c",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "daily",
+                "hour": 2,
+                "minute": 30
+              }
+            }
+          },
+          {
+            "id": "d",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "weekdays",
+                "hour": 9,
+                "minute": 0
+              }
+            }
+          },
+          {
+            "id": "e",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "monthly",
+                "day": 1,
+                "hour": 9,
+                "minute": 0
+              }
+            }
+          },
+          {
+            "id": "f",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "custom",
+                "cron": "0 9 * * 1-5"
+              }
+            }
+          },
+          {
+            "id": "g",
+            "when": {
+              "type": "once",
+              "at": 1765152000000
+            }
+          },
+          {
+            "id": "h",
+            "when": {
+              "type": "webCall"
+            }
+          },
+          {
+            "id": "i",
+            "when": {
+              "type": "after",
+              "scheduleId": "sch-1",
+              "outcome": "succeeded"
+            }
+          }
+        ],
+        "missed": {
+          "type": "skip"
+        },
+        "overlap": "wait",
+        "retries": 0,
+        "timeLimitMinutes": null,
+        "session": "continue",
+        "ifAsked": "wait",
+        "tell": "never"
+      },
+      "version": "5d41402abc4b2a77",
+      "sentence": "",
+      "nextTimes": [],
+      "completed": true,
+      "problem": "The folder is gone.",
+      "hasCheck": false,
+      "allowedRules": 0,
+      "webCallToken": false,
+      "environmentGone": true,
+      "suggestsImprovements": false,
+      "improvement": null,
+      "deleteText": "“Nightly” is removed."
+    }
+  },
+  {
+    "type": "listAutomationTemplates",
+    "templates": [
+      {
+        "id": "flaky-tests",
+        "group": "health",
+        "groupLabel": "Code health",
+        "name": "Find flaky tests",
+        "description": "Runs the tests a few times.",
+        "when": "Daily at 02:00",
+        "worksIn": "In a new worktree per run",
+        "needsProject": true,
+        "check": "git fetch && git log -1",
+        "plugin": null
+      },
+      {
+        "id": "plugin:notes/daily",
+        "group": "plugins",
+        "groupLabel": "From plugins",
+        "name": "Daily note",
+        "description": "Writes a note.",
+        "when": "Daily at 08:00",
+        "worksIn": "Without a project",
+        "needsProject": false,
+        "check": null,
+        "plugin": "Notes"
+      }
+    ],
+    "environments": [
+      {
+        "environmentId": null,
+        "name": "Studio",
+        "connected": true,
+        "canRun": true
+      },
+      {
+        "environmentId": "env-1",
+        "name": "Server",
+        "connected": false,
+        "canRun": true
+      }
+    ],
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "type": "newAutomationDraft",
+    "draft": {
+      "name": "",
+      "description": "",
+      "instructions": "",
+      "place": {
+        "type": "noFolder"
+      },
+      "workspace": "none",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": null,
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [],
+      "missed": {
+        "type": "run"
+      },
+      "overlap": "skip",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "check": null
+  },
+  {
+    "type": "newAutomationDraft",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "check": "git fetch && git log -1"
+  },
+  {
+    "type": "reviewAutomation",
+    "review": {
+      "problem": null,
+      "sentence": "Mondays and Wednesdays at 08:00, Claude works in Mood Code.",
+      "nextTimes": [
+        1765152000000,
+        1765324800000
+      ],
+      "losesRules": 2,
+      "repos": [
+        "mood/code"
+      ]
+    }
+  },
+  {
+    "type": "reviewAutomation",
+    "review": {
+      "problem": "Give it a name",
+      "sentence": "",
+      "nextTimes": [],
+      "losesRules": 0,
+      "repos": []
+    }
+  },
+  {
+    "type": "createAutomation",
+    "scheduleId": "sch-2"
+  },
+  {
+    "type": "saveAutomation"
+  },
+  {
+    "type": "testAutomation",
+    "scheduleId": "sch-2",
+    "runId": "run-1",
+    "sample": true
+  },
+  {
+    "type": "duplicateAutomation",
+    "scheduleId": "sch-3"
+  },
+  {
+    "type": "deleteAutomation"
+  },
+  {
+    "type": "setAutomationSuggests"
+  },
+  {
+    "type": "answerAutomationImprovement"
+  },
+  {
+    "type": "setSchedulesPaused"
+  },
+  {
+    "type": "getAutomationProposal",
+    "proposal": {
+      "id": "prop-1",
+      "action": "create",
+      "status": "asking",
+      "name": "Nightly tests",
+      "sentence": "Every day at 02:00, Claude runs the tests in Mood Code.",
+      "details": [
+        {
+          "label": "Instructions",
+          "text": "Run the tests.",
+          "exact": true,
+          "long": true
+        },
+        {
+          "label": "Access",
+          "text": "Full access",
+          "risky": true
+        },
+        {
+          "label": "Starts",
+          "text": "Daily at 02:00"
+        }
+      ],
+      "scheduleId": null,
+      "fingerprint": "5d41402abc4b2a76"
+    }
+  },
+  {
+    "type": "answerAutomationProposal",
+    "scheduleId": "sch-2"
+  },
+  {
+    "type": "answerAutomationProposal",
+    "scheduleId": null
+  },
+  {
+    "type": "listBotTriggers",
+    "triggers": [
+      {
+        "botId": "bot-1",
+        "botName": "Ada",
+        "trigger": {
+          "id": "trg-1",
+          "name": "Issue triage",
+          "kind": "schedule",
+          "when": "Weekdays at 09:00",
+          "prompt": "Read the new issues.",
+          "worksIn": {
+            "type": "chat"
+          },
+          "access": "supervised",
+          "enabled": true,
+          "proposedBy": null,
+          "nextRunAt": 1765152000000,
+          "lastRun": null
+        }
+      }
+    ]
+  },
+  {
+    "type": "getProject",
+    "project": {
+      "project": {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      },
+      "shortName": null,
+      "model": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "worktreeDefault": true,
+      "threads": 12
+    }
+  },
+  {
+    "type": "getProjectPicture",
+    "pictureId": "k3x9-14",
+    "picture": {
+      "mediaType": "image/png",
+      "dataBase64": "iVBORw0KGgo="
+    }
+  },
+  {
+    "type": "listFolders",
+    "home": "/Users/me",
+    "path": "work",
+    "folders": [
+      {
+        "name": "api",
+        "git": true,
+        "projectId": "proj-3"
+      },
+      {
+        "name": "notes"
+      }
+    ],
+    "truncated": false
+  },
+  {
+    "type": "addProject",
+    "project": {
+      "id": "proj-1",
+      "name": "Mood Code",
+      "path": "/Users/me/projects/mood-code",
+      "shortName": "MC",
+      "color": "violet",
+      "pinned": true,
+      "archived": false,
+      "pictureId": "k3x9-14"
+    },
+    "isNew": true
+  },
+  {
+    "type": "changeProject",
+    "project": {
+      "project": {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      },
+      "shortName": "MC",
+      "model": null,
+      "access": "auto",
+      "worktreeDefault": true,
+      "threads": 12
+    }
+  },
+  {
+    "type": "previewProjectRemoval",
+    "look": {
+      "id": "look-4",
+      "title": "Remove Mood Code?",
+      "text": "Its 12 threads are removed from Mood Code. The folder stays on disk.",
+      "threads": 12,
+      "running": 1
+    }
+  },
+  {
+    "type": "removeProject",
+    "done": false,
+    "look": {
+      "id": "look-4",
+      "title": "Remove Mood Code?",
+      "text": "Its 12 threads are removed from Mood Code. The folder stays on disk.",
+      "threads": 12,
+      "running": 1
+    }
+  },
+  {
+    "type": "removeProject",
+    "done": true,
+    "look": null
+  },
+  {
+    "type": "listWorktrees",
+    "worktrees": [
+      {
+        "id": "9f2c4b1a",
+        "projectId": "proj-1",
+        "branch": "mood/csv-export-1a2b",
+        "base": "main",
+        "folder": "/Users/me/.mood-code/worktrees/proj-1/csv-export-1a2b",
+        "missing": false,
+        "merged": false,
+        "uncommitted": 2,
+        "unpushed": 3,
+        "ignored": {
+          "count": 1,
+          "complete": true
+        },
+        "size": 1048576,
+        "threads": [
+          {
+            "threadId": "thr-1",
+            "title": "Add the CSV export",
+            "settled": true,
+            "running": false
+          }
+        ],
+        "kept": true,
+        "state": [
+          "2 uncommitted changes",
+          "3 commits not pushed",
+          "1 ignored file would be lost"
+        ],
+        "blocked": null,
+        "mergeThreadId": "thr-1"
+      },
+      {
+        "id": "77aa",
+        "projectId": "proj-1",
+        "branch": null,
+        "base": null,
+        "folder": "/Users/me/.mood-code/worktrees/proj-1/csv-export-1a2b",
+        "missing": false,
+        "merged": false,
+        "uncommitted": 2,
+        "unpushed": 0,
+        "ignored": {
+          "count": 1,
+          "complete": true
+        },
+        "size": null,
+        "threads": [],
+        "kept": false,
+        "state": [
+          "Could not be read"
+        ],
+        "blocked": "“Write the tests” is running here.",
+        "mergeThreadId": null,
+        "unreadable": true
+      }
+    ],
+    "removed": [
+      {
+        "projectId": "proj-1",
+        "branch": "mood/old-7e2f",
+        "base": "main",
+        "threads": [
+          {
+            "threadId": "thr-1",
+            "title": "Add the CSV export",
+            "settled": true,
+            "running": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "previewWorktreeRemoval",
+    "look": {
+      "id": "look-1",
+      "title": "Delete this worktree?",
+      "lines": [
+        "Its folder is deleted with 2 uncommitted changes, which are lost.",
+        "The branch mood/csv-export-1a2b is kept with its 3 unmerged commits."
+      ],
+      "losesWork": true,
+      "uncommitted": 2,
+      "unmerged": 3,
+      "ignored": {
+        "count": 1,
+        "complete": true
+      },
+      "confirm": "Delete the worktree and lose 2 uncommitted changes? This cannot be undone."
+    }
+  },
+  {
+    "type": "removeWorktree",
+    "done": false,
+    "look": {
+      "id": "look-3",
+      "title": "Delete this worktree?",
+      "lines": [
+        "Its folder is already gone; Mood Code forgets it and prunes git’s record of it."
+      ],
+      "losesWork": false,
+      "uncommitted": 0,
+      "unmerged": 0,
+      "ignored": null,
+      "confirm": null
+    },
+    "branchDeleted": false
+  },
+  {
+    "type": "removeWorktree",
+    "done": true,
+    "look": null,
+    "branchDeleted": true
+  },
+  {
+    "type": "previewWorktreeMerge",
+    "look": {
+      "id": "look-2",
+      "title": "Merge into main?",
+      "text": "Brings the commits of mood/csv-export-1a2b into main.",
+      "branch": "mood/csv-export-1a2b",
+      "base": "main",
+      "commits": 3,
+      "squashTitle": "Add the CSV export",
+      "afterwards": "The thread stays and works in the project folder from now on.",
+      "ignoredText": "1 ignored file would be lost"
+    }
+  },
+  {
+    "type": "mergeWorktree",
+    "done": true,
+    "look": null,
+    "commit": "4f1c2d3",
+    "removed": false,
+    "problem": "It has uncommitted changes."
+  },
+  {
+    "type": "mergeWorktree",
+    "done": false,
+    "look": {
+      "id": "look-2",
+      "title": "Merge into main?",
+      "text": "Brings the commits of mood/csv-export-1a2b into main.",
+      "branch": "mood/csv-export-1a2b",
+      "base": "main",
+      "commits": null,
+      "squashTitle": "Add the CSV export",
+      "afterwards": "The thread stays and works in the project folder from now on.",
+      "ignoredText": null
+    },
+    "commit": null,
+    "removed": false,
+    "problem": null
+  },
+  {
+    "type": "mergeIntoParent",
+    "files": 4
+  },
+  {
+    "type": "keepWorktree"
+  },
+  {
+    "type": "bringBackWorktree",
+    "notice": null
+  },
+  {
+    "type": "bringBackWorktree",
+    "notice": "The worktree is back on the new branch mood/x-2."
+  },
+  {
+    "type": "searchThreads",
+    "hits": [
+      {
+        "thread": {
+          "id": "thr-1",
+          "projectId": "proj-1",
+          "title": "Add the CSV export",
+          "agent": "claude",
+          "status": "idle",
+          "turnStartedAt": null,
+          "lastActivityAt": 1765065600000,
+          "unread": false,
+          "pinned": false,
+          "snoozedUntil": null,
+          "settledAt": null,
+          "pendingApprovals": 0,
+          "queued": 0,
+          "subThreadsRunning": 0,
+          "limit": null,
+          "preview": "Done",
+          "worktree": {
+            "branch": "mood/csv-export-1a2b",
+            "base": "main",
+            "state": "here"
+          }
+        },
+        "archived": true,
+        "titleMatch": true,
+        "matches": [
+          {
+            "itemId": "item-12",
+            "by": "assistant",
+            "before": "The ",
+            "text": "CSV export",
+            "after": " is ready."
+          },
+          {
+            "itemId": "item-3",
+            "subThreadId": "sub-1",
+            "by": "user",
+            "before": "",
+            "text": "csv export",
+            "after": ""
+          }
+        ],
+        "more": true
+      }
+    ],
+    "nextCursor": "[0,1765065600000,\"thr-1\"]",
+    "environments": [
+      {
+        "environmentId": "env-1",
+        "name": "Server"
+      }
+    ]
+  },
+  {
+    "type": "searchThreads",
+    "hits": [],
+    "nextCursor": null,
+    "environments": []
+  },
+  {
+    "type": "searchInFiles",
+    "files": [
+      {
+        "path": "src/main.rs",
+        "count": 3,
+        "matches": [
+          {
+            "line": 12,
+            "column": 4,
+            "length": 4,
+            "before": "// ",
+            "text": "TODO",
+            "after": ": later"
+          }
+        ]
+      }
+    ],
+    "matches": 1,
+    "limited": true,
+    "stopped": false,
+    "leftOut": 2,
+    "problem": null
+  },
+  {
+    "type": "searchInFiles",
+    "files": [],
+    "matches": 0,
+    "limited": false,
+    "stopped": false,
+    "leftOut": 0,
+    "problem": "Invalid regular expression: unclosed group"
+  },
+  {
+    "type": "cancelSearchInFiles"
+  },
+  {
+    "type": "searchSessions",
+    "sessions": [
+      {
+        "source": "claude",
+        "id": "0c9d",
+        "agent": "Claude Code",
+        "title": "Fix the login",
+        "firstPrompt": "The login fails on Safari",
+        "folder": "~/projects/mood-code",
+        "folderExists": true,
+        "branch": "main",
+        "model": "claude-opus-4-8",
+        "turns": 7,
+        "startedAt": 1765000000000,
+        "updatedAt": 1765065600000,
+        "canImport": true,
+        "snippet": [
+          {
+            "text": "The "
+          },
+          {
+            "text": "login",
+            "isMatch": true
+          },
+          {
+            "text": " fails"
+          }
+        ],
+        "projectId": "proj-1",
+        "threadId": null
+      }
+    ],
+    "counts": [
+      {
+        "source": "claude",
+        "label": "Claude Code",
+        "count": 41
+      },
+      {
+        "source": "codex",
+        "label": "Codex",
+        "count": 9
+      }
+    ],
+    "total": 50,
+    "hasMore": true,
+    "indexing": true
+  },
+  {
+    "type": "getSession",
+    "session": {
+      "source": "claude",
+      "id": "0c9d",
+      "agent": "Claude Code",
+      "title": "Fix the login",
+      "firstPrompt": "The login fails on Safari",
+      "folder": null,
+      "folderExists": false,
+      "branch": null,
+      "model": null,
+      "turns": 7,
+      "startedAt": null,
+      "updatedAt": 1765065600000,
+      "canImport": true,
+      "snippet": [],
+      "projectId": null,
+      "threadId": "thr-9"
+    },
+    "items": [
+      {
+        "kind": "assistant",
+        "id": "entry-1",
+        "text": "Fixed."
+      }
+    ],
+    "nextBefore": 1,
+    "truncated": false,
+    "canResume": true
+  },
+  {
+    "type": "importSession",
+    "threadId": "thr-9",
+    "isNew": true
   }
 ] satisfies Array<CommandResult>
 
@@ -5066,6 +7062,39 @@ export const events = [
   {
     "type": "jobChanged",
     "jobId": "job-1"
+  },
+  {
+    "type": "schedulesChanged",
+    "schedules": [
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      }
+    ],
+    "allPaused": true
+  },
+  {
+    "type": "projectsChanged",
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      }
+    ]
   }
 ] satisfies Array<Event>
 

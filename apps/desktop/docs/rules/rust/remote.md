@@ -106,6 +106,9 @@ clients that arrive through an SSH tunnel.
 - An act that asks first carries the id of the look that was shown (`job-looks.ts`). The desktop looks again and goes on
   only when nothing moved; otherwise the new look is the answer. A fact that would change somebody's mind belongs in the
   look's key.
+- A merge carries the commit or the files that were shown (`shown` on the landing) and stops when the branch has others.
+  Work is deleted only while its `jobFingerprint` is the shown one; one that Git cannot read is kept.
+- A job command that is not safe to run twice takes a `requestId` and goes through `answerOnce` (`answers.ts`).
 - A phone never says who asked for a job, who wrote it or what access it has: `job-input.ts` does not take those fields.
   Only `startAsMine` lets go of the asker, as on the desktop. A project's check command, recipe files and landing mode are
   not in a phone's reach either.
@@ -113,6 +116,19 @@ clients that arrive through an SSH tunnel.
   something changed. `jobChanged` is worked out at most once a second, and only for a job a phone was given.
 - Issue commands (`src/features/remote/issues.ts`, views in `issue-views.ts`) read with the desktop's `gh` and Linear key, only
   from its projects' repositories and the teams it lists. A Linear issue read by id is refused when its team is none of them.
+- Automation commands (`src/features/remote/automations.ts`, checked in `automation-input.ts`, views in `automation-views.ts`)
+  save through what the editor calls. Check commands, always-allowed rules and web call tokens stay here: a phone learns that
+  they exist, and an edit keeps the check. The only check a phone can add is the one of a built-in template it was shown.
+- A saved automation goes by its `version`, and a proposal or an improvement by its `fingerprint` (`fingerprint.ts`), so a yes
+  counts only for what was shown. An approved proposal keeps the access it was proposed with.
+- Project commands (`src/features/remote/projects.ts`) add only a folder that `files.rs` lists: a real one in the home folder, with no
+  dot folder in its path and no link on the way. Removing one never touches the disk. Pictures leave as thumbnails (`thumbnails.ts`).
+- Worktree questions come from `src/features/worktrees/questions.ts` for the dialogs and the phone alike. `removeWorktree` and
+  `mergeWorktree` carry the look that was shown (`looks.ts`) and do nothing when the worktree has changed since. One that Git
+  cannot read is not removed.
+- `searchThreads` runs in slices with a pause between them, so the window stays usable. `searchInFiles` runs once per
+  device: a newer search, a cancel or a lost connection stops the one before.
+- Session commands (`src/features/remote/sessions.ts`) take only a source and id that `searchSessions` returned, never a path.
 - The faces are drawn from `packages/protocol/ts/faces.ts` on the desktop and the phone. The desktop mixes the colours in CSS
   and the phone with `faceColors`, both from `FACE_HUES` and `faceTone`.
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
@@ -174,11 +190,23 @@ clients that arrive through an SSH tunnel.
   | A job's text, plan or output in a view           | 64 KiB, `…Truncated`   | `features/remote/`         |
   | A job's report                                   | 1 MiB, `truncated`     | `features/remote/`         |
   | A look a phone may confirm                       | 15 minutes, newest 50  | `job-looks.ts`             |
-  | Undos kept for phones                            | 20                     | `job-acts.ts`              |
+  | Undos kept for phones                            | 15 minutes, newest 20  | `job-acts.ts`              |
+  | Answers kept for a request sent again            | 15 minutes, newest 50 per device | `answers.ts`     |
+  | A request id                                     | 64 characters          | `packages/protocol/ts`     |
+  | Jobs a phone is told about when they change      | the last 50 read       | `job-board.ts`             |
   | Commits of a job, named in a loss                | 200, 50                | `features/remote/`         |
   | Issues made into jobs at once                    | 50                     | `packages/protocol/ts`     |
   | An issue's comments                              | the last 30, 16 KiB each | `features/remote/`       |
   | Dispatch of looks, merges, changes and issues    | 60 s instead of 10 s   | `bridge.rs`                |
+  | Dispatch of automations, worktrees and searches  | 60 s instead of 10 s   | `bridge.rs`                |
+  | An automation's instructions, triggers           | 200,000 characters, 10 | `packages/protocol/ts`     |
+  | An automation's one-time start                   | at most 5 years ahead  | `automation-input.ts`      |
+  | A project's name                                 | 100 characters         | `packages/protocol/ts`     |
+  | One page of `searchThreads`                      | 20 threads, at most 50, or 1.5 s | `features/remote/`         |
+  | Matches shown per thread                         | 3, then `more`         | `packages/protocol/ts`     |
+  | `searchInFiles`                                  | 2000 matches, 500 files, 1 MiB, 30 s | `features/remote/`         |
+  | Sessions in one page, known to phones            | 50, at most 100; newest 2000 | `features/remote/`         |
+  | Worktree and project looks                       | 15 minutes, newest 50  | `looks.ts`                 |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 
 ## Checking without a phone

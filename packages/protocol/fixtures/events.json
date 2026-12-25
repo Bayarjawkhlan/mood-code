@@ -336,5 +336,38 @@
     }
   },
   { "type": "jobsChanged", "cards": [], "removed": ["job-9"], "state": null },
-  { "type": "jobChanged", "jobId": "job-1" }
+  { "type": "jobChanged", "jobId": "job-1" },
+  {
+    "type": "schedulesChanged",
+    "schedules": [
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      }
+    ],
+    "allPaused": true
+  },
+  {
+    "type": "projectsChanged",
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      }
+    ]
+  }
 ]

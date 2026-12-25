@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { Trans } from '@lingui/react/macro'
 import {
   AlertDialog,
@@ -10,7 +11,7 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import type { Schedule } from '../types'
-import { deleteSchedule } from '../utils'
+import { deleteSchedule, deleteScheduleText } from '../utils'
 
 type DeleteScheduleDialogProps = {
   schedule: Schedule
@@ -19,7 +20,8 @@ type DeleteScheduleDialogProps = {
 }
 
 export const DeleteScheduleDialog = ({ schedule, open, onOpenChange }: DeleteScheduleDialogProps) => {
-  const { name } = schedule
+  useLingui()
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -27,12 +29,7 @@ export const DeleteScheduleDialog = ({ schedule, open, onOpenChange }: DeleteSch
           <AlertDialogTitle>
             <Trans>Delete this automation?</Trans>
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            <Trans>
-              “{name}”, its instructions and its history are removed. The threads of its past runs move to Settings →
-              Archive. This cannot be undone.
-            </Trans>
-          </AlertDialogDescription>
+          <AlertDialogDescription>{deleteScheduleText(schedule)}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>

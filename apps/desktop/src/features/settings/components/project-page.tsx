@@ -17,11 +17,11 @@ import { ProjectScriptsSection } from '@/features/scripts/components/project-scr
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { setProjectHidden } from '@/features/sidebar/utils'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
-import { newThreadChoice } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
 import { PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { isHidden } from '@/features/workspace/hidden'
+import { cleanProjectName, defaultsWithAccess, defaultsWithModel } from '@/features/workspace/project-rules'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import {
@@ -110,12 +110,12 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   // The picker also saves its pick as the global last choice; a project default must leave that alone.
   const handleModelChange = (choice: ModelChoice) => {
     useProviders.setState({ lastChoice })
-    updateProject(project.id, { threadDefaults: { ...choice, access: defaults?.access ?? choice.access } })
+    updateProject(project.id, { threadDefaults: defaultsWithModel(project, choice) })
   }
 
   const handleAccessChange = (value: string) => {
     const access = ACCESS_OPTIONS.find((option) => option.id === value)?.id
-    if (access) updateProject(project.id, { threadDefaults: { ...(defaults ?? newThreadChoice()), access } })
+    if (access) updateProject(project.id, { threadDefaults: defaultsWithAccess(project, access) })
   }
 
   const defaults = project.threadDefaults ?? null
@@ -342,8 +342,8 @@ const ProjectNameInput = ({ id, project }: ProjectNameInputProps) => {
   const [name, setName] = useState(project.name)
 
   const handleCommit = () => {
-    const trimmed = name.trim()
-    if (trimmed && trimmed !== project.name) updateProject(project.id, { name: trimmed })
+    const next = cleanProjectName(name)
+    if (next !== null && next !== project.name) updateProject(project.id, { name: next })
     else setName(project.name)
   }
 

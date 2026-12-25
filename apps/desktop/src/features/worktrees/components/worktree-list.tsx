@@ -1,4 +1,4 @@
-import { plural } from '@lingui/core/macro'
+import { useLingui as useCatalog } from '@lingui/react'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useShallow } from 'zustand/react/shallow'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
@@ -22,11 +22,12 @@ import type { WorktreeEntry } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { RefreshCwIcon } from 'lucide-react'
 import type { ListedWorktree } from '../listing'
-import { isClean, isUnreadable, listWorktrees } from '../listing'
+import { isClean, listWorktrees } from '../listing'
+import { removalBlock, worktreeStateParts } from '../questions'
 import { removeSettledWorktrees, toastRemoved } from '../settled'
 import { useWorktreeDialog } from '../store'
 import { isDone, isSettledTarget, threadsOn, unusedTargets } from '../targets'
-import { ignoredLabel, isProtected, onProtectionChange, uncommittedLabel } from '../utils'
+import { isProtected, onProtectionChange } from '../utils'
 
 const removableTargets = (listed: ReadonlyArray<ListedWorktree>) => {
   const { threads } = useWorkspace.getState()
@@ -136,8 +137,6 @@ export const WorktreeList = () => {
   )
 }
 
-const unpushedLabel = (count: number) => plural(count, { one: '# commit not pushed', other: '# commits not pushed' })
-
 const WorktreeListRow = ({ listed: { project, entry } }: { listed: ListedWorktree }) => {
   const { t } = useLingui()
   const threads = useWorkspace(useShallow((state) => threadsOn(state.threads, entry.path)))
@@ -149,13 +148,7 @@ const WorktreeListRow = ({ listed: { project, entry } }: { listed: ListedWorktre
   }
 
   const settled = threads.filter(isDone).length
-  const running = threads.find((thread) => thread.turnStartedAt !== null)?.title
-  const blocked =
-    running !== undefined
-      ? t`“${running}” is running here.`
-      : settled < threads.length
-        ? t`Settle all its threads to remove it.`
-        : null
+  const blocked = removalBlock(threads)
   const name = entry.branch ?? t`Detached HEAD`
   const total = threads.length
   return (
@@ -192,18 +185,9 @@ const WorktreeListRow = ({ listed: { project, entry } }: { listed: ListedWorktre
 }
 
 const WorktreeStateLabel = ({ entry }: { entry: WorktreeEntry }) => {
-  const { t } = useLingui()
+  useCatalog()
 
-  const ignored = ignoredLabel(entry.ignored)
-  const parts = entry.missing
-    ? [t`Folder missing`]
-    : isUnreadable(entry)
-      ? [t`Could not be read`]
-      : [
-          ...(entry.uncommitted > 0 ? [uncommittedLabel(entry.uncommitted)] : []),
-          ...(entry.unpushed > 0 ? [unpushedLabel(entry.unpushed)] : []),
-          ...(ignored === null ? [] : [ignored])
-        ]
+  const parts = worktreeStateParts(entry)
   return (
     <span
       className={cn(

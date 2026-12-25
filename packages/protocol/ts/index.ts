@@ -30,6 +30,11 @@ export const CAPABILITY_THREAD_ACTIONS = 'threadActions.v1'
 export const CAPABILITY_BOTS = 'bots.v1'
 export const CAPABILITY_JOBS = 'jobs.v1'
 export const CAPABILITY_ISSUES = 'issues.v1'
+export const CAPABILITY_AUTOMATIONS = 'automations.v1'
+export const CAPABILITY_PROJECTS = 'projects.v1'
+export const CAPABILITY_WORKTREES = 'worktrees.v1'
+export const CAPABILITY_SEARCH = 'search.v1'
+export const CAPABILITY_SESSIONS = 'sessions.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024
@@ -56,9 +61,62 @@ export const MAX_JOB_IMAGES = 10
 export const MAX_JOB_LIST_CHARS = 100_000
 export const MAX_JOB_SEARCH_CHARS = 200
 export const MAX_JOB_WAITS_FOR = 50
+export const MAX_REQUEST_ID_CHARS = 64
 export const MAX_ISSUE_SEARCH_CHARS = 200
 export const MAX_ISSUE_LABELS = 10
 export const MAX_ISSUES_AT_ONCE = 50
+export const MAX_AUTOMATION_NAME_CHARS = 200
+export const MAX_AUTOMATION_DESCRIPTION_CHARS = 1000
+export const MAX_AUTOMATION_INSTRUCTIONS_CHARS = 200_000
+export const MAX_AUTOMATION_TRIGGERS = 10
+export const MAX_AUTOMATION_REPOS = 20
+export const MAX_AUTOMATION_FILTERS = 10
+export const MAX_AUTOMATION_FILTER_CHARS = 200
+export const MAX_PROJECT_NAME_CHARS = 100
+export const MAX_FOLDER_PATH_CHARS = 1024
+export const MAX_THREAD_SEARCH_CHARS = 200
+export const DEFAULT_THREAD_HITS = 20
+export const MAX_THREAD_HITS = 50
+export const MAX_MATCHES_PER_THREAD = 3
+export const MAX_FILE_PATTERN_CHARS = 1000
+export const MAX_FILE_GLOBS = 20
+export const MAX_FILE_GLOB_CHARS = 200
+export const MAX_SESSION_SEARCH_CHARS = 200
+export const DEFAULT_SESSIONS = 50
+export const MAX_SESSIONS = 100
+
+export const PROJECT_COLORS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'sky',
+  'blue',
+  'indigo',
+  'violet',
+  'fuchsia',
+  'pink',
+  'slate'
+] as const
+export const PROJECT_ICONS = [
+  'folder',
+  'code',
+  'globe',
+  'phone',
+  'server',
+  'database',
+  'terminal',
+  'bot',
+  'package',
+  'rocket',
+  'palette',
+  'book',
+  'game',
+  'shop',
+  'lab',
+  'tool'
+] as const
 
 export const CLOSE_CODES = {
   goingAway: 1001,

@@ -19,6 +19,7 @@ import { CLOSE_CODES } from '../ts/index.ts'
 import type {
   AccessLevel,
   ApprovalDecision,
+  AutomationDraft,
   ChangeScope,
   Command,
   ComposerTarget,
@@ -31,8 +32,11 @@ import type {
   JobInput,
   JobLookAction,
   JobWhen,
+  ProjectChange,
   ResultFor,
-  ReviewNoteInput
+  ReviewNoteInput,
+  SessionSource,
+  WorktreeRef
 } from '../ts/index.ts'
 
 type Stored = {
@@ -115,6 +119,8 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   job-preview <jobId> <start|stop|takeAsIs|finish|throwAway|merge|delete>
   job-act <jobId> <JobAct as JSON>   for example '{"type":"stop","lookId":"…","loses":"nothing"}'
   job-undo <undoId>
+                                     --request id on these, job-add, job-copy, job-follow, job-queue and issue-jobs:
+                                     sent twice with one id, the second gets the first answer
   jobs-merge <projectId> [--branch b] [--look id]  the question, or the merge once --look answers it
   jobs-merge-cancel <projectId> <branch>
   jobs-merge-undo <projectId> <commit>
@@ -131,12 +137,64 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   history <scheduleId>               a schedule's runs, newest first
   run-schedule <scheduleId>          run a schedule now
   pause <scheduleId> [--undo]        pause a schedule, or resume it with --undo
+  pause-all [--undo]                 hold every schedule back
+  automation <scheduleId>            the whole automation, with its draft and version
+  automation-templates
+  automation-new [--project id] [--template id]  a draft to edit
+  automation-review <draft json> [--schedule id]
+  automation-make <draft json> [--template id] [--paused] [--request id]
+  automation-save <scheduleId> <version> <draft json>
+  automation-test <draft json> [--schedule id] [--template id] [--trigger id] [--request id]
+  automation-copy <scheduleId> [--request id]
+  automation-delete <scheduleId>
+  automation-suggests <scheduleId> [--undo]
+  automation-improve <scheduleId> <fingerprint> <apply | dismiss>
+  proposal <threadId> <proposalId> [approve | decline] [--read fingerprint]
+  bot-triggers                       the triggers of every bot
+  project <projectId>                one project with its defaults
+  project-picture <projectId>
+  project-set <projectId> <change json>  such as '{"type":"pinned","pinned":true}'
+  project-remove <projectId> [--look id]  the question, or the removal once --look answers it
+  folders [path] [--environment id]  folders in the home folder
+  project-add <path> [--environment id]
+  worktrees [projectId] [--size]
+  worktree-remove <threadId | --project id --worktree id> [--look id]
+  worktree-merge <threadId> [--look id] [--squash] [--remove] [--delete-branch]
+  worktree-parent <threadId>         move a sub-thread's files into the folder of the thread above it
+  worktree-keep <threadId | --project id --worktree id> [--undo]
+  worktree-back <threadId>
+  search <text> [--after cursor] [--limit n] [--environment id]
+  grep <projectId> <text> [--regex] [--case] [--word] [--include globs] [--exclude globs]
+  sessions [text] [--source s] [--offset n] [--limit n]
+  session <source> <id> [--before n]
+  session-import <source> <id> <projectId | none | folder> [--resume]
+  request <json | @file>...          any commands, in order on one connection; --seconds n prints events after them
   watch <threadId> [--seconds n]     print events for a thread
   terminal <projectId> [--run text] [--seconds n] [--list] [--attach id]
   ls <projectId> [path]              list a folder in a project
   cat <projectId> <path>             print a text file from a project
 
 The key file defaults to ./mood-remote-key.json.`
+
+const SWITCHES = new Set([
+  'tamper',
+  'replay',
+  'undo',
+  'list',
+  'files',
+  'new',
+  'finished',
+  'auto',
+  'paused',
+  'size',
+  'squash',
+  'remove',
+  'delete-branch',
+  'regex',
+  'case',
+  'word',
+  'resume'
+])
 
 const parseArgs = (argv: Array<string>) => {
   const positional: Array<string> = []
@@ -149,11 +207,7 @@ const parseArgs = (argv: Array<string>) => {
     }
     const next = argv[index + 1]
     const name = arg.slice(2)
-    if (
-      next !== undefined &&
-      !next.startsWith('--') &&
-      !['tamper', 'replay', 'undo', 'list', 'files', 'new', 'finished', 'auto'].includes(name)
-    ) {
+    if (next !== undefined && !next.startsWith('--') && !SWITCHES.has(name)) {
       flags[name] = next
       index++
     } else {
@@ -427,6 +481,11 @@ const botAction = (
   }
 }
 
+const requestOf = (flags: Flags) => {
+  const requestId = text(flags, 'request')
+  return requestId ? { requestId } : {}
+}
+
 const jobCommand = (command: string, args: Array<string>, flags: Flags): Command => {
   const [id = fail(`${command} needs an id`), second, third] = args
   const need = (value: string | undefined, name: string) => value ?? fail(`${command} needs ${name}`)
@@ -454,12 +513,12 @@ const jobCommand = (command: string, args: Array<string>, flags: Flags): Command
           ? { choice: { providerId, model: text(flags, 'model') ?? null, effort: text(flags, 'effort') ?? null } }
           : {})
       }
-      return { type: 'addJobs', jobs: [job] }
+      return { type: 'addJobs', jobs: [job], ...requestOf(flags) }
     }
     case 'job-edit':
       return { type: 'editJob', jobId: id, edit: JSON.parse(need(second, 'an edit')) as JobEdit }
     case 'job-copy':
-      return { type: 'copyJob', jobId: id }
+      return { type: 'copyJob', jobId: id, ...requestOf(flags) }
     case 'job-from':
       return { type: 'addJobFromThread', threadId: id }
     case 'job-follow':
@@ -467,20 +526,21 @@ const jobCommand = (command: string, args: Array<string>, flags: Flags): Command
         type: 'addJobFollowUps',
         jobId: id,
         at: Number(need(second, 'the time of the hand-in')),
-        picks: args.slice(2).map(Number)
+        picks: args.slice(2).map(Number),
+        ...requestOf(flags)
       }
     case 'job-when':
       return { type: 'getJobWhen', jobId: id }
     case 'job-queue': {
       const when = second === undefined ? ({ type: 'room' } satisfies JobWhen) : (JSON.parse(second) as JobWhen)
-      return { type: 'queueJob', jobId: id, when, ...(flags.auto ? { runsOnAuto: true } : {}) }
+      return { type: 'queueJob', jobId: id, when, ...(flags.auto ? { runsOnAuto: true } : {}), ...requestOf(flags) }
     }
     case 'job-preview':
       return { type: 'previewJob', jobId: id, action: need(second, 'an action') as JobLookAction }
     case 'job-act':
-      return { type: 'actOnJob', jobId: id, act: JSON.parse(need(second, 'an act')) as JobAct }
+      return { type: 'actOnJob', jobId: id, act: JSON.parse(need(second, 'an act')) as JobAct, ...requestOf(flags) }
     case 'job-undo':
-      return { type: 'undoJobMove', undoId: id }
+      return { type: 'undoJobMove', undoId: id, ...requestOf(flags) }
     case 'jobs-merge': {
       const branch = text(flags, 'branch')
       const lookId = text(flags, 'look')
@@ -543,7 +603,8 @@ const issueCommand = (command: string, args: Array<string>, flags: Flags): Comma
         projectId: project,
         issues: linear
           ? linear.split(',').map((id) => ({ type: 'linear', id }))
-          : args.slice(1).map((number) => ({ type: 'github', projectId: project, number: Number(number) }))
+          : args.slice(1).map((number) => ({ type: 'github', projectId: project, number: Number(number) })),
+        ...requestOf(flags)
       }
     }
     default:
@@ -553,6 +614,204 @@ const issueCommand = (command: string, args: Array<string>, flags: Flags): Comma
 
 const jobLine = ({ id, column, group, title, reason, main, actions }: JobCard) =>
   `${id}  ${column}${group ? `/${group}` : ''}  "${title}"  ${reason?.text ?? ''}  [${main ? `${main.action}*, ` : ''}${actions.join(', ')}]`
+
+const optional = <K extends string>(name: K, value: string | undefined) =>
+  (value === undefined ? {} : { [name]: value }) as { [P in K]?: string }
+
+const optionalNumber = <K extends string>(name: K, value: string | undefined) =>
+  (value === undefined ? {} : { [name]: Number(value) }) as { [P in K]?: number }
+
+const automationCommand = (command: string, args: Array<string>, flags: Flags): Command => {
+  const need = (index: number, name: string) => args[index] ?? fail(`${command} needs ${name}`)
+  const draft = (index: number) => JSON.parse(need(index, 'a draft')) as AutomationDraft
+  const scheduleId = () => need(0, 'a schedule id')
+  const template = optional('templateId', text(flags, 'template'))
+  switch (command) {
+    case 'pause-all':
+      return { type: 'setSchedulesPaused', paused: flags['undo'] !== true }
+    case 'automation':
+      return { type: 'getAutomation', scheduleId: scheduleId() }
+    case 'automation-templates':
+      return { type: 'listAutomationTemplates' }
+    case 'automation-new':
+      return { type: 'newAutomationDraft', ...template, ...optional('projectId', text(flags, 'project')) }
+    case 'automation-review':
+      return { type: 'reviewAutomation', draft: draft(0), ...optional('scheduleId', text(flags, 'schedule')) }
+    case 'automation-make':
+      return {
+        type: 'createAutomation',
+        draft: draft(0),
+        ...template,
+        paused: flags['paused'] === true,
+        ...requestOf(flags)
+      }
+    case 'automation-save':
+      return { type: 'saveAutomation', scheduleId: scheduleId(), version: need(1, 'a version'), draft: draft(2) }
+    case 'automation-test':
+      return {
+        type: 'testAutomation',
+        draft: draft(0),
+        ...template,
+        ...optional('scheduleId', text(flags, 'schedule')),
+        ...optional('triggerId', text(flags, 'trigger')),
+        ...requestOf(flags)
+      }
+    case 'automation-copy':
+      return { type: 'duplicateAutomation', scheduleId: scheduleId(), ...requestOf(flags) }
+    case 'automation-delete':
+      return { type: 'deleteAutomation', scheduleId: scheduleId() }
+    case 'automation-suggests':
+      return { type: 'setAutomationSuggests', scheduleId: scheduleId(), suggests: flags['undo'] !== true }
+    case 'automation-improve':
+      return {
+        type: 'answerAutomationImprovement',
+        scheduleId: scheduleId(),
+        fingerprint: need(1, 'a fingerprint'),
+        apply: need(2, 'apply or dismiss') === 'apply'
+      }
+    case 'proposal': {
+      const ids = { threadId: need(0, 'a thread id'), proposalId: need(1, 'a proposal id') }
+      if (args[2] === undefined) return { type: 'getAutomationProposal', ...ids }
+      return {
+        type: 'answerAutomationProposal',
+        ...ids,
+        approve: args[2] === 'approve',
+        ...optional('fingerprint', text(flags, 'read'))
+      }
+    }
+    case 'bot-triggers':
+      return { type: 'listBotTriggers' }
+    default:
+      return fail(`No command ${command}`)
+  }
+}
+
+const placeCommand = (command: string, args: Array<string>, flags: Flags): Command => {
+  const [first] = args
+  const need = (index: number, name: string) => args[index] ?? fail(`${command} needs ${name}`)
+  const environment = optional('environmentId', text(flags, 'environment'))
+  const lookId = text(flags, 'look')
+  const worktree = (): WorktreeRef => {
+    const projectId = text(flags, 'project')
+    const worktreeId = text(flags, 'worktree')
+    return projectId && worktreeId
+      ? { type: 'listed', projectId, worktreeId }
+      : { type: 'thread', threadId: need(0, 'a thread id') }
+  }
+  switch (command) {
+    case 'project':
+      return { type: 'getProject', projectId: need(0, 'a project id') }
+    case 'project-picture':
+      return { type: 'getProjectPicture', projectId: need(0, 'a project id') }
+    case 'project-set':
+      return {
+        type: 'changeProject',
+        projectId: need(0, 'a project id'),
+        change: JSON.parse(need(1, 'a change')) as ProjectChange
+      }
+    case 'project-remove': {
+      const projectId = need(0, 'a project id')
+      return lookId ? { type: 'removeProject', projectId, lookId } : { type: 'previewProjectRemoval', projectId }
+    }
+    case 'folders':
+      return { type: 'listFolders', path: first ?? '', ...environment }
+    case 'project-add':
+      return { type: 'addProject', path: need(0, 'a path'), ...environment }
+    case 'worktrees':
+      return { type: 'listWorktrees', ...optional('projectId', first), withSize: flags['size'] === true }
+    case 'worktree-remove':
+      return lookId
+        ? { type: 'removeWorktree', worktree: worktree(), lookId }
+        : { type: 'previewWorktreeRemoval', worktree: worktree() }
+    case 'worktree-merge': {
+      const threadId = need(0, 'a thread id')
+      if (!lookId) return { type: 'previewWorktreeMerge', threadId }
+      return {
+        type: 'mergeWorktree',
+        threadId,
+        lookId,
+        squash: flags['squash'] === true,
+        removeWorktree: flags['remove'] === true,
+        deleteBranch: flags['delete-branch'] === true
+      }
+    }
+    case 'worktree-parent':
+      return { type: 'mergeIntoParent', threadId: need(0, 'a thread id') }
+    case 'worktree-keep':
+      return { type: 'keepWorktree', worktree: worktree(), keep: flags['undo'] !== true }
+    case 'worktree-back':
+      return { type: 'bringBackWorktree', threadId: need(0, 'a thread id') }
+    default:
+      return fail(`No command ${command}`)
+  }
+}
+
+const findCommand = (command: string, args: Array<string>, flags: Flags): Command => {
+  const need = (index: number, name: string) => args[index] ?? fail(`${command} needs ${name}`)
+  const limit = optionalNumber('limit', text(flags, 'limit'))
+  const globs = (name: string) => text(flags, name)?.split(',')
+  switch (command) {
+    case 'search':
+      return {
+        type: 'searchThreads',
+        query: need(0, 'a text'),
+        ...limit,
+        ...optional('cursor', text(flags, 'after')),
+        ...optional('environmentId', text(flags, 'environment'))
+      }
+    case 'grep': {
+      const include = globs('include')
+      const exclude = globs('exclude')
+      return {
+        type: 'searchInFiles',
+        projectId: need(0, 'a project id'),
+        searchId: 1,
+        query: {
+          pattern: need(1, 'a text'),
+          isRegex: flags['regex'] === true,
+          matchCase: flags['case'] === true,
+          wholeWord: flags['word'] === true,
+          ...(include && { include }),
+          ...(exclude && { exclude })
+        }
+      }
+    }
+    case 'sessions': {
+      const source = text(flags, 'source') as SessionSource | undefined
+      return {
+        type: 'searchSessions',
+        query: args[0] ?? '',
+        ...(source && { source }),
+        ...limit,
+        ...optionalNumber('offset', text(flags, 'offset'))
+      }
+    }
+    case 'session':
+      return {
+        type: 'getSession',
+        source: need(0, 'a source') as SessionSource,
+        id: need(1, 'a session id'),
+        ...optionalNumber('before', text(flags, 'before'))
+      }
+    case 'session-import': {
+      const place = need(2, 'a project id, none or folder')
+      return {
+        type: 'importSession',
+        source: need(0, 'a source') as SessionSource,
+        id: need(1, 'a session id'),
+        place:
+          place === 'none'
+            ? { type: 'noProject' }
+            : place === 'folder'
+              ? { type: 'folder' }
+              : { type: 'project', projectId: place },
+        resume: flags['resume'] === true
+      }
+    }
+    default:
+      return fail(`No command ${command}`)
+  }
+}
 
 const decisions: Array<ApprovalDecision> = ['once', 'thread', 'deny']
 
@@ -987,6 +1246,64 @@ const main = async () => {
     case 'issue-jobs':
       print(await run(client, issueCommand(command, args, flags)))
       return done()
+    case 'pause-all':
+    case 'automation':
+    case 'automation-templates':
+    case 'automation-new':
+    case 'automation-review':
+    case 'automation-make':
+    case 'automation-save':
+    case 'automation-test':
+    case 'automation-copy':
+    case 'automation-delete':
+    case 'automation-suggests':
+    case 'automation-improve':
+    case 'proposal':
+    case 'bot-triggers':
+      print(await run(client, automationCommand(command, args, flags)))
+      return done()
+    case 'project':
+    case 'project-picture':
+    case 'project-set':
+    case 'project-remove':
+    case 'folders':
+    case 'project-add':
+    case 'worktrees':
+    case 'worktree-remove':
+    case 'worktree-merge':
+    case 'worktree-parent':
+    case 'worktree-keep':
+    case 'worktree-back':
+      print(await run(client, placeCommand(command, args, flags)))
+      return done()
+    case 'search':
+    case 'grep':
+    case 'sessions':
+    case 'session':
+    case 'session-import':
+      print(await run(client, findCommand(command, args, flags)))
+      return done()
+    case 'request': {
+      if (args.length === 0) fail('request needs a command as JSON')
+      client.onEvent((event) => {
+        const line = eventLine(event)
+        if (line) console.log(line)
+      })
+      for (const arg of args) {
+        const asked = JSON.parse(arg.startsWith('@') ? readFileSync(arg.slice(1), 'utf8') : arg) as
+          | Command
+          | Array<Command>
+        for (const one of Array.isArray(asked) ? asked : [asked]) {
+          try {
+            print(await client.request(one))
+          } catch (error) {
+            console.log(describeFailure(error))
+          }
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, Number(text(flags, 'seconds') ?? 0) * 1000))
+      return done()
+    }
     case 'schedules':
       print((await run(client, { type: 'listSchedules' })).schedules)
       return done()

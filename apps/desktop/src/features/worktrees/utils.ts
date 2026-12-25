@@ -1,8 +1,10 @@
 import { plural, t } from '@lingui/core/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { isLimited, worksFor } from '@/features/bots/caps'
 import { useGit } from '@/features/git/store'
 import { startCommit } from '@/features/git/utils'
+import { needsYesToCheck } from '@/features/jobs/asker'
 import { isHeldByJob, useJobs } from '@/features/jobs/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
@@ -33,6 +35,13 @@ import type { UnusedWorktree, WorkspaceChoice } from './types'
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
+
+// The owner's ignored files, such as `.env`, stay out of a worktree that somebody else's request is worked on in.
+const leavesPrivate = (threadId: string) => {
+  const job = useJobs.getState().jobs.find((candidate) => candidate.threadId === threadId)
+  const thread = findThread(threadId)
+  return (job !== undefined && needsYesToCheck(job)) || (thread !== undefined && isLimited(worksFor(thread)))
+}
 
 const projectOf = (thread: Thread) =>
   useWorkspace.getState().projects.find((project) => project.id === thread.projectId) ?? null
@@ -113,7 +122,8 @@ export const createThreadWorktree = (
       fromRemote: worktreeFromRemote && remote !== 'never',
       keepMainUpToDate,
       keepsLocal: remote === 'whenAhead',
-      forBot: thread.bot?.role === 'worker'
+      forBot: thread.bot?.role === 'worker',
+      leavesPrivate: leavesPrivate(thread.id)
     })
     .then((made) => {
       useWorkspace.getState().updateThread(thread.id, {
@@ -150,16 +160,16 @@ type Remade = {
   notice: string | null
 }
 
-const bringBackExactly = async (project: Project, removed: RemovedWorktree): Promise<Remade> => {
+const bringBackExactly = async (threadId: string, project: Project, removed: RemovedWorktree): Promise<Remade> => {
   const { base, branch, exact } = removed
-  if (!exact) return checkOutAgain(project, removed)
+  if (!exact) return checkOutAgain(threadId, project, removed)
   const { worktree, branchTaken, folderTaken } = await ipc.worktreeBringBack(
     project.path,
     exact.root,
     branch,
     exact.start
   )
-  if (worktree === null) return checkOutAgain(project, removed)
+  if (worktree === null) return checkOutAgain(threadId, project, removed)
   const { branch: name, root } = worktree
   const notices = [
     ...(branchTaken
@@ -172,7 +182,11 @@ const bringBackExactly = async (project: Project, removed: RemovedWorktree): Pro
 
 // `worktreeCreate` only makes new branches, so the worktree starts on a stand-in and then switches to its own branch.
 // The stand-in has the same last part, so the folder is the one the agent's session knows.
-const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree): Promise<Remade> => {
+const checkOutAgain = async (
+  threadId: string,
+  project: Project,
+  { base, branch }: RemovedWorktree
+): Promise<Remade> => {
   const {
     worktreeLocation: location,
     worktreeFromRemote,
@@ -184,7 +198,8 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
       location,
       fromRemote: isNew && worktreeFromRemote,
       keepMainUpToDate: isNew && keepMainUpToDate,
-      keepsLocal: true
+      keepsLocal: true,
+      leavesPrivate: leavesPrivate(threadId)
     })
   const otherName = () => worktreeSlug(lastPart(branch), newId())
   // A folder left at the old path may hold somebody's files, so the worktree goes beside it.
@@ -243,7 +258,7 @@ export const restoreWorktree = (threadId: string, project: Project, removed: Rem
   const key = `${project.id}/${removed.branch}`
   const running = restoring.get(key)
   if (running) return running
-  const promise = bringBackExactly(project, removed)
+  const promise = bringBackExactly(threadId, project, removed)
     .then(({ worktree, notice }) => {
       const patch = { worktree, removedWorktree: undefined }
       useWorkspace.setState((state) => ({

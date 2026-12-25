@@ -179,13 +179,12 @@ pub(super) fn commit_of(root: &Path, base: &str) -> AppResult<String> {
 }
 
 fn include_matcher(root: &Path) -> Gitignore {
-    let mut builder = GitignoreBuilder::new(root);
     let file = root.join(INCLUDE_FILE);
-    if file.is_file() {
-        builder.add(file);
-    } else {
-        let _ = builder.add_line(None, DEFAULT_INCLUDE);
+    if !file.is_file() {
+        return default_matcher(root);
     }
+    let mut builder = GitignoreBuilder::new(root);
+    builder.add(file);
     builder.build().unwrap_or_else(|_| Gitignore::empty())
 }
 
@@ -232,7 +231,16 @@ fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
 }
 
 pub(crate) fn included(root: &Path) -> AppResult<Vec<String>> {
-    let matcher = include_matcher(root);
+    ignored_that_match(root, &[include_matcher(root)])
+}
+
+fn default_matcher(root: &Path) -> Gitignore {
+    let mut builder = GitignoreBuilder::new(root);
+    let _ = builder.add_line(None, DEFAULT_INCLUDE);
+    builder.build().unwrap_or_else(|_| Gitignore::empty())
+}
+
+fn ignored_that_match(root: &Path, matchers: &[Gitignore]) -> AppResult<Vec<String>> {
     let listed = run(
         root,
         &[
@@ -256,10 +264,12 @@ pub(crate) fn included(root: &Path) -> AppResult<Vec<String>> {
         {
             continue;
         }
-        if !matcher
-            .matched_path_or_any_parents(relative, is_dir)
-            .is_ignore()
-        {
+        let is_match = |matcher: &Gitignore| {
+            matcher
+                .matched_path_or_any_parents(relative, is_dir)
+                .is_ignore()
+        };
+        if !matchers.iter().any(is_match) {
             continue;
         }
         found.push(relative.to_string());
@@ -267,18 +277,38 @@ pub(crate) fn included(root: &Path) -> AppResult<Vec<String>> {
     Ok(found)
 }
 
+// The owner's ignored files that belong to a worktree, as paths in the repository. Those above the project's folder are
+// in it too, as an agent can go there, and so is each `.env`, also when the owner has a list without it.
+pub(crate) fn owner_files(root: &Path) -> AppResult<(PathBuf, Vec<String>)> {
+    let top =
+        PathBuf::from(run(root, &["rev-parse", "--show-toplevel"])?.trim_end_matches(['\r', '\n']));
+    let prefix = run(root, &["rev-parse", "--show-prefix"])?;
+    let all = |folder: &Path| {
+        ignored_that_match(folder, &[include_matcher(folder), default_matcher(folder)])
+    };
+    let mut found = all(&top)?;
+    for path in all(root)? {
+        let path = format!("{}{path}", prefix.trim_end_matches(['\r', '\n']));
+        if !found.contains(&path) {
+            found.push(path);
+        }
+    }
+    Ok((top, found))
+}
+
 pub(super) fn create(
     root: &Path,
     top: &Path,
     branch: &str,
     base: &str,
+    copies: bool,
 ) -> AppResult<CreatedWorktree> {
     let start = commit_of(root, base)?;
     prepare(root, top, branch)?;
     let prefix = run(root, &["rev-parse", "--show-prefix"])?
         .trim_end_matches('\n')
         .to_string();
-    add_worktree(root, top, branch, &start, &prefix, |_| Ok(()))
+    add_worktree(root, top, branch, &start, &prefix, copies, |_| Ok(()))
 }
 
 fn prepare(root: &Path, top: &Path, branch: &str) -> AppResult<()> {
@@ -313,6 +343,7 @@ fn add_worktree(
     branch: &str,
     start: &str,
     prefix: &str,
+    copies: bool,
     fill: impl FnOnce(&Path) -> AppResult<()>,
 ) -> AppResult<CreatedWorktree> {
     let top_text = top.to_string_lossy().into_owned();
@@ -321,7 +352,13 @@ fn add_worktree(
         &["worktree", "add", "-b", branch, "--", &top_text, start],
     )?;
     let path = top.join(prefix.trim_end_matches('/'));
-    let copied = fill(top).and_then(|()| copy_included(root, &path));
+    let copied = fill(top).and_then(|()| {
+        if copies {
+            copy_included(root, &path)
+        } else {
+            Ok(Vec::new())
+        }
+    });
     let copied = match copied {
         Ok(copied) => copied,
         Err(error) => {
@@ -355,6 +392,7 @@ fn create_from_parent(
     top: &Path,
     branch: &str,
     sub_thread_id: &str,
+    copies: bool,
 ) -> AppResult<SubWorktree> {
     prepare(parent, top, branch)?;
     let Some(snapshot) = super::snapshots::snapshot_for_sub(parent, sub_thread_id)? else {
@@ -366,7 +404,15 @@ fn create_from_parent(
         run(top, &["read-tree", "-u", "--reset", &snapshot.commit])?;
         run(top, &["reset", "-q"]).map(|_| ())
     };
-    let created = add_worktree(parent, top, branch, &snapshot.head, &snapshot.prefix, fill)?;
+    let created = add_worktree(
+        parent,
+        top,
+        branch,
+        &snapshot.head,
+        &snapshot.prefix,
+        copies,
+        fill,
+    )?;
     Ok(SubWorktree {
         created,
         base: snapshot.branch.unwrap_or(snapshot.head),
@@ -1044,6 +1090,9 @@ pub struct WorktreeOptions {
     // Mood Code ends the work itself, so it notes how things are before the agent can write anything.
     #[serde(default)]
     for_bot: bool,
+    // Somebody else asked for the work, and the owner's ignored files are not for them.
+    #[serde(default)]
+    leaves_private: bool,
 }
 
 #[tauri::command]
@@ -1080,7 +1129,7 @@ pub async fn worktree_create(
             options.keep_main_up_to_date,
             options.keeps_local,
         );
-        let made = create(root, &top, &branch, &start)?;
+        let made = create(root, &top, &branch, &start, !options.leaves_private)?;
         if options.for_bot {
             let begun = Begun {
                 project: root,
@@ -1100,6 +1149,13 @@ pub async fn worktree_create(
     .await
 }
 
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SubWorktreeOptions {
+    location: Option<String>,
+    leaves_private: bool,
+}
+
 #[tauri::command]
 pub async fn worktree_from_parent(
     app: AppHandle,
@@ -1107,7 +1163,7 @@ pub async fn worktree_from_parent(
     project_id: String,
     sub_thread_id: String,
     branch: String,
-    location: Option<String>,
+    options: SubWorktreeOptions,
     probe: State<'_, GitProbe>,
 ) -> AppResult<SubWorktree> {
     probe.require().await?;
@@ -1121,10 +1177,19 @@ pub async fn worktree_from_parent(
             "{branch} is not a usable worktree name"
         )));
     };
-    let top = location_dir(&app, location.as_deref())?
+    let top = location_dir(&app, options.location.as_deref())?
         .join(project_id.to_lowercase())
         .join(slug);
-    blocking(move || create_from_parent(Path::new(&parent), &top, &branch, &sub_thread_id)).await
+    blocking(move || {
+        create_from_parent(
+            Path::new(&parent),
+            &top,
+            &branch,
+            &sub_thread_id,
+            !options.leaves_private,
+        )
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1312,6 +1377,23 @@ mod tests {
         dir.path().join("worktrees").join(slug)
     }
 
+    fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<CreatedWorktree> {
+        super::create(root, top, branch, base, true)
+    }
+
+    #[test]
+    fn work_for_somebody_else_gets_none_of_the_owners_ignored_files() {
+        let (dir, root) = repo();
+        fs::write(root.join(".gitignore"), ".env*\n").unwrap();
+        fs::write(root.join(".env"), "KEY=1").unwrap();
+        for (name, copies) in [("own", true), ("theirs", false)] {
+            let branch = format!("mood/{name}");
+            let made = super::create(&root, &top(&dir, name), &branch, "main", copies).unwrap();
+            assert_eq!(Path::new(&made.path).join(".env").exists(), copies);
+            assert_eq!(made.copied.is_empty(), !copies);
+        }
+    }
+
     #[test]
     fn create_checks_out_a_new_branch_and_copies_env_files_by_default() {
         let (dir, root) = repo();
@@ -1344,7 +1426,7 @@ mod tests {
         let head = sh(&root, &["rev-parse", "HEAD"]).trim().to_string();
         let index_before = sh(&root, &["status", "--porcelain"]);
 
-        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-1").unwrap();
+        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-1", true).unwrap();
         let path = PathBuf::from(&made.created.path);
         assert_eq!(made.base, "main");
         assert_eq!(sh(&path, &["rev-parse", "HEAD"]).trim(), head);
@@ -1373,7 +1455,7 @@ mod tests {
     fn a_sub_thread_merges_into_the_parent_as_uncommitted_changes_once() {
         let (dir, root) = repo();
         fs::write(root.join("a.txt"), "one\nparent wip\n").unwrap();
-        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-2").unwrap();
+        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-2", true).unwrap();
         let path = PathBuf::from(&made.created.path);
         let error = super::super::snapshots::merge_into_parent(&root, &path, "sub-2").unwrap_err();
         assert!(error.to_string().contains("Nothing to merge"));
@@ -1419,7 +1501,7 @@ mod tests {
         let (dir, root) = repo();
         fs::create_dir_all(root.join("cache")).unwrap();
         fs::write(root.join("cache/session.json"), "first\n").unwrap();
-        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-3").unwrap();
+        let made = create_from_parent(&root, &top(&dir, "sub"), "mood/sub", "sub-3", true).unwrap();
         let path = PathBuf::from(&made.created.path);
         assert!(path.join("cache/session.json").is_file());
 
@@ -1459,7 +1541,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let plain = dir.path().join("plain");
         fs::create_dir_all(&plain).unwrap();
-        let error = create_from_parent(&plain, &top(&dir, "sub"), "mood/sub", "sub-3").unwrap_err();
+        let error =
+            create_from_parent(&plain, &top(&dir, "sub"), "mood/sub", "sub-3", true).unwrap_err();
         assert!(
             error.to_string().contains("not a git repository"),
             "{error}"

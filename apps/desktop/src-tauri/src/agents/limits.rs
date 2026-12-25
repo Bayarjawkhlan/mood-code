@@ -3,6 +3,9 @@ use std::path::{Path, PathBuf};
 use super::provider::provider;
 use super::{Access, AgentKind, SessionOptions, claude_kinds};
 use crate::bots::{SKILLS_DIR, SessionBot};
+use crate::error::{AppResult, blocking};
+use crate::git::worktrees;
+use crate::jobs::repo::checkouts;
 
 // Where compilers and package managers live. None of these holds a sign-in: cargo's, npm's and pnpm's are elsewhere.
 const TOOL_DIRS: [&str; 10] = [
@@ -82,17 +85,15 @@ pub async fn holds_secrets(roots: &[PathBuf]) -> bool {
         "--cached",
         "--others",
         "--ignored",
-        "--exclude=.env",
-        "--exclude=.env.*",
+        "--exclude=.env*",
     ];
     for root in roots {
         let found = match crate::git::run(&root.to_string_lossy(), &args).await {
             Ok(text) => !text.trim().is_empty(),
             Err(_) => std::fs::read_dir(root).is_ok_and(|entries| {
-                entries.flatten().any(|entry| {
-                    let name = entry.file_name();
-                    name == ".env" || name.to_string_lossy().starts_with(".env.")
-                })
+                entries
+                    .flatten()
+                    .any(|entry| entry.file_name().to_string_lossy().starts_with(".env"))
             }),
         };
         if found {
@@ -100,6 +101,38 @@ pub async fn holds_secrets(roots: &[PathBuf]) -> bool {
         }
     }
     false
+}
+
+// The owner's ignored files that go into worktrees, in every checkout of these folders' repositories. The names that
+// begin with `.env` are left out: every guarded session has them closed at any place.
+pub async fn owner_files(roots: &[PathBuf]) -> AppResult<Vec<PathBuf>> {
+    let roots = roots.to_vec();
+    blocking(move || {
+        let mut found = std::collections::BTreeSet::new();
+        for root in &roots {
+            // Not a repository, so there is no list of ignored files.
+            let Ok(checkouts) = checkouts(root) else {
+                continue;
+            };
+            let checkouts = || checkouts.iter().filter(|checkout| !checkout.is_gone);
+            let mut names = std::collections::BTreeSet::new();
+            let originals = checkouts().take(1).map(|checkout| checkout.path.as_path());
+            for from in originals.chain([root.as_path()]) {
+                names.extend(worktrees::owner_files(from)?.1);
+            }
+            for checkout in checkouts() {
+                let paths = names.iter().map(|name| checkout.path.join(name));
+                found.extend(paths.filter(|path| {
+                    let is_env = path
+                        .file_name()
+                        .is_some_and(|name| name.to_string_lossy().starts_with(".env"));
+                    !(is_env && path.is_file()) && path.symlink_metadata().is_ok()
+                }));
+            }
+        }
+        Ok(found.into_iter().collect())
+    })
+    .await
 }
 
 // `open_reads` is the owner's choice for one bot, never the agent's or the page's.
@@ -185,7 +218,42 @@ mod tests {
         std::fs::write(main.join("app/.env.local"), "KEY=1").unwrap();
         assert!(holds_secrets(&[main]).await);
         std::fs::write(home.join(".env"), "KEY=1").unwrap();
-        assert!(holds_secrets(&[home]).await);
+        assert!(holds_secrets(std::slice::from_ref(&home)).await);
+        assert!(owner_files(&[home]).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_owners_ignored_files_are_known_in_every_checkout() {
+        use crate::jobs::repo::testing::{commit_all, repo_line, write};
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        let (main, tree) = (home.join("main"), home.join("tree"));
+        std::fs::create_dir(&main).unwrap();
+        repo_line(&main, &["init", "-q"]);
+        let kept = "secret/\nkeys.json\n.env*\n";
+        let files = [
+            (".gitignore", kept),
+            (".worktreeinclude", kept),
+            ("app/a.txt", "1"),
+        ];
+        write(&main, &files);
+        commit_all(&main, "start");
+        repo_line(&main, &["worktree", "add", "-q", tree.to_str().unwrap()]);
+        let private = [
+            ("secret/a.txt", "x"),
+            ("app/keys.json", "x"),
+            (".envrc", "x"),
+        ];
+        write(&main, &private);
+        write(&tree, &[("app/keys.json", "x")]);
+        assert_eq!(
+            owner_files(&[tree.join("app")]).await.unwrap(),
+            [
+                main.join("app/keys.json"),
+                main.join("secret"),
+                tree.join("app/keys.json")
+            ]
+        );
     }
 
     #[test]

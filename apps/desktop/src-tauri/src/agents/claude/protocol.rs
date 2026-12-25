@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -84,8 +84,10 @@ pub enum Guard {
     // For someone else: reading outside its folders asks, except in `read_dirs`.
     Limited {
         read_dirs: Vec<PathBuf>,
-        // A `.env` file is in reach of `cat` and `grep`, which run without asking inside the folder.
+        // A file of the owner that is closed to it is in reach of `cat` and `grep`, which run without asking inside the folder.
         holds_secrets: bool,
+        // The owner's ignored files with other names.
+        closed: Vec<PathBuf>,
     },
     ReadOnly,
 }
@@ -105,6 +107,18 @@ const READ_ONLY_ARGS: [&str; 4] = [
     "--disallowedTools",
     "Edit,Write,MultiEdit,NotebookEdit",
 ];
+
+// Rules are written like lines of a `.gitignore`, where these characters mean something else.
+fn in_rule(path: &Path) -> String {
+    let mut text = String::new();
+    for char in path.to_string_lossy().chars() {
+        if matches!(char, '*' | '?' | '[' | ']' | '\\') {
+            text.push('\\');
+        }
+        text.push(char);
+    }
+    text
+}
 
 pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Vec<String> {
     let mut args: Vec<String> = [
@@ -157,7 +171,13 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     // Grep and Glob ask nobody about a file that only an `ask` rule names, so these are denied. `//` starts at the disk's
     // root: a pattern without it holds only in the folder the session runs in.
     if *guard != Guard::Open || options.read_only {
-        let mut denied: Vec<String> = vec!["Read(//**/.env)".into(), "Read(//**/.env.*)".into()];
+        let mut denied: Vec<String> = vec!["Read(//**/.env*)".into()];
+        if let Guard::Limited { closed, .. } = guard {
+            for path in closed {
+                let path = in_rule(path);
+                denied.extend([format!("Read(/{path})"), format!("Read(/{path}/**)")]);
+            }
+        }
         // What it reads could go out with the address of a page.
         if reads_web {
             denied.extend(KEY_FILES.map(|name| format!("Read(//**/{name})")));
@@ -180,6 +200,7 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
         Guard::Limited {
             read_dirs,
             holds_secrets,
+            ..
         } => {
             settings["autoMemoryEnabled"] = json!(false);
             settings["permissions"]["allow"] = read_dirs
@@ -451,6 +472,7 @@ mod tests {
         let limited = Guard::Limited {
             read_dirs: Vec::new(),
             holds_secrets: false,
+            closed: Vec::new(),
         };
         let args = launch_args(&start, &locked, &limited);
         let count = |flag: &str| args.iter().filter(|arg| *arg == flag).count();
@@ -461,12 +483,7 @@ mod tests {
         let settings: Value = serde_json::from_str(&args[settings + 1]).unwrap();
         assert_eq!(
             settings["permissions"]["deny"],
-            json!([
-                "Read(//**/.env)",
-                "Read(//**/.env.*)",
-                "Read(//**/.git)",
-                "Read(//**/.git/**)"
-            ])
+            json!(["Read(//**/.env*)", "Read(//**/.git)", "Read(//**/.git/**)"])
         );
     }
 
@@ -503,6 +520,7 @@ mod tests {
         let limited = Guard::Limited {
             read_dirs: Vec::new(),
             holds_secrets: false,
+            closed: Vec::new(),
         };
         assert_eq!(parts(&limited), ("Read,Grep,Glob".into(), json!([])));
     }
@@ -570,6 +588,7 @@ mod tests {
         let guard = Guard::Limited {
             read_dirs: vec![PathBuf::from("/vault/bots/moss/skills")],
             holds_secrets: true,
+            closed: vec![PathBuf::from("/code/shop/app/[id]/keys.json")],
         };
         let args = launch_args(&start, &SessionOptions::default(), &guard);
         let after = |flag: &str| args[args.iter().position(|arg| arg == flag).unwrap() + 1].clone();
@@ -582,6 +601,14 @@ mod tests {
             json!(["Read(//vault/bots/moss/skills/**)"])
         );
         assert_eq!(settings["permissions"]["ask"], json!(["Bash"]));
+        assert_eq!(
+            settings["permissions"]["deny"],
+            json!([
+                "Read(//**/.env*)",
+                r"Read(//code/shop/app/\[id\]/keys.json)",
+                r"Read(//code/shop/app/\[id\]/keys.json/**)"
+            ])
+        );
     }
 
     #[test]
@@ -592,6 +619,7 @@ mod tests {
         let limited = |holds_secrets| Guard::Limited {
             read_dirs: Vec::new(),
             holds_secrets,
+            closed: Vec::new(),
         };
         let free = SessionOptions::default();
         let locked = SessionOptions::default().locked();
@@ -610,7 +638,7 @@ mod tests {
             let args = launch_args(&start, options, &guard);
             let at = args.iter().position(|arg| arg == "--settings").unwrap();
             let settings: Value = serde_json::from_str(&args[at + 1]).unwrap();
-            let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+            let mut denied = vec!["Read(//**/.env*)"];
             if options.read_only && guard != Guard::Open {
                 denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
             }

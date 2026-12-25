@@ -730,9 +730,14 @@ impl SessionHost {
                 let guard = if state.bot.as_ref().is_some_and(is_look) {
                     Guard::ReadOnly
                 } else if limited {
+                    let roots = state.roots();
+                    let closed = limits::owner_files(&roots).await?;
+                    let is_near = |path: &PathBuf| roots.iter().any(|root| path.starts_with(root));
                     Guard::Limited {
                         read_dirs: limits::skill_dirs(state.bot.as_ref()),
-                        holds_secrets: limits::holds_secrets(&state.roots()).await,
+                        holds_secrets: closed.iter().any(is_near)
+                            || limits::holds_secrets(&roots).await,
+                        closed,
                     }
                 } else {
                     Guard::Open
@@ -795,6 +800,7 @@ impl SessionHost {
                             codex::own_servers(&server, &state.cwd).await?
                         },
                         hides_keys,
+                        closed: limits::owner_files(&state.roots()).await?,
                     })
                 } else {
                     None

@@ -443,13 +443,10 @@ const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor, isOwne
     const { worktreeBranchPrefix, worktreeLocation } = useSettings.getState()
     const branch = `${worktreeBranchPrefix.trim()}${worktreeSlug(title, id)}`
     const made = await ipc
-      .worktreeFromParent(
-        folder,
-        caller.projectId ?? 'scratch',
-        id,
-        branch,
-        worktreeLocation.trim() === '' ? null : worktreeLocation
-      )
+      .worktreeFromParent(folder, caller.projectId ?? 'scratch', id, branch, {
+        location: worktreeLocation.trim() === '' ? null : worktreeLocation,
+        leavesPrivate: isLimited(turn)
+      })
       .catch((error: unknown) => refuse(errorText(error)))
     const { base, path, root, start } = made
     placement = { worktree: { base, branch: made.branch, path, root, start } }

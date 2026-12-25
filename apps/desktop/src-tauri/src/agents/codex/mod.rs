@@ -623,6 +623,8 @@ pub struct Limits {
     pub servers: Vec<String>,
     // The thread reaches the web, so files that hold keys are closed to it.
     pub hides_keys: bool,
+    // The owner's ignored files that go into worktrees.
+    pub closed: Vec<PathBuf>,
 }
 
 // The plain read-only sandbox does not hold: a command that a rule of the owner's allows runs outside of it, whatever the
@@ -648,9 +650,11 @@ fn limited_config(limits: &Limits, config: Option<Value>) -> Value {
         }
         files[":workspace_roots"] = json!({
             ".": if access == Access::Supervised { "read" } else { "write" },
-            "**/.env": "deny",
-            "**/.env.*": "deny",
+            "**/.env*": "deny",
         });
+        for path in &limits.closed {
+            files[path.to_string_lossy().as_ref()] = json!("deny");
+        }
         if limits.hides_keys {
             for name in KEY_FILES {
                 files[":workspace_roots"][format!("**/{name}")] = json!("deny");
@@ -1052,6 +1056,7 @@ pub(super) mod tests {
             read_dirs: Vec::new(),
             servers: Vec::new(),
             hides_keys: false,
+            closed: Vec::new(),
         };
         let limited = limited_config(&limits, Some(config.clone()));
         assert_eq!(limited["features"], config["features"]);
@@ -1139,6 +1144,7 @@ pub(super) mod tests {
             read_dirs: vec![PathBuf::from("/code/main/.git")],
             servers: vec!["mail".into()],
             hides_keys: false,
+            closed: vec![PathBuf::from("/code/main/keys.json")],
         };
         let researches = Limits {
             hides_keys: true,
@@ -1163,7 +1169,8 @@ pub(super) mod tests {
             assert_eq!(files[":slash_tmp"], "deny");
             assert_eq!(files["/code/main/.git"], "read");
             assert_eq!(files[":workspace_roots"]["."], inside);
-            assert_eq!(files[":workspace_roots"]["**/.env"], "deny");
+            assert_eq!(files[":workspace_roots"]["**/.env*"], "deny");
+            assert_eq!(files["/code/main/keys.json"], "deny");
             assert!(files.get(":root").is_none());
         }
         assert_eq!(

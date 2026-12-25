@@ -53,7 +53,10 @@ vi.mock('@/features/settings/store', () => ({
     }
   }
 }))
-vi.mock('@/features/jobs/store', () => ({ isHeldByJob: (id: string) => held.has(id), useJobs: {} }))
+vi.mock('@/features/jobs/store', () => ({
+  isHeldByJob: (id: string) => held.has(id),
+  useJobs: { getState: () => ({ jobs: [] }) }
+}))
 vi.mock('@/features/git/utils', () => ({ startCommit: vi.fn() }))
 vi.mock('@/features/terminal/utils', () => ({
   commandInput: vi.fn(),
@@ -75,6 +78,7 @@ const thread = (id: string, folder: string, extra: Partial<Thread> = {}) =>
     projectId: 'p',
     title: id,
     items: [],
+    queue: [],
     updatedAt: 0,
     turnStartedAt: null,
     settledAt: ago(20),

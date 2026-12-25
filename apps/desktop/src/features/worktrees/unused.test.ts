@@ -52,7 +52,10 @@ vi.mock('@/features/settings/store', () => ({
   useSettings: { getState: () => settings, subscribe: () => () => undefined },
   useSettingsPage: { getState: () => ({ open: vi.fn() }) }
 }))
-vi.mock('@/features/jobs/store', () => ({ isHeldByJob: (id: string) => held.has(id), useJobs: {} }))
+vi.mock('@/features/jobs/store', () => ({
+  isHeldByJob: (id: string) => held.has(id),
+  useJobs: { getState: () => ({ jobs: [] }) }
+}))
 vi.mock('@/features/git/utils', () => ({ startCommit: vi.fn() }))
 vi.mock('@/features/terminal/utils', () => ({
   commandInput: (command: string) => command,

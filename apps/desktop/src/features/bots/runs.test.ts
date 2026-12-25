@@ -54,12 +54,12 @@ const app = vi.hoisted(() => ({
   asked: [] as Array<ServiceRequest>,
   known: [] as Array<string>,
   opened: [] as Array<{ sessionId: string; noPush?: boolean }>,
-  made: [] as Array<boolean | undefined>,
+  made: [] as Array<{ forBot?: boolean; leavesPrivate?: boolean }>,
   ended: [] as Array<{ place: unknown; about: unknown }>,
   workEnd: null as WorkEnd | null,
   sentAs: { kind: 'posted' } as SentAnswer,
   done: [] as Array<string>,
-  replies: [] as Array<[string, string | null]>,
+  replies: [] as Array<[string, string | null, string?]>,
   told: [] as Array<string>,
   saves: 0,
   planned: 'claude' as AgentKind,
@@ -131,8 +131,8 @@ vi.mock('@/lib/ipc', async (original) => {
     botsServiceRequestsKnown: (ids: Array<string>) => {
       app.known = ids
     },
-    botsServiceReply: (id: string, text: string | null) => {
-      app.replies.push([`service:${id}`, text])
+    botsServiceReply: (id: string, text: string | null, note: string | null) => {
+      app.replies.push([`service:${id}`, text, ...(note === null ? ([] as const) : ([note] as const))])
       return app.sentAs
     },
     botsWorkEnd: (_bot: string, _trigger: string, place: unknown, about: unknown) => {
@@ -145,9 +145,9 @@ vi.mock('@/lib/ipc', async (original) => {
       _project: string,
       branch: string,
       base: string,
-      { forBot }: { forBot?: boolean }
+      { forBot, leavesPrivate }: { forBot?: boolean; leavesPrivate?: boolean }
     ) => {
-      app.made.push(forBot)
+      app.made.push({ forBot, leavesPrivate })
       return {
         path: '/trees/1/apps/cors',
         root: '/trees/1',
@@ -156,8 +156,8 @@ vi.mock('@/lib/ipc', async (original) => {
         start: 'abc1234'
       }
     },
-    botsGithubReply: (id: string, text: string | null) => {
-      app.replies.push([id, text])
+    botsGithubReply: (id: string, text: string | null, note: string | null) => {
+      app.replies.push([id, text, ...(note === null ? ([] as const) : ([note] as const))])
     },
     botsGithubQueued: (id: string) => {
       app.told.push(id)
@@ -1303,7 +1303,8 @@ describe('requests from Linear and Slack', () => {
         }
       }
     ])
-    expect(app.replies).toEqual([['service:s1', 'Fixed.\n\nDraft pull request: https://github.com/rs/cors/pull/7']])
+    expect(app.made).toEqual([{ forBot: true, leavesPrivate: true }])
+    expect(app.replies).toEqual([['service:s1', 'Fixed.', 'Draft pull request: https://github.com/rs/cors/pull/7']])
     expect(statuses()).toEqual(['done'])
   })
 
@@ -1313,7 +1314,7 @@ describe('requests from Linear and Slack', () => {
     await start({ workIn: inWorktree, pullRequestsIn: 'rs/cors' })
     const worker = await endWorker(null)
     expect(app.replies).toEqual([
-      ['service:s1', 'I could not open the draft pull request. My owner sees the reason in Mood Code.']
+      ['service:s1', 'Done.', 'I could not open the draft pull request. My owner sees the reason in Mood Code.']
     ])
     expect(must(worker).items.at(-1)).toMatchObject({ kind: 'notice', tone: 'error' })
   })
@@ -1327,7 +1328,7 @@ describe('requests from Linear and Slack', () => {
     const notice = must(worker).items.at(-1)
     expect(notice).toMatchObject({ kind: 'notice', tone: 'error' })
     expect(notice?.kind === 'notice' && notice.text).toContain(file)
-    expect(app.replies[0]?.[1]).toContain('My changes touch workflow files')
+    expect(app.replies[0]?.[2]).toContain('My changes touch workflow files')
     expect(app.replies[0]?.[1]).not.toContain(file)
   })
 
@@ -1369,7 +1370,7 @@ describe('the owner’s draft pull requests', () => {
     const worker = threads().find((thread) => thread.bot?.role === 'worker')
     await endTurn(worker?.id ?? '')
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(app.made).toEqual([true])
+    expect(app.made).toEqual([{ forBot: true, leavesPrivate: when.type === 'github' }])
     expect(app.ended.map(({ place }) => place)).toEqual([
       { worktree: '/trees/1', endedAt: must(worker?.id ?? '').lastTurnEndedAt }
     ])

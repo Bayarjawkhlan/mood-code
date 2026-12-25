@@ -12,29 +12,28 @@ import {
 } from '@/components/ui/dialog'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId } from '@/features/workspace/types'
-import type { LandOthers } from '@/lib/ipc'
-import { outsiderName } from '../asker'
+import { cn } from '@/lib/utils'
 import { focusOpener, lastPlace } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { LandAsk } from '../dialogs'
-import { firstLabel, landProblemLabel, notAloneLabel } from '../labels'
-import { whyNotAlone } from '../land'
-import type { NotAlone } from '../land'
 import {
   askToLand,
   askToLandNight,
+  isNightAsIs,
   jobsOnNight,
   landAll,
-  landRulesOf,
   landTargetOf,
   landsAsIs,
   letAgentMerge,
   lookAtMerge,
   lookAtNight,
+  mergeAllPlan,
   othersBeforeAll,
-  readyToLand
+  whyUnproven
 } from '../landing'
 import { errorText } from '../now'
+import { mergeAllQuestion, mergeNightQuestion, mergeQuestion, uncommittedText } from '../questions'
+import type { QuestionLine } from '../questions'
 import { useJobs } from '../store'
 import type { Job, Night } from '../types'
 import { LandRulesForm } from './land-rules-form'
@@ -117,62 +116,15 @@ const Looking = () => (
   </p>
 )
 
-const Behind = ({ behind, target, hasCheck }: { behind: number; target: string; hasCheck: boolean }) => {
-  if (behind === 0) return null
-  return (
-    <p>
-      {hasCheck ? (
-        <Plural
-          value={behind}
-          one={`${target} has # newer commit. Mood Code takes it in first and checks the result again, which takes a while.`}
-          other={`${target} has # newer commits. Mood Code takes them in first and checks the result again, which takes a while.`}
-        />
-      ) : (
-        <Plural
-          value={behind}
-          one={`${target} has # newer commit. Mood Code takes it in first.`}
-          other={`${target} has # newer commits. Mood Code takes them in first.`}
-        />
-      )}
+const Lines = ({ lines }: { lines: ReadonlyArray<QuestionLine> }) =>
+  lines.map(({ text, isWarning }) => (
+    <p key={text} className={cn('wrap-anywhere', isWarning && 'text-warn')}>
+      {text}
     </p>
-  )
-}
-
-const OthersFirst = ({ others, target }: { others: LandOthers | null; target: string }) =>
-  others ? <p>{firstLabel(others, target)}</p> : null
-
-const Foreign = ({ count, job }: { count: number; job: Job }) =>
-  count > 0 ? (
-    <p className='text-warn'>
-      <Plural
-        value={count}
-        one='# of these commits is not its own: it was on the branch the job began on.'
-        other='# of these commits are not its own: they were on the branch the job began on.'
-      />
-    </p>
-  ) : job.bringsOthers ? (
-    <p className='text-warn'>{notAloneLabel({ kind: 'bringsOthers' })}</p>
-  ) : null
-
-const whyAsIs = (job: Job): NotAlone => {
-  const why = whyNotAlone(
-    { ...job, request: null, textBy: null, isHeldBack: false, bringsOthers: false },
-    landRulesOf(job)
-  )
-  return why === null || why.kind === 'risk' || why.kind === 'inputsChanged' ? { kind: 'notChecked' } : why
-}
-
-// A recipe without a check or a review asks for none, and the list still says that there was none.
-const unproven = (job: Job) => {
-  const why = whyNotAlone(
-    { ...job, request: null, textBy: null, isHeldBack: false, bringsOthers: false },
-    landRulesOf(job)
-  )
-  return why === null || why.kind === 'risk' || why.kind === 'inputsChanged' ? null : notAloneLabel(why)
-}
+  ))
 
 const Unproven = ({ job }: { job: Job }) => {
-  const why = unproven(job)
+  const why = whyUnproven(job)
 
   return why === null ? null : <span className='text-warn'> · {why}</span>
 }
@@ -183,12 +135,13 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
   const view = useLook(() => lookAtMerge(jobId, target), jobId)
 
   if (!job) return null
-  const { title, change, textBy } = job
+  const { change } = job
   const isAsIs = landsAsIs(job)
-  const asker = outsiderName(job)
-  const problem = view && 'problem' in view ? view.problem : null
-  const look = view && 'look' in view ? view.look : null
-  const isConflict = problem?.kind === 'conflict'
+  const seen = view && 'look' in view ? view : null
+  const { title, lines } = mergeQuestion(job, target, seen)
+  const look = seen?.look ?? null
+  const isConflict = seen?.problem?.kind === 'conflict'
+  const uncommitted = look && uncommittedText(look)
   const added = change?.added ?? 0
   const removed = change?.removed ?? 0
 
@@ -204,8 +157,8 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
 
   return (
     <LandFrame
-      title={<Trans>Merge into {target}?</Trans>}
-      description={title}
+      title={title}
+      description={job.title}
       actions={
         <>
           <Button variant='outline' onClick={onClose}>
@@ -216,7 +169,7 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
               <Trans>Let the agent fix it</Trans>
             </Button>
           ) : (
-            <Button autoFocus disabled={look === null || problem !== null} onClick={handleMerge}>
+            <Button autoFocus disabled={seen === null || seen.problem !== null} onClick={handleMerge}>
               {isAsIs ? <Trans>Merge as it is</Trans> : <Trans>Merge</Trans>}
             </Button>
           )}
@@ -237,63 +190,11 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
               </span>
             </>
           ) : null}
-          {look.uncommitted ? (
-            <>
-              {'. '}
-              <Plural
-                value={look.uncommitted}
-                one='# file is not committed yet. Mood Code commits it first.'
-                other='# files are not committed yet. Mood Code commits them first.'
-              />
-            </>
-          ) : null}
+          {uncommitted ? `. ${uncommitted}` : null}
         </p>
       ) : null}
-      {problem ? (
-        <p className='wrap-anywhere text-warn'>{landProblemLabel(problem, target)}</p>
-      ) : look ? (
-        <>
-          <OthersFirst others={look.others} target={target} />
-          <Behind behind={look.behind} target={target} hasCheck={!isAsIs} />
-        </>
-      ) : null}
-      <Foreign count={look?.foreign ?? 0} job={job} />
-      {isAsIs ? (
-        <p className='text-warn'>
-          {job.phase.kind === 'stopped' ? (
-            <Trans>Its agent was stopped before it had finished. Merging it now is your decision alone.</Trans>
-          ) : (
-            <Trans>{notAloneLabel(whyAsIs(job))}. Merging it now is your decision alone.</Trans>
-          )}
-        </p>
-      ) : (
-        <Weak job={job} />
-      )}
-      {asker !== null || textBy === null ? null : (
-        <p>
-          <Trans>The text of this job is by {textBy}. Read the change before you merge it.</Trans>
-        </p>
-      )}
-      {asker === null ? null : (
-        <p>
-          <Trans>{asker} asked for this job. Read the change before you merge it.</Trans>
-        </p>
-      )}
-      <p className='text-[12px] text-muted-foreground'>
-        <Trans>This stays on your Mac. Nothing is pushed.</Trans>
-      </p>
+      <Lines lines={lines} />
     </LandFrame>
-  )
-}
-
-const Weak = ({ job }: { job: Job }) => {
-  const why = unproven(job)
-
-  if (why === null) return null
-  return (
-    <p className='text-warn'>
-      <Trans>{why}. Its recipe does not ask for it.</Trans>
-    </p>
   )
 }
 
@@ -302,14 +203,11 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
   const views = useJobs((state) => state.views)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectId))
 
-  const ready = readyToLand(projectId, views)
-  const isGoing = (job: Job) => !landsAsIs(job) && job.landing?.problem?.kind !== 'conflict'
-  const going = ready.filter(isGoing)
-  const left = ready.filter((job) => !isGoing(job))
-  const targets = [...new Set(going.map((job) => landTargetOf(job) ?? ''))].join(', ')
+  const { going, left, targets } = mergeAllPlan(projectId, views)
   const count = going.length
   const view = useLook(() => othersBeforeAll(going.map((job) => job.id)), projectId)
   const firsts = Array.isArray(view) ? view : null
+  const { title, lines } = mergeAllQuestion({ targets, count, firsts })
 
   const handleMerge = () => {
     onClose()
@@ -318,13 +216,7 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
 
   return (
     <LandFrame
-      title={
-        <Plural
-          value={count}
-          one={`Merge # job into ${targets}?`}
-          other={`Merge # jobs into ${targets}, one by one?`}
-        />
-      }
+      title={title}
       description={project?.name}
       actions={
         <>
@@ -351,15 +243,9 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
             <Trans>Left out, merge them one at a time:</Trans>
           </p>
           <ul className='flex flex-col gap-1'>
-            {left.map((job) => (
+            {left.map(({ job, why }) => (
               <li key={job.id} className='wrap-anywhere'>
-                {job.title}{' '}
-                <span className='text-muted-foreground'>
-                  ·{' '}
-                  {job.landing?.problem?.kind === 'conflict'
-                    ? landProblemLabel(job.landing.problem, job.landing.target)
-                    : notAloneLabel(whyAsIs(job))}
-                </span>
+                {job.title} <span className='text-muted-foreground'>· {why}</span>
               </li>
             ))}
           </ul>
@@ -367,15 +253,7 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
       )}
       {view === null ? <Looking /> : null}
       {view && 'error' in view ? <p className='text-warn'>{view.error}</p> : null}
-      {firsts?.map(({ target, others }) => (
-        <OthersFirst key={target} others={others} target={target} />
-      ))}
-      <p>
-        <Trans>
-          Each one is checked again when the one before it changed something. It stops at the first problem, and you can
-          undo all of it until you push.
-        </Trans>
-      </p>
+      <Lines lines={lines} />
     </LandFrame>
   )
 }
@@ -388,26 +266,26 @@ const MergeNight = ({ night, onClose }: { night: Night; onClose: () => void }) =
 
   const { branch, base } = night
   const landed = jobsOnNight(night, jobs)
-  const problem = view && 'problem' in view ? view.problem : null
-  const look = view && 'look' in view ? view.look : null
-  const didCheckFail = night.finish?.problem?.kind === 'checkFailed'
+  const isAsIs = isNightAsIs(night)
+  const seen = view && 'look' in view ? view : null
+  const { title, lines } = mergeNightQuestion({ base, view: seen, isAsIs, hasCheck: command !== null })
 
   const handleMerge = () => {
     onClose()
-    askToLandNight(night, { isAsIs: didCheckFail })
+    askToLandNight(night, { isAsIs })
   }
 
   return (
     <LandFrame
-      title={<Trans>Merge the landing branch into {base}?</Trans>}
+      title={title}
       description={<span className='font-mono text-[11.5px]'>{branch}</span>}
       actions={
         <>
           <Button variant='outline' onClick={onClose}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button autoFocus disabled={look === null || problem !== null} onClick={handleMerge}>
-            {didCheckFail ? (
+          <Button autoFocus disabled={seen === null || seen.problem !== null} onClick={handleMerge}>
+            {isAsIs ? (
               <Trans>Merge anyway</Trans>
             ) : (
               <Plural value={landed.length} one='Merge # job' other='Merge # jobs' />
@@ -426,22 +304,7 @@ const MergeNight = ({ night, onClose }: { night: Night; onClose: () => void }) =
           </li>
         ))}
       </ul>
-      {problem ? (
-        <p className='wrap-anywhere text-warn'>{landProblemLabel(problem, base)}</p>
-      ) : look ? (
-        <>
-          <OthersFirst others={look.others} target={base} />
-          <Behind behind={look.behind} target={base} hasCheck={command !== null && !didCheckFail} />
-        </>
-      ) : null}
-      {didCheckFail ? (
-        <p className='text-warn'>
-          <Trans>The check failed on the whole branch. Merging it now is your decision alone.</Trans>
-        </p>
-      ) : null}
-      <p className='text-[12px] text-muted-foreground'>
-        <Trans>This stays on your Mac. Nothing is pushed.</Trans>
-      </p>
+      <Lines lines={lines} />
     </LandFrame>
   )
 }

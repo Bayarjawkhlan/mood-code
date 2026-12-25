@@ -9,6 +9,13 @@ use crate::composer::{
 };
 use crate::git::{GitBranchView, GitCommitPlan, GitPushView, GitStatusView};
 use crate::inbox::InboxView;
+use crate::issues::{
+    IssueDetailView, IssueFilter, IssueLabelView, IssueRef, IssueRow, IssueSource, IssueSources,
+};
+use crate::jobs::{
+    JobAct, JobBoardState, JobCard, JobCommit, JobDetail, JobEdit, JobInput, JobKindView, JobLook,
+    JobLookAction, JobRecipeView, JobWhen, JobWhenView, JobsMergeLook, ListedJob,
+};
 use crate::pull_requests::{
     PullRequestAction, PullRequestDetail, PullRequestRepo, PullRequestScope,
     PullRequestStateFilter, PullRequestSummary,
@@ -416,11 +423,15 @@ pub enum Command {
     LookAroundNow {
         bot_id: String,
     },
-    // Only for a trigger with `proposedBy`. Turning it down deletes it.
+    // Only for a trigger with `proposedBy`. Turning it down deletes it. Approving needs the `fingerprint` of the
+    // `BotTriggerView` the user read.
     AnswerBotTrigger {
         bot_id: String,
         trigger_id: String,
         approve: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        fingerprint: Option<String>,
     },
     SetBotTriggerEnabled {
         bot_id: String,
@@ -437,6 +448,149 @@ pub enum Command {
     HandOverBotItem {
         bot_id: String,
         item_id: String,
+    },
+    // Behind `jobs.v1`. Recipes, merge rules, the check command and Break down stay on the desktop.
+    GetJobBoard,
+    // Older finished jobs than the board came with, the newest first.
+    ListFinishedJobs {
+        offset: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        limit: Option<u32>,
+    },
+    // In titles and descriptions, finished jobs too.
+    SearchJobs {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
+    },
+    GetJob {
+        job_id: String,
+    },
+    GetJobReport {
+        job_id: String,
+    },
+    GetJobChanges {
+        job_id: String,
+    },
+    // `path` and `commit` as `getJobChanges` gave them.
+    GetJobChangePatch {
+        job_id: String,
+        commit: String,
+        path: String,
+    },
+    GetJobOptions,
+    // Finds the jobs in a pasted list, for the user to look over before `addJobs`.
+    ReadJobList {
+        text: String,
+    },
+    // They go to Pending, all or none; nothing starts before `queueJob` or `actOnJob`.
+    AddJobs {
+        jobs: Vec<JobInput>,
+    },
+    // The thread itself becomes the job's.
+    AddJobFromThread {
+        thread_id: String,
+    },
+    // `picks` are places in `followUps` of the hand-in `at`. Who asked for the job stands behind them too.
+    AddJobFollowUps {
+        job_id: String,
+        at: u64,
+        picks: Vec<u32>,
+    },
+    CopyJob {
+        job_id: String,
+    },
+    EditJob {
+        job_id: String,
+        edit: Box<JobEdit>,
+    },
+    GetJobWhen {
+        job_id: String,
+    },
+    QueueJob {
+        job_id: String,
+        when: JobWhen,
+        // Raises the job's own agent to Auto; refused unless `canRunOnAuto`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        runs_on_auto: bool,
+    },
+    PreviewJob {
+        job_id: String,
+        action: JobLookAction,
+    },
+    ActOnJob {
+        job_id: String,
+        act: JobAct,
+    },
+    UndoJobMove {
+        undo_id: String,
+    },
+    // Every ready job of the project, or the landing branch `branch`.
+    PreviewJobsMerge {
+        project_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        branch: Option<String>,
+    },
+    MergeJobs {
+        project_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        branch: Option<String>,
+        look_id: String,
+    },
+    // Takes back that a landing branch is to be merged. For one job it is the act `cancelMerge`.
+    CancelJobsMerge {
+        project_id: String,
+        branch: String,
+    },
+    // `commit` as in the project's `lastMerge`.
+    UndoJobsMerge {
+        project_id: String,
+        commit: String,
+    },
+    // Ends an undo that was cut off: the merge stays.
+    KeepJobsMerge {
+        project_id: String,
+        commit: String,
+    },
+    SetJobFactory {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        paused: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        total: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        per_project: Option<u32>,
+    },
+    DismissJobsAway,
+    // Behind `issues.v1`, read with the desktop's own GitHub CLI and Linear connection.
+    GetIssueSources,
+    ListIssues {
+        source: IssueSource,
+        filter: IssueFilter,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        after: Option<String>,
+    },
+    ListIssueLabels {
+        project_id: String,
+    },
+    GetIssue {
+        issue: IssueRef,
+    },
+    // One that is on the board already is left out. Text that is not the user's own stays marked as its author's.
+    AddJobsFromIssues {
+        issues: Vec<IssueRef>,
+        project_id: String,
     },
     TerminalList {
         project_id: String,
@@ -781,8 +935,8 @@ pub enum CommandResult {
     ForkThread {
         thread_id: String,
     },
-    // `prompt` goes back in the composer; null when only the files went back. `filesProblem` says why the files stayed
-    // as they are although the chat was rewound.
+    // `prompt` goes back in the composer; null when only the files went back, or when it was not the owner's own.
+    // `filesProblem` says why the files stayed as they are although the chat was rewound.
     RewindThread {
         #[serde(default)]
         prompt: Option<RewoundPrompt>,
@@ -822,6 +976,116 @@ pub enum CommandResult {
     SetBotItemDone,
     HandOverBotItem {
         thread_id: String,
+    },
+    // The jobs that are not finished and the newest finished ones. `omitted` counts open jobs left out of a very long
+    // board; `searchJobs` finds them.
+    GetJobBoard {
+        state: JobBoardState,
+        cards: Vec<JobCard>,
+        omitted: u32,
+    },
+    ListFinishedJobs {
+        cards: Vec<JobCard>,
+        has_more: bool,
+    },
+    SearchJobs {
+        cards: Vec<JobCard>,
+        has_more: bool,
+    },
+    GetJob {
+        job: JobDetail,
+    },
+    GetJobReport {
+        text: String,
+        truncated: bool,
+    },
+    // `commit` is the state the list shows: `getJobChangePatch` names it.
+    GetJobChanges {
+        changes: ChangesView,
+        commits: Vec<JobCommit>,
+        commit: String,
+    },
+    // Like `getChangePatch`.
+    GetJobChangePatch {
+        path: String,
+        #[serde(default)]
+        patch: Option<String>,
+        binary: bool,
+        truncated: bool,
+    },
+    // `projectId` is where a new job goes by default. Accounts and models are in `newThreadOptions`.
+    GetJobOptions {
+        project_id: Option<String>,
+        recipes: Vec<JobRecipeView>,
+        kinds: Vec<JobKindView>,
+    },
+    ReadJobList {
+        jobs: Vec<ListedJob>,
+    },
+    AddJobs {
+        job_ids: Vec<String>,
+    },
+    AddJobFromThread {
+        job_id: String,
+    },
+    AddJobFollowUps {
+        job_ids: Vec<String>,
+    },
+    CopyJob {
+        job_id: String,
+    },
+    EditJob,
+    GetJobWhen {
+        when: JobWhenView,
+    },
+    QueueJob {
+        undo_id: Option<String>,
+    },
+    PreviewJob {
+        look: JobLook,
+    },
+    // `done: false` means nothing happened: `look` is the question as it stands now. `undoId` is there when the desktop
+    // offers Undo too.
+    ActOnJob {
+        done: bool,
+        look: Option<JobLook>,
+        undo_id: Option<String>,
+    },
+    UndoJobMove,
+    PreviewJobsMerge {
+        look: JobsMergeLook,
+    },
+    MergeJobs {
+        done: bool,
+        look: Option<JobsMergeLook>,
+    },
+    CancelJobsMerge,
+    UndoJobsMerge,
+    KeepJobsMerge,
+    SetJobFactory,
+    DismissJobsAway,
+    GetIssueSources {
+        sources: IssueSources,
+    },
+    // `leftOut` counts issues Linear gave without what a list needs.
+    ListIssues {
+        issues: Vec<IssueRow>,
+        total: Option<u32>,
+        next_cursor: Option<String>,
+        left_out: u32,
+    },
+    ListIssueLabels {
+        labels: Vec<IssueLabelView>,
+    },
+    GetIssue {
+        issue: IssueDetailView,
+    },
+    // `failed` could not be read or added, and `problem` says why.
+    AddJobsFromIssues {
+        job_ids: Vec<String>,
+        already: u32,
+        failed: Vec<IssueRef>,
+        problem: Option<String>,
     },
     TerminalList {
         terminals: Vec<TerminalView>,
@@ -1046,6 +1310,37 @@ impl Command {
             | Self::SetBotTriggerEnabled { .. }
             | Self::SetBotItemDone { .. }
             | Self::HandOverBotItem { .. }
+            | Self::GetJobBoard
+            | Self::ListFinishedJobs { .. }
+            | Self::SearchJobs { .. }
+            | Self::GetJob { .. }
+            | Self::GetJobReport { .. }
+            | Self::GetJobChanges { .. }
+            | Self::GetJobChangePatch { .. }
+            | Self::GetJobOptions
+            | Self::ReadJobList { .. }
+            | Self::AddJobs { .. }
+            | Self::AddJobFromThread { .. }
+            | Self::AddJobFollowUps { .. }
+            | Self::CopyJob { .. }
+            | Self::EditJob { .. }
+            | Self::GetJobWhen { .. }
+            | Self::QueueJob { .. }
+            | Self::PreviewJob { .. }
+            | Self::ActOnJob { .. }
+            | Self::UndoJobMove { .. }
+            | Self::PreviewJobsMerge { .. }
+            | Self::MergeJobs { .. }
+            | Self::CancelJobsMerge { .. }
+            | Self::UndoJobsMerge { .. }
+            | Self::KeepJobsMerge { .. }
+            | Self::SetJobFactory { .. }
+            | Self::DismissJobsAway
+            | Self::GetIssueSources
+            | Self::ListIssues { .. }
+            | Self::ListIssueLabels { .. }
+            | Self::GetIssue { .. }
+            | Self::AddJobsFromIssues { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

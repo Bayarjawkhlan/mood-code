@@ -8,11 +8,11 @@ import { defaultBase } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type { LandLook, LandOthers, LandRecovered } from '@/lib/ipc'
 import { worksForJob } from './asker'
-import { LAND_RETRY_MS, MAX_LAND_ROUNDS, MAX_MERGE_FIXES } from './constants'
+import { LAND_RETRY_MS, MAX_LAND_ROUNDS, MAX_MERGE_FIXES, MERGE_SHOWN_MS } from './constants'
 import { readChange } from './gatekeeper'
-import { landProblemLabel, undoCutOffLabel } from './labels'
-import { canLand, isRuleDue, isVouched, mayRuleLand, nextToLand, nightDate, nightNow } from './land'
-import type { LandRules, LaneWorld } from './land'
+import { landProblemLabel, notAloneLabel, undoCutOffLabel } from './labels'
+import { canLand, isRuleDue, isVouched, mayRuleLand, nextToLand, nightDate, nightNow, whyNotAlone } from './land'
+import type { LandRules, LaneWorld, NotAlone } from './land'
 import { tellOf } from './notices'
 import { changeJob, errorText, findJob, findThread, outdated, projectOf, refresh, saveFirst, stopBatch } from './now'
 import { conflictPrompt } from './prompts'
@@ -105,12 +105,14 @@ const targetOf = async (job: Job, root: string) => {
 const beginLanding = (jobId: string, patch: Pick<JobLanding, 'by' | 'target'> & Partial<JobLanding>) =>
   changeJob(jobId, (job) => ({ ...job, landing: { ...NO_LANDING, at: Date.now(), ...patch } }))
 
-export const askToLand = (jobId: string, { isAsIs }: { isAsIs: boolean }) => {
+// Whether it was asked for. What nothing vouches for is not, unless whoever asks saw that.
+export const askToLand = (jobId: string, { isAsIs }: { isAsIs: boolean }): boolean => {
   const job = findJob(jobId)
   const target = job && landTargetOf(job)
-  if (!job || !target || !canLand(job, store().views.get(jobId)) || (landsAsIs(job) && !isAsIs)) return
+  if (!job || !target || !canLand(job, store().views.get(jobId)) || (landsAsIs(job) && !isAsIs)) return false
   beginLanding(jobId, { by: 'owner', target, isAsIs })
   refresh()
+  return true
 }
 
 // Where a click on Merge would take it.
@@ -183,6 +185,43 @@ const problemIn = (look: LandLook, target: string): LandProblem | null => {
 export const landsAsIs = (job: Job) =>
   !isVouched(job, landRulesOf(job)) || job.handIn === null || job.phase.kind === 'stopped'
 
+// What the job itself lacks. Who asked for it and what the owner decided before are said on their own.
+const whyNotVouched = (job: Job): NotAlone | null => {
+  const why = whyNotAlone(
+    { ...job, request: null, textBy: null, isHeldBack: false, bringsOthers: false },
+    landRulesOf(job)
+  )
+  return why === null || why.kind === 'risk' || why.kind === 'inputsChanged' ? null : why
+}
+
+export const whyAsIs = (job: Job): NotAlone => whyNotVouched(job) ?? { kind: 'notChecked' }
+
+// A recipe without a check or a review asks for none, and the question still says that there was none.
+export const whyUnproven = (job: Job) => {
+  const why = whyNotVouched(job)
+  return why && notAloneLabel(why)
+}
+
+// The jobs one click can merge, and the ones that need a look of their own first.
+export const mergeAllPlan = (projectId: string, views: ReadonlyMap<string, JobView> = store().views) => {
+  const isGoing = (job: Job) => !landsAsIs(job) && job.landing?.problem?.kind !== 'conflict'
+  const ready = readyToLand(projectId, views)
+  const going = ready.filter(isGoing)
+  return {
+    going,
+    left: ready
+      .filter((job) => !isGoing(job))
+      .map((job) => ({
+        job,
+        why:
+          job.landing?.problem?.kind === 'conflict'
+            ? landProblemLabel(job.landing.problem, job.landing.target)
+            : notAloneLabel(whyAsIs(job))
+      })),
+    targets: [...new Set(going.map((job) => landTargetOf(job) ?? ''))]
+  }
+}
+
 export const tryLandingAgain = (jobId: string) => {
   // Without one the rule picks the job again, if it still may.
   changeJob(jobId, (job) => ({
@@ -213,15 +252,16 @@ const saveNo = async () => {
   refresh()
 }
 
-export const cancelLanding = (jobId: string) => {
+// Whether it is off. Not once its branch moves.
+export const cancelLanding = (jobId: string): boolean => {
   const landing = findJob(jobId)?.landing
-  // Its branch moves this very moment.
-  if (!landing || landing.move) return
+  if (!landing || landing.move) return false
   const { batch } = landing
   // Held back, or a rule that is on would merge it right after.
   changeJob(jobId, (job) => ({ ...job, landing: null, isHeldBack: true }))
   if (batch !== null) stopBatch(batch)
   void saveNo()
+  return true
 }
 
 // Merging one
@@ -317,22 +357,31 @@ const sendConflictBack = (jobId: string, target: string, onto: string, files: Re
   return true
 }
 
-// By hand: the user read that it conflicts and wants its agent to sort it out.
-export const letAgentMerge = async (jobId: string, wanted?: string) => {
+// By hand: the user read that it conflicts and wants its agent to sort it out. Resolves to why it was not asked.
+export const askAgentToMerge = async (jobId: string, wanted?: string): Promise<string | null> => {
   const job = findJob(jobId)
   const root = job && projectOf(job)?.path
   const target = wanted ?? job?.landing?.target
-  if (!job || !target || !root || job.work === null || landingNow().has(jobId)) return
+  if (!job || !target || !root || job.work === null) return t`It has no branch of its own.`
+  if (landingNow().has(jobId)) return t`It is being merged right now.`
   const problem = job.landing?.problem
+  let failed: string | null = null
   try {
     const look = await ipc.jobLandLook(root, null, job.work.branch, target, null, null)
     if (look.target === null) throw new Error(t`The branch ${target} is gone.`)
     const files = problem?.kind === 'conflict' ? problem.files : look.conflicts
     if (!sendConflictBack(jobId, target, look.target, files)) throw new Error(t`Its thread is gone.`)
   } catch (error) {
-    toast.error(t`Could not ask its agent`, { description: errorText(error) })
+    failed = errorText(error)
   }
   refresh()
+  return failed
+}
+
+export const letAgentMerge = async (jobId: string, wanted?: string) => {
+  if (landingNow().has(jobId)) return
+  const problem = await askAgentToMerge(jobId, wanted)
+  if (problem !== null) toast.error(t`Could not ask its agent`, { description: problem })
 }
 
 const onConflict = (job: Job, target: string, onto: string, files: Array<string>) => {
@@ -591,11 +640,24 @@ export const askToLandNight = (night: Night, { isAsIs }: { isAsIs: boolean }) =>
   refresh()
 }
 
-export const cancelLandNight = (night: Night) => {
-  if (findNight(night)?.finish?.move) return
+export const cancelLandNight = (night: Night): boolean => {
+  if (findNight(night)?.finish?.move) return false
   setFinish(night, null)
   void saveNo()
+  return true
 }
+
+// The check failed on the whole branch, and the question says so before it goes on.
+export const isNightAsIs = ({ finish }: Pick<Night, 'finish'>) => finish?.problem?.kind === 'checkFailed'
+
+export const nightsWithJobs = (projectId: string, nights: ReadonlyArray<Night>, jobs: ReadonlyArray<Job>) =>
+  nights.filter((night) => night.projectId === projectId && jobsOnNight(night, jobs).length > 0)
+
+export const mergingIn = (projectId: string, jobs: ReadonlyArray<Job>) =>
+  jobs.find((job) => job.projectId === projectId && job.landing?.problem === null && job.phase.kind !== 'finished')
+
+export const isMergeShown = (record: MergeRecord | undefined, now: number): record is MergeRecord =>
+  record !== undefined && (record.cutOff !== null || now - record.at < MERGE_SHOWN_MS)
 
 const nightJobs = (
   { branch, projectId }: Pick<Night, 'branch' | 'projectId'>,
@@ -799,13 +861,20 @@ export const leaveMerged = (projectId: string) => {
 }
 
 export const undoMerge = async (projectId: string): Promise<void> => {
+  if (lanes.has(projectId) || !store().merges[projectId]) return
+  const problem = await takeMergeBack(projectId)
+  if (problem !== null) toast.error(t`The merge stays`, { description: problem })
+}
+
+// Resolves to why the merge stays.
+export const takeMergeBack = async (projectId: string): Promise<string | null> => {
   const known = store().merges[projectId]
   const root = useWorkspace.getState().projects.find((project) => project.id === projectId)?.path
-  if (!known || root === undefined || lanes.has(projectId)) return
+  if (!known || root === undefined) return t`There is nothing to take back any more.`
+  if (lanes.has(projectId)) return t`Another merge is under way in this project. Try again in a moment.`
   const record = { ...known, cutOff: null }
   lanes.set(projectId, null)
   const { target, from, commit, jobs } = record
-  const failed = (why: string) => toast.error(t`The merge stays`, { description: why })
   try {
     store().setMerge(projectId, { ...record, isUndoing: true })
     await saveFirst()
@@ -814,8 +883,7 @@ export const undoMerge = async (projectId: string): Promise<void> => {
     if (agent && look.checkout !== null) {
       store().setMerge(projectId, record)
       const obstacle = { kind: 'agent' as const, folder: look.checkout, title: agent.title }
-      failed(landProblemLabel({ kind: 'blocked', obstacle }, target))
-      return
+      return landProblemLabel({ kind: 'blocked', obstacle }, target)
     }
     // An undo that was cut off is put right first, then done from the start.
     const found = await ipc.jobLandRecover(root, target, commit, from)
@@ -823,38 +891,34 @@ export const undoMerge = async (projectId: string): Promise<void> => {
     tellPutBack(ids, found)
     if (found.kind === 'blocked' || found.kind === 'left') {
       store().setMerge(projectId, { ...record, isUndoing: false })
-      failed(landProblemLabel(found, target))
-      return
+      return landProblemLabel(found, target)
     }
     const keep = jobs.map((job): [string, string] => [job.branch, job.commit])
     const undone = await ipc.jobLandUndo(root, target, from, commit, keep)
     switch (undone.kind) {
       case 'done':
         await finishUndo(record, projectId)
-        return
+        return null
       case 'pushed': {
         const { remote } = undone
         store().setMerge(projectId, null)
-        failed(t`It is on ${remote} already. Taking it back there is up to you.`)
-        return
+        return t`It is on ${remote} already. Taking it back there is up to you.`
       }
       case 'elsewhere':
         store().setMerge(projectId, null)
-        failed(t`${target} has moved on since, so taking the merge out would lose newer work.`)
-        return
+        return t`${target} has moved on since, so taking the merge out would lose newer work.`
       case 'blocked':
         store().setMerge(projectId, { ...record, isUndoing: false })
-        failed(landProblemLabel({ kind: 'blocked', obstacle: undone.obstacle }, target))
-        return
+        return landProblemLabel({ kind: 'blocked', obstacle: undone.obstacle }, target)
       case 'left': {
         const { folder, paths } = undone
         store().setMerge(projectId, { ...record, isUndoing: false })
-        failed(landProblemLabel({ kind: 'left', folder, paths }, target))
+        return landProblemLabel({ kind: 'left', folder, paths }, target)
       }
     }
   } catch (error) {
     store().setMerge(projectId, { ...record, isUndoing: false })
-    failed(errorText(error))
+    return errorText(error)
   } finally {
     lanes.delete(projectId)
     refresh()

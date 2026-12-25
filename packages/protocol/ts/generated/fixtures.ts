@@ -787,7 +787,14 @@ export const commands = [
     "type": "answerBotTrigger",
     "botId": "bot-1",
     "triggerId": "trg-2",
-    "approve": true
+    "approve": true,
+    "fingerprint": "5f0c2a9be1d47c38a6b1f0e2d3c49587"
+  },
+  {
+    "type": "answerBotTrigger",
+    "botId": "bot-1",
+    "triggerId": "trg-2",
+    "approve": false
   },
   {
     "type": "setBotTriggerEnabled",
@@ -805,6 +812,472 @@ export const commands = [
     "type": "handOverBotItem",
     "botId": "bot-1",
     "itemId": "item-1"
+  },
+  {
+    "type": "getJobBoard"
+  },
+  {
+    "type": "listFinishedJobs",
+    "offset": 50
+  },
+  {
+    "type": "listFinishedJobs",
+    "offset": 0,
+    "projectId": "p1",
+    "limit": 20
+  },
+  {
+    "type": "searchJobs",
+    "text": "csv",
+    "projectId": "p1"
+  },
+  {
+    "type": "getJob",
+    "jobId": "job-1"
+  },
+  {
+    "type": "getJobReport",
+    "jobId": "job-1"
+  },
+  {
+    "type": "getJobChanges",
+    "jobId": "job-1"
+  },
+  {
+    "type": "getJobChangePatch",
+    "jobId": "job-1",
+    "commit": "9fceb02d",
+    "path": "src/export.ts"
+  },
+  {
+    "type": "getJobOptions"
+  },
+  {
+    "type": "readJobList",
+    "text": "- One\n- Two"
+  },
+  {
+    "type": "addJobs",
+    "jobs": [
+      {
+        "title": "Add CSV export"
+      },
+      {
+        "title": "Fix the login",
+        "description": "It fails",
+        "projectId": "p1",
+        "recipe": "standard",
+        "kind": "small",
+        "review": false,
+        "choice": {
+          "providerId": "claude:default",
+          "model": "haiku",
+          "effort": null
+        },
+        "doneWhen": [
+          "A test covers it"
+        ],
+        "images": [
+          {
+            "name": "a.png",
+            "mediaType": "image/png",
+            "dataBase64": "aGk="
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "addJobFromThread",
+    "threadId": "thread-9"
+  },
+  {
+    "type": "addJobFollowUps",
+    "jobId": "job-1",
+    "at": 1766649000000,
+    "picks": [
+      0
+    ]
+  },
+  {
+    "type": "copyJob",
+    "jobId": "job-1"
+  },
+  {
+    "type": "editJob",
+    "jobId": "job-1",
+    "edit": {
+      "title": "Export as CSV",
+      "points": [
+        {
+          "id": "c1",
+          "text": "A test covers it"
+        },
+        {
+          "text": "The docs say so"
+        }
+      ],
+      "usualChoice": true
+    }
+  },
+  {
+    "type": "getJobWhen",
+    "jobId": "job-1"
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "room"
+    }
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "wave",
+      "wave": 2
+    }
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "after",
+      "jobIds": [
+        "job-2"
+      ]
+    }
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "at",
+      "at": 1766700000000
+    },
+    "runsOnAuto": true
+  },
+  {
+    "type": "previewJob",
+    "jobId": "job-1",
+    "action": "merge"
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "start"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "start",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "startAsMine",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "unqueue"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "goOnWithout"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "pause"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "stop",
+      "lookId": "look-1",
+      "loses": "worktreeAndBranch"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "handIn"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "stopForReview"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "answerPlan",
+      "at": 1766641000000,
+      "approve": true
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "answerPlan",
+      "at": 1766641000000,
+      "approve": false,
+      "text": "Do the tests first"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "allowCheck",
+      "tree": "4b825dc6"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "checkAgain"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "takeAsIs",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "text": "Escape the quotes",
+      "notes": [
+        {
+          "path": "src/export.ts",
+          "side": "new",
+          "from": 3,
+          "to": 3,
+          "quote": [
+            "const a = 1"
+          ],
+          "text": "Name it"
+        }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "notes": [
+        {
+          "path": "src/export.ts",
+          "side": "new",
+          "from": 3,
+          "to": 3,
+          "quote": [
+            "const a = 1"
+          ],
+          "text": "Name it"
+        }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "merge",
+      "lookId": "look-1",
+      "commit": "9fceb02d",
+      "target": "main",
+      "asIs": true
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "letAgentMerge",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "cancelMerge"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "finish",
+      "lookId": "look-1",
+      "deleteWork": false
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "close",
+      "how": "anotherWay"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "throwAway",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "delete"
+    }
+  },
+  {
+    "type": "undoJobMove",
+    "undoId": "undo-1"
+  },
+  {
+    "type": "previewJobsMerge",
+    "projectId": "p1"
+  },
+  {
+    "type": "previewJobsMerge",
+    "projectId": "p1",
+    "branch": "landing/2026-12-25"
+  },
+  {
+    "type": "mergeJobs",
+    "projectId": "p1",
+    "lookId": "look-2"
+  },
+  {
+    "type": "cancelJobsMerge",
+    "projectId": "p1",
+    "branch": "landing/2026-12-25"
+  },
+  {
+    "type": "undoJobsMerge",
+    "projectId": "p1",
+    "commit": "b7e23ec2"
+  },
+  {
+    "type": "keepJobsMerge",
+    "projectId": "p1",
+    "commit": "b7e23ec2"
+  },
+  {
+    "type": "setJobFactory",
+    "paused": true
+  },
+  {
+    "type": "setJobFactory",
+    "total": 4,
+    "perProject": 2
+  },
+  {
+    "type": "dismissJobsAway"
+  },
+  {
+    "type": "getIssueSources"
+  },
+  {
+    "type": "listIssues",
+    "source": {
+      "type": "github",
+      "projectId": "p1"
+    },
+    "filter": {
+      "status": "open",
+      "search": "export",
+      "sort": "updated",
+      "labels": [
+        "bug"
+      ],
+      "assignedToMe": true
+    }
+  },
+  {
+    "type": "listIssues",
+    "source": {
+      "type": "linear",
+      "teamId": "team-1"
+    },
+    "filter": {
+      "status": "backlog",
+      "createdByMe": true
+    },
+    "after": "cursor-1"
+  },
+  {
+    "type": "listIssueLabels",
+    "projectId": "p1"
+  },
+  {
+    "type": "getIssue",
+    "issue": {
+      "type": "github",
+      "projectId": "p1",
+      "number": 12
+    }
+  },
+  {
+    "type": "getIssue",
+    "issue": {
+      "type": "linear",
+      "id": "lin-1"
+    }
+  },
+  {
+    "type": "addJobsFromIssues",
+    "issues": [
+      {
+        "type": "github",
+        "projectId": "p1",
+        "number": 12
+      },
+      {
+        "type": "linear",
+        "id": "lin-1"
+      }
+    ],
+    "projectId": "p1"
   }
 ] satisfies Array<Command>
 
@@ -2444,12 +2917,38 @@ export const results = [
         {
           "threadId": "thr-b4",
           "title": "Fix the preflight",
+          "request": {
+            "source": "github",
+            "requester": "octocat",
+            "trigger": null,
+            "reference": "rs/cors#12",
+            "url": "https://github.com/rs/cors/issues/12",
+            "text": null,
+            "asker": "asker",
+            "access": "supervised"
+          },
+          "access": "supervised",
           "approvals": [
             {
               "requestId": "req-1",
               "kind": "command",
               "tool": "Bash",
               "detail": "go test ./..."
+            }
+          ],
+          "questions": []
+        },
+        {
+          "threadId": "thr-b1",
+          "title": "Moss",
+          "request": null,
+          "access": "auto",
+          "approvals": [
+            {
+              "requestId": "req-2",
+              "kind": "command",
+              "tool": "Bash",
+              "detail": "git push"
             }
           ],
           "questions": []
@@ -2526,6 +3025,7 @@ export const results = [
           "kind": "schedule",
           "when": "Every weekday at 09:00",
           "prompt": "Triage the issues opened since yesterday.",
+          "promptTruncated": true,
           "worksIn": {
             "type": "chat"
           },
@@ -2545,7 +3045,7 @@ export const results = [
           "kind": "github",
           "when": "GitHub · CI failed · rs/cors",
           "prompt": "Find out why",
-          "promptTruncated": true,
+          "fingerprint": "5f0c2a9be1d47c38a6b1f0e2d3c49587",
           "worksIn": {
             "type": "worktree",
             "projectName": "cors"
@@ -2601,6 +3101,1288 @@ export const results = [
   {
     "type": "handOverBotItem",
     "threadId": "thr-b1"
+  },
+  {
+    "type": "getJobBoard",
+    "state": {
+      "factory": {
+        "paused": false,
+        "state": "full",
+        "text": "The next job starts when one of 3 ends.",
+        "running": 3,
+        "total": 3,
+        "perProject": 2,
+        "limitMax": 10
+      },
+      "counts": {
+        "pending": 1,
+        "waiting": 0,
+        "implementing": 1,
+        "needsYou": 0,
+        "toReview": 1,
+        "finished": 12
+      },
+      "projects": [
+        {
+          "projectId": "p1",
+          "mode": "collect",
+          "modeLabel": "Collect on a landing branch",
+          "hasCheck": true,
+          "review": true,
+          "sharesFolder": false,
+          "ready": 2,
+          "canMergeAll": true,
+          "merging": null,
+          "landingBranches": [
+            {
+              "branch": "landing/2026-12-25",
+              "base": "main",
+              "jobs": 2,
+              "merging": false,
+              "problem": "Not merged: the check failed"
+            }
+          ],
+          "lastMerge": {
+            "commit": "b7e23ec2",
+            "target": "main",
+            "at": 1766650000000,
+            "jobs": [
+              {
+                "jobId": "job-1",
+                "title": "Add CSV export"
+              }
+            ],
+            "undoing": false,
+            "problem": null
+          }
+        }
+      ],
+      "away": {
+        "from": 1766600000000,
+        "readyText": "1 job is ready to look at",
+        "needsYouText": "Nothing needs you",
+        "spentText": "$0.42, 3m of agent work",
+        "ready": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "Built the export"
+          }
+        ],
+        "needsYou": [],
+        "merged": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "main"
+          }
+        ],
+        "added": 0,
+        "next": {
+          "type": "job",
+          "jobId": "job-1",
+          "title": "Add CSV export"
+        }
+      }
+    },
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ]
+      },
+      {
+        "id": "job-2",
+        "title": "Fix the login",
+        "projectId": "p1",
+        "column": "implementing",
+        "group": null,
+        "wave": 1,
+        "sort": [
+          1766650100000,
+          4,
+          1766640000001
+        ],
+        "kind": "small",
+        "kindLabel": "Small change",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "now"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "skipped"
+          }
+        ],
+        "reason": null,
+        "tags": [
+          {
+            "kind": "textBy",
+            "text": "Text by ana-k",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": null,
+        "workedMs": 184000,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": "thread-10",
+        "open": true,
+        "readOnly": false,
+        "main": null,
+        "actions": [
+          "pause",
+          "stop",
+          "handIn",
+          "stopForReview"
+        ],
+        "note": "Writing the test"
+      },
+      {
+        "id": "job-3",
+        "title": "Tidy the readme",
+        "projectId": null,
+        "column": "pending",
+        "group": null,
+        "wave": null,
+        "sort": [
+          -1,
+          0,
+          1766640000002
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [],
+        "reason": {
+          "kind": "noProject",
+          "text": "Its project was removed",
+          "warn": true
+        },
+        "tags": [],
+        "agent": null,
+        "model": null,
+        "workedMs": 0,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": null,
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "pickProject",
+          "label": "Pick a project"
+        },
+        "actions": [
+          "pickProject",
+          "start",
+          "queue",
+          "close",
+          "delete"
+        ]
+      }
+    ],
+    "omitted": 0
+  },
+  {
+    "type": "listFinishedJobs",
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ]
+      }
+    ],
+    "hasMore": true
+  },
+  {
+    "type": "searchJobs",
+    "cards": [],
+    "hasMore": false
+  },
+  {
+    "type": "getJob",
+    "job": {
+      "card": {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ]
+      },
+      "reasonText": "Ready for you to look at",
+      "description": "Export the table as CSV.",
+      "descriptionTruncated": false,
+      "quote": {
+        "label": "GitHub issue #12",
+        "url": "https://github.com/acme/shop/issues/12",
+        "text": "Please add an export."
+      },
+      "imageCount": 1,
+      "fileNames": [
+        "table.ts"
+      ],
+      "points": [
+        {
+          "id": "c1",
+          "text": "A test covers it",
+          "agent": {
+            "met": true,
+            "proof": "export.test.ts"
+          },
+          "reviewer": null
+        }
+      ],
+      "recipe": "auto",
+      "recipeLabel": "Auto",
+      "reviewWanted": true,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "haiku",
+        "effort": null
+      },
+      "origin": {
+        "type": "issue",
+        "key": "#12",
+        "url": "https://github.com/acme/shop/issues/12"
+      },
+      "askedBy": {
+        "name": "ana-k",
+        "access": "supervised",
+        "url": "https://github.com/acme/shop/issues/12"
+      },
+      "textBy": "ana-k",
+      "after": [
+        {
+          "jobId": "job-2",
+          "title": "Fix the login"
+        }
+      ],
+      "startAt": null,
+      "branch": "job/add-csv-export",
+      "base": "main",
+      "plan": {
+        "at": 1766641000000,
+        "text": "1. Write it",
+        "approved": true
+      },
+      "handIn": {
+        "at": 1766649000000,
+        "summary": "Built the export",
+        "followUps": [
+          "Export as XLSX"
+        ],
+        "noChange": null,
+        "outdated": false
+      },
+      "report": null,
+      "hasChanges": true,
+      "check": {
+        "state": "passed",
+        "command": "pnpm test",
+        "at": 1766649100000,
+        "code": 0,
+        "timedOut": false,
+        "durationMs": 9000,
+        "output": "ok",
+        "outputTruncated": false,
+        "inputs": [
+          {
+            "path": "package.json",
+            "text": "Its scripts changed",
+            "detail": null
+          }
+        ],
+        "asksFor": null
+      },
+      "review": {
+        "state": "failed",
+        "running": false,
+        "by": "Codex",
+        "summary": "One point",
+        "findings": [
+          {
+            "serious": true,
+            "file": "src/export.ts",
+            "line": 12,
+            "text": "Quotes are not escaped"
+          }
+        ],
+        "threadId": "thread-r"
+      },
+      "problemOutput": null,
+      "overlaps": [
+        {
+          "file": "src/export.ts",
+          "jobs": [
+            {
+              "jobId": "job-2",
+              "title": "Fix the login"
+            }
+          ]
+        }
+      ],
+      "timeline": [
+        {
+          "at": 1766640000000,
+          "text": "Created"
+        }
+      ]
+    }
+  },
+  {
+    "type": "getJob",
+    "job": {
+      "card": {
+        "id": "job-3",
+        "title": "Tidy the readme",
+        "projectId": null,
+        "column": "pending",
+        "group": null,
+        "wave": null,
+        "sort": [
+          -1,
+          0,
+          1766640000002
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [],
+        "reason": {
+          "kind": "noProject",
+          "text": "Its project was removed",
+          "warn": true
+        },
+        "tags": [],
+        "agent": null,
+        "model": null,
+        "workedMs": 0,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": null,
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "pickProject",
+          "label": "Pick a project"
+        },
+        "actions": [
+          "pickProject",
+          "start",
+          "queue",
+          "close",
+          "delete"
+        ]
+      },
+      "reasonText": "Ready for you to look at",
+      "description": "Export the table as CSV.",
+      "descriptionTruncated": false,
+      "quote": null,
+      "imageCount": 1,
+      "fileNames": [
+        "table.ts"
+      ],
+      "points": [],
+      "recipe": "auto",
+      "recipeLabel": "Auto",
+      "reviewWanted": true,
+      "choice": null,
+      "origin": {
+        "type": "thread",
+        "threadId": "thread-9",
+        "title": "Readme"
+      },
+      "askedBy": null,
+      "textBy": null,
+      "after": [],
+      "startAt": 1766700000000,
+      "branch": null,
+      "base": null,
+      "plan": null,
+      "handIn": null,
+      "report": {
+        "at": 1766649000000,
+        "chars": 5200
+      },
+      "hasChanges": false,
+      "check": {
+        "state": "missing",
+        "command": null,
+        "at": null,
+        "code": null,
+        "timedOut": false,
+        "durationMs": 0,
+        "output": "",
+        "outputTruncated": false,
+        "inputs": [],
+        "asksFor": {
+          "by": "ana-k",
+          "tree": "4b825dc6"
+        }
+      },
+      "review": null,
+      "problemOutput": null,
+      "overlaps": [],
+      "timeline": [
+        {
+          "at": 1766640000000,
+          "text": "Created"
+        }
+      ]
+    }
+  },
+  {
+    "type": "getJobReport",
+    "text": "# Report",
+    "truncated": false
+  },
+  {
+    "type": "getJobChanges",
+    "changes": {
+      "files": [
+        {
+          "path": "src/export.ts",
+          "change": "added",
+          "added": 120,
+          "removed": 0,
+          "binary": false
+        }
+      ],
+      "total": 1,
+      "added": 120,
+      "removed": 0,
+      "omitted": 0,
+      "tooLarge": 0,
+      "live": false
+    },
+    "commits": [
+      {
+        "commit": "9fceb02d",
+        "summary": "Add the export",
+        "author": "Agent",
+        "at": 1766648000000
+      }
+    ],
+    "commit": "9fceb02d"
+  },
+  {
+    "type": "getJobChangePatch",
+    "path": "src/export.ts",
+    "patch": "@@ -0,0 +1 @@\n+const a = 1",
+    "binary": false,
+    "truncated": false
+  },
+  {
+    "type": "getJobOptions",
+    "projectId": "p1",
+    "recipes": [
+      {
+        "id": "auto",
+        "label": "Auto",
+        "hint": "Follows the kind of the job."
+      }
+    ],
+    "kinds": [
+      {
+        "kind": "research",
+        "label": "Research",
+        "hint": "Its agent can only read."
+      }
+    ]
+  },
+  {
+    "type": "readJobList",
+    "jobs": [
+      {
+        "title": "One",
+        "description": "",
+        "doneWhen": [
+          "It works"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "addJobs",
+    "jobIds": [
+      "job-1"
+    ]
+  },
+  {
+    "type": "addJobFromThread",
+    "jobId": "job-1"
+  },
+  {
+    "type": "addJobFollowUps",
+    "jobIds": [
+      "job-4"
+    ]
+  },
+  {
+    "type": "copyJob",
+    "jobId": "job-5"
+  },
+  {
+    "type": "editJob"
+  },
+  {
+    "type": "getJobWhen",
+    "when": {
+      "wave": 1,
+      "nextWave": 2,
+      "waves": [
+        {
+          "wave": 1,
+          "jobs": 2,
+          "ahead": 0,
+          "new": false
+        },
+        {
+          "wave": 2,
+          "jobs": 0,
+          "ahead": 2,
+          "new": true
+        }
+      ],
+      "wavesNeedMerge": true,
+      "after": [],
+      "startAt": null,
+      "evening": 1766696400000,
+      "morning": 1766736000000,
+      "mayAsk": true,
+      "canRunOnAuto": false
+    }
+  },
+  {
+    "type": "queueJob",
+    "undoId": "undo-1"
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Start “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "start",
+        "canStart": true,
+        "canStartAsMine": true,
+        "askedBy": {
+          "name": "ana-k",
+          "access": "supervised",
+          "url": "https://github.com/acme/shop/issues/12"
+        },
+        "textBy": null
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Stop “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "stop",
+        "loss": {
+          "branch": "job/add-csv-export",
+          "uncommitted": 1,
+          "ignored": 2,
+          "ignoredAtLeast": false,
+          "commits": [
+            {
+              "commit": "9fceb02d",
+              "summary": "Add the export",
+              "author": "Agent",
+              "at": 1766648000000
+            }
+          ],
+          "commitCount": 1,
+          "sharers": []
+        },
+        "worktreeText": "Throwing the work away deletes the worktree and that file for good.",
+        "branchText": null
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Take “Add CSV export” as it is?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "takeAsIs",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        }
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Finish “Add CSV export” without merging it?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "finish",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        },
+        "merged": false,
+        "loss": {
+          "branch": "job/add-csv-export",
+          "uncommitted": 1,
+          "ignored": 2,
+          "ignoredAtLeast": false,
+          "commits": [
+            {
+              "commit": "9fceb02d",
+              "summary": "Add the export",
+              "author": "Agent",
+              "at": 1766648000000
+            }
+          ],
+          "commitCount": 1,
+          "sharers": []
+        },
+        "deleteWorkText": "Throwing the work away deletes the worktree, that file and the branch with its commits for good."
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Throw away the work of “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "throwAway",
+        "loss": null,
+        "canThrowAway": false
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Merge into main?",
+      "lines": [
+        {
+          "text": "Not reviewed. Merging it now is your decision alone.",
+          "warn": true
+        }
+      ],
+      "facts": {
+        "action": "merge",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        },
+        "target": "main",
+        "targetCommit": "1f7a7a47",
+        "asIs": true,
+        "canMerge": true,
+        "canLetAgentMerge": false,
+        "commits": 2,
+        "behind": 1,
+        "uncommitted": 0,
+        "conflicts": []
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Delete “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "delete",
+        "reportChars": 5200,
+        "waiting": [
+          {
+            "jobId": "job-2",
+            "title": "Fix the login"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "actOnJob",
+    "done": true,
+    "look": null,
+    "undoId": "undo-1"
+  },
+  {
+    "type": "actOnJob",
+    "done": false,
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Merge into main?",
+      "lines": [
+        {
+          "text": "Not reviewed. Merging it now is your decision alone.",
+          "warn": true
+        }
+      ],
+      "facts": {
+        "action": "merge",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        },
+        "target": "main",
+        "targetCommit": "1f7a7a47",
+        "asIs": true,
+        "canMerge": true,
+        "canLetAgentMerge": false,
+        "commits": 2,
+        "behind": 1,
+        "uncommitted": 0,
+        "conflicts": []
+      }
+    },
+    "undoId": null
+  },
+  {
+    "type": "undoJobMove"
+  },
+  {
+    "type": "previewJobsMerge",
+    "look": {
+      "id": "look-2",
+      "projectId": "p1",
+      "branch": null,
+      "title": "Merge 1 job into main?",
+      "lines": [
+        {
+          "text": "main gets 2 commits from dev first. Undo leaves them there.",
+          "warn": false
+        }
+      ],
+      "going": [
+        {
+          "jobId": "job-1",
+          "title": "Add CSV export",
+          "commit": "9fceb02d",
+          "text": null
+        }
+      ],
+      "left": [
+        {
+          "jobId": "job-2",
+          "title": "Fix the login",
+          "commit": null,
+          "text": "Not checked"
+        }
+      ],
+      "asIs": false,
+      "canMerge": true
+    }
+  },
+  {
+    "type": "mergeJobs",
+    "done": true,
+    "look": null
+  },
+  {
+    "type": "mergeJobs",
+    "done": false,
+    "look": {
+      "id": "look-2",
+      "projectId": "p1",
+      "branch": null,
+      "title": "Merge 1 job into main?",
+      "lines": [
+        {
+          "text": "main gets 2 commits from dev first. Undo leaves them there.",
+          "warn": false
+        }
+      ],
+      "going": [
+        {
+          "jobId": "job-1",
+          "title": "Add CSV export",
+          "commit": "9fceb02d",
+          "text": null
+        }
+      ],
+      "left": [
+        {
+          "jobId": "job-2",
+          "title": "Fix the login",
+          "commit": null,
+          "text": "Not checked"
+        }
+      ],
+      "asIs": false,
+      "canMerge": true
+    }
+  },
+  {
+    "type": "cancelJobsMerge"
+  },
+  {
+    "type": "undoJobsMerge"
+  },
+  {
+    "type": "keepJobsMerge"
+  },
+  {
+    "type": "setJobFactory"
+  },
+  {
+    "type": "dismissJobsAway"
+  },
+  {
+    "type": "getIssueSources",
+    "sources": {
+      "repos": [
+        {
+          "projectId": "p1",
+          "repo": "acme/shop"
+        }
+      ],
+      "githubProblem": null,
+      "teams": [
+        {
+          "id": "team-1",
+          "key": "ENG",
+          "name": "Engineering",
+          "projectId": null
+        }
+      ],
+      "linearProblem": null
+    }
+  },
+  {
+    "type": "getIssueSources",
+    "sources": {
+      "repos": [],
+      "githubProblem": "signedOut",
+      "teams": [],
+      "linearProblem": "off"
+    }
+  },
+  {
+    "type": "listIssues",
+    "issues": [
+      {
+        "ref": {
+          "type": "github",
+          "projectId": "p1",
+          "number": 12
+        },
+        "key": "#12",
+        "title": "Add an export",
+        "state": "open",
+        "stateName": null,
+        "url": "https://github.com/acme/shop/issues/12",
+        "updatedAt": 1766640000000,
+        "author": "ana-k",
+        "comments": 2,
+        "labels": [
+          {
+            "name": "bug",
+            "color": "d73a4a"
+          }
+        ],
+        "jobId": "job-1"
+      }
+    ],
+    "total": 41,
+    "nextCursor": "cursor-2",
+    "leftOut": 0
+  },
+  {
+    "type": "listIssues",
+    "issues": [
+      {
+        "ref": {
+          "type": "linear",
+          "id": "lin-1"
+        },
+        "key": "ENG-4",
+        "title": "Add an export",
+        "state": "notPlanned",
+        "stateName": "Canceled",
+        "url": "https://linear.app/acme/issue/ENG-4/x",
+        "updatedAt": 1766640000000,
+        "author": "ana-k",
+        "comments": 0,
+        "labels": [],
+        "jobId": null
+      }
+    ],
+    "total": null,
+    "nextCursor": null,
+    "leftOut": 1
+  },
+  {
+    "type": "listIssueLabels",
+    "labels": [
+      {
+        "name": "bug",
+        "color": "d73a4a"
+      }
+    ]
+  },
+  {
+    "type": "getIssue",
+    "issue": {
+      "issue": {
+        "ref": {
+          "type": "github",
+          "projectId": "p1",
+          "number": 12
+        },
+        "key": "#12",
+        "title": "Add an export",
+        "state": "open",
+        "stateName": null,
+        "url": "https://github.com/acme/shop/issues/12",
+        "updatedAt": 1766640000000,
+        "author": "ana-k",
+        "comments": 2,
+        "labels": [
+          {
+            "name": "bug",
+            "color": "d73a4a"
+          }
+        ],
+        "jobId": "job-1"
+      },
+      "own": false,
+      "assignees": [
+        "me"
+      ],
+      "body": "Please add an export.",
+      "bodyTruncated": false,
+      "comments": [
+        {
+          "author": "ana-k",
+          "body": "+1",
+          "at": 1766640000000
+        }
+      ],
+      "prompt": "Fix #12: Add an export"
+    }
+  },
+  {
+    "type": "addJobsFromIssues",
+    "jobIds": [
+      "job-1"
+    ],
+    "already": 1,
+    "failed": [
+      {
+        "type": "linear",
+        "id": "lin-1"
+      }
+    ],
+    "problem": "Linear did not answer."
   }
 ] satisfies Array<CommandResult>
 
@@ -3049,6 +4831,241 @@ export const events = [
   {
     "type": "botHomeChanged",
     "botId": "bot-1"
+  },
+  {
+    "type": "jobsChanged",
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ]
+      },
+      {
+        "id": "job-2",
+        "title": "Fix the login",
+        "projectId": "p1",
+        "column": "implementing",
+        "group": null,
+        "wave": 1,
+        "sort": [
+          1766650100000,
+          4,
+          1766640000001
+        ],
+        "kind": "small",
+        "kindLabel": "Small change",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "now"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "skipped"
+          }
+        ],
+        "reason": null,
+        "tags": [
+          {
+            "kind": "textBy",
+            "text": "Text by ana-k",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": null,
+        "workedMs": 184000,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": "thread-10",
+        "open": true,
+        "readOnly": false,
+        "main": null,
+        "actions": [
+          "pause",
+          "stop",
+          "handIn",
+          "stopForReview"
+        ],
+        "note": "Writing the test"
+      }
+    ],
+    "removed": [
+      "job-9"
+    ],
+    "state": {
+      "factory": {
+        "paused": false,
+        "state": "full",
+        "text": "The next job starts when one of 3 ends.",
+        "running": 3,
+        "total": 3,
+        "perProject": 2,
+        "limitMax": 10
+      },
+      "counts": {
+        "pending": 1,
+        "waiting": 0,
+        "implementing": 1,
+        "needsYou": 0,
+        "toReview": 1,
+        "finished": 12
+      },
+      "projects": [
+        {
+          "projectId": "p1",
+          "mode": "collect",
+          "modeLabel": "Collect on a landing branch",
+          "hasCheck": true,
+          "review": true,
+          "sharesFolder": false,
+          "ready": 2,
+          "canMergeAll": true,
+          "merging": null,
+          "landingBranches": [
+            {
+              "branch": "landing/2026-12-25",
+              "base": "main",
+              "jobs": 2,
+              "merging": false,
+              "problem": "Not merged: the check failed"
+            }
+          ],
+          "lastMerge": {
+            "commit": "b7e23ec2",
+            "target": "main",
+            "at": 1766650000000,
+            "jobs": [
+              {
+                "jobId": "job-1",
+                "title": "Add CSV export"
+              }
+            ],
+            "undoing": false,
+            "problem": null
+          }
+        }
+      ],
+      "away": {
+        "from": 1766600000000,
+        "readyText": "1 job is ready to look at",
+        "needsYouText": "Nothing needs you",
+        "spentText": "$0.42, 3m of agent work",
+        "ready": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "Built the export"
+          }
+        ],
+        "needsYou": [],
+        "merged": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "main"
+          }
+        ],
+        "added": 0,
+        "next": {
+          "type": "job",
+          "jobId": "job-1",
+          "title": "Add CSV export"
+        }
+      }
+    }
+  },
+  {
+    "type": "jobsChanged",
+    "cards": [],
+    "removed": [
+      "job-9"
+    ],
+    "state": null
+  },
+  {
+    "type": "jobChanged",
+    "jobId": "job-1"
   }
 ] satisfies Array<Event>
 

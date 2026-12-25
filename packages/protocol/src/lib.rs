@@ -8,6 +8,8 @@ pub mod errors;
 pub mod events;
 pub mod git;
 pub mod inbox;
+pub mod issues;
+pub mod jobs;
 pub mod pull_requests;
 pub mod schedules;
 pub mod settings;
@@ -58,4 +60,6 @@ pub mod capability {
     pub const REVIEW_NOTES: &str = "reviewNotes.v1";
     pub const THREAD_ACTIONS: &str = "threadActions.v1";
     pub const BOTS: &str = "bots.v1";
+    pub const JOBS: &str = "jobs.v1";
+    pub const ISSUES: &str = "issues.v1";
 }

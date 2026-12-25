@@ -18,7 +18,7 @@ import {
   Trash2Icon,
   UndoIcon
 } from 'lucide-react'
-import { isWorthMerging, mainAction } from '../actions'
+import { jobStanding, mainAction } from '../actions'
 import { COLUMN_LABELS, JOB_COLUMNS } from '../constants'
 import { useJobDialogs } from '../dialogs'
 import { approvePlan, pauseJob } from '../runner'
@@ -41,11 +41,7 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
   const { setAsk, togglePicked } = useJobDialogs.getState()
   const isPicked = useJobDialogs((state) => state.picked.has(job.id))
   const main = mainAction(job, view)
-  const canStart = main === null && (view.column === 'pending' || view.column === 'waiting') && !view.isOpen
-  const canPause = view.isOpen && view.reason?.kind !== 'stopping'
-  const canMerge = view.reason?.kind === 'handedIn' && isWorthMerging(job, view)
-  const isQueued = job.phase.kind === 'queued' && !view.isOpen
-  const isOver = view.group === 'toReview' && !view.isOpen
+  const is = jobStanding(job, view, hasThread)
   return (
     <>
       <Item onSelect={() => openJob(job.id)}>
@@ -65,35 +61,35 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
       <Separator />
       {main ? (
         <Item onSelect={main.run}>
-          {view.group !== 'toReview' ? <PlayIcon /> : canMerge ? <GitMergeIcon /> : <CheckIcon />}
+          {view.group !== 'toReview' ? <PlayIcon /> : is.canMerge ? <GitMergeIcon /> : <CheckIcon />}
           {main.label}
         </Item>
       ) : null}
-      {canMerge ? (
+      {is.canMerge ? (
         <Item onSelect={() => finishJob(job.id)}>
           <CheckIcon />
           <Trans>Finish without merging…</Trans>
         </Item>
       ) : null}
-      {view.reason?.kind === 'planReady' ? (
+      {is.isPlanReady ? (
         <Item onSelect={() => void approvePlan(job.id)}>
           <PlayIcon />
           <Trans>Go ahead with the plan</Trans>
         </Item>
       ) : null}
-      {canStart ? (
+      {main === null && is.isWaiting ? (
         <Item onSelect={() => moveJob(job.id, 'implementing')}>
           <PlayIcon />
           <Trans>Start now</Trans>
         </Item>
       ) : null}
-      {canPause ? (
+      {is.canPause ? (
         <Item onSelect={() => pauseJob(job.id)}>
           <PauseIcon />
           <Trans>Pause</Trans>
         </Item>
       ) : null}
-      {isOver && hasThread ? (
+      {is.isReviewable && hasThread ? (
         <>
           <Item onSelect={() => setAsk({ kind: 'reopen', jobId: job.id })}>
             <UndoIcon />
@@ -116,7 +112,7 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
           </Item>
         </>
       ) : null}
-      {isQueued ? (
+      {is.isQueued ? (
         <Item onSelect={() => changeWhen(job.id)}>
           <ClockIcon />
           <Trans>When…</Trans>
@@ -140,7 +136,7 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
         <Trans>Copy as a new job</Trans>
       </Item>
       <Separator />
-      {isOver && hasThread && job.work !== null ? (
+      {is.canThrowAway ? (
         <Item variant='destructive' onSelect={() => setAsk({ kind: 'throwAway', jobId: job.id })}>
           <EraserIcon />
           <Trans>Throw away its work…</Trans>

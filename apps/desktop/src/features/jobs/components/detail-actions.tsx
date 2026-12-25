@@ -3,10 +3,9 @@ import { Button } from '@/components/ui/button'
 import { openThreadById } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { MessageSquareIcon } from 'lucide-react'
-import { isWorthMerging, mainAction } from '../actions'
+import { jobStanding, mainAction } from '../actions'
 import { useJobDialogs } from '../dialogs'
 import { cancelLanding } from '../landing'
-import { checkState, reviewState } from '../results'
 import { approvePlan, checkAgain } from '../runner'
 import type { Job, JobView } from '../types'
 import { changeWhen, finishJob, moveJob } from '../utils'
@@ -19,27 +18,15 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
   const hasThread = useWorkspace((state) => state.threads.some((thread) => thread.id === job.threadId))
 
   const { id: jobId, threadId } = job
-  const kind = view.reason?.kind
   const main = mainAction(job, view)
-  const isPlanReady = kind === 'planReady'
-  // On a card these open this panel, so here the answers themselves are offered.
-  const isJudged = ['reviewChanges', 'nothingChanged', 'inputsChanged', 'notCommitted', 'checkOnlyThere'].some(
-    (one) => one === kind
-  )
-  const canCheckAgain = isJudged || kind === 'noReviewer'
-  const isHeld =
-    hasThread && view.group === 'needsYou' && !view.isOpen && job.handIn !== null && job.phase.kind === 'running'
-  const isOutdated = view.group === 'toReview' && (checkState(job) === 'old' || reviewState(job) === 'old')
-  const canStart = main === null && !view.isOpen && (view.column === 'pending' || view.column === 'waiting')
-  const isQueued = job.phase.kind === 'queued' && !view.isOpen
-  const isOver = job.phase.kind === 'handedIn' || job.phase.kind === 'stopped'
-  const canShip = isOver && !view.isOpen && job.change?.tree != null && hasThread
-  // The main button merges, so finishing without that stands beside it.
-  const canFinish = kind === 'landStopped' || (view.group === 'toReview' && isWorthMerging(job, view) && !job.landing)
+  const is = jobStanding(job, view, hasThread)
+  const canCheckAgain = is.isJudged || is.isReviewerMissing
+  const canStart = main === null && is.isWaiting
   const askForChanges = () => setAsk({ kind: 'reopen', jobId })
   return (
     <div className='flex flex-wrap items-center gap-1.5'>
-      {isPlanReady ? (
+      {/* On a card these open this panel, so here the answers themselves are offered. */}
+      {is.isPlanReady ? (
         <>
           <Button size='sm' onClick={() => void approvePlan(jobId)}>
             <Trans>Go ahead</Trans>
@@ -48,7 +35,7 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
             <Trans>Ask for another plan…</Trans>
           </Button>
         </>
-      ) : isJudged ? (
+      ) : is.isJudged ? (
         <Button size='sm' onClick={askForChanges}>
           <Trans>Ask for changes…</Trans>
         </Button>
@@ -57,12 +44,12 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
           {main.label}
         </Button>
       ) : null}
-      {isHeld ? (
+      {is.isHeld ? (
         <>
           <Button size='sm' variant='outline' onClick={canCheckAgain ? () => checkAgain(jobId) : askForChanges}>
             {canCheckAgain ? <Trans>Check again</Trans> : <Trans>Ask for changes…</Trans>}
           </Button>
-          {kind === 'noReviewer' ? null : (
+          {is.isReviewerMissing ? null : (
             <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'done')}>
               <Trans>Take it as it is</Trans>
             </Button>
@@ -89,23 +76,23 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
           <Trans>Ask for changes…</Trans>
         </Button>
       ) : null}
-      {kind === 'landStopped' && hasThread ? (
+      {is.isLandStopped && hasThread ? (
         <Button size='sm' variant='outline' onClick={askForChanges}>
           <Trans>Ask for changes…</Trans>
         </Button>
       ) : null}
-      {canFinish ? (
+      {is.canFinishUnmerged ? (
         <Button size='sm' variant='outline' onClick={() => finishJob(jobId)}>
           <Trans>Finish…</Trans>
         </Button>
       ) : null}
-      {job.landing && isOver && !view.isOpen ? (
+      {is.canCancelMerge ? (
         <Button size='sm' variant='outline' onClick={() => cancelLanding(jobId)}>
           <Trans>Do not merge</Trans>
         </Button>
       ) : null}
-      {canShip ? <ShipMenu job={job} /> : null}
-      {isOutdated ? (
+      {is.canShip ? <ShipMenu job={job} /> : null}
+      {is.isOutdated ? (
         <Button size='sm' variant='outline' onClick={() => checkAgain(jobId)}>
           <Trans>Check again</Trans>
         </Button>
@@ -115,7 +102,7 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
           <Trans>Queue it…</Trans>
         </Button>
       ) : null}
-      {isQueued ? (
+      {is.isQueued ? (
         <Button size='sm' variant='outline' onClick={() => changeWhen(jobId)}>
           <Trans>When…</Trans>
         </Button>

@@ -857,3 +857,5 @@ export const overlapText = ({ file, others }: Overlap) => {
       })
     : t`Also changes ${name}: ${title}`
 }
+
+export const holdsBackNoMore = () => t`The check and the review do not hold it back any more.`

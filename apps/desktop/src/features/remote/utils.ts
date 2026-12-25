@@ -115,6 +115,9 @@ import {
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
 import { handleGitCommand } from './git'
+import { handleIssueCommand } from './issues'
+import { jobEvents, onJobStores, owesJobCheck, startJobEvents, stopJobEvents } from './job-board'
+import { handleJobCommand } from './jobs'
 import { errorText, failure, liveThread, noProject, noThread, ok, projectOf } from './lookup'
 import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
 import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRepos } from './pull-requests'
@@ -405,7 +408,8 @@ const emptyPublished = (): Published => ({
   approvals: new Map(),
   questions: new Map(),
   transcripts: new Map(),
-  kinds: null
+  kinds: null,
+  unlisted: new Set()
 })
 
 const sameView = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -531,8 +535,8 @@ const diffPublished = (
   const events: Array<Event> = []
   const listEvents: Array<Event> = []
   const endedEvents: Array<Event> = []
+  const forWatchers: PublishResult['forWatchers'] = []
   const next: Published = { ...emptyPublished(), kinds }
-  const unlisted = new Set<string>()
 
   // A sub-thread starting or ending changes its parent's phone pill, so the parent is sent again.
   const parentsOfChanged = new Set(
@@ -544,16 +548,31 @@ const diffPublished = (
   )
   for (const thread of threads) {
     if (thread.archivedAt !== null || isHiddenThread(thread)) continue
-    // An older phone would list a look or an empty chat, so these are published only to a phone that opened one.
-    if (isUnlisted(thread) && !watched.has(thread.id)) {
-      unlisted.add(thread.id)
-      continue
-    }
     const pending = approvals[thread.id] ?? NO_APPROVALS
     const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
-    const beforeApprovals = previous.approvals.get(thread.id) ?? NO_APPROVALS
-    const beforeQuestions = previous.questions.get(thread.id) ?? NO_QUESTIONS
+    const wasUnlisted = previous.unlisted.has(thread.id)
+    // An older phone would list a look or an empty chat, so only a phone that opened one hears about it.
+    const isHeldBack = isUnlisted(thread)
+    if (isHeldBack) {
+      next.unlisted.add(thread.id)
+      if (!watched.has(thread.id)) {
+        // Every phone still shows a chat that was rewound to nothing, so all of them get its last change.
+        if (before && !wasUnlisted) {
+          const summary = toThreadSummary(thread, { approvals: pending, questions: asked }, now)
+          listEvents.push({ type: 'threadUpdated', thread: summary })
+        }
+        continue
+      }
+    }
+    const isNewToAll = !before || (wasUnlisted && !isHeldBack)
+    const tell = (list: Array<Event>, ...told: Array<Event>) => {
+      if (isHeldBack && (wasUnlisted || !before)) {
+        forWatchers.push(...told.map((event) => ({ threadId: thread.id, event })))
+      } else list.push(...told)
+    }
+    const beforeApprovals = (isNewToAll ? undefined : previous.approvals.get(thread.id)) ?? NO_APPROVALS
+    const beforeQuestions = (isNewToAll ? undefined : previous.questions.get(thread.id)) ?? NO_QUESTIONS
     const snoozeEnded =
       before?.summary.status === 'snoozed' && thread.snoozedUntil !== null && thread.snoozedUntil <= now
     const unchanged =
@@ -566,17 +585,17 @@ const diffPublished = (
       next.threads.set(thread.id, before)
     } else {
       const summary = toThreadSummary(thread, { approvals: pending, questions: asked }, now)
-      if (!before) {
+      if (isNewToAll) {
         next.threads.set(thread.id, { thread, summary, sentAt: now })
-        listEvents.push({ type: 'threadCreated', thread: summary })
+        tell(listEvents, { type: 'threadCreated', thread: summary })
       } else if (sameView(before.summary, summary) || streamingOnly(before.summary, summary, now - before.sentAt)) {
         next.threads.set(thread.id, { ...before, thread })
       } else {
         next.threads.set(thread.id, { thread, summary, sentAt: now })
-        listEvents.push({ type: 'threadUpdated', thread: summary })
+        tell(listEvents, { type: 'threadUpdated', thread: summary })
       }
       if (before && before.thread.turnStartedAt !== null && thread.turnStartedAt === null) {
-        endedEvents.push({
+        tell(endedEvents, {
           type: 'turnEnded',
           threadId: thread.id,
           status: thread.lastTurnStatus ?? 'done',
@@ -585,11 +604,11 @@ const diffPublished = (
       }
     }
     if (pending.length > 0 || beforeApprovals.length > 0) {
-      events.push(...approvalEvents(thread.id, beforeApprovals, pending))
+      tell(events, ...approvalEvents(thread.id, beforeApprovals, pending))
       if (pending.length > 0) next.approvals.set(thread.id, pending)
     }
     if (asked.length > 0 || beforeQuestions.length > 0) {
-      events.push(...questionEvents(thread.id, beforeQuestions, asked))
+      tell(events, ...questionEvents(thread.id, beforeQuestions, asked))
       if (asked.length > 0) next.questions.set(thread.id, asked)
     }
     if (!watched.has(thread.id)) continue
@@ -621,10 +640,10 @@ const diffPublished = (
       next.transcripts.set(key, diff.next)
     }
   }
-  for (const id of previous.threads.keys()) {
-    if (!next.threads.has(id) && !unlisted.has(id)) listEvents.push({ type: 'threadRemoved', threadId: id })
+  for (const id of new Set([...previous.threads.keys(), ...previous.unlisted])) {
+    if (!next.threads.has(id) && !next.unlisted.has(id)) listEvents.push({ type: 'threadRemoved', threadId: id })
   }
-  return { events: [...events, ...listEvents, ...endedEvents], next }
+  return { events: [...events, ...listEvents, ...endedEvents], forWatchers, next }
 }
 
 const remoteProjectOf = (projectId: string) =>
@@ -991,7 +1010,7 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
       if (!pendingOf(command.threadId).some((approval) => approval.requestId === command.requestId)) {
         return failure('notFound', 'That approval was already answered.')
       }
-      await answerApproval(command.threadId, command.requestId, decisionOf(command.decision))
+      await answerApproval(command.threadId, command.requestId, decisionOf(command.decision), null, deviceId)
       return ok({ type: 'answerApproval' })
     }
     case 'answerQuestion': {
@@ -1134,6 +1153,39 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
     case 'setBotItemDone':
     case 'handOverBotItem':
       return handleBotCommand(command)
+    case 'getJobBoard':
+    case 'listFinishedJobs':
+    case 'searchJobs':
+    case 'getJob':
+    case 'getJobReport':
+    case 'getJobChanges':
+    case 'getJobChangePatch':
+    case 'getJobOptions':
+    case 'readJobList':
+    case 'addJobs':
+    case 'addJobFromThread':
+    case 'addJobFollowUps':
+    case 'copyJob':
+    case 'editJob':
+    case 'getJobWhen':
+    case 'queueJob':
+    case 'previewJob':
+    case 'actOnJob':
+    case 'undoJobMove':
+    case 'previewJobsMerge':
+    case 'mergeJobs':
+    case 'cancelJobsMerge':
+    case 'undoJobsMerge':
+    case 'keepJobsMerge':
+    case 'setJobFactory':
+    case 'dismissJobsAway':
+      return handleJobCommand(command)
+    case 'getIssueSources':
+    case 'listIssues':
+    case 'listIssueLabels':
+    case 'getIssue':
+    case 'addJobsFromIssues':
+      return handleIssueCommand(command)
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
@@ -1280,7 +1332,7 @@ const tick = () => {
   ticks += 1
   if (!dirty && ticks % SNOOZE_RECHECK_TICKS !== 0) return
   dirty = false
-  const { events, next } = diffPublished(published, publishInput(), nextEpoch)
+  const { events, forWatchers, next } = diffPublished(published, publishInput(), nextEpoch)
   published = next
   const settings = currentServerSettings()
   if (publishedSettings !== null && !sameView(publishedSettings, settings)) {
@@ -1290,16 +1342,16 @@ const tick = () => {
   const inbox = currentInbox(Date.now())
   if (publishedInbox !== null && !sameView(publishedInbox, inbox)) events.push({ type: 'inboxChanged', inbox })
   publishedInbox = inbox
-  events.push(...botEvents(Date.now()))
-  if (owesHomeCheck()) dirty = true
+  events.push(...botEvents(Date.now()), ...jobEvents(Date.now()))
+  if (owesHomeCheck() || owesJobCheck()) dirty = true
   publishSchedules()
   if (desktops > 0) {
     const desktop = diffDesktop(desktopPublished, desktopInput(watched))
     desktopPublished = desktop.next
     events.push(...desktop.events)
   }
-  if (events.length > 0)
-    ipc.remotePublish(events).catch((error: unknown) => console.error('Remote publish failed', error))
+  if (events.length + forWatchers.length > 0)
+    ipc.remotePublish(events, forWatchers).catch((error: unknown) => console.error('Remote publish failed', error))
 }
 
 onGuess((threadId) => {
@@ -1330,6 +1382,7 @@ const startPublisher = () => {
   publishedSettings = currentServerSettings()
   publishedInbox = currentInbox(Date.now())
   startBotEvents()
+  startJobEvents()
   const markDirty = () => {
     dirty = true
   }
@@ -1340,7 +1393,8 @@ const startPublisher = () => {
     useProviders.subscribe(markDirty),
     useSettings.subscribe(markDirty),
     useSchedules.subscribe(markDirty),
-    ...onBotStores(markDirty)
+    ...onBotStores(markDirty),
+    ...onJobStores(markDirty)
   ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
   publishSchedules()
@@ -1356,6 +1410,7 @@ const stopPublisher = () => {
   publishedInbox = null
   publishedSchedules = null
   stopBotEvents()
+  stopJobEvents()
   desktopPublished = null
 }
 

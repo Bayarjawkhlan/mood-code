@@ -20,7 +20,11 @@ export type Published = {
   transcripts: Map<TranscriptKey, PublishedTranscript>
   // What each agent can do decides `ThreadSummary.actions`, and it loads after the threads.
   kinds: ReadonlyArray<ProviderKindInfo> | null
+  // Looks and empty chats. Phones may know one from `listBotThreads` or `getThread` without watching it.
+  unlisted: Set<string>
 }
+
+type WatcherEvent = { threadId: string; event: Event }
 
 export type PublishInput = {
   threads: ReadonlyArray<Thread>
@@ -31,7 +35,7 @@ export type PublishInput = {
   now: number
 }
 
-export type PublishResult = { events: Array<Event>; next: Published }
+export type PublishResult = { events: Array<Event>; forWatchers: Array<WatcherEvent>; next: Published }
 
 export type DesktopCommand = Extract<
   Command,

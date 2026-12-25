@@ -86,12 +86,33 @@ clients that arrive through an SSH tunnel.
 - Bot commands (`src/features/remote/bots.ts`, views in `bot-views.ts`) call what the bot's page calls. Handing over an
   item goes through `handToBot`, which keeps the access of whoever asked for it
   ([ADR 0026](../../../../../docs/adr/0026-a-prompt-says-who-it-is-for.md)); a phone command never builds a prompt for a bot
-  itself. `answerBotTrigger` takes only a trigger with a proposal, because turning one down deletes it.
+  itself. `answerBotTrigger` takes only a trigger with a proposal, because turning one down deletes it. A proposal's
+  prompt is sent whole, and a yes must carry the `fingerprint` of the version that was read; Rust compares the trigger
+  once more as it approves it.
+- What goes back into a message box is sent as the owner's. A rewind and the composer's history therefore leave out every
+  prompt that has a `request` (`mayReturnToComposer` in `src/features/threads/utils.ts`).
 - A bot's chats and looks stay out of `listThreads`. What a phone may not do to one by thread id is decided in
   `botThreadRefusal`, before the command runs: for a look that is a list of what is allowed, so a new thread command is
   refused there until someone adds it.
+- A look and an empty chat (`isUnlisted`) go out as `forWatchers` of `remote_publish`, which Rust sends only to phones
+  watching the thread. That one is gone is told to every phone, because one can know it from a list.
+- Every answer to an approval, and Claude Code taking one back, prints who answered to stderr (`Answerer` in
+  `agents/approval.rs`): this window, a device id, a coordinator thread or the CLI. Never print what was asked.
 - `botsChanged` is worked out only when a bot, one of its threads or a request changed, and a home only for a bot whose home
   a phone was given, at most once a second, until it changed once.
+- Job commands (`src/features/remote/jobs.ts`, `job-acts.ts` and `job-board.ts`, views in `job-views.ts`) call what the board calls.
+  What a job allows comes from `src/features/jobs/actions.ts` and what an action asks from `src/features/jobs/questions.ts`,
+  for the dialogs and the phone alike. Put a new question or rule there, never in a dialog or in `remote/`.
+- An act that asks first carries the id of the look that was shown (`job-looks.ts`). The desktop looks again and goes on
+  only when nothing moved; otherwise the new look is the answer. A fact that would change somebody's mind belongs in the
+  look's key.
+- A phone never says who asked for a job, who wrote it or what access it has: `job-input.ts` does not take those fields.
+  Only `startAsMine` lets go of the asker, as on the desktop. A project's check command, recipe files and landing mode are
+  not in a phone's reach either.
+- `jobsChanged` compares the inputs of each card by identity before it builds one, so give a store a new object only when
+  something changed. `jobChanged` is worked out at most once a second, and only for a job a phone was given.
+- Issue commands (`src/features/remote/issues.ts`, views in `issue-views.ts`) read with the desktop's `gh` and Linear key, only
+  from its projects' repositories and the teams it lists. A Linear issue read by id is refused when its team is none of them.
 - The faces are drawn from `packages/protocol/ts/faces.ts` on the desktop and the phone. The desktop mixes the colours in CSS
   and the phone with `faceColors`, both from `FACE_HUES` and `faceTone`.
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
@@ -139,10 +160,25 @@ clients that arrive through an SSH tunnel.
   | One file's patch                                 | 512 KiB, `truncated`   | `git/turn_changes.rs`      |
   | A rewound prompt's text, images                  | 512 KiB, 2.5 MiB       | `features/remote/`         |
   | Dispatch of a choice, changes, fork or rewind    | 60 s instead of 10 s   | `bridge.rs`                |
-  | A bot item's note, a trigger's instructions      | 4 KiB, `…Truncated`    | `features/remote/`         |
+  | A bot item's note, an agreed trigger's prompt    | 4 KiB, `…Truncated`    | `features/remote/`         |
   | A bot item's comments                            | the last 10, 1 KiB each | `features/remote/`        |
   | Closed items in a bot's home                     | 20, then `doneOmitted` | `features/remote/`         |
   | A bot's picture                                  | 128 px a side          | `features/bots/setup.ts`   |
+  | Job cards in one answer, in one event            | 1000, 200              | `features/remote/`         |
+  | Finished jobs in one page                        | 50, at most 100        | `packages/protocol/ts`     |
+  | Jobs added at once, a pasted list                | 100, 100,000 chars     | `packages/protocol/ts`     |
+  | A job's title, text                              | 160, 20,000 characters | `packages/protocol/ts`     |
+  | A job's points, one point, images                | 50, 1000 characters, 10 | `packages/protocol/ts`    |
+  | Jobs one job waits for                           | 50                     | `packages/protocol/ts`     |
+  | A job's start time                               | at most a year ahead   | `job-input.ts`             |
+  | A job's text, plan or output in a view           | 64 KiB, `…Truncated`   | `features/remote/`         |
+  | A job's report                                   | 1 MiB, `truncated`     | `features/remote/`         |
+  | A look a phone may confirm                       | 15 minutes, newest 50  | `job-looks.ts`             |
+  | Undos kept for phones                            | 20                     | `job-acts.ts`              |
+  | Commits of a job, named in a loss                | 200, 50                | `features/remote/`         |
+  | Issues made into jobs at once                    | 50                     | `packages/protocol/ts`     |
+  | An issue's comments                              | the last 30, 16 KiB each | `features/remote/`       |
+  | Dispatch of looks, merges, changes and issues    | 60 s instead of 10 s   | `bridge.rs`                |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 
 ## Checking without a phone

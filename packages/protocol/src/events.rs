@@ -6,6 +6,7 @@ use crate::commands::DesktopPending;
 use crate::composer::{QueuedPromptView, ThreadChoice};
 use crate::errors::ProtocolError;
 use crate::inbox::InboxView;
+use crate::jobs::{JobBoardState, JobCard};
 use crate::schedules::ScheduleView;
 use crate::settings::ServerSettingsView;
 use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
@@ -165,6 +166,17 @@ pub enum Event {
     BotHomeChanged {
         bot_id: String,
     },
+    // `cards` replace or add to the client's by id, and `removed` are deleted jobs (`jobs.v1`). `state` is the whole new
+    // value, null when it did not change. A long change comes in several events.
+    JobsChanged {
+        cards: Vec<JobCard>,
+        removed: Vec<String>,
+        state: Option<Box<JobBoardState>>,
+    },
+    // Sent once after a `getJob` when its answer is out of date, like `botHomeChanged`.
+    JobChanged {
+        job_id: String,
+    },
     // The next three go only to clients watching the thread, and carry the whole new value.
     QueueChanged {
         thread_id: String,
@@ -223,6 +235,8 @@ impl Event {
             | Self::SchedulesChanged { .. }
             | Self::BotsChanged { .. }
             | Self::BotHomeChanged { .. }
+            | Self::JobsChanged { .. }
+            | Self::JobChanged { .. }
             | Self::QueueChanged { .. }
             | Self::ThreadChoiceChanged { .. }
             | Self::SuggestedPromptsChanged { .. }
@@ -263,6 +277,8 @@ impl Event {
             | Self::SchedulesChanged { .. }
             | Self::BotsChanged { .. }
             | Self::BotHomeChanged { .. }
+            | Self::JobsChanged { .. }
+            | Self::JobChanged { .. }
             | Self::Unknown => None,
         }
     }

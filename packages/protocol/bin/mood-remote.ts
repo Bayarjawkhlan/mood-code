@@ -23,6 +23,14 @@ import type {
   Command,
   ComposerTarget,
   Event,
+  IssueSource,
+  IssueStatusFilter,
+  JobAct,
+  JobCard,
+  JobEdit,
+  JobInput,
+  JobLookAction,
+  JobWhen,
   ResultFor,
   ReviewNoteInput
 } from '../ts/index.ts'
@@ -83,11 +91,42 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   bot-unread <botId> [--undo]        mark a bot unread, or all its threads read with --undo
   bot-suggestion <botId> <suggestionId> <start | dismiss>
   bot-look <botId>                   look around now
-  bot-trigger <botId> <triggerId> <on | off | approve | decline>
+  bot-trigger <botId> <triggerId> <on | off | decline>
+  bot-trigger <botId> <triggerId> approve <fingerprint>   the fingerprint that bot shows beside the trigger
   bot-done <botId> <itemId> [--undo]   close a board item, or open it again
   bot-hand <botId> <itemId>          hand a board item to the bot
   bot-watch <botId> [--seconds n]    print its home and the events of the bots
   inbox                              the desktop's Inbox groups and count
+  jobs [--finished | --find text]    the job board as lines, or the finished jobs, or a search
+  jobs-state                         the factory, counts, projects and what happened while nobody was there
+  job <jobId>                        one job with its results
+  job-report <jobId>
+  job-changes <jobId>                its changed files and commits
+  job-patch <jobId> <commit> <path>
+  job-options                        recipes and kinds
+  job-list <file>                    split a pasted list, without adding anything
+  job-add <projectId> <title> [--text t] [--recipe id] [--points "a|b"] [--provider id --model id --effort level]
+  job-edit <jobId> <JobEdit as JSON>
+  job-copy <jobId>
+  job-from <threadId>                a job from a thread
+  job-follow <jobId> <at> <index>... follow-ups of a hand-in as jobs
+  job-when <jobId>                   waves and times to offer
+  job-queue <jobId> [JobWhen as JSON] [--auto]  the next free place by default
+  job-preview <jobId> <start|stop|takeAsIs|finish|throwAway|merge|delete>
+  job-act <jobId> <JobAct as JSON>   for example '{"type":"stop","lookId":"…","loses":"nothing"}'
+  job-undo <undoId>
+  jobs-merge <projectId> [--branch b] [--look id]  the question, or the merge once --look answers it
+  jobs-merge-cancel <projectId> <branch>
+  jobs-merge-undo <projectId> <commit>
+  jobs-merge-keep <projectId> <commit>
+  factory <on | off> [--total n] [--per-project n]
+  jobs-seen                          put away what happened while nobody was there
+  jobs-watch [jobId] [--seconds n]   print what changes on the board
+  issue-sources                      repositories and Linear teams
+  issues <projectId | --team id> [--status open|backlog|closed|all] [--find text] [--after cursor]
+  issue-labels <projectId>
+  issue <projectId> <number>         or issue --linear id
+  issue-jobs <projectId> <number>... jobs from issues; --linear takes the ids of Linear issues, with commas, instead
   schedules                          list schedules
   history <scheduleId>               a schedule's runs, newest first
   run-schedule <scheduleId>          run a schedule now
@@ -113,7 +152,7 @@ const parseArgs = (argv: Array<string>) => {
     if (
       next !== undefined &&
       !next.startsWith('--') &&
-      !['tamper', 'replay', 'undo', 'list', 'files', 'new'].includes(name)
+      !['tamper', 'replay', 'undo', 'list', 'files', 'new', 'finished', 'auto'].includes(name)
     ) {
       flags[name] = next
       index++
@@ -331,6 +370,11 @@ const eventLine = (event: Event) => {
       return null
     case 'botsChanged':
       return `botsChanged ${event.bots.map((bot) => `${bot.name}: ${bot.ring}, needs you ${bot.needsYou}, "${bot.activity}"`).join('; ')}`
+    case 'jobsChanged':
+      return [
+        `jobsChanged ${event.cards.length} cards, removed [${event.removed.join(', ')}]${event.state ? ', with state' : ''}`,
+        ...event.cards.map(jobLine)
+      ].join('\n        ')
     default:
       return JSON.stringify(event)
   }
@@ -341,7 +385,8 @@ const botAction = (
   botId: string,
   target: string | undefined,
   choice: string | undefined,
-  undo: boolean
+  undo: boolean,
+  readAs: string | undefined
 ) => {
   const id = () => target ?? fail(`${command} needs a second id`)
   switch (command) {
@@ -368,13 +413,146 @@ const botAction = (
         return { type: 'setBotTriggerEnabled', botId, triggerId: id(), enabled: choice === 'on' } satisfies Command
       }
       if (choice === 'approve' || choice === 'decline') {
-        return { type: 'answerBotTrigger', botId, triggerId: id(), approve: choice === 'approve' } satisfies Command
+        return {
+          type: 'answerBotTrigger',
+          botId,
+          triggerId: id(),
+          approve: choice === 'approve',
+          ...(readAs !== undefined && { fingerprint: readAs })
+        } satisfies Command
       }
       return fail('bot-trigger ends with on, off, approve or decline')
     default:
       return fail(`No command ${command}`)
   }
 }
+
+const jobCommand = (command: string, args: Array<string>, flags: Flags): Command => {
+  const [id = fail(`${command} needs an id`), second, third] = args
+  const need = (value: string | undefined, name: string) => value ?? fail(`${command} needs ${name}`)
+  switch (command) {
+    case 'job':
+      return { type: 'getJob', jobId: id }
+    case 'job-report':
+      return { type: 'getJobReport', jobId: id }
+    case 'job-changes':
+      return { type: 'getJobChanges', jobId: id }
+    case 'job-patch':
+      return { type: 'getJobChangePatch', jobId: id, commit: need(second, 'a commit'), path: need(third, 'a path') }
+    case 'job-list':
+      return { type: 'readJobList', text: readFileSync(id, 'utf8') }
+    case 'job-add': {
+      const providerId = text(flags, 'provider')
+      const recipe = text(flags, 'recipe')
+      const job: JobInput = {
+        projectId: id,
+        title: need(second, 'a title'),
+        ...(flags.text ? { description: text(flags, 'text') ?? '' } : {}),
+        ...(recipe ? { recipe } : {}),
+        ...(flags.points ? { doneWhen: (text(flags, 'points') ?? '').split('|') } : {}),
+        ...(providerId
+          ? { choice: { providerId, model: text(flags, 'model') ?? null, effort: text(flags, 'effort') ?? null } }
+          : {})
+      }
+      return { type: 'addJobs', jobs: [job] }
+    }
+    case 'job-edit':
+      return { type: 'editJob', jobId: id, edit: JSON.parse(need(second, 'an edit')) as JobEdit }
+    case 'job-copy':
+      return { type: 'copyJob', jobId: id }
+    case 'job-from':
+      return { type: 'addJobFromThread', threadId: id }
+    case 'job-follow':
+      return {
+        type: 'addJobFollowUps',
+        jobId: id,
+        at: Number(need(second, 'the time of the hand-in')),
+        picks: args.slice(2).map(Number)
+      }
+    case 'job-when':
+      return { type: 'getJobWhen', jobId: id }
+    case 'job-queue': {
+      const when = second === undefined ? ({ type: 'room' } satisfies JobWhen) : (JSON.parse(second) as JobWhen)
+      return { type: 'queueJob', jobId: id, when, ...(flags.auto ? { runsOnAuto: true } : {}) }
+    }
+    case 'job-preview':
+      return { type: 'previewJob', jobId: id, action: need(second, 'an action') as JobLookAction }
+    case 'job-act':
+      return { type: 'actOnJob', jobId: id, act: JSON.parse(need(second, 'an act')) as JobAct }
+    case 'job-undo':
+      return { type: 'undoJobMove', undoId: id }
+    case 'jobs-merge': {
+      const branch = text(flags, 'branch')
+      const lookId = text(flags, 'look')
+      const what = { projectId: id, ...(branch ? { branch } : {}) }
+      return lookId ? { type: 'mergeJobs', ...what, lookId } : { type: 'previewJobsMerge', ...what }
+    }
+    case 'jobs-merge-cancel':
+      return { type: 'cancelJobsMerge', projectId: id, branch: need(second, 'a branch') }
+    case 'jobs-merge-undo':
+      return { type: 'undoJobsMerge', projectId: id, commit: need(second, 'a commit') }
+    case 'jobs-merge-keep':
+      return { type: 'keepJobsMerge', projectId: id, commit: need(second, 'a commit') }
+    case 'factory': {
+      if (id !== 'on' && id !== 'off') return fail('factory needs on or off')
+      const total = text(flags, 'total')
+      const perProject = text(flags, 'per-project')
+      return {
+        type: 'setJobFactory',
+        paused: id === 'off',
+        ...(total ? { total: Number(total) } : {}),
+        ...(perProject ? { perProject: Number(perProject) } : {})
+      }
+    }
+    default:
+      return fail(`No command ${command}`)
+  }
+}
+
+const issueCommand = (command: string, args: Array<string>, flags: Flags): Command => {
+  const [first] = args
+  const projectId = () => first ?? fail(`${command} needs a project id`)
+  switch (command) {
+    case 'issues': {
+      const teamId = text(flags, 'team')
+      const search = text(flags, 'find')
+      const after = text(flags, 'after')
+      const source: IssueSource = teamId ? { type: 'linear', teamId } : { type: 'github', projectId: projectId() }
+      const status = (text(flags, 'status') ?? 'open') as IssueStatusFilter
+      return {
+        type: 'listIssues',
+        source,
+        filter: { status, ...(search ? { search } : {}) },
+        ...(after ? { after } : {})
+      }
+    }
+    case 'issue-labels':
+      return { type: 'listIssueLabels', projectId: projectId() }
+    case 'issue': {
+      const id = text(flags, 'linear')
+      return {
+        type: 'getIssue',
+        issue: id ? { type: 'linear', id } : { type: 'github', projectId: projectId(), number: Number(args[1]) }
+      }
+    }
+    case 'issue-jobs': {
+      const linear = text(flags, 'linear')
+      const project = projectId()
+      return {
+        type: 'addJobsFromIssues',
+        projectId: project,
+        issues: linear
+          ? linear.split(',').map((id) => ({ type: 'linear', id }))
+          : args.slice(1).map((number) => ({ type: 'github', projectId: project, number: Number(number) }))
+      }
+    }
+    default:
+      return fail(`No command ${command}`)
+  }
+}
+
+const jobLine = ({ id, column, group, title, reason, main, actions }: JobCard) =>
+  `${id}  ${column}${group ? `/${group}` : ''}  "${title}"  ${reason?.text ?? ''}  [${main ? `${main.action}*, ` : ''}${actions.join(', ')}]`
 
 const decisions: Array<ApprovalDecision> = ['once', 'thread', 'deny']
 
@@ -709,7 +887,14 @@ const main = async () => {
       print(
         await run(
           client,
-          botAction(command, args[0] ?? fail(`${command} needs a bot id`), args[1], args[2], flags.undo === true)
+          botAction(
+            command,
+            args[0] ?? fail(`${command} needs a bot id`),
+            args[1],
+            args[2],
+            flags.undo === true,
+            args[3]
+          )
         )
       )
       return done()
@@ -736,6 +921,71 @@ const main = async () => {
     }
     case 'inbox':
       print((await run(client, { type: 'getInbox' })).inbox)
+      return done()
+    case 'jobs': {
+      const find = text(flags, 'find')
+      const { cards, ...rest } = await (find
+        ? run(client, { type: 'searchJobs', text: find })
+        : flags.finished
+          ? run(client, { type: 'listFinishedJobs', offset: 0 })
+          : run(client, { type: 'getJobBoard' }))
+      for (const card of cards) console.log(jobLine(card))
+      if ('omitted' in rest) console.log(rest.state.factory.text, JSON.stringify(rest.state.counts))
+      return done()
+    }
+    case 'jobs-state':
+      print((await run(client, { type: 'getJobBoard' })).state)
+      return done()
+    case 'job-options':
+      print(await run(client, { type: 'getJobOptions' }))
+      return done()
+    case 'jobs-seen':
+      print(await run(client, { type: 'dismissJobsAway' }))
+      return done()
+    case 'job':
+    case 'job-report':
+    case 'job-changes':
+    case 'job-patch':
+    case 'job-list':
+    case 'job-add':
+    case 'job-edit':
+    case 'job-copy':
+    case 'job-from':
+    case 'job-follow':
+    case 'job-when':
+    case 'job-queue':
+    case 'job-preview':
+    case 'job-act':
+    case 'job-undo':
+    case 'jobs-merge':
+    case 'jobs-merge-cancel':
+    case 'jobs-merge-undo':
+    case 'jobs-merge-keep':
+    case 'factory':
+      print(await run(client, jobCommand(command, args, flags)))
+      return done()
+    case 'jobs-watch': {
+      const jobId = args[0]
+      const started = Date.now()
+      client.onEvent((event) => {
+        const line = eventLine(event)
+        const isJobs = event.type === 'jobsChanged' || event.type === 'jobChanged'
+        if (isJobs && line) console.log(`${((Date.now() - started) / 1000).toFixed(2).padStart(6)}s ${line}`)
+        if (event.type === 'jobChanged' && jobId) void run(client, { type: 'getJob', jobId })
+      })
+      await run(client, { type: 'getJobBoard' })
+      if (jobId) await run(client, { type: 'getJob', jobId })
+      await new Promise((resolve) => setTimeout(resolve, Number(text(flags, 'seconds') ?? 30) * 1000))
+      return done()
+    }
+    case 'issue-sources':
+      print((await run(client, { type: 'getIssueSources' })).sources)
+      return done()
+    case 'issues':
+    case 'issue':
+    case 'issue-labels':
+    case 'issue-jobs':
+      print(await run(client, issueCommand(command, args, flags)))
       return done()
     case 'schedules':
       print((await run(client, { type: 'listSchedules' })).schedules)

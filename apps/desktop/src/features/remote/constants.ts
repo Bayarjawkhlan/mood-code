@@ -33,6 +33,24 @@ export const BOT_COMMENTS_SHOWN = 10
 export const BOT_DONE_ITEMS_SHOWN = 20
 export const BOT_HOME_CHECK_MS = 1_000
 
+// Hundreds of cards still stay well under the 4 MB frame; what is left out is counted.
+export const JOB_CARDS_MAX = 1_000
+export const JOB_CARDS_PER_EVENT = 200
+export const JOB_CHECK_MS = 1_000
+export const JOB_TEXT_MAX_BYTES = 64 * 1024
+export const JOB_NOTE_MAX_BYTES = 4 * 1024
+export const JOB_FINDINGS_MAX = 100
+export const JOB_REPORT_MAX_BYTES = 1024 * 1024
+export const JOB_LOOK_KEPT_MS = 15 * 60 * 1000
+export const JOB_LOOKS_KEPT = 50
+export const JOB_UNDOS_KEPT = 20
+export const JOB_COMMITS_NAMED = 50
+export const JOB_COMMITS_MAX = 200
+export const JOBS_AWAY_NAMED = 20
+
+export const ISSUE_COMMENTS_MAX = 30
+export const ISSUE_COMMENT_MAX_BYTES = 16 * 1024
+
 export const ADDRESS_REFRESH_MS = 30_000
 
 export const MAX_PHONE_TERMINALS = 8

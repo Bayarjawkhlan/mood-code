@@ -24,7 +24,7 @@ export const COLUMN_LABELS: Record<BotBoardColumn, MessageDescriptor> = {
   done: msg`Done`
 }
 
-export const SOURCE_LABELS: Record<BotSource, MessageDescriptor> = {
+const SOURCE_LABELS: Record<BotSource, MessageDescriptor> = {
   chat: msg`Chat`,
   github: msg`GitHub`,
   slack: msg`Slack`,

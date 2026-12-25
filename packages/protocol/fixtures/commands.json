@@ -172,8 +172,143 @@
   { "type": "startBotSuggestion", "botId": "bot-1", "suggestionId": "sug-1" },
   { "type": "dismissBotSuggestion", "botId": "bot-1", "suggestionId": "sug-1" },
   { "type": "lookAroundNow", "botId": "bot-1" },
-  { "type": "answerBotTrigger", "botId": "bot-1", "triggerId": "trg-2", "approve": true },
+  {
+    "type": "answerBotTrigger",
+    "botId": "bot-1",
+    "triggerId": "trg-2",
+    "approve": true,
+    "fingerprint": "5f0c2a9be1d47c38a6b1f0e2d3c49587"
+  },
+  { "type": "answerBotTrigger", "botId": "bot-1", "triggerId": "trg-2", "approve": false },
   { "type": "setBotTriggerEnabled", "botId": "bot-1", "triggerId": "trg-1", "enabled": false },
   { "type": "setBotItemDone", "botId": "bot-1", "itemId": "item-1", "done": true },
-  { "type": "handOverBotItem", "botId": "bot-1", "itemId": "item-1" }
+  { "type": "handOverBotItem", "botId": "bot-1", "itemId": "item-1" },
+  { "type": "getJobBoard" },
+  { "type": "listFinishedJobs", "offset": 50 },
+  { "type": "listFinishedJobs", "offset": 0, "projectId": "p1", "limit": 20 },
+  { "type": "searchJobs", "text": "csv", "projectId": "p1" },
+  { "type": "getJob", "jobId": "job-1" },
+  { "type": "getJobReport", "jobId": "job-1" },
+  { "type": "getJobChanges", "jobId": "job-1" },
+  { "type": "getJobChangePatch", "jobId": "job-1", "commit": "9fceb02d", "path": "src/export.ts" },
+  { "type": "getJobOptions" },
+  { "type": "readJobList", "text": "- One\n- Two" },
+  {
+    "type": "addJobs",
+    "jobs": [
+      { "title": "Add CSV export" },
+      {
+        "title": "Fix the login",
+        "description": "It fails",
+        "projectId": "p1",
+        "recipe": "standard",
+        "kind": "small",
+        "review": false,
+        "choice": { "providerId": "claude:default", "model": "haiku", "effort": null },
+        "doneWhen": ["A test covers it"],
+        "images": [{ "name": "a.png", "mediaType": "image/png", "dataBase64": "aGk=" }]
+      }
+    ]
+  },
+  { "type": "addJobFromThread", "threadId": "thread-9" },
+  { "type": "addJobFollowUps", "jobId": "job-1", "at": 1766649000000, "picks": [0] },
+  { "type": "copyJob", "jobId": "job-1" },
+  {
+    "type": "editJob",
+    "jobId": "job-1",
+    "edit": {
+      "title": "Export as CSV",
+      "points": [{ "id": "c1", "text": "A test covers it" }, { "text": "The docs say so" }],
+      "usualChoice": true
+    }
+  },
+  { "type": "getJobWhen", "jobId": "job-1" },
+  { "type": "queueJob", "jobId": "job-1", "when": { "type": "room" } },
+  { "type": "queueJob", "jobId": "job-1", "when": { "type": "wave", "wave": 2 } },
+  { "type": "queueJob", "jobId": "job-1", "when": { "type": "after", "jobIds": ["job-2"] } },
+  { "type": "queueJob", "jobId": "job-1", "when": { "type": "at", "at": 1766700000000 }, "runsOnAuto": true },
+  { "type": "previewJob", "jobId": "job-1", "action": "merge" },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "start" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "start", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "startAsMine", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "unqueue" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "goOnWithout" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "pause" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "stop", "lookId": "look-1", "loses": "worktreeAndBranch" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "handIn" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "stopForReview" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "answerPlan", "at": 1766641000000, "approve": true } },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": { "type": "answerPlan", "at": 1766641000000, "approve": false, "text": "Do the tests first" }
+  },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "allowCheck", "tree": "4b825dc6" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "checkAgain" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "takeAsIs", "lookId": "look-1" } },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "text": "Escape the quotes",
+      "notes": [
+        { "path": "src/export.ts", "side": "new", "from": 3, "to": 3, "quote": ["const a = 1"], "text": "Name it" }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "notes": [
+        { "path": "src/export.ts", "side": "new", "from": 3, "to": 3, "quote": ["const a = 1"], "text": "Name it" }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": { "type": "merge", "lookId": "look-1", "commit": "9fceb02d", "target": "main", "asIs": true }
+  },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "letAgentMerge", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "cancelMerge" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "finish", "lookId": "look-1", "deleteWork": false } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "close", "how": "anotherWay" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "throwAway", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "delete" } },
+  { "type": "undoJobMove", "undoId": "undo-1" },
+  { "type": "previewJobsMerge", "projectId": "p1" },
+  { "type": "previewJobsMerge", "projectId": "p1", "branch": "landing/2026-12-25" },
+  { "type": "mergeJobs", "projectId": "p1", "lookId": "look-2" },
+  { "type": "cancelJobsMerge", "projectId": "p1", "branch": "landing/2026-12-25" },
+  { "type": "undoJobsMerge", "projectId": "p1", "commit": "b7e23ec2" },
+  { "type": "keepJobsMerge", "projectId": "p1", "commit": "b7e23ec2" },
+  { "type": "setJobFactory", "paused": true },
+  { "type": "setJobFactory", "total": 4, "perProject": 2 },
+  { "type": "dismissJobsAway" },
+  { "type": "getIssueSources" },
+  {
+    "type": "listIssues",
+    "source": { "type": "github", "projectId": "p1" },
+    "filter": { "status": "open", "search": "export", "sort": "updated", "labels": ["bug"], "assignedToMe": true }
+  },
+  {
+    "type": "listIssues",
+    "source": { "type": "linear", "teamId": "team-1" },
+    "filter": { "status": "backlog", "createdByMe": true },
+    "after": "cursor-1"
+  },
+  { "type": "listIssueLabels", "projectId": "p1" },
+  { "type": "getIssue", "issue": { "type": "github", "projectId": "p1", "number": 12 } },
+  { "type": "getIssue", "issue": { "type": "linear", "id": "lin-1" } },
+  {
+    "type": "addJobsFromIssues",
+    "issues": [
+      { "type": "github", "projectId": "p1", "number": 12 },
+      { "type": "linear", "id": "lin-1" }
+    ],
+    "projectId": "p1"
+  }
 ]

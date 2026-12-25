@@ -900,25 +900,29 @@ const agentsStopped = async (threadId: string) => {
   return !isWorking()
 }
 
-// Deletes the worktree with what is not committed. Commits stay on the branch, and the thread stays, settled.
-export const throwAwayWork = async (jobId: string, shown: JobRemains, { alsoBranch = false } = {}) => {
+export const throwAwayWork = async (jobId: string, shown: JobRemains, how?: { alsoBranch: boolean }) => {
+  const problem = await dropWork(jobId, shown, how)
+  if (problem !== null) toast.error(problem)
+}
+
+// Deletes the worktree with what is not committed. Commits stay on the branch, and the thread stays, settled. Resolves
+// to why something of it was kept.
+export const dropWork = async (
+  jobId: string,
+  shown: JobRemains,
+  { alsoBranch = false } = {}
+): Promise<string | null> => {
   const { threadId, projectId } = findJob(jobId) ?? {}
   takeOffQueue(jobId)
-  if (threadId == null) return
-  if (!(await agentsStopped(threadId))) {
-    toast.error(t`The agent did not stop in time, so its work was kept.`)
-    return
-  }
+  if (threadId == null) return null
+  if (!(await agentsStopped(threadId))) return t`The agent did not stop in time, so its work was kept.`
   const remains = await readRemains({
     threadId,
     projectId: findJob(jobId)?.projectId ?? null
   })
-  if (remains && !isCoveredBy(remains, shown)) {
-    toast.error(t`Its worktree holds more than you were shown, so its work was kept.`)
-    return
-  }
-  if (findThread(threadId)?.worktree && !(await deleteThreadWorktree(threadId, true))) return
-  if (alsoBranch && projectId != null) await deleteBranch(projectId, shown)
+  if (remains && !isCoveredBy(remains, shown)) return holdsMore()
+  if (findThread(threadId)?.worktree && !(await deleteThreadWorktree(threadId, true))) return worktreeStays()
+  const kept = alsoBranch && projectId != null ? await deleteBranch(projectId, shown) : null
   change(jobId, (job) => ({
     ...job,
     ...NO_THREAD,
@@ -935,32 +939,41 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains, { alsoBran
   }))
   settleThread(threadId, true)
   refreshNow()
+  return kept
 }
+
+const holdsMore = () => t`Its worktree holds more than you were shown, so its work was kept.`
+
+const worktreeStays = () => t`Its worktree could not be deleted, so its work was kept.`
 
 // Takes only the commits the user read by name: a branch that moved since then stays.
-const deleteBranch = async (projectId: string, { branch, only }: JobRemains) => {
+const deleteBranch = async (projectId: string, { branch, only }: JobRemains): Promise<string | null> => {
   const root = useWorkspace.getState().projects.find((project) => project.id === projectId)?.path
   const [tip] = only
-  if (root === undefined || !tip) return true
+  if (root === undefined || !tip) return null
   try {
-    if (await ipc.jobBranchDelete(root, branch, tip.commit)) return true
-    toast.error(t`The branch ${branch} changed since you looked, so it was kept.`)
+    if (await ipc.jobBranchDelete(root, branch, tip.commit)) return null
+    return t`The branch ${branch} changed since you looked, so it was kept.`
   } catch (error) {
-    toast.error(t`The branch ${branch} was kept`, { description: errorText(error) })
+    const why = errorText(error)
+    return t`The branch ${branch} was kept: ${why}`
   }
-  return false
 }
 
-// For a job that is finished without its work.
 export const throwAwayBranch = async (jobId: string, shown: JobRemains) => {
+  const problem = await dropBranch(jobId, shown)
+  if (problem !== null) toast.error(problem)
+  return problem === null
+}
+
+// For a job that is finished without its work. Resolves to why something of it was kept.
+export const dropBranch = async (jobId: string, shown: JobRemains): Promise<string | null> => {
   const job = findJob(jobId)
-  if (!job || job.threadId === null || job.projectId === null || store().views.get(jobId)?.isOpen) return false
+  if (!job || job.threadId === null || job.projectId === null) return t`It has no branch of its own.`
+  if (store().views.get(jobId)?.isOpen) return t`Its agent still works.`
   const remains = await readRemains(job)
-  if (remains && !isCoveredBy(remains, shown)) {
-    toast.error(t`Its worktree holds more than you were shown, so its work was kept.`)
-    return false
-  }
-  if (findThread(job.threadId)?.worktree && !(await deleteThreadWorktree(job.threadId, true))) return false
+  if (remains && !isCoveredBy(remains, shown)) return holdsMore()
+  if (findThread(job.threadId)?.worktree && !(await deleteThreadWorktree(job.threadId, true))) return worktreeStays()
   return deleteBranch(job.projectId, shown)
 }
 

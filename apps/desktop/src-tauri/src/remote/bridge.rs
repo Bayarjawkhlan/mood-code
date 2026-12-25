@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use mood_protocol::capability;
 use mood_protocol::{Command, CommandResult, ErrorCode, Event, Outcome};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::ipc::Channel;
 
@@ -21,6 +21,7 @@ const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 // A phone's commit can write its message, commit, push and open a pull request in one reply, each under git's own limit.
 const GIT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(7 * 60);
 // Rewinding, forking and changing the account may start the CLI first, and a comparison reads the whole folder.
+// The questions before a job's action ask Git, and issues come over the network.
 const SLOW_DISPATCH_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_THREAD_ID_BYTES: usize = 128;
 const DESKTOP_ONLY: &str = "Only a paired desktop can do that.";
@@ -365,7 +366,20 @@ fn dispatch(session: &Session, id: String, command: Command) {
         | Command::ForkThread { .. }
         | Command::RewindThread { .. }
         | Command::GetChanges { .. }
-        | Command::GetChangePatch { .. } => SLOW_DISPATCH_TIMEOUT,
+        | Command::GetChangePatch { .. }
+        | Command::GetJob { .. }
+        | Command::GetJobChanges { .. }
+        | Command::GetJobChangePatch { .. }
+        | Command::PreviewJob { .. }
+        | Command::ActOnJob { .. }
+        | Command::PreviewJobsMerge { .. }
+        | Command::MergeJobs { .. }
+        | Command::UndoJobsMerge { .. }
+        | Command::GetIssueSources
+        | Command::ListIssues { .. }
+        | Command::ListIssueLabels { .. }
+        | Command::GetIssue { .. }
+        | Command::AddJobsFromIssues { .. } => SLOW_DISPATCH_TIMEOUT,
         _ => DISPATCH_TIMEOUT,
     };
     let Some(dispatch_id) = bridge.begin(Dispatch {
@@ -428,7 +442,15 @@ pub fn reply(remote: &Remote, dispatch_id: u64, outcome: Outcome) {
     );
 }
 
-pub fn publish(remote: &Remote, events: Vec<Event>) {
+// An event that would be broadcast, but is about a thread only its watchers have.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WatcherEvent {
+    thread_id: String,
+    event: Event,
+}
+
+pub fn publish(remote: &Remote, events: Vec<Event>, for_watchers: Vec<WatcherEvent>) {
     let hub = &remote.0.hub;
     for event in events {
         match &event {
@@ -446,6 +468,9 @@ pub fn publish(remote: &Remote, events: Vec<Event>) {
             | Event::Unknown => {}
             _ => hub.broadcast(&event),
         }
+    }
+    for WatcherEvent { thread_id, event } in &for_watchers {
+        hub.send_to_watchers(thread_id, event);
     }
 }
 
@@ -474,6 +499,8 @@ pub fn capabilities() -> Vec<String> {
         capability::REVIEW_NOTES,
         capability::THREAD_ACTIONS,
         capability::BOTS,
+        capability::JOBS,
+        capability::ISSUES,
     ]
     .into_iter()
     .map(String::from)

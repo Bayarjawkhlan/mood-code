@@ -164,7 +164,12 @@ export const useJobs = create<JobsStore>()((set) => ({
     })),
   setPaused: (isPaused) => set({ isPaused }),
   setUsageStopAt: (usageStopAt) => set({ usageStopAt }),
-  setLimits: (limits) => set((state) => ({ limits: { ...state.limits, ...limits } })),
+  // One project never gets more places than there are.
+  setLimits: (limits) =>
+    set((state) => {
+      const next = { ...state.limits, ...limits }
+      return { limits: { ...next, perProject: Math.min(next.perProject, next.total) } }
+    }),
   setChecksAtOnce: (checksAtOnce) => set({ checksAtOnce }),
   setReview: (projectId, wantsReview) => set((state) => ({ reviews: { ...state.reviews, [projectId]: wantsReview } })),
   setTeamProject: (teamId, projectId) =>

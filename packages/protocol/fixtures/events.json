@@ -210,5 +210,131 @@
         "agentMissing": true
       }
     ] },
-  { "type": "botHomeChanged", "botId": "bot-1" }
+  { "type": "botHomeChanged", "botId": "bot-1" },
+  {
+    "type": "jobsChanged",
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [-1766650000000, 3, 1766640000000],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          { "stage": "build", "label": "Build", "state": "done" },
+          { "stage": "check", "label": "Check", "state": "done" },
+          { "stage": "review", "label": "Review", "state": "done" },
+          { "stage": "fix", "label": "Fix", "state": "ahead" }
+        ],
+        "reason": { "kind": "handedIn", "text": "Ready for you to look at", "warn": false },
+        "tags": [
+          { "kind": "check", "text": "Check passed", "warn": false },
+          { "kind": "review", "text": "Reviewed by Codex", "warn": false },
+          { "kind": "overlap", "text": "Also changes export.ts: Rename the exporter", "warn": false }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": { "action": "merge", "label": "Merge…" },
+        "actions": ["merge", "askChanges", "finish", "throwAway", "ship", "delete"]
+      },
+      {
+        "id": "job-2",
+        "title": "Fix the login",
+        "projectId": "p1",
+        "column": "implementing",
+        "group": null,
+        "wave": 1,
+        "sort": [1766650100000, 4, 1766640000001],
+        "kind": "small",
+        "kindLabel": "Small change",
+        "stages": [
+          { "stage": "build", "label": "Build", "state": "now" },
+          { "stage": "check", "label": "Check", "state": "skipped" }
+        ],
+        "reason": null,
+        "tags": [{ "kind": "textBy", "text": "Text by ana-k", "warn": false }],
+        "agent": "claude",
+        "model": null,
+        "workedMs": 184000,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": "thread-10",
+        "open": true,
+        "readOnly": false,
+        "main": null,
+        "actions": ["pause", "stop", "handIn", "stopForReview"],
+        "note": "Writing the test"
+      }
+    ],
+    "removed": ["job-9"],
+    "state": {
+      "factory": {
+        "paused": false,
+        "state": "full",
+        "text": "The next job starts when one of 3 ends.",
+        "running": 3,
+        "total": 3,
+        "perProject": 2,
+        "limitMax": 10
+      },
+      "counts": { "pending": 1, "waiting": 0, "implementing": 1, "needsYou": 0, "toReview": 1, "finished": 12 },
+      "projects": [
+        {
+          "projectId": "p1",
+          "mode": "collect",
+          "modeLabel": "Collect on a landing branch",
+          "hasCheck": true,
+          "review": true,
+          "sharesFolder": false,
+          "ready": 2,
+          "canMergeAll": true,
+          "merging": null,
+          "landingBranches": [
+            {
+              "branch": "landing/2026-12-25",
+              "base": "main",
+              "jobs": 2,
+              "merging": false,
+              "problem": "Not merged: the check failed"
+            }
+          ],
+          "lastMerge": {
+            "commit": "b7e23ec2",
+            "target": "main",
+            "at": 1766650000000,
+            "jobs": [{ "jobId": "job-1", "title": "Add CSV export" }],
+            "undoing": false,
+            "problem": null
+          }
+        }
+      ],
+      "away": {
+        "from": 1766600000000,
+        "readyText": "1 job is ready to look at",
+        "needsYouText": "Nothing needs you",
+        "spentText": "$0.42, 3m of agent work",
+        "ready": [{ "jobId": "job-1", "title": "Add CSV export", "text": "Built the export" }],
+        "needsYou": [],
+        "merged": [{ "jobId": "job-1", "title": "Add CSV export", "text": "main" }],
+        "added": 0,
+        "next": { "type": "job", "jobId": "job-1", "title": "Add CSV export" }
+      }
+    }
+  },
+  { "type": "jobsChanged", "cards": [], "removed": ["job-9"], "state": null },
+  { "type": "jobChanged", "jobId": "job-1" }
 ]

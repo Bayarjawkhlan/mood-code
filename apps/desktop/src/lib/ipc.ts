@@ -2745,8 +2745,14 @@ export const ipc = {
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
-  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision, reason: string | null) =>
-    invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason }),
+  // `deviceId`: the paired device that answered, or null for this window.
+  agentAnswerApproval: (
+    sessionId: string,
+    requestId: string,
+    decision: ApprovalDecision,
+    reason: string | null,
+    deviceId: string | null
+  ) => invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason, deviceId }),
   agentAnswerQuestion: (sessionId: string, requestId: string, answers: Array<string> | null) =>
     invoke<void>('agent_answer_question', { sessionId, requestId, answers }),
   agentInspectPaths: (paths: Array<string>) => invoke<Array<AttachedPath>>('agent_inspect_paths', { paths }),
@@ -3272,8 +3278,9 @@ export const ipc = {
   ) => invoke<Trigger>('bots_trigger_create', { botId, draft, starter, proposal }),
   botsTriggerUpdate: (botId: string, triggerId: string, draft: TriggerDraft) =>
     invoke<Trigger>('bots_trigger_update', { botId, triggerId, draft }),
-  botsTriggerApprove: (botId: string, triggerId: string) =>
-    invoke<Trigger>('bots_trigger_approve', { botId, triggerId }),
+  // Refused when the trigger is no longer the one that was `read`.
+  botsTriggerApprove: (botId: string, triggerId: string, read: Trigger | null) =>
+    invoke<Trigger>('bots_trigger_approve', { botId, triggerId, read }),
   botsTriggerArgs: (args: unknown) => invoke<TriggerFields>('bots_trigger_args', { args }),
   // Its event as it would arrive now: the newest one on GitHub that fits, or made-up values.
   botsTriggerTest: (botId: string, triggerId: string) =>
@@ -3333,7 +3340,8 @@ export const ipc = {
   threadsApprove: (query: CoordinatorApprovalQuery, decision: 'allow' | 'deny', reason: string) =>
     invoke<CoordinatorApprovalVerdict>('threads_approve', { query, decision, reason }),
   threadsCheck: () => invoke<ThreadToolsCheck>('threads_check'),
-  remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
+  remotePublish: (events: Array<RemoteEvent>, forWatchers: Array<{ threadId: string; event: RemoteEvent }> = []) =>
+    invoke<void>('remote_publish', { events, forWatchers }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),

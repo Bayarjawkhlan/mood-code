@@ -160,7 +160,8 @@ in the words of the desktop's own review. The limits are in `ts/index.ts`.
 A desktop that lists `threadActions.v1` takes `renameThread`, `pinThread`, `forkThread` (the whole chat, or up to the end of
 a prompt's turn) and `rewindThread` (back to before a prompt, with the files or without). `ThreadSummary.actions` and a prompt's
 `actions` say what is possible, so a client shows only that. A rewind returns the prompt it removed, to be edited and
-sent again. `filesRestored: false` with a `filesProblem` means the chat went back and the files did not.
+sent again. `prompt` is null when only the files went back, and when the prompt was not the owner's own (its item has a
+`request`): sending it again would make it the owner's, so a client must not offer the old text either. `filesRestored: false` with a `filesProblem` means the chat went back and the files did not.
 
 A desktop that lists `bots.v1` lets a client use its bots; making one and editing its soul, skills, access and triggers
 stay on the desktop.
@@ -171,10 +172,12 @@ stay on the desktop.
   `listThreads` and comes with `listBotThreads`; a `worker` is a thread of its project and stays in `listThreads`. All of
   them take the `threads.v1` commands by id, and `threadCreated`, `threadUpdated` and `threadRemoved` carry them too, so a
   client files a thread by its `bot`, not by the list it came from. A look and a chat nobody has written in send events only
-  while the client watches them. A new chat's `title` is empty until its first prompt names it. The Inbox lists chats by
+  to the clients that watch them, and `threadRemoved` to all, so ignore one for an id you do not know. When somebody writes
+  in such a chat, `threadCreated` goes to every client, also to one that has it already. A new chat's `title` is empty until its first prompt names it. The Inbox lists chats by
   id, so a client joins it with both lists.
 - **Home.** `getBotHome` is what the bot's page shows beside its threads. The desktop then sends `botHomeChanged` once,
-  within about a second of the answer going out of date; a client that still shows the page asks again. It asks again
+  within about a second of an answer going out of date; a client that still shows the page asks again. That can come right
+  after a client's own answer, when another client still had an older one. It asks again
   after `desktopStatus` says ready too, because a reloaded page forgets who asked. Asking also marks the suggestions as
   seen, as opening the page on the desktop does.
 - **Faces.** A `drawn` face is drawn from `@mood-code/protocol/faces`: `FACE_DRAWINGS[character]` lists shapes in drawing
@@ -183,11 +186,90 @@ stay on the desktop.
   the id changes.
 - **Whose work it is.** A `sendPrompt` in a bot's thread is the owner's. `handOverBotItem` works for whoever asked for the
   item, with their access, in a chat of its own; `answerBotTrigger` leaves the trigger at the access of the person who asked
-  for it. A user item with a `request` came from a person or a trigger: show `request.text` instead of `text` when it is there.
+  for it. In `BotHomeView.waiting`, `request` says whose work asks (null: the owner's) and `access` what it runs with; show
+  both beside an approval. A user item with a `request` came from a person or a trigger: show `request.text` instead of `text` when it is there.
+- **Proposals.** A trigger with `proposedBy` has its whole `prompt` and a `fingerprint`. Approving it sends that
+  `fingerprint` back; without it, or when the trigger changed since, the answer is `invalidState` and the client asks for
+  the home again and shows the new text. Turning it down needs none.
+- **Suggestions.** `startBotSuggestion` can be sent again when its answer was lost: it returns the same chat and text until
+  somebody writes in that chat, then `notFound`.
 - **Refusals.** `notFound` for a bot, item, suggestion or trigger that is gone. `invalidState` for `settle` on a home chat,
   `snooze` and `archive` on any chat, everything but reading and `interrupt` on a look, handing over an item that is closed
   or being worked on, turning a trigger on that waits for approval, answering one that does not, and looking around while
   another bot does or over 85% of the usage window is used.
+
+A desktop that lists `jobs.v1` lets a client run its job board. The project's recipes, check command, landing mode and
+branches are set up on the desktop only. Every text (`label`, `text`, `title` of a look) comes in the desktop's language.
+
+- **Board.** `getJobBoard` answers with every job that is not finished, the newest finished ones and the board's `state`:
+  the factory, the counts, one entry per project with jobs and what happened while nobody was there. `omitted` counts the
+  cards that did not fit. `listFinishedJobs` pages through the finished jobs and `searchJobs` looks in all of them. A card
+  has its `column` and `group`, and `sort` orders cards inside one, lowest first. `counts.needsYou` overlaps with
+  `counts.waiting`. A card in no known project has `projectId: null`.
+- **Events.** `jobsChanged` carries only the cards that changed, the ids of deleted jobs in `removed`, and the whole `state`
+  or null when it is the same. Put a card in by its `id`; it may be a finished job older than any the client has. A big
+  change comes as more than one event. After `getJob` the desktop sends one `jobChanged` when the rest of that answer goes
+  out of date, at most one a second, and then waits for the next `getJob`; a change of the card alone comes with
+  `jobsChanged`. Ask for the board and the open job again after `desktopStatus` says ready.
+- **What can be done.** `card.actions` lists what the desktop offers now and `card.main` its main button. Show nothing
+  else. `answer`, `pickProject`, `queue`, `when`, `askChanges` and `ship` open something on the client: the
+  thread's question, `editJob` with a `projectId`, `queueJob`, `getJobWhen`, a text box, and `gitCommit`, `gitPush` and
+  the pull request of the job's `threadId`. The others are an `act` of `actOnJob`.
+- **Looks.** `start`, `stop`, `takeAsIs`, `finish`, `throwAway`, `merge` and `delete` ask first. `previewJob` returns the
+  desktop's own question: its `title`, `lines` to show, `facts` for the buttons, and an `id`. The act carries that id back
+  as `lookId`. The desktop looks again before it acts. When anything moved it does nothing and answers
+  `{ done: false, look }` with the new question, which has to be shown and confirmed again. A look is kept for 15 minutes,
+  and an unknown one is `invalidState`. `start` and `delete` can be sent without a `lookId`: they go through when the
+  desktop would ask nothing, and otherwise answer with the look. A `finish` look without lines needs no question.
+- **What is lost.** `loss` names the branch, its commits, the changed and the ignored files that would be deleted, and
+  other threads that share the worktree. `null` means there is nothing to lose. `stop` says with `loses` how much goes:
+  `nothing` keeps the worktree, the others are possible only when `worktreeText` or `branchText` is there. `finish` deletes
+  the work only with `deleteWork: true`, possible when `deleteWorkText` is there. If the agent changed more after the yes,
+  the work is kept.
+- **Merging.** `merge` repeats the look's `proof.commit`, `target` and `asIs`; one that is not in the look is `badRequest`. `asIs: true` means the desktop would merge only after a warning: the check or the review
+  its recipe asks for did not pass, is missing or is old, or files are in no commit. `canMerge: false` has the reason in `lines`, and
+  `canLetAgentMerge` offers the agent for a conflict. `done: true` means that the merge has begun. How it went comes with
+  the card and with `state.projects[].lastMerge`. `previewJobsMerge` and `mergeJobs` do the same for every ready job of a
+  project, or for one collected `branch`. `going` lists each job with its commit.
+- **Undo.** `queueJob` and some acts answer with an `undoId`; `undoJobMove` takes the job back while nothing else happened
+  to it. It is null when there is nothing to take back, as for a job that started at once because there was room. A merge is
+  taken back with `undoJobsMerge` and the `commit` of `lastMerge`, as long as the target still ends in it.
+  `keepJobsMerge` says that it stays.
+- **Whose work it is.** A job that somebody else asked for has `askedBy` with their name and access, and runs with that access
+  through every step. Nothing in these commands raises it. `startAsMine` is the one way to run it with the owner's
+  access, it needs the look with `canStartAsMine`, and a client shows it as a separate button. `textBy` names who wrote the
+  text when it was not the owner; `editJob` cannot change either.
+- **Choices.** A client picks the account, model and effort (`choice`, from `newThreadOptions`), never an access level.
+  `queueJob` takes `runsOnAuto: true` only when `getJobWhen` says `canRunOnAuto`. The project cannot change once the job
+  has a thread.
+- **When.** `getJobWhen` has the waves, the jobs it already waits for and two times to offer. `queueJob` takes the next free
+  place, a wave, other jobs, or a time at most a year ahead.
+- **Changes.** `getJobChanges` lists the files and commits of a job at one `commit`, and `getJobChangePatch` returns a file's
+  patch at that commit, so a patch always belongs to the list. `askChanges` takes a text, `ReviewNoteInput` notes, or both.
+- **Checks.** `check.asksFor` means that the project's check, or a file it runs, is not yet allowed. `allowCheck` sends its
+  `tree` back and allows only what `check.inputs` showed. The command itself is allowed on the desktop only.
+- **Adding.** `readJobList` splits a pasted list as the desktop does, without adding anything. `addJobs` adds up to 100 jobs or
+  none. `addJobFromThread` makes one from a thread and `addJobFollowUps` from the follow-ups of a hand-in, by index, with the
+  `at` of that hand-in.
+- **Refusals.** `notFound` for a job, thread, project or merge that is gone. `invalidState`, with a sentence to show, for an act
+  that is not offered now, a project without Git where Git is needed, a second merge in the same project, and a project
+  on an environment: a job can only be in a project that is open on this computer itself. `badRequest` for a value out of
+  its limits, which are in `ts/index.ts`. A retried `addJobs` after a lost answer adds the jobs again, so ask for the
+  board first.
+
+A desktop that lists `issues.v1` lets a client read issues through the desktop's own GitHub CLI and Linear key, and make jobs
+from them. No token is sent.
+
+- **Sources.** `getIssueSources` lists the GitHub repositories of the desktop's projects and the Linear teams it shows, with a
+  problem for each side: `off`, `cliMissing`, `signedOut` or `failed`. Anything else is `notFound`.
+- **List.** `listIssues` takes one source and a filter; `backlog` is for Linear, `comments` and `labels` for GitHub. `nextCursor`
+  goes back as `after`. `total` is null when the source does not say, and `leftOut` counts issues that cannot be shown.
+  `row.jobId` is the job already made from an issue.
+- **One issue.** `getIssue` returns the text, the last comments and `prompt`: the text the desktop would put in a new thread. To start one,
+  send it with `startThread`. `own: false` means that somebody else wrote the issue, so show that before it is sent.
+- **Jobs.** `addJobsFromIssues` makes jobs in `projectId` from up to 50 issues; the GitHub ones must be of one repository.
+  The desktop remembers the project for a Linear team, as `IssueTeam.projectId`. `already` counts the issues that have a job,
+  `failed` lists those that could not be read, and `problem` says why. A job from somebody else's issue has `textBy`.
 
 ## Plaintext signals are advisory
 

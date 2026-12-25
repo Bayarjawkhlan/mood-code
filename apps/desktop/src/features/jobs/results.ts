@@ -28,7 +28,7 @@ export const reviewState = (job: Judged): ResultState => {
 
 export type ResultLine = { id: string; text: string; isProblem: boolean }
 
-const checkLine = (job: Judged, recipe: Recipe): ResultLine => {
+export const checkLine = (job: Judged, recipe: Recipe): ResultLine => {
   switch (checkState(job)) {
     case 'passed':
       return { id: 'check', text: t`Check passed`, isProblem: false }
@@ -41,7 +41,7 @@ const checkLine = (job: Judged, recipe: Recipe): ResultLine => {
   }
 }
 
-const reviewLine = (job: Judged, recipe: Recipe): ResultLine => {
+export const reviewLine = (job: Judged, recipe: Recipe): ResultLine => {
   const by = job.review?.by ?? ''
   switch (reviewState(job)) {
     case 'passed':

@@ -4,4 +4,4 @@ import type { BotTriggerKind } from "./BotTriggerKind.ts";
 import type { BotTriggerRunView } from "./BotTriggerRunView.ts";
 import type { BotWorkPlace } from "./BotWorkPlace.ts";
 
-export type BotTriggerView = { id: string, name: string, kind: BotTriggerKind, when: string, prompt: string, promptTruncated?: boolean, worksIn: BotWorkPlace, access: AccessLevel, enabled: boolean, proposedBy: string | null, nextRunAt: number | null, lastRun: BotTriggerRunView | null, };
+export type BotTriggerView = { id: string, name: string, kind: BotTriggerKind, when: string, prompt: string, promptTruncated?: boolean, fingerprint?: string, worksIn: BotWorkPlace, access: AccessLevel, enabled: boolean, proposedBy: string | null, nextRunAt: number | null, lastRun: BotTriggerRunView | null, };

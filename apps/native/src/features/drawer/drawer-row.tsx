@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/components/icon'
 import { ProjectIcon } from '@/components/project-icon'
 import { RING_LABELS, StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import { showRowActions } from '@/features/threads/thread-actions'
 import { type ThreadRing, threadRing } from '@/features/threads/utils'
 import { relativeTime } from '@/lib/time'
 import { RADIUS } from '@/theme/identity'
@@ -26,13 +27,16 @@ type FrameProps = {
   indent?: number
   label: string
   onPress: () => void
+  onLongPress?: () => void
 }
 
-function RowFrame({ leading, title, trailing, selected, expanded, quiet, indent = 0, label, onPress }: FrameProps) {
+function RowFrame(props: FrameProps) {
+  const { leading, title, trailing, selected, expanded, quiet, indent = 0, label, onPress, onLongPress } = props
   const theme = useTheme()
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityRole='button'
       accessibilityLabel={label}
       accessibilityState={{ selected, expanded }}
@@ -128,11 +132,13 @@ type ThreadRowProps = {
   nested?: boolean
   settled: boolean
   selected: boolean
+  // Set on a pinned row, which stands apart from its project.
+  project?: ProjectView
   onOpen: (threadId: string) => void
 }
 
 export const DrawerThreadRow = memo(function DrawerThreadRow(props: ThreadRowProps) {
-  const { thread, now, nested, settled, selected, onOpen } = props
+  const { thread, now, nested, settled, selected, project, onOpen } = props
   const { t } = useLingui()
   const ring = threadRing(thread)
   const age = relativeTime(t, settled ? (thread.settledAt ?? thread.lastActivityAt) : thread.lastActivityAt, now)
@@ -143,11 +149,17 @@ export const DrawerThreadRow = memo(function DrawerThreadRow(props: ThreadRowPro
       label={
         ring === 'idle' || settled ? `${thread.title}, ${age}` : `${thread.title}, ${t(RING_LABELS[ring])}, ${age}`
       }
-      trailing={<Meta>{age}</Meta>}
+      trailing={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {project ? <ProjectIcon project={project} size={14} /> : null}
+          <Meta>{age}</Meta>
+        </View>
+      }
       quiet={settled ? true : ring === 'idle'}
       indent={nested ? 14 : 0}
       selected={selected}
       onPress={() => onOpen(thread.id)}
+      onLongPress={() => showRowActions(thread, onOpen)}
     />
   )
 })

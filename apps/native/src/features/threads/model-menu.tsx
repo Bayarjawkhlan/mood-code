@@ -8,6 +8,7 @@ import type { ModelPick, ProviderView } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 
 import { Icon } from '@/components/icon'
+import { MenuLabel } from '@/components/menu-label'
 import { ProviderMark } from '@/components/provider-mark'
 import { Txt } from '@/components/text'
 import type { Translate } from '@/locales/i18n'
@@ -48,9 +49,11 @@ type Props = {
   providers: readonly ProviderView[]
   pick: ModelPick
   onPick: (pick: ModelPick) => void
+  title?: string
+  quiet?: boolean
 }
 
-export function ModelMenu({ providers, pick, onPick }: Props) {
+export function ModelMenu({ providers, pick, onPick, title, quiet = false }: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   const { provider, model } = selectedModel(providers, pick)
@@ -106,27 +109,39 @@ export function ModelMenu({ providers, pick, onPick }: Props) {
   }
 
   const label = modelLabel(t, providers, pick)
+  const mark = <ProviderMark agent={provider?.agent ?? pick.providerId} size={14} />
 
   return (
     <MenuView
-      title={t`Model`}
+      title={title ?? t`Model`}
       actions={actions}
       onPressAction={({ nativeEvent }) => choose(nativeEvent.event)}
       colorScheme={theme.scheme}
     >
-      <View
-        accessible
-        accessibilityRole='button'
-        accessibilityLabel={t`Model and effort`}
-        accessibilityValue={{ text: label }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 8, maxWidth: 210 }}
-      >
-        <ProviderMark agent={provider?.agent ?? pick.providerId} size={14} />
-        <Txt variant='meta' weight='medium' numberOfLines={1} style={{ flexShrink: 1 }}>
-          {label}
-        </Txt>
-        <Icon name='chevronDown' size={10} color={theme.textSecondary} weight='semibold' />
-      </View>
+      {quiet ? (
+        <MenuLabel leading={mark} text={label} accessibilityLabel={t`Model and effort`} />
+      ) : (
+        <View
+          accessible
+          accessibilityRole='button'
+          accessibilityLabel={t`Model and effort`}
+          accessibilityValue={{ text: label }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            height: 34,
+            paddingHorizontal: 8,
+            maxWidth: 210
+          }}
+        >
+          {mark}
+          <Txt variant='meta' weight='medium' numberOfLines={1} style={{ flexShrink: 1 }}>
+            {label}
+          </Txt>
+          <Icon name='chevronDown' size={10} color={theme.textSecondary} weight='semibold' />
+        </View>
+      )}
     </MenuView>
   )
 }

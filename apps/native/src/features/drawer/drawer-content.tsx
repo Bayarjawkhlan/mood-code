@@ -35,6 +35,8 @@ const PAGES: Record<DrawerPage, { title: MessageDescriptor; icon: IconName; href
   pulls: { title: msg`Pull requests`, icon: 'pullRequest', href: '/pulls' }
 }
 
+const HEADINGS = { pinned: msg`Pinned`, projects: msg`Projects`, loose: msg`No project` }
+
 function FooterButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const theme = useTheme()
   return (
@@ -137,7 +139,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
         )
       }
       case 'heading':
-        return <Heading title={item.heading === 'projects' ? t`Projects` : t`No project`} />
+        return <Heading title={t(HEADINGS[item.heading])} />
       case 'project':
         return (
           <DrawerProjectRow
@@ -150,6 +152,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
           />
         )
       case 'thread':
+      case 'pinned':
       case 'settled':
         return (
           <DrawerThreadRow
@@ -158,6 +161,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
             nested={item.type === 'thread' && item.nested}
             settled={item.type === 'settled'}
             selected={item.thread.id === openThreadId}
+            project={item.type === 'pinned' ? item.project : undefined}
             onOpen={chooseThread}
           />
         )

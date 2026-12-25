@@ -1,11 +1,9 @@
-import { Alert } from 'react-native'
-
 import { useLingui } from '@lingui/react/macro'
 import type { AccessLevel } from '@mood-code/protocol'
 import { router } from 'expo-router'
 
 import { GroupCard, GroupRow, SectionHeader } from '@/components/grouped'
-import { confirmIdentity } from '@/features/security/confirm-identity'
+import { confirmFullAccess } from '@/features/security/confirm-full-access'
 import { ACCESS_LEVELS } from '@/features/settings/access-levels'
 import { ChoiceRow, Footnote } from '@/features/settings/rows'
 import {
@@ -28,23 +26,14 @@ export default function NewThreadsScreen() {
   const { connected, supported, settings } = useServerSettingsScreen()
   const providers = useModelOptions()
 
-  const allowFull = async () => {
-    if (await confirmIdentity(t`Allow Full access`)) setAccess('full')
-  }
-
-  const chooseAccess = (access: AccessLevel) => {
-    if (access !== 'full') {
-      setAccess(access)
-      return
-    }
-    Alert.alert(
-      t`Give new threads full access?`,
-      t`Agents in new threads will run commands and change files without asking. Use it only in projects you trust.`,
-      [
-        { text: t`Cancel`, style: 'cancel' },
-        { text: t`Full access`, style: 'destructive', onPress: () => void allowFull() }
-      ]
-    )
+  const chooseAccess = async (access: AccessLevel) => {
+    const isAllowed =
+      access !== 'full' ||
+      (await confirmFullAccess(
+        t`Give new threads full access?`,
+        t`Agents in new threads will run commands and change files without asking. Use it only in projects you trust.`
+      ))
+    if (isAllowed) setAccess(access)
   }
 
   const pick = settings?.defaultModel ?? null
@@ -98,11 +87,11 @@ export default function NewThreadsScreen() {
                 description={t(level.description)}
                 selected={settings.access === level.value}
                 separator={index < ACCESS_LEVELS.length - 1}
-                onSelect={() => chooseAccess(level.value)}
+                onSelect={() => void chooseAccess(level.value)}
               />
             ))}
           </GroupCard>
-          <Footnote>{t`The composer on the desktop can still change a thread’s access.`}</Footnote>
+          <Footnote>{t`A thread’s own access is changed above its message box.`}</Footnote>
         </>
       ) : null}
     </SettingsPage>

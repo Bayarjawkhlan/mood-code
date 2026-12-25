@@ -49,6 +49,9 @@ Only the encrypted `deviceRevoked` event removes a desktop automatically.
 - The Inbox and the schedule list are fetched too when the desktop lists `inbox.v1` or `schedules.v1`; their events
   replace them whole. Schedule runs arrive as threads with `scheduleId` and are kept out of the Threads page and the drawer.
 - A thread screen calls `watchThread` and `unwatchThread`; the calls are counted, so two screens can share a thread.
+- A watched thread also loads its queue and its model, effort and access when the desktop lists `composer.v1` and
+  `threadChoice.v1`; `queueChanged`, `threadChoiceChanged` and `suggestedPromptsChanged` replace them. Suggested prompts
+  are fetched when the thread is idle.
 - Older pages are fetched with `before`; a `staleCursor` error or a `transcriptReset` event reloads the newest page.
 - Unknown events from a newer desktop are ignored. A malformed one drops the connection and reconnects.
 
@@ -57,3 +60,6 @@ Only the encrypted `deviceRevoked` event removes a desktop automatically.
 `expo-secure-store`, readable after the first unlock and never moved to another device. It holds the device key (one
 for all desktops), one record per paired desktop, the list of their ids and the app settings. Forgetting the last
 desktop deletes the key too, so the next pairing starts fresh.
+
+Unsent notes are there as well, one entry per desktop, because the phone has no other storage. They hold code, and an
+entry that large slows every write, so 128 KB per desktop is the limit; forgetting a desktop deletes its notes.

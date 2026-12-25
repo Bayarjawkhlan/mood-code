@@ -12,6 +12,7 @@ import { MOCK_DESKTOP } from '@/dev/flag'
 import { randomBytes } from '@/lib/random'
 import { TEXT_SIZE } from '@/lib/text-size'
 import type { Language } from '@/locales/i18n'
+import type { ReviewNote } from '@/stores/notes'
 
 export type DesktopRecord = {
   id: string
@@ -95,7 +96,8 @@ const KEYS = {
   deviceKey: `${PREFIX}device.key`,
   desktops: `${PREFIX}desktops`,
   settings: `${PREFIX}settings`,
-  desktop: (id: string) => `${PREFIX}desktop.${id}`
+  desktop: (id: string) => `${PREFIX}desktop.${id}`,
+  notes: (desktopId: string) => `${PREFIX}notes.${desktopId}`
 }
 
 const OPTIONS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }
@@ -139,11 +141,23 @@ export async function saveDesktop(record: DesktopRecord) {
 
 export async function removeDesktop(id: string) {
   await SecureStore.deleteItemAsync(KEYS.desktop(id), OPTIONS)
+  await SecureStore.deleteItemAsync(KEYS.notes(id), OPTIONS)
   const ids = (await readJson<string[]>(KEYS.desktops)) ?? []
   await writeJson(
     KEYS.desktops,
     ids.filter((existing) => existing !== id)
   )
+}
+
+export async function loadNotes(desktopId: string): Promise<Record<string, ReviewNote[]>> {
+  const saved = await readJson<Record<string, unknown>>(KEYS.notes(desktopId))
+  return Object.fromEntries(
+    Object.entries(saved ?? {}).filter((entry): entry is [string, ReviewNote[]] => Array.isArray(entry[1]))
+  )
+}
+
+export function saveNotes(desktopId: string, notes: Record<string, ReviewNote[]>) {
+  return writeJson(KEYS.notes(desktopId), notes)
 }
 
 export async function loadSettings(): Promise<AppSettings> {

@@ -1,4 +1,4 @@
-import type { GitChangeKind, GitFileView, GitStatusView } from '@mood-code/protocol'
+import type { ChangedFileView, GitChangeKind, GitFileView, GitStatusView } from '@mood-code/protocol'
 
 export const CHANGE_LETTERS: Record<GitChangeKind, string> = {
   modified: 'M',
@@ -24,7 +24,7 @@ export function hasChanges(status: GitStatusView | undefined) {
   return status !== undefined && changedCount(status) > 0
 }
 
-export function lineCounts(file: GitFileView) {
+export function lineCounts(file: Pick<ChangedFileView, 'added' | 'removed'>) {
   return file.added === null || file.removed === null ? null : { added: file.added, removed: file.removed }
 }
 

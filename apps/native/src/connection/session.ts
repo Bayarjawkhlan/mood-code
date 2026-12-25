@@ -13,6 +13,7 @@ import {
 import Constants from 'expo-constants'
 import * as Device from 'expo-device'
 
+import { keepNotesSaved, openNotes } from '@/connection/notes'
 import { UnreachableError, guardSocket, openFirst } from '@/connection/socket'
 import {
   type AppSettings,
@@ -30,6 +31,8 @@ import { attachClient, detachClient } from '@/connection/sync'
 import { keyFingerprint } from '@/lib/fingerprint'
 import { type PairLink, isTailscaleHost, socketUrl } from '@/lib/pair-link'
 import { randomBytes, randomFraction } from '@/lib/random'
+import { resetChanges } from '@/stores/changes'
+import { resetComposer } from '@/stores/composer'
 import {
   type ConnectionStatus,
   type OfflineProblem,
@@ -37,6 +40,7 @@ import {
   activeDesktop,
   useConnection
 } from '@/stores/connection'
+import { resetDrafts } from '@/stores/drafts'
 import { resetGit } from '@/stores/git'
 import { resetInbox } from '@/stores/inbox'
 import { resetPullRequests } from '@/stores/pull-requests'
@@ -159,6 +163,18 @@ function orderedHosts(desktop: DesktopRecord) {
 
 function routeFor(host: string) {
   return isTailscaleHost(host) ? ('tailscale' as const) : ('lan' as const)
+}
+
+function resetDesktopData() {
+  resetThreads()
+  resetTranscripts()
+  resetPullRequests()
+  resetInbox()
+  resetSchedules()
+  resetGit()
+  resetChanges()
+  resetComposer()
+  resetDrafts()
 }
 
 function clearRetry() {
@@ -302,6 +318,8 @@ export async function initSession() {
     ? settings.activeDesktopId
     : (desktops[0]?.id ?? null)
   useConnection.setState({ desktops, settings: { ...settings, activeDesktopId }, ready: true })
+  keepNotesSaved()
+  void openNotes(activeDesktopId)
   void connectActive()
   AppState.addEventListener('change', (state) => {
     if (state === 'active' && !client && useConnection.getState().status.kind === 'offline') reconnectNow()
@@ -329,14 +347,10 @@ export function switchDesktop(id: string) {
   generation++
   connecting = false
   dropClient(1000, 'switching desktop')
-  resetThreads()
-  resetTranscripts()
-  resetPullRequests()
-  resetInbox()
-  resetSchedules()
-  resetGit()
+  resetDesktopData()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: id })
+  void openNotes(id)
   attempt = 0
   void connectActive()
 }
@@ -354,14 +368,10 @@ export async function forgetDesktop(id: string) {
   connecting = false
   clearRetry()
   dropClient(1000, 'forgotten')
-  resetThreads()
-  resetTranscripts()
-  resetPullRequests()
-  resetInbox()
-  resetSchedules()
-  resetGit()
+  resetDesktopData()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: desktops[0]?.id ?? null })
+  void openNotes(desktops[0]?.id ?? null)
   attempt = 0
   void connectActive()
 }
@@ -494,15 +504,11 @@ export async function startPairing(link: PairLink) {
     connecting = false
     clearRetry()
     dropClient(1000, 'switching desktop')
-    resetThreads()
-    resetTranscripts()
-    resetPullRequests()
-    resetInbox()
-    resetSchedules()
-    resetGit()
+    resetDesktopData()
     const desktops = [...useConnection.getState().desktops.filter((desktop) => desktop.id !== record.id), record]
     useConnection.setState({ desktops })
     setSettings({ activeDesktopId: record.id })
+    void openNotes(record.id)
     adopt(record, next, host, hello)
     setPairingPhase({ kind: 'paired' })
   } catch (error) {

@@ -1,4 +1,15 @@
-import type { ApprovalView, ChatItemView, ProjectView, SubThreadView, ThreadSummary } from '@mood-code/protocol'
+import type {
+  ApprovalView,
+  ChatItemView,
+  ProjectView,
+  PromptActions,
+  QueuedPromptView,
+  SubThreadView,
+  ThreadSummary
+} from '@mood-code/protocol'
+
+import { LINKS_TURN, LOST_TURN, RELEASE_TURN, turnTotals } from '@/dev/mock-changes'
+import { threadActionsOf } from '@/dev/mock-composer'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -90,6 +101,7 @@ function thread(seed: ThreadSeed, now: number): ThreadSummary {
     subThreadsRunning: 0,
     limit: null,
     preview: '',
+    actions: threadActionsOf(seed.agent ?? 'claude', false),
     ...seed
   }
 }
@@ -141,6 +153,7 @@ export function mockThreads(now: number): ThreadSummary[] {
         turnStartedAt: now - 42_000,
         lastActivityAt: now - 10_000,
         subThreadsRunning: 2,
+        queued: 3,
         turnSubThreads: { running: 2, started: 5 },
         preview: 'Moving the panel layout state into one store…'
       },
@@ -211,6 +224,20 @@ export function mockThreads(now: number): ThreadSummary[] {
     )
   ]
 }
+
+export const MOCK_QUEUES: Record<string, QueuedPromptView[]> = {
+  't-layout': [
+    { id: 'q-1', text: 'Then move the terminal panel sizes into the same store.', imageCount: 0 },
+    { id: 'q-2', text: 'Compare it with this screenshot, the sidebar should keep its width.', imageCount: 1 },
+    {
+      id: 'q-3',
+      text: 'When everything passes, write a short summary of what changed for the pull request, with the migration as its own section and the two settings that moved.',
+      imageCount: 0
+    }
+  ]
+}
+
+export const ALL_ACTIONS: PromptActions = { rewind: true, restoreFiles: true, fork: true }
 
 export const MOCK_APPROVALS: Record<string, ApprovalView[]> = {
   't-signing': [
@@ -317,7 +344,9 @@ function history(prefix: string, turns: number): ChatItemView[] {
       kind: 'user',
       id: `${prefix}-u${turn}`,
       text: `Older question ${turn + 1}: check step ${turn + 1}.`,
-      imageCount: 0
+      imageCount: 0,
+      turnChanges: { turn, files: turn === LOST_TURN || turn === 38 ? 1 : 0, added: 4, removed: 2 },
+      actions: { rewind: true, restoreFiles: turn > 30, fork: true }
     })
     items.push({
       kind: 'tool',
@@ -345,7 +374,9 @@ export function mockTranscripts(): Record<string, ChatItemView[]> {
         kind: 'user',
         id: 'links-u1',
         text: 'Links in the chat open a new app window. Open them in the default browser instead.',
-        imageCount: 0
+        imageCount: 0,
+        turnChanges: turnTotals(LINKS_TURN),
+        actions: ALL_ACTIONS
       },
       {
         kind: 'subThread',
@@ -392,7 +423,14 @@ export function mockTranscripts(): Record<string, ChatItemView[]> {
         undone: false
       },
       { kind: 'assistant', id: 'links-a1', text: LINKS_DONE },
-      { kind: 'user', id: 'links-u2', text: 'Is this task ready for version updates?', imageCount: 1 },
+      {
+        kind: 'user',
+        id: 'links-u2',
+        text: 'Is this task ready for version updates?',
+        imageCount: 1,
+        turnChanges: turnTotals(RELEASE_TURN),
+        actions: ALL_ACTIONS
+      },
       { kind: 'assistant', id: 'links-a2', text: RELEASE_PLAN }
     ],
     't-layout': [
@@ -465,7 +503,8 @@ export function mockTranscripts(): Record<string, ChatItemView[]> {
         kind: 'user',
         id: 'branch-u1',
         text: 'The working branch label does not update after I check out another branch.',
-        imageCount: 0
+        imageCount: 0,
+        actions: ALL_ACTIONS
       },
       {
         kind: 'assistant',
@@ -483,7 +522,7 @@ export function mockTranscripts(): Record<string, ChatItemView[]> {
       }
     ],
     't-snoozed': [
-      { kind: 'user', id: 'snooze-u1', text: 'Tighten the About page copy.', imageCount: 0 },
+      { kind: 'user', id: 'snooze-u1', text: 'Tighten the About page copy.', imageCount: 0, actions: ALL_ACTIONS },
       { kind: 'assistant', id: 'snooze-a1', text: 'Tightened the About page; the case studies are next.' }
     ],
     'sub-links-1': [

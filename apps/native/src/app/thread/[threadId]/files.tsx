@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { FileEntry } from '@mood-code/protocol'
+import { CAPABILITY_GIT, CAPABILITY_TURN_CHANGES, type FileEntry } from '@mood-code/protocol'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -14,7 +14,14 @@ import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
 import { FileIcon } from '@/features/files/file-icon'
+import { fileMarks } from '@/features/files/marks'
+import { loadChanges, loadGitStatus } from '@/features/git/actions'
+import { changeColor } from '@/features/git/change-row'
+import { CHANGE_LETTERS } from '@/features/git/utils'
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
+import { useScopeChanges } from '@/stores/changes'
+import { useCapability } from '@/stores/connection'
+import { useGitStatus } from '@/stores/git'
 import { useProject, useThread } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
@@ -30,6 +37,7 @@ type Row = {
 }
 
 const INDENT = 18
+const WHOLE_THREAD = { type: 'thread' } as const
 
 function join(parent: string, name: string) {
   return parent ? `${parent}/${name}` : name
@@ -62,6 +70,10 @@ export default function FilesScreen() {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [query, setQuery] = useState('')
   const keyboard = useKeyboardVisible()
+  const canScope = useCapability(CAPABILITY_TURN_CHANGES)
+  const canGit = useCapability(CAPABILITY_GIT)
+  const changes = useScopeChanges(threadId, WHOLE_THREAD)
+  const status = useGitStatus(threadId)
 
   const load = useCallback(
     async (path: string) => {
@@ -80,6 +92,18 @@ export default function FilesScreen() {
   useEffect(() => {
     void load('')
   }, [load])
+
+  // What the thread changed, or the uncommitted changes when the desktop has no snapshot to compare with.
+  useEffect(() => {
+    const load = async () => {
+      if (canScope && (await loadChanges(threadId, WHOLE_THREAD)) === null) return
+      if (canGit) await loadGitStatus(threadId)
+    }
+    void load()
+  }, [canGit, canScope, threadId])
+
+  const changed = changes?.files ?? status?.files
+  const marks = useMemo(() => fileMarks(changed ?? []), [changed])
 
   const toggle = (path: string) => {
     const next = new Set(expanded)
@@ -137,12 +161,17 @@ export default function FilesScreen() {
 
   const renderRow = ({ item }: { item: Row }) => {
     const directory = item.kind === 'directory'
+    const change = marks.files.get(item.path)
+    const holdsChanges = directory && marks.folders.has(item.path)
+    const color = change ? changeColor(theme, change) : undefined
+    const name = item.name
     return (
       <View>
         <Pressable
           onPress={() => openRow(item)}
           accessibilityRole='button'
           accessibilityState={directory ? { expanded: item.open } : undefined}
+          accessibilityLabel={change || holdsChanges ? t`${name}, changed` : name}
           style={({ pressed }) => ({
             height: 42,
             flexDirection: 'row',
@@ -165,9 +194,17 @@ export default function FilesScreen() {
           <View style={{ width: 23, alignItems: 'center', marginRight: 6 }}>
             {directory ? <Icon name='folder' size={17} color={theme.textSecondary} /> : <FileIcon name={item.name} />}
           </View>
-          <Txt tone='secondary' numberOfLines={1} ellipsizeMode='middle' style={{ flex: 1 }}>
-            {item.name}
+          <Txt tone='secondary' color={color} numberOfLines={1} ellipsizeMode='middle' style={{ flex: 1 }}>
+            {name}
           </Txt>
+          {change ? (
+            <Txt variant='caption' mono weight='medium' color={color}>
+              {CHANGE_LETTERS[change]}
+            </Txt>
+          ) : null}
+          {holdsChanges ? (
+            <View style={{ width: 6, height: 6, borderRadius: 3, marginRight: 1, backgroundColor: theme.warning }} />
+          ) : null}
           {item.kind === 'symlink' ? <Icon name='link' size={12} color={theme.textTertiary} /> : null}
           {item.open && item.folder?.state === 'loading' ? (
             <ActivityIndicator size='small' color={theme.textSecondary} />

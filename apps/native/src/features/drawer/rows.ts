@@ -5,11 +5,14 @@ import { type ThreadRing, mostUrgentRing, splitThreads } from '@/features/thread
 
 export type DrawerPage = 'inbox' | 'threads' | 'schedules' | 'pulls'
 
+type Heading = 'pinned' | 'projects' | 'loose'
+
 export type DrawerRow =
   | { type: 'page'; page: DrawerPage }
-  | { type: 'heading'; heading: 'projects' | 'loose' }
+  | { type: 'heading'; heading: Heading }
   | { type: 'project'; project: ProjectView; count: number; ring: ThreadRing; open: boolean }
   | { type: 'thread'; thread: ThreadSummary; nested: boolean }
+  | { type: 'pinned'; thread: ThreadSummary; project: ProjectView | undefined }
   | { type: 'settledHeading'; count: number; open: boolean }
   | { type: 'settled'; thread: ThreadSummary }
   | { type: 'noMatch' }
@@ -37,10 +40,16 @@ export function drawerRows(input: Input): DrawerRow[] {
   const { active, settled } = splitThreads(threads, { projectId: null, environment: null, query: '' }, sorting)
   const titleMatches = (thread: ThreadSummary) => thread.title.toLowerCase().includes(query)
 
-  const known = new Set(projects.map((project) => project.id))
+  const known = new Map(projects.map((project) => [project.id, project]))
+  const pinnedRows = active.flatMap((thread): DrawerRow[] => {
+    const project = known.get(thread.projectId ?? '')
+    const isFound = titleMatches(thread) || project?.name.toLowerCase().includes(query)
+    return thread.pinned && isFound ? [{ type: 'pinned', thread, project }] : []
+  })
   const byProject = new Map<string, ThreadSummary[]>()
   const loose: ThreadSummary[] = []
   for (const thread of active) {
+    if (thread.pinned) continue
     if (thread.projectId === null || !known.has(thread.projectId)) {
       loose.push(thread)
       continue
@@ -73,6 +82,7 @@ export function drawerRows(input: Input): DrawerRow[] {
   const pageRows = searching ? [] : pages.map((page): DrawerRow => ({ type: 'page', page }))
   const rows: DrawerRow[] = [
     ...pageRows,
+    ...withHeading('pinned', pinnedRows),
     ...withHeading('projects', projectRows),
     ...withHeading('loose', looseRows),
     ...(showSettled
@@ -85,7 +95,7 @@ export function drawerRows(input: Input): DrawerRow[] {
   return searching && rows.length === 0 ? [{ type: 'noMatch' }] : rows
 }
 
-function withHeading(heading: 'projects' | 'loose', rows: DrawerRow[]): DrawerRow[] {
+function withHeading(heading: Heading, rows: DrawerRow[]): DrawerRow[] {
   return rows.length === 0 ? [] : [{ type: 'heading', heading }, ...rows]
 }
 
@@ -98,6 +108,7 @@ export function drawerRowKey(row: DrawerRow) {
     case 'project':
       return `project:${row.project.id}`
     case 'thread':
+    case 'pinned':
     case 'settled':
       return row.thread.id
     case 'settledHeading':

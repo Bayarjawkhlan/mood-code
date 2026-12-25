@@ -1,5 +1,7 @@
 import type { InboxEntryView, InboxView, ScheduleRunView, ScheduleView, ThreadSummary } from '@mood-code/protocol'
 
+import { threadActionsOf } from '@/dev/mock-composer'
+
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
@@ -14,6 +16,7 @@ export function mockRunThread(now: number): ThreadSummary {
     projectId: null,
     title: 'Weekday repo audit',
     agent: 'claude',
+    actions: threadActionsOf('claude', true),
     status: 'waitingApproval',
     turnStartedAt: now - 4 * MINUTE,
     lastActivityAt: now - MINUTE,

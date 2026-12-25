@@ -1,5 +1,5 @@
 import { msg } from '@lingui/core/macro'
-import type { GitCommitPlan, GitPushView, GitStatusView } from '@mood-code/protocol'
+import type { ChangeScope, GitCommitPlan, GitPushView, GitStatusView } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 
 import { errorMessage, request } from '@/connection/session'
@@ -7,6 +7,7 @@ import { confirmIdentity } from '@/features/security/confirm-identity'
 import { showActions } from '@/lib/action-sheet'
 import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
+import { setChanges } from '@/stores/changes'
 import { setGitStatus } from '@/stores/git'
 
 import { parsePullRequestUrl } from './utils'
@@ -21,6 +22,17 @@ export async function loadGitStatus(threadId: string) {
     return status
   } catch {
     return null
+  }
+}
+
+// Null when it worked; else the desktop's reason, such as a folder that is no git repository.
+export async function loadChanges(threadId: string, scope: ChangeScope) {
+  try {
+    const { changes } = await request({ type: 'getChanges', threadId, scope })
+    setChanges(threadId, scope, changes)
+    return null
+  } catch (error) {
+    return errorMessage(error)
   }
 }
 

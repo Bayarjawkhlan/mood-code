@@ -2,11 +2,18 @@ import { Alert } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
 import { CAPABILITY_UNREAD, type SnoozeOption, type ThreadSummary } from '@mood-code/protocol'
+import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
 
 import { errorMessage, request } from '@/connection/session'
+import { showActions } from '@/lib/action-sheet'
+import { openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
+import { dismissAlert, showToast } from '@/stores/alerts'
 import { useConnection } from '@/stores/connection'
 import { patchThread, upsertThread, useThreads } from '@/stores/threads'
+
+const PROGRESS_AFTER_MS = 600
 
 async function run(action: () => Promise<unknown>) {
   try {
@@ -72,4 +79,67 @@ export async function markUnread(thread: ThreadSummary, unread: boolean) {
 export function markOpenedRead(threadId: string) {
   patchThread(threadId, { unread: false })
   if (desktopKeepsUnread()) void request({ type: 'markUnread', threadId, unread: false }).catch(() => undefined)
+}
+
+export async function renameThread(threadId: string, title: string) {
+  return run(async () => {
+    const renamed = await request({ type: 'renameThread', threadId, title })
+    patchThread(threadId, { title: renamed.title })
+  })
+}
+
+export async function pin(thread: ThreadSummary, pinned: boolean) {
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  patchThread(thread.id, { pinned })
+  if (!(await run(() => request({ type: 'pinThread', threadId: thread.id, pinned }))))
+    patchThread(thread.id, { pinned: thread.pinned })
+}
+
+// A fork or a restore usually takes a moment, but on a large repository it can take most of a minute.
+export async function withProgress<T>(title: string, message: string, action: Promise<T>) {
+  let shown: number | null = null
+  const timer = setTimeout(() => {
+    shown = showToast('working', title, message)
+  }, PROGRESS_AFTER_MS)
+  try {
+    return await action
+  } finally {
+    clearTimeout(timer)
+    if (shown !== null) dismissAlert(shown)
+  }
+}
+
+export async function fork(thread: ThreadSummary, itemId: string | null, open: (threadId: string) => void) {
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  await run(async () => {
+    const { threadId } = await withProgress(
+      i18n._(msg`Forking the thread…`),
+      thread.title,
+      request({ type: 'forkThread', threadId: thread.id, ...(itemId === null ? {} : { itemId }) })
+    )
+    open(threadId)
+  })
+}
+
+export function openRename(threadId: string) {
+  router.push({ pathname: '/thread/[threadId]/rename', params: { threadId } })
+}
+
+export function showRowActions(thread: ThreadSummary, open: (threadId: string) => void = openThread) {
+  const { actions } = thread
+  showActions(thread.title, [
+    ...(actions?.rename ? [{ label: i18n._(msg`Rename`), onPress: () => openRename(thread.id) }] : []),
+    ...(actions?.pin
+      ? [
+          {
+            label: thread.pinned ? i18n._(msg`Unpin`) : i18n._(msg`Pin`),
+            onPress: () => void pin(thread, !thread.pinned)
+          }
+        ]
+      : []),
+    ...(actions?.fork ? [{ label: i18n._(msg`Fork`), onPress: () => void fork(thread, null, open) }] : []),
+    thread.unread
+      ? { label: i18n._(msg`Mark as read`), onPress: () => void markUnread(thread, false) }
+      : { label: i18n._(msg`Mark as unread`), onPress: () => void markUnread(thread, true) }
+  ])
 }

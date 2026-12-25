@@ -92,6 +92,43 @@ describe('drawerRows', () => {
     expect(keys(rows)).toEqual(['heading:projects', 'project:site', 'project:app', 'heading:loose', 'stray'])
   })
 
+  it('lists pinned threads first, once, and leaves them out of their project', () => {
+    const rows = build([
+      thread('a', { projectId: 'app', pinned: true, lastActivityAt: 1 }),
+      thread('b', { projectId: 'app', lastActivityAt: 2 }),
+      thread('c', { pinned: true, lastActivityAt: 3 }),
+      thread('done', { projectId: 'app', pinned: true, status: 'settled', settledAt: 1 })
+    ])
+    expect(keys(rows)).toEqual([
+      'page:inbox',
+      'page:threads',
+      'heading:pinned',
+      'c',
+      'a',
+      'heading:projects',
+      'project:app',
+      'b',
+      'project:site',
+      'settledHeading'
+    ])
+    expect(rows[4]).toMatchObject({ project: { id: 'app' } })
+    expect(rows[6]).toMatchObject({ count: 1 })
+  })
+
+  it('finds a pinned thread by its title and by its project', () => {
+    const threads = [
+      thread('Fix login', { projectId: 'app', pinned: true }),
+      thread('Palette', { projectId: 'site', pinned: true })
+    ]
+    expect(keys(build(threads, { query: 'login' }))).toEqual(['heading:pinned', 'Fix login'])
+    expect(keys(build(threads, { query: 'site' }))).toEqual([
+      'heading:pinned',
+      'Palette',
+      'heading:projects',
+      'project:site'
+    ])
+  })
+
   it('searches projects by name and threads by title, through folds, hidden projects and Settled', () => {
     const threads = [
       thread('Fix login', { projectId: 'app' }),

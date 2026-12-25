@@ -17,20 +17,32 @@ import { ThoughtRow, ToolCallRow } from '@/features/chat/tool-run'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
-type Props = { item: ChatItemView; threadId: string; footer: boolean }
+export type UserItem = Extract<ChatItemView, { kind: 'user' }>
 
-function UserBubble({ text, imageCount }: { text: string; imageCount: number }) {
+type Props = {
+  item: ChatItemView
+  threadId: string
+  footer: boolean
+  onHoldPrompt?: (item: UserItem) => void
+}
+
+function UserBubble({ item, onHold }: { item: UserItem; onHold?: (item: UserItem) => void }) {
   const theme = useTheme()
+  const { t } = useLingui()
+  const { text, imageCount } = item
   return (
     <View style={{ alignItems: 'flex-end', paddingLeft: 48 }}>
-      <View
-        style={{
-          backgroundColor: theme.userBubble,
+      <Pressable
+        onLongPress={onHold ? () => onHold(item) : undefined}
+        disabled={!onHold}
+        accessibilityHint={onHold ? t`Hold for actions` : undefined}
+        style={({ pressed }) => ({
+          backgroundColor: pressed ? theme.selected : theme.userBubble,
           borderRadius: RADIUS,
           paddingHorizontal: 15,
           paddingVertical: 10,
           gap: 6
-        }}
+        })}
       >
         {imageCount > 0 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -40,10 +52,10 @@ function UserBubble({ text, imageCount }: { text: string; imageCount: number }) 
             </Txt>
           </View>
         ) : null}
-        <Txt variant='chat' selectable>
+        <Txt variant='chat' selectable={!onHold}>
           {text}
         </Txt>
-      </View>
+      </Pressable>
     </View>
   )
 }
@@ -122,12 +134,12 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
   )
 }
 
-export const ChatItem = memo(function ChatItem({ item, threadId, footer }: Props) {
+export const ChatItem = memo(function ChatItem({ item, threadId, footer, onHoldPrompt }: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   switch (item.kind) {
     case 'user':
-      return <UserBubble text={item.text} imageCount={item.imageCount} />
+      return <UserBubble item={item} onHold={onHoldPrompt} />
     case 'assistant':
       return (
         <View>

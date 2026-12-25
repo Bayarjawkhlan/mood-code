@@ -19,9 +19,19 @@ import { scheduleOnRN } from 'react-native-worklets'
 
 import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
-import { markUnread, refreshSnoozeOptions, settle, snooze, wake } from '@/features/threads/thread-actions'
+import {
+  fork,
+  markUnread,
+  openRename,
+  pin,
+  refreshSnoozeOptions,
+  settle,
+  snooze,
+  wake
+} from '@/features/threads/thread-actions'
 import { showActions } from '@/lib/action-sheet'
 import { readableTextOn } from '@/lib/color'
+import { openThread } from '@/lib/open-thread'
 import { useThreads } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
@@ -147,15 +157,27 @@ export function useRowAccessibilityActions(thread: ThreadSummary) {
   const unreadAction = thread.unread
     ? { name: 'markRead', label: t`Mark as read` }
     : { name: 'markUnread', label: t`Mark as unread` }
+  const threadActions = [
+    ...(thread.actions?.rename ? [{ name: 'rename', label: t`Rename` }] : []),
+    ...(thread.actions?.pin ? [{ name: 'pin', label: thread.pinned ? t`Unpin` : t`Pin` }] : []),
+    ...(thread.actions?.fork ? [{ name: 'fork', label: t`Fork` }] : [])
+  ]
   const accessibilityActions = isSettled(thread)
-    ? [{ name: 'restore', label: t`Restore` }, unreadAction]
+    ? [{ name: 'restore', label: t`Restore` }, unreadAction, ...threadActions]
     : [
         { name: 'settle', label: t`Settle` },
         thread.status === 'snoozed' ? { name: 'wake', label: t`Wake` } : { name: 'snooze', label: t`Snooze` },
-        unreadAction
+        unreadAction,
+        ...threadActions
       ]
   const onAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) => {
     switch (nativeEvent.actionName) {
+      case 'rename':
+        return openRename(thread.id)
+      case 'pin':
+        return void pin(thread, !thread.pinned)
+      case 'fork':
+        return void fork(thread, null, openThread)
       case 'markRead':
         return void markUnread(thread, false)
       case 'markUnread':

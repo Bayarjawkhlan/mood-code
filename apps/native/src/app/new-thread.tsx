@@ -4,8 +4,10 @@ import { FlatList, Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
+  CAPABILITY_COMPOSER,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_WORKTREE,
+  type ComposerTarget,
   type ModelPick,
   type ProjectView,
   type ProviderView
@@ -45,6 +47,8 @@ type Target = ProjectView | null | undefined
 type Options = { providers: ProviderView[]; branch: string | null; worktreeDefault: boolean }
 
 const STEP_MS = 380
+// The sheet's gap under the status bar and its header.
+const SHEET_HEADER = 88
 
 function shortenPath(path: string) {
   return path.replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~')
@@ -141,6 +145,7 @@ export default function NewThreadSheet() {
   const machineName = useConnection((state) => state.hello?.machineName ?? '')
   const canStart = useCapability(CAPABILITY_NEW_THREAD)
   const canWorktree = useCapability(CAPABILITY_WORKTREE)
+  const canCompose = useCapability(CAPABILITY_COMPOSER)
 
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState<Target>(undefined)
@@ -157,6 +162,13 @@ export default function NewThreadSheet() {
   const environments = useMemo(() => environmentNames(projects), [projects])
   const showEnvironments = environments.length > 1
   const choosing = target === undefined
+
+  const projectId = target?.id
+  const providerId = pick?.providerId
+  const composerTarget = useMemo((): ComposerTarget | undefined => {
+    if (!canCompose) return undefined
+    return { type: 'newThread', ...(projectId && { projectId }), ...(providerId && { providerId }) }
+  }, [canCompose, projectId, providerId])
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -389,6 +401,8 @@ export default function NewThreadSheet() {
           canAttach={canStart}
           autoFocus
           alwaysStacked
+          target={composerTarget}
+          menuTop={insets.top + SHEET_HEADER}
           accessory={
             pick && options.providers.length > 0 ? (
               <ModelMenu providers={options.providers} pick={pick} onPick={setPick} />

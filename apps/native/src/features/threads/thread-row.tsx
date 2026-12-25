@@ -11,9 +11,8 @@ import { ProviderMark } from '@/components/provider-mark'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { type SwipePrimary, SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
-import { markUnread } from '@/features/threads/thread-actions'
+import { showRowActions } from '@/features/threads/thread-actions'
 import { runningSubagents, subagentsRunningLabel } from '@/features/threads/utils'
-import { showActions } from '@/lib/action-sheet'
 import { openThread } from '@/lib/open-thread'
 import { relativeTime, untilTime } from '@/lib/time'
 import { useTheme } from '@/theme/use-theme'
@@ -143,13 +142,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
     <SwipeRow thread={thread} primary={swipe}>
       <Pressable
         onPress={() => openThread(thread.id)}
-        onLongPress={() =>
-          showActions(thread.title, [
-            thread.unread
-              ? { label: t`Mark as read`, onPress: () => void markUnread(thread, false) }
-              : { label: t`Mark as unread`, onPress: () => void markUnread(thread, true) }
-          ])
-        }
+        onLongPress={() => showRowActions(thread)}
         accessibilityRole='button'
         accessibilityHint={t`Opens the thread`}
         {...actions}
@@ -194,6 +187,7 @@ export const SettledRow = memo(function SettledRow({ thread, project, now }: Row
     <SwipeRow thread={thread}>
       <Pressable
         onPress={() => openThread(thread.id)}
+        onLongPress={() => showRowActions(thread)}
         accessibilityRole='button'
         {...actions}
         style={({ pressed }) => ({ backgroundColor: pressed ? theme.surfaceGroup : theme.background })}

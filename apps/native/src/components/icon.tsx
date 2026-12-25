@@ -110,7 +110,9 @@ const ICONS = {
   sparkles: ['sparkles', 'auto_awesome'],
   plug: ['powerplug', 'power'],
   checklist: ['checklist', 'checklist'],
-  thought: ['brain', 'psychology']
+  thought: ['brain', 'psychology'],
+  skill: ['book.closed', 'menu_book'],
+  changes: ['plus.forwardslash.minus', 'difference']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

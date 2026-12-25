@@ -9,10 +9,11 @@ import { StateView } from '@/components/state-view'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { loadOlder, loadTail } from '@/connection/sync'
-import { ChatItem } from '@/features/chat/chat-item'
+import { ChatItem, type UserItem } from '@/features/chat/chat-item'
 import { SubagentGroup } from '@/features/chat/subagent-group'
 import { ToolRun, WorkFold } from '@/features/chat/tool-run'
 import { type ChatRow, chatRows, firstTurnSubagentIndex } from '@/features/chat/utils'
+import { ChangesCard } from '@/features/git/changes-card'
 import { elapsed } from '@/lib/time'
 import { useNow } from '@/lib/use-now'
 import { useConnection } from '@/stores/connection'
@@ -37,7 +38,7 @@ function WorkingLine({ since }: { since: number | null }) {
   )
 }
 
-export type TranscriptHandle = { showSubagents: () => void }
+export type TranscriptHandle = { showSubagents: () => void; showLatest: () => void }
 
 type Props = {
   threadId: string
@@ -45,11 +46,13 @@ type Props = {
   running: boolean
   since: number | null
   bottomSpace: number
+  onHoldPrompt?: (item: UserItem) => void
   ref?: Ref<TranscriptHandle>
   children?: ReactNode
 }
 
-export function TranscriptList({ threadId, subThreadId, running, since, bottomSpace, ref, children }: Props) {
+export function TranscriptList(props: Props) {
+  const { threadId, subThreadId, running, since, bottomSpace, onHoldPrompt, ref, children } = props
   const theme = useTheme()
   const { t } = useLingui()
   const headerInset = useHeaderInset()
@@ -67,7 +70,8 @@ export function TranscriptList({ threadId, subThreadId, running, since, bottomSp
     showSubagents: () => {
       const index = firstTurnSubagentIndex(data)
       if (index !== null) listRef.current?.scrollToIndex({ index, viewPosition: 0.5 })
-    }
+    },
+    showLatest: () => listRef.current?.scrollToOffset({ offset: 0 })
   }))
 
   const toggleGroup = useCallback((id: string) => {
@@ -98,11 +102,13 @@ export function TranscriptList({ threadId, subThreadId, running, since, bottomSp
           return <ToolRun items={row.items} />
         case 'work':
           return null
+        case 'changes':
+          return <ChangesCard threadId={threadId} changes={row.changes} />
         case 'item':
-          return <ChatItem item={row.item} threadId={threadId} footer={footer} />
+          return <ChatItem item={row.item} threadId={threadId} footer={footer} onHoldPrompt={onHoldPrompt} />
       }
     },
-    [agent, openGroups, subViews, threadId, toggleGroup]
+    [agent, onHoldPrompt, openGroups, subViews, threadId, toggleGroup]
   )
 
   const renderItem = useCallback(
@@ -112,7 +118,9 @@ export function TranscriptList({ threadId, subThreadId, running, since, bottomSp
       const newerIsUser = newer?.kind === 'item' && newer.item.kind === 'user'
       const gap = newer && newerIsUser !== isUser ? 22 : 12
       const footer =
-        row.kind === 'item' && row.item.kind === 'assistant' && (newer === undefined ? !running : newerIsUser)
+        row.kind === 'item' &&
+        row.item.kind === 'assistant' &&
+        (newer === undefined ? !running : newerIsUser || newer.kind === 'changes')
       return (
         <View style={{ paddingHorizontal: SIDE, paddingBottom: gap }}>
           {row.kind === 'work' ? (

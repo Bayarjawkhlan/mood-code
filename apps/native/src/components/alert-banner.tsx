@@ -9,16 +9,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Glass } from '@/components/glass'
 import { Icon } from '@/components/icon'
+import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { appear, disappear } from '@/lib/motion'
 import { openThread } from '@/lib/open-thread'
-import { dismissAlert, useAlerts } from '@/stores/alerts'
+import { type InAppAlert, dismissAlert, useAlerts } from '@/stores/alerts'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const VISIBLE_MS = 5000
 // A failure carries the desktop's reason, which takes longer to read.
 const FAILURE_VISIBLE_MS = 9000
+// Whoever shows it takes it away when the work ends; this is past the longest a command may take.
+const WORKING_VISIBLE_MS = 70_000
+const VISIBLE: Record<InAppAlert['kind'], number> = {
+  needsInput: VISIBLE_MS,
+  finished: VISIBLE_MS,
+  success: VISIBLE_MS,
+  failure: FAILURE_VISIBLE_MS,
+  working: WORKING_VISIBLE_MS
+}
 
 export function AlertBanner() {
   const theme = useTheme()
@@ -28,13 +38,13 @@ export function AlertBanner() {
 
   useEffect(() => {
     if (!alert) return
-    const timer = setTimeout(() => dismissAlert(alert.id), alert.kind === 'failure' ? FAILURE_VISIBLE_MS : VISIBLE_MS)
+    const timer = setTimeout(() => dismissAlert(alert.id), VISIBLE[alert.kind])
     return () => clearTimeout(timer)
   }, [alert])
 
   if (!alert) return null
 
-  const toast = alert.kind === 'success' || alert.kind === 'failure' ? alert : null
+  const toast = 'message' in alert ? alert : null
   const threadId = alert.kind === 'needsInput' || alert.kind === 'finished' ? alert.threadId : null
   const pullRequest = toast?.pullRequest
 
@@ -69,7 +79,11 @@ export function AlertBanner() {
           <View
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}
           >
-            <Icon name={icon} size={20} color={tone} />
+            {alert.kind === 'working' ? (
+              <StatusRing state='working' decorative />
+            ) : (
+              <Icon name={icon} size={20} color={tone} />
+            )}
             <View style={{ flex: 1 }}>
               <Txt variant='meta' weight='semibold' numberOfLines={1}>
                 {alert.title}

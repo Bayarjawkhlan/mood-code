@@ -1,7 +1,14 @@
-import { CAPABILITY_INBOX, CAPABILITY_SCHEDULES, type Event } from '@mood-code/protocol'
+import {
+  CAPABILITY_COMPOSER,
+  CAPABILITY_INBOX,
+  CAPABILITY_SCHEDULES,
+  CAPABILITY_THREAD_CHOICE,
+  type Event
+} from '@mood-code/protocol'
 import type { ProtocolClient } from '@mood-code/protocol/client'
 
 import { noticeThreadChange } from '@/stores/alerts'
+import { setChoice, setChoiceOptions, setQueue, setSuggestions } from '@/stores/composer'
 import { useConnection } from '@/stores/connection'
 import { setInbox } from '@/stores/inbox'
 import { setSchedules } from '@/stores/schedules'
@@ -130,6 +137,18 @@ function handleEvent(event: Event) {
       )
       setServerSettings(event.settings)
       return
+    case 'queueChanged':
+      assertShape(Array.isArray(event.queue), event.type)
+      setQueue(event.threadId, event.queue)
+      return
+    case 'threadChoiceChanged':
+      assertShape(isRecord(event.choice), event.type)
+      setChoice(event.threadId, event.choice)
+      return
+    case 'suggestedPromptsChanged':
+      assertShape(Array.isArray(event.prompts), event.type)
+      setSuggestions(event.threadId, event.prompts)
+      return
     default:
       // Unknown events from a newer desktop are ignored, as the protocol requires.
       return
@@ -213,7 +232,37 @@ async function rewatch(client: ProtocolClient, threadId: string) {
   } catch {
     return
   }
-  await Promise.all([loadDetail(threadId), loadTail(threadId, null)])
+  await Promise.all([loadDetail(threadId), loadTail(threadId, null), loadQueue(threadId), loadChoice(threadId)])
+}
+
+// A thread the desktop relays from another computer answers neither, so its parts of the composer stay hidden.
+async function loadQueue(threadId: string) {
+  if (!active || !supports(CAPABILITY_COMPOSER)) return
+  try {
+    setQueue(threadId, (await active.request({ type: 'listQueued', threadId })).queue)
+  } catch {
+    return
+  }
+}
+
+async function loadChoice(threadId: string) {
+  if (!active || !supports(CAPABILITY_THREAD_CHOICE)) return
+  try {
+    const { choice, providers, canChangeAccess } = await active.request({ type: 'getThreadChoice', threadId })
+    setChoice(threadId, choice)
+    setChoiceOptions(threadId, { providers, canChangeAccess })
+  } catch {
+    return
+  }
+}
+
+export async function loadSuggestions(threadId: string) {
+  if (!active || !supports(CAPABILITY_COMPOSER)) return
+  try {
+    setSuggestions(threadId, (await active.request({ type: 'getSuggestedPrompts', threadId })).prompts)
+  } catch {
+    return
+  }
 }
 
 // Sub-thread start and end times live only in the detail; a batch of subagents shares one refresh.

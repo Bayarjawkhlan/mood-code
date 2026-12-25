@@ -1,37 +1,53 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Alert, KeyboardAvoidingView, View } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { CAPABILITY_GIT, CAPABILITY_PROMPT_IMAGES } from '@mood-code/protocol'
+import {
+  CAPABILITY_COMPOSER,
+  CAPABILITY_GIT,
+  CAPABILITY_PROMPT_IMAGES,
+  type ComposerTarget,
+  type RewoundPrompt
+} from '@mood-code/protocol'
 import { Redirect, router, useLocalSearchParams, useRoute } from 'expo-router'
 import { useNavigationState } from 'expo-router/react-navigation'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlassCapsule } from '@/components/glass'
-import { ScreenHeader } from '@/components/screen-header'
+import { GlassCircle } from '@/components/glass'
+import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
 import { errorMessage, rememberLastThread, request } from '@/connection/session'
-import { unwatchThread, watchThread } from '@/connection/sync'
+import { loadSuggestions, unwatchThread, watchThread } from '@/connection/sync'
 import { ApprovalCard } from '@/features/chat/approval-card'
-import { Composer } from '@/features/chat/composer'
+import type { UserItem } from '@/features/chat/chat-item'
+import { Composer, type ComposerHandle } from '@/features/chat/composer'
+import { showPromptActions } from '@/features/chat/prompt-actions'
+import { rewoundDraft } from '@/features/chat/prompt-options'
 import { QuestionCard } from '@/features/chat/question-card'
+import { QueueList } from '@/features/chat/queue-list'
 import { SUBAGENTS_PILL_SPACE, SubagentsPill } from '@/features/chat/subagents-pill'
 import { type TranscriptHandle, TranscriptList } from '@/features/chat/transcript-list'
 import { DrawerButton } from '@/features/drawer/drawer-button'
 import { GitMenu } from '@/features/git/git-menu'
 import { confirmIdentity } from '@/features/security/confirm-identity'
-import { EnvironmentMenu } from '@/features/threads/environment-menu'
 import { markOpenedRead } from '@/features/threads/thread-actions'
+import { ThreadControls } from '@/features/threads/thread-controls'
+import { ThreadMenu } from '@/features/threads/thread-menu'
 import { runningSubagents } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
 import { i18n } from '@/locales/i18n'
+import { setSuggestions, useQueue, useSuggestions } from '@/stores/composer'
 import { useActiveDesktop, useCapability, useConnection } from '@/stores/connection'
-import { useProject, useThread } from '@/stores/threads'
+import { draftOf, keepDraft } from '@/stores/drafts'
+import { useProject, useThread, useThreads } from '@/stores/threads'
 import { useDetail } from '@/stores/transcripts'
 import { useTheme } from '@/theme/use-theme'
+
+// The chat fades out over this height above the composer and its rows.
+const FADE = 28
 
 async function openTerminalMenu(projectId: string, projectName: string | undefined) {
   let terminals: { terminalId: string; title: string }[] = []
@@ -86,6 +102,7 @@ export default function ThreadRoute() {
 function ThreadScreen({ threadId }: { threadId: string }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const headerInset = useHeaderInset()
   const { t } = useLingui()
   const { key: routeKey } = useRoute()
   // The drawer keeps this screen mounted behind its other pages. Focus would also be lost to a screen pushed on top,
@@ -100,8 +117,12 @@ function ThreadScreen({ threadId }: { threadId: string }) {
   const canFiles = useCapability('files.v1')
   const canAttach = useCapability(CAPABILITY_PROMPT_IMAGES)
   const canGit = useCapability(CAPABILITY_GIT)
+  const canCompose = useCapability(CAPABILITY_COMPOSER)
+  const queue = useQueue(threadId)
+  const suggestions = useSuggestions(threadId)
   const keyboard = useKeyboardVisible()
   const transcript = useRef<TranscriptHandle>(null)
+  const composer = useRef<ComposerHandle>(null)
   const [composerHeight, setComposerHeight] = useState(48)
   const [desktopId] = useState(desktop?.id)
 
@@ -116,22 +137,58 @@ function ThreadScreen({ threadId }: { threadId: string }) {
     if (thread?.unread && shown) markOpenedRead(threadId)
   }, [thread?.unread, threadId, shown])
 
+  const running = thread?.status === 'running'
+  const idle = thread?.status === 'idle'
+
+  // The agent's guess is about the turn that ended last, so a running turn makes the old ones stale.
+  useEffect(() => {
+    if (running) setSuggestions(threadId, [])
+    else if (idle && shown && connected) void loadSuggestions(threadId)
+  }, [threadId, running, idle, shown, connected])
+
+  const target = useMemo(
+    (): ComposerTarget | undefined => (canCompose ? { type: 'thread', threadId } : undefined),
+    [canCompose, threadId]
+  )
+
+  const holdPrompt = useCallback(
+    (item: UserItem) => {
+      const current = useThreads.getState().threads[threadId]
+      if (!current) return
+      // The answer can come after this screen is gone; the kept draft then holds the prompt.
+      const takeBack = (prompt: RewoundPrompt) => {
+        const draft = rewoundDraft(prompt, draftOf(threadId))
+        keepDraft(threadId, draft)
+        composer.current?.restore(draft)
+        transcript.current?.showLatest()
+      }
+      showPromptActions(current, item, takeBack)
+    },
+    [threadId]
+  )
+
   // The thread belongs to the desktop it was opened on; after a switch it would stay empty.
   if (desktop?.id !== desktopId) return <Redirect href='/' />
 
-  const running = thread?.status === 'running'
   const subagents = runningSubagents(thread)
   // A schedule run has only what the desktop's run card has: the chat and its composer.
   const isRun = thread?.scheduleId !== undefined
   const place = isRun ? t`Automation run` : project?.name
   const subtitle = [place, desktop?.machineName].filter(Boolean).join(' · ')
   const projectId = isRun ? null : (thread?.projectId ?? null)
-  const showTools = projectId !== null && (canTerminal || canFiles)
   const showGit = projectId !== null && canGit && thread !== undefined && !thread.environmentName
+  const composerBottom = keyboard ? 8 : Math.max(insets.bottom, 12) + 8
   const composerSpace = (keyboard ? 0 : insets.bottom) + composerHeight + 44 + (subagents ? SUBAGENTS_PILL_SPACE : 0)
 
-  const send = (text: string, images: PickedImage[]) =>
-    request({ type: 'sendPrompt', threadId, text, ...(images.length > 0 ? { images: promptImages(images) } : {}) })
+  const send = (text: string, images: PickedImage[]) => {
+    transcript.current?.showLatest()
+    return request({
+      type: 'sendPrompt',
+      threadId,
+      text,
+      ...(images.length > 0 ? { images: promptImages(images) } : {})
+    })
+  }
 
   return (
     <KeyboardAvoidingView
@@ -146,6 +203,7 @@ function ThreadScreen({ threadId }: { threadId: string }) {
           running={running}
           since={thread?.turnStartedAt ?? null}
           bottomSpace={composerSpace}
+          onHoldPrompt={holdPrompt}
         >
           {detail.questions.map((question) => (
             <QuestionCard key={question.requestId} threadId={threadId} question={question} />
@@ -155,12 +213,23 @@ function ThreadScreen({ threadId }: { threadId: string }) {
           ))}
         </TranscriptList>
         <View
+          pointerEvents='none'
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: composerBottom + composerHeight + FADE,
+            experimental_backgroundImage: `linear-gradient(to bottom, ${theme.background}00 0px, ${theme.background} ${FADE}px)`
+          }}
+        />
+        <View
           onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
           style={{
             position: 'absolute',
             left: 13,
             right: 13,
-            bottom: keyboard ? 8 : Math.max(insets.bottom, 12) + 8
+            bottom: composerBottom
           }}
         >
           <View
@@ -178,8 +247,14 @@ function ThreadScreen({ threadId }: { threadId: string }) {
               <SubagentsPill counts={subagents} onPress={() => transcript.current?.showSubagents()} />
             ) : null}
           </View>
-          {thread && !isRun ? <EnvironmentMenu thread={thread} running={running} /> : null}
+          {queue && queue.length > 0 ? <QueueList threadId={threadId} queue={queue} running={running} /> : null}
           <Composer
+            ref={composer}
+            threadId={threadId}
+            target={target}
+            menuTop={headerInset}
+            suggestions={idle && !queue?.length ? suggestions : undefined}
+            controls={thread ? <ThreadControls thread={thread} running={running} /> : undefined}
             placeholder={t`Ask anything…`}
             inputLabel={t`Message`}
             sendLabel={running ? t`Queue message` : t`Send`}
@@ -187,7 +262,7 @@ function ThreadScreen({ threadId }: { threadId: string }) {
             disabled={!connected}
             canAttach={canAttach}
             running={running}
-            queued={detail.queued}
+            queued={queue ? 0 : detail.queued}
             onSend={send}
             onStop={() => request({ type: 'interrupt', threadId })}
           />
@@ -197,27 +272,22 @@ function ThreadScreen({ threadId }: { threadId: string }) {
           subtitle={subtitle}
           left={<DrawerButton />}
           right={
-            showTools || showGit ? (
+            thread ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {showGit && thread ? <GitMenu thread={thread} running={running} /> : null}
-                {showTools && projectId ? (
-                  <GlassCapsule
-                    buttons={[
-                      {
-                        icon: 'terminal',
-                        label: t`Terminals`,
-                        hidden: !canTerminal,
-                        onPress: () => void openTerminalMenu(projectId, project?.name)
-                      },
-                      {
-                        icon: 'folder',
-                        label: t`Files`,
-                        hidden: !canFiles,
-                        onPress: () => router.push({ pathname: '/thread/[threadId]/files', params: { threadId } })
-                      }
-                    ]}
+                {showGit ? <GitMenu thread={thread} running={running} /> : null}
+                {projectId !== null && canFiles ? (
+                  <GlassCircle
+                    icon='folder'
+                    label={t`Files`}
+                    onPress={() => router.push({ pathname: '/thread/[threadId]/files', params: { threadId } })}
                   />
                 ) : null}
+                <ThreadMenu
+                  thread={thread}
+                  onTerminals={
+                    projectId !== null && canTerminal ? () => void openTerminalMenu(projectId, project?.name) : null
+                  }
+                />
               </View>
             ) : undefined
           }

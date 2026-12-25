@@ -1,17 +1,22 @@
 import {
   type ApprovalView,
   CAPABILITY_ARCHIVE,
+  CAPABILITY_COMPOSER,
   CAPABILITY_FILES,
   CAPABILITY_GIT,
   CAPABILITY_INBOX,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_PULL_REQUESTS,
+  CAPABILITY_REVIEW_NOTES,
   CAPABILITY_RUNS_ON,
   CAPABILITY_SCHEDULES,
   CAPABILITY_SERVER_SETTINGS,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
+  CAPABILITY_THREAD_ACTIONS,
+  CAPABILITY_THREAD_CHOICE,
+  CAPABILITY_TURN_CHANGES,
   CAPABILITY_UNREAD,
   CAPABILITY_USAGE,
   CAPABILITY_WORKTREE,
@@ -19,20 +24,24 @@ import {
   type ChatItemView,
   type Command,
   type CommandResult,
+  DEFAULT_FILE_SEARCH_LIMIT,
   type Envelope,
   type EnvironmentChoice,
   type Event,
   type InboxView,
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
+  type PromptImage,
   type ProtocolError,
   type ProviderLimitsView,
   type ProviderView,
+  type QueuedPromptView,
   type ServerSettingsView,
   type SettingChange,
   type SnoozeOption,
   type SubThreadView,
   type TerminalView,
+  type ThreadChoice,
   type ThreadSummary,
   type UsageRange,
   type UsageView
@@ -56,10 +65,22 @@ import {
 
 import { setSocketFactory } from '@/connection/socket'
 import { type DesktopEnd, memorySocketPair, unreachableSocket } from '@/dev/memory-socket'
+import { answerChanges, nextTurn, turnTotals } from '@/dev/mock-changes'
 import {
+  BUG_REPORT,
+  LATE_SUGGESTION,
+  MOCK_COMMANDS,
+  MOCK_SUGGESTIONS,
+  refusedSlash,
+  searchPaths,
+  threadActionsOf
+} from '@/dev/mock-composer'
+import {
+  ALL_ACTIONS,
   MOCK_APPROVALS,
   MOCK_MACHINE,
   MOCK_PROJECTS,
+  MOCK_QUEUES,
   MOCK_SUBTHREADS,
   STREAM_TEXT,
   mockThreads,
@@ -94,9 +115,14 @@ const archived = new Map<string, ThreadSummary>()
 const transcripts = new Map<string, ChatItemView[]>()
 const approvals = new Map<string, ApprovalView[]>()
 const subThreads = new Map<string, SubThreadView[]>()
-const queues = new Map<string, string[]>()
+const queues = new Map<string, QueuedPromptView[]>()
+const promptImages = new Map<string, PromptImage[]>()
+const choices = new Map<string, ThreadChoice>()
+// A new epoch tells the phone that items it already has are gone.
+const epochs = new Map<string, string>()
 const turns = new Map<string, Turn>()
 const terminals = new Map<string, Terminal>()
+const NO_REPO_PROJECT = 'p-ledger'
 let schedules: MockSchedule[] = []
 let inbox: InboxView | null = null
 let counter = 0
@@ -133,6 +159,7 @@ function seed() {
   for (const [id, items] of Object.entries(mockTranscripts())) transcripts.set(id, items)
   for (const [id, list] of Object.entries(MOCK_APPROVALS)) approvals.set(id, list)
   for (const [id, list] of Object.entries(MOCK_SUBTHREADS)) subThreads.set(id, list)
+  for (const [id, list] of Object.entries(MOCK_QUEUES)) queues.set(id, list)
   const shell = createMockShell('mood-code')
   terminals.set('term-1', { terminalId: 'term-1', title: 'Terminal 1', cols: 80, rows: 24, projectId: 'p-mood', shell })
 }
@@ -267,8 +294,21 @@ function endTurn(threadId: string, status: 'done' | 'stopped', preview: string) 
     const { turnSubThreads: _ended, ...rest } = thread
     threads.set(threadId, rest)
   }
-  const queue = queues.get(threadId) ?? []
-  const next = queue.shift()
+  const [next, ...queue] = queues.get(threadId) ?? []
+  setQueue(threadId, queue)
+  const prompt = transcripts.get(threadId)?.findLast((item) => item.kind === 'user')
+  if (prompt?.kind === 'user') {
+    const isRepo = thread?.projectId !== NO_REPO_PROJECT
+    setTimeout(
+      () =>
+        replace(threadId, {
+          ...prompt,
+          actions: ALL_ACTIONS,
+          ...(isRepo && { turnChanges: turnTotals(nextTurn()) })
+        }),
+      700
+    )
+  }
   updateThread(threadId, {
     status: 'idle',
     turnStartedAt: null,
@@ -276,8 +316,37 @@ function endTurn(threadId: string, status: 'done' | 'stopped', preview: string) 
     queued: queue.length,
     preview
   })
-  if (next !== undefined) setTimeout(() => runTurn(threadId, next), 400)
+  if (next) setTimeout(() => runTurn(threadId, next.text, next.imageCount), 1200)
 }
+
+function setQueue(threadId: string, queue: QueuedPromptView[]) {
+  queues.set(threadId, queue)
+  broadcast({ type: 'queueChanged', threadId, queue }, threadId)
+}
+
+function changeQueue(threadId: string, queue: QueuedPromptView[]) {
+  setQueue(threadId, queue)
+  updateThread(threadId, { queued: queue.length })
+}
+
+function choiceOf(thread: ThreadSummary): ThreadChoice {
+  const isClaude = thread.agent === 'claude'
+  const fallback: ThreadChoice = isClaude
+    ? { providerId: 'claude:default', model: 'claude-opus-5-5', effort: 'high', access: 'autoEdits' }
+    : { providerId: 'codex:default', model: 'gpt-5.5-codex', effort: null, access: 'supervised' }
+  return choices.get(thread.id) ?? fallback
+}
+
+function sendPrompt(thread: ThreadSummary, text: string, images: PromptImage[]): 'sent' | 'queued' {
+  if (thread.status === 'running' || thread.status === 'waitingApproval') {
+    changeQueue(thread.id, [...(queues.get(thread.id) ?? []), { id: nextId('q'), text, imageCount: images.length }])
+    return 'queued'
+  }
+  setTimeout(() => runTurn(thread.id, text, images.length, images))
+  return 'sent'
+}
+
+const refuse = (message: string): Answer => ({ error: { code: 'invalidState', message, retryable: false } })
 
 function reply(text: string) {
   const lower = text.toLowerCase()
@@ -287,14 +356,16 @@ function reply(text: string) {
   return `On it. I read the relevant files and made the change.\n\n- Updated \`src/features/workspace/store.ts\`\n- Added a migration for the old shape\n\nRun \`pnpm check-types\` to confirm.`
 }
 
-function runTurn(threadId: string, text: string, imageCount = 0) {
+function runTurn(threadId: string, text: string, imageCount = 0, images: PromptImage[] = []) {
+  const promptId = nextId('user')
+  if (images.length > 0) promptImages.set(promptId, images)
   updateThread(threadId, {
     status: 'running',
     turnStartedAt: Date.now(),
     lastActivityAt: Date.now(),
     preview: text.slice(0, 80)
   })
-  append(threadId, { kind: 'user', id: nextId('user'), text, imageCount })
+  append(threadId, { kind: 'user', id: promptId, text, imageCount })
   const toolId = nextId('tool')
   later(threadId, 700, () =>
     append(threadId, {
@@ -584,7 +655,14 @@ function answer(command: Command, connection: Connection): Answer {
       const end = command.before ? items.findIndex((item) => item.id === command.before) : items.length
       if (end === -1) return { error: { code: 'staleCursor', message: 'cursor not found', retryable: false } }
       const start = Math.max(0, end - limit)
-      return { result: { type: 'getTranscript', items: items.slice(start, end), hasMore: start > 0, epoch: 'mock-1' } }
+      return {
+        result: {
+          type: 'getTranscript',
+          items: items.slice(start, end),
+          hasMore: start > 0,
+          epoch: epochs.get(key) ?? 'mock-1'
+        }
+      }
     }
     case 'watchThread':
       connection.watching.add(command.threadId)
@@ -596,15 +674,11 @@ function answer(command: Command, connection: Connection): Answer {
     case 'sendPrompt': {
       const thread = threads.get(command.threadId)
       if (!thread) return notFound(`thread ${command.threadId}`)
-      if (thread.status === 'running' || thread.status === 'waitingApproval') {
-        const queue = queues.get(thread.id) ?? []
-        queue.push(command.text)
-        queues.set(thread.id, queue)
-        updateThread(thread.id, { queued: queue.length })
-        return { result: { type: 'sendPrompt', disposition: 'queued' } }
+      const refused = refusedSlash(command.text)
+      if (refused !== null) return { error: { code: 'badRequest', message: refused, retryable: false } }
+      return {
+        result: { type: 'sendPrompt', disposition: sendPrompt(thread, command.text, command.images ?? []) }
       }
-      setTimeout(() => runTurn(thread.id, command.text, command.images?.length ?? 0))
-      return { result: { type: 'sendPrompt', disposition: 'sent' } }
     }
     case 'newThreadOptions': {
       const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
@@ -621,6 +695,8 @@ function answer(command: Command, connection: Connection): Answer {
     case 'startThread': {
       const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
       if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
+      const refused = refusedSlash(command.text)
+      if (refused !== null) return { error: { code: 'badRequest', message: refused, retryable: false } }
       const agent = MOCK_PROVIDERS.find((provider) => provider.id === command.choice?.providerId)?.agent ?? 'claude'
       const id = nextId('t')
       const words = command.text.split(/\s+/).slice(0, 6)
@@ -640,7 +716,8 @@ function answer(command: Command, connection: Connection): Answer {
         queued: 0,
         subThreadsRunning: 0,
         limit: null,
-        preview: command.text.slice(0, 80)
+        preview: command.text.slice(0, 80),
+        actions: threadActionsOf(agent, false)
       }
       threads.set(id, thread)
       transcripts.set(id, [])
@@ -888,24 +965,213 @@ function answer(command: Command, connection: Connection): Answer {
     case 'appUpdate':
     case 'desktopUnpair':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
-    case 'editQueued':
-    case 'forkThread':
-    case 'getChangePatch':
-    case 'getChanges':
-    case 'getSuggestedPrompts':
-    case 'getThreadChoice':
     case 'listComposerCommands':
-    case 'listQueued':
-    case 'moveQueued':
-    case 'pinThread':
+      return { result: { type: 'listComposerCommands', commands: MOCK_COMMANDS } }
     case 'readComposerCommand':
+      return { result: { type: 'readComposerCommand', text: BUG_REPORT } }
+    case 'searchFiles': {
+      const isNoProject = command.target.type === 'newThread' && command.target.projectId === undefined
+      const found = isNoProject
+        ? { files: [], hasMore: false }
+        : searchPaths(command.query, command.limit ?? DEFAULT_FILE_SEARCH_LIMIT)
+      return { result: { type: 'searchFiles', ...found } }
+    }
+    case 'getSuggestedPrompts': {
+      const { threadId } = command
+      if (threads.get(threadId)?.agent !== 'claude') return { result: { type: 'getSuggestedPrompts', prompts: [] } }
+      setTimeout(
+        () =>
+          broadcast(
+            { type: 'suggestedPromptsChanged', threadId, prompts: [LATE_SUGGESTION, ...MOCK_SUGGESTIONS] },
+            threadId
+          ),
+        2500
+      )
+      return { result: { type: 'getSuggestedPrompts', prompts: MOCK_SUGGESTIONS } }
+    }
+    case 'listQueued':
+      return { result: { type: 'listQueued', queue: queues.get(command.threadId) ?? [] } }
+    case 'editQueued':
     case 'removeQueued':
+    case 'moveQueued':
+    case 'sendQueuedNow': {
+      const { threadId, queuedId } = command
+      const queue = queues.get(threadId) ?? []
+      const item = queue.find((candidate) => candidate.id === queuedId)
+      if (!item)
+        return {
+          error: { code: 'notFound', message: 'That prompt was already sent or removed.', retryable: false }
+        }
+      const others = queue.filter((candidate) => candidate !== item)
+      if (command.type === 'editQueued') {
+        const refused = refusedSlash(command.text)
+        if (refused !== null) return { error: { code: 'badRequest', message: refused, retryable: false } }
+        changeQueue(
+          threadId,
+          queue.map((candidate) => (candidate === item ? { ...item, text: command.text } : candidate))
+        )
+        return { result: { type: 'editQueued' } }
+      }
+      if (command.type === 'removeQueued') {
+        changeQueue(threadId, others)
+        return { result: { type: 'removeQueued' } }
+      }
+      if (command.type === 'moveQueued') {
+        const at = others.findIndex((candidate) => candidate.id === command.beforeId)
+        changeQueue(threadId, at === -1 ? [...others, item] : others.toSpliced(at, 0, item))
+        return { result: { type: 'moveQueued' } }
+      }
+      changeQueue(threadId, [item, ...others])
+      append(threadId, { kind: 'notice', id: nextId('notice'), text: 'Stopped by you.', tone: 'info' })
+      endTurn(threadId, 'stopped', 'Stopped.')
+      return { result: { type: 'sendQueuedNow' } }
+    }
+    case 'getThreadChoice': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      return {
+        result: {
+          type: 'getThreadChoice',
+          choice: choiceOf(thread),
+          providers: MOCK_PROVIDERS.filter((provider) => provider.agent === thread.agent),
+          canChangeAccess: thread.scheduleId === undefined
+        }
+      }
+    }
+    case 'setThreadChoice': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const choice = { ...choiceOf(thread), ...command.model, ...(command.access && { access: command.access }) }
+      choices.set(thread.id, choice)
+      broadcast({ type: 'threadChoiceChanged', threadId: thread.id, choice }, thread.id)
+      return { result: { type: 'setThreadChoice', choice } }
+    }
+    case 'getChanges':
+    case 'getChangePatch': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      return answerChanges(command, thread.projectId !== NO_REPO_PROJECT)
+    }
+    case 'sendReviewNotes': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const text = command.notes
+        .map((note) => {
+          const lines = note.from === note.to ? `${note.from}` : `${note.from}-${note.to}`
+          return `${note.path}:${lines}\n${note.quote.map((line) => `> ${line}`).join('\n')}\n${note.text}`
+        })
+        .join('\n\n')
+      return { result: { type: 'sendReviewNotes', disposition: sendPrompt(thread, text, []) } }
+    }
     case 'renameThread':
-    case 'rewindThread':
-    case 'searchFiles':
-    case 'sendQueuedNow':
-    case 'sendReviewNotes':
-    case 'setThreadChoice':
+      if (!threads.has(command.threadId)) return notFound(`thread ${command.threadId}`)
+      updateThread(command.threadId, { title: command.title })
+      return { result: { type: 'renameThread', title: command.title } }
+    case 'pinThread':
+      if (!threads.has(command.threadId)) return notFound(`thread ${command.threadId}`)
+      updateThread(command.threadId, { pinned: command.pinned })
+      return { result: { type: 'pinThread' } }
+    case 'forkThread': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const items = transcripts.get(thread.id) ?? []
+      const start = items.findIndex((item) => item.id === command.itemId)
+      const next = items.findIndex((item, index) => index > start && item.kind === 'user')
+      const kept = start === -1 || next === -1 ? items : items.slice(0, next)
+      const { turnSubThreads: _running, ...rest } = thread
+      const id = nextId('t-fork')
+      const copy: ThreadSummary = {
+        ...rest,
+        id,
+        title: `${thread.title} (fork)`,
+        status: 'idle',
+        turnStartedAt: null,
+        lastActivityAt: Date.now(),
+        pinned: false,
+        queued: 0,
+        subThreadsRunning: 0,
+        pendingApprovals: 0
+      }
+      threads.set(id, copy)
+      transcripts.set(id, kept)
+      broadcast({ type: 'threadCreated', thread: copy })
+      return { result: { type: 'forkThread', threadId: id } }
+    }
+    case 'rewindThread': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      if (thread.status === 'running') return refuse('Stop the current turn to rewind.')
+      const items = transcripts.get(thread.id) ?? []
+      const at = items.findIndex((item) => item.id === command.itemId)
+      const item = items[at]
+      if (item?.kind !== 'user') return notFound(`prompt ${command.itemId}`)
+      if (thread.agent !== 'claude')
+        return { result: { type: 'rewindThread', prompt: null, filesRestored: true, filesProblem: null } }
+      transcripts.set(thread.id, items.slice(0, at))
+      const epoch = nextId('epoch')
+      epochs.set(thread.id, epoch)
+      setTimeout(() => {
+        broadcast({ type: 'transcriptReset', threadId: thread.id, epoch }, thread.id)
+        updateThread(thread.id, { lastActivityAt: Date.now() })
+      })
+      const images = promptImages.get(item.id) ?? []
+      const filesProblem =
+        command.restoreFiles && thread.id === 't-branch' ? 'src/branch.ts changed while it was restored.' : null
+      return {
+        result: {
+          type: 'rewindThread',
+          prompt: { text: item.text, images, imagesOmitted: item.imageCount - images.length },
+          filesRestored: command.restoreFiles && filesProblem === null,
+          filesProblem
+        }
+      }
+    }
+    case 'listBots':
+    case 'listBotThreads':
+    case 'getBotHome':
+    case 'getBotPicture':
+    case 'openBotChat':
+    case 'setBotPaused':
+    case 'setBotMuted':
+    case 'markBotUnread':
+    case 'startBotSuggestion':
+    case 'dismissBotSuggestion':
+    case 'lookAroundNow':
+    case 'answerBotTrigger':
+    case 'setBotTriggerEnabled':
+    case 'setBotItemDone':
+    case 'handOverBotItem':
+    case 'getJobBoard':
+    case 'listFinishedJobs':
+    case 'searchJobs':
+    case 'getJob':
+    case 'getJobReport':
+    case 'getJobChanges':
+    case 'getJobChangePatch':
+    case 'getJobOptions':
+    case 'readJobList':
+    case 'addJobs':
+    case 'addJobFromThread':
+    case 'addJobFollowUps':
+    case 'copyJob':
+    case 'editJob':
+    case 'getJobWhen':
+    case 'queueJob':
+    case 'previewJob':
+    case 'actOnJob':
+    case 'undoJobMove':
+    case 'previewJobsMerge':
+    case 'mergeJobs':
+    case 'cancelJobsMerge':
+    case 'undoJobsMerge':
+    case 'keepJobsMerge':
+    case 'setJobFactory':
+    case 'dismissJobsAway':
+    case 'getIssueSources':
+    case 'listIssues':
+    case 'listIssueLabels':
+    case 'getIssue':
+    case 'addJobsFromIssues':
       return { error: { code: 'unknownCommand', message: 'The demo desktop does not do that yet.', retryable: false } }
   }
 }
@@ -1001,7 +1267,12 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_PULL_REQUESTS,
                 CAPABILITY_GIT,
                 CAPABILITY_INBOX,
-                CAPABILITY_SCHEDULES
+                CAPABILITY_SCHEDULES,
+                CAPABILITY_COMPOSER,
+                CAPABILITY_THREAD_CHOICE,
+                CAPABILITY_TURN_CHANGES,
+                CAPABILITY_REVIEW_NOTES,
+                CAPABILITY_THREAD_ACTIONS
               ],
               desktopReady: true,
               serverTime: Date.now()

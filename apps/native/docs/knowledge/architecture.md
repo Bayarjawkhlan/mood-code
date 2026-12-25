@@ -22,7 +22,7 @@ All in `src/app/`.
 | `(main)/threads.tsx`          | The thread list, with filters and search                     |
 | `(main)/schedules.tsx`        | The desktop's schedules; Run now, Pause, Resume in a menu    |
 | `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
-| `(main)/thread/[threadId].tsx` | A thread: chat, approvals, composer                         |
+| `(main)/thread/[threadId].tsx` | A thread: chat, approvals, queue, composer                  |
 | `schedule/[scheduleId].tsx`   | A schedule's History; a run opens as a thread             |
 | `pull/index.tsx`              | One pull request: checks, files, activity, actions menu      |
 | `pull/file.tsx`               | One changed file's diff, from GitHub's patch                 |
@@ -33,8 +33,11 @@ All in `src/app/`.
 | `thread/[threadId]/sub/[subThreadId].tsx` | A sub-thread's chat, read only                   |
 | `thread/[threadId]/files.tsx` | The project's file tree                                      |
 | `thread/[threadId]/file.tsx`  | Read-only, highlighted file                                  |
-| `thread/[threadId]/changes.tsx` | The thread folder's git changes, staged and unstaged       |
-| `thread/[threadId]/diff.tsx`  | One changed file's diff against HEAD, with Discard file      |
+| `thread/[threadId]/changes.tsx` | Changes of one turn, of the thread, or uncommitted (staged and unstaged) |
+| `thread/[threadId]/diff.tsx`  | One file's diff in that scope, with notes to the agent; Discard file when uncommitted |
+| `thread/[threadId]/note.tsx`  | Sheet: write or edit a note on the selected lines            |
+| `thread/[threadId]/queued.tsx` | Sheet: edit a queued message                                |
+| `thread/[threadId]/rename.tsx` | Sheet: rename the thread                                    |
 | `thread/[threadId]/commit.tsx` | Sheet: choose files, write or generate the message, commit  |
 | `thread/[threadId]/branches.tsx` | Sheet: search and switch the thread folder's branch       |
 | `terminal/[terminalId].tsx`   | xterm in a WebView with a key bar                            |
@@ -64,7 +67,16 @@ All in `src/app/`.
 
 `confirmIdentity(reason)` in `src/features/security/confirm-identity.ts` asks for Face ID, a fingerprint or the passcode
 and resolves to whether the action may go on. Call it after the confirmation and before the request. A pass counts for
-five minutes unless Settings → Security says otherwise, and a phone without a lock is let through.
+five minutes unless Settings → Security says otherwise, and a phone without a lock is let through. Full access goes
+through `confirmFullAccess()` beside it, which also asks the question, for new threads and for one thread.
+
+### Changes and notes
+
+- `changes.tsx` and `diff.tsx` take their scope as route params (`DiffScopeParams`): build them with `scopeParams()` and
+  read them with `parseScope()` in `src/features/git/scopes.ts`.
+- A note keeps its scope and the text of its lines. `placeNotes()` (`src/features/notes/utils.ts`) finds the lines again
+  by that text, so a note follows code that moved; one whose lines are gone is listed above the diff.
+- `TextSheet` (`src/components/text-sheet.tsx`) is the sheet for editing one text.
 
 ## Stores
 
@@ -81,11 +93,16 @@ In `src/stores/`, in memory only:
 | `git`         | The last git status per thread, read by the header menu and the git screens             |
 | `inbox`       | The desktop's Inbox groups and count, replaced by each `inboxChanged` event             |
 | `schedules`   | The desktop's schedules, replaced by `schedulesChanged`, and each opened History's runs |
+| `composer`    | Per thread: the queue, the model, effort and access with their options, suggested prompts |
+| `drafts`      | The unsent message of each thread, so a rewound prompt has a place while its screen is closed |
+| `changes`     | The last answer per thread and scope, shown while a new one loads                       |
+| `notes`       | Notes to the agent per thread; saved by `src/connection/notes.ts`                       |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
 `hello` lists the `terminal.v1` or `files.v1` capability. Inbox, Automations and Pull requests are in the drawer when the
 desktop has `inbox.v1`, `schedules.v1` and `pullRequests.v1`, read from the last hello it sent (kept on its record), so
-they stay while it is offline.
+they stay while it is offline. The parts of a thread follow the data too: the queue, the controls, the changes card and
+each thread action are shown only when the desktop sent them, so threads from another environment have fewer.
 
 ## Mock desktop
 

@@ -5,7 +5,7 @@ import { useConnection } from '@/stores/connection'
 
 export type AlertKind = 'needsInput' | 'finished'
 
-export type ToastKind = 'success' | 'failure'
+export type ToastKind = 'success' | 'failure' | 'working'
 
 export type InAppAlert =
   | { id: number; kind: AlertKind; threadId: string; title: string }
@@ -42,7 +42,9 @@ export function showToast(
   message: string,
   pullRequest?: { repo: string; number: number }
 ) {
-  useAlerts.setState({ alert: { id: ++counter, kind, title, message, ...(pullRequest && { pullRequest }) } })
+  const id = ++counter
+  useAlerts.setState({ alert: { id, kind, title, message, ...(pullRequest && { pullRequest }) } })
+  return id
 }
 
 export function dismissAlert(id: number) {

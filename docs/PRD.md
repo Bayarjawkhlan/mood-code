@@ -524,7 +524,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   rules: blocks of plain text, phrases the reply asks for ("reply “go ahead”") and the options of its last question. Code,
   commands, data and output are left out. Tab or ↩ puts one into the composer and never sends it, Escape closes the menu,
   and with nothing to offer Tab moves the focus. Nothing on the screen tells of them before Tab. Jobs, bot chats,
-  automations, sub-threads, threads on another computer and the phone have none. Settings → Threads → Suggest prompts with
+  automations, sub-threads and threads on another computer have none; the phone app shows them as chips. Settings → Threads → Suggest prompts with
   Tab (on) turns it off, and then nothing is asked for.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
@@ -1014,7 +1014,24 @@ Chromium runtimes. One Tauri app cuts that memory.
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
   effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer
   is one floating row (**+**, the prompt, mic, send) until the prompt wraps, then the prompt takes its own row above
-  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). While a turn's
+  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). In a thread and
+  in the new thread sheet, `/` at the start lists the desktop's commands and skills and `@` its files and folders in a
+  list above the composer that filters while typing (`composer.v1`). An idle thread with an empty composer shows the
+  **suggested prompts** as chips; a tap puts one into the composer and never sends it. **Queued** messages are listed
+  above the composer, folded when there are more than two: each can be edited, sent now, moved or removed, and the list
+  follows the desktop live. A row above the composer has **model and effort**, **access** and where the thread runs, each
+  in a native menu (`threadChoice.v1`); a change during a turn applies from the next one and says so.
+  A finished turn that changed files has a **changes card** under its reply (`turnChanges.v1`). It opens **Review
+  changes**, which switches between **This turn** (or **Last turn**), **Thread** and **Uncommitted**; only Uncommitted
+  shows staged and unstaged files and can commit and discard. A list or diff that is cut short says so. The file tree marks the thread's changed files
+  and the folders that hold them.
+  **Notes to the agent** (`reviewNotes.v1`): in any of these diffs a tap on a line, and a second tap for a range, opens a
+  sheet to write a note. Notes show under their lines, can be edited or deleted, are collected across the files of the
+  thread and stay on the phone until they are sent, also after a restart (at most 50 per thread). A bar with their
+  number sends them all as one prompt and returns to the thread; discarding them asks first.
+  A thread can be **renamed, pinned and forked** from its header menu or a long press on its row (`threadActions.v1`). A
+  long press on a prompt copies it, **rewinds** the chat to it, with or without **restoring the files**, or forks from
+  there, as far as the agent allows. A rewound prompt goes back into the composer with its images. While a turn's
   subagents run, a pill above the composer shows how many still run out of how many the turn started (`1/4`, a people
   icon); tapping it scrolls to the turn's first subagent, and the thread's row shows the same count (spec
   `_root/0070`; later the count takes in the sub-threads a turn starts too). Subagents started together fold into one
@@ -1048,14 +1065,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   The phone app has a **drawer** like the desktop's rail (spec `_root/0096`). It opens with a right swipe or the button at
   the left of the header, which carries the Inbox count as a badge, on every page and on an open thread, which has the
   whole screen. It holds a search (projects by name, threads by title, hidden projects included), **New thread**, the
-  pages **Inbox** with its count, **Threads**, **Automations** and **Pull requests**, the projects with their threads
+  pages **Inbox** with its count, **Threads**, **Automations** and **Pull requests**, a **Pinned** group with the pinned
+  threads, which are then left out of their project, the projects with their threads
   (status ring, title, age), threads without a project and a folded **Settled** group. A project folds with a tap, which
   is remembered; folded, it shows its thread count and most urgent ring. The footer has the paired desktop with its
   connection status (opens Environments), Usage and Settings. Files, changes, a diff, a sub-thread, a pull request, a
   terminal and an automation's History open over the drawer with a Back button and the back swipe. The app opens on
   Inbox, or on Threads when the desktop has no Inbox, or in the last thread with that setting on.
   **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, giving new threads
-  Full access, merging a pull request and discarding a file. One check counts for five minutes, also while the app is in
+  or one thread Full access, merging a pull request, discarding a file and restoring files. One check counts for five minutes, also while the app is in
   the background, and a phone without a lock is let through.
   **Inbox** (`inbox.v1`) lists the desktop Inbox's
   Needs you, Working and Unread groups live; a swipe or a long press marks a

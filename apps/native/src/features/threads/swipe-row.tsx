@@ -29,6 +29,7 @@ import {
   snooze,
   wake
 } from '@/features/threads/thread-actions'
+import { rowAllows } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
 import { readableTextOn } from '@/lib/color'
 import { openThread } from '@/lib/open-thread'
@@ -41,7 +42,7 @@ const LABEL_GAP = 6
 const LABEL_HEIGHT = 17
 const SPRING = { damping: 22, stiffness: 240, mass: 0.8 }
 
-// Settled rows are 44 pt tall, so their buttons are smaller and the label is only spoken.
+// Settled rows and a bot's rows are low, so their buttons are smaller and the label is only spoken.
 const METRICS = {
   regular: { circle: 52, slot: 74, icon: 22, column: 52 + LABEL_GAP + LABEL_HEIGHT, labels: true },
   compact: { circle: 34, slot: 50, icon: 16, column: 34, labels: false }
@@ -162,11 +163,14 @@ export function useRowAccessibilityActions(thread: ThreadSummary) {
     ...(thread.actions?.pin ? [{ name: 'pin', label: thread.pinned ? t`Unpin` : t`Pin` }] : []),
     ...(thread.actions?.fork ? [{ name: 'fork', label: t`Fork` }] : [])
   ]
+  const allows = rowAllows(thread)
+  const snoozeAction =
+    thread.status === 'snoozed' ? { name: 'wake', label: t`Wake` } : { name: 'snooze', label: t`Snooze` }
   const accessibilityActions = isSettled(thread)
     ? [{ name: 'restore', label: t`Restore` }, unreadAction, ...threadActions]
     : [
-        { name: 'settle', label: t`Settle` },
-        thread.status === 'snoozed' ? { name: 'wake', label: t`Wake` } : { name: 'snooze', label: t`Snooze` },
+        ...(allows.settle ? [{ name: 'settle', label: t`Settle` }] : []),
+        ...(allows.snooze ? [snoozeAction] : []),
         unreadAction,
         ...threadActions
       ]
@@ -205,9 +209,9 @@ export function useRowAccessibilityActions(thread: ThreadSummary) {
 // The button a full swipe presses: Settle in the thread list, Mark as read or unread in the Inbox.
 export type SwipePrimary = 'settle' | 'read'
 
-type SwipeRowProps = { thread: ThreadSummary; primary?: SwipePrimary; children: ReactNode }
+type SwipeRowProps = { thread: ThreadSummary; primary?: SwipePrimary; compact?: boolean; children: ReactNode }
 
-export function SwipeRow({ thread, primary = 'settle', children }: SwipeRowProps) {
+export function SwipeRow({ thread, primary = 'settle', compact = false, children }: SwipeRowProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const translation = useSharedValue(0)
@@ -220,17 +224,19 @@ export function SwipeRow({ thread, primary = 'settle', children }: SwipeRowProps
 
   const settled = isSettled(thread)
   const snoozed = thread.status === 'snoozed'
-  const metrics = settled ? METRICS.compact : METRICS.regular
-  const slots = settled ? 1 : 2
+  const metrics = settled || compact ? METRICS.compact : METRICS.regular
+  const allows = rowAllows(thread)
+  const canSnooze = !settled && allows.snooze
+  const slots = canSnooze ? 2 : 1
   const panel = slots * metrics.slot + EDGE
   const onTint = readableTextOn(theme.tint)
-  const reads = primary === 'read'
+  const reads = primary === 'read' || !allows.settle
   const primaryLabel = reads ? (thread.unread ? t`Mark as read` : t`Mark as unread`) : settled ? t`Restore` : t`Settle`
   const primaryIcon: IconName = reads ? (thread.unread ? 'markRead' : 'markUnread') : settled ? 'restore' : 'check'
 
   const reveal = () => {
     setRevealed(true)
-    if (!settled && !snoozed) void refreshSnoozeOptions()
+    if (canSnooze && !snoozed) void refreshSnoozeOptions()
   }
 
   const hide = () => {
@@ -359,7 +365,7 @@ export function SwipeRow({ thread, primary = 'settle', children }: SwipeRowProps
                 onPress={pressPrimary}
               />
             </Animated.View>
-            {settled ? null : (
+            {canSnooze ? (
               <Animated.View style={[slotStyle, secondaryStyle]}>
                 {snoozed ? (
                   <ButtonSlot
@@ -377,7 +383,7 @@ export function SwipeRow({ thread, primary = 'settle', children }: SwipeRowProps
                   <SnoozeSlot thread={thread} metrics={metrics} onDone={close} />
                 )}
               </Animated.View>
-            )}
+            ) : null}
           </View>
           <View pointerEvents='none' style={[StyleSheet.absoluteFill, { justifyContent: 'center' }]}>
             <View style={{ height: metrics.column }}>

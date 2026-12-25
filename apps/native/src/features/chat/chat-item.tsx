@@ -12,12 +12,12 @@ import { router } from 'expo-router'
 import { Icon, type IconName } from '@/components/icon'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import { RequestPrompt } from '@/features/bots/request-prompt'
 import { Markdown } from '@/features/chat/markdown'
 import { ThoughtRow, ToolCallRow } from '@/features/chat/tool-run'
+import type { UserItem } from '@/features/chat/utils'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
-
-export type UserItem = Extract<ChatItemView, { kind: 'user' }>
 
 type Props = {
   item: ChatItemView
@@ -139,7 +139,11 @@ export const ChatItem = memo(function ChatItem({ item, threadId, footer, onHoldP
   const { t } = useLingui()
   switch (item.kind) {
     case 'user':
-      return <UserBubble item={item} onHold={onHoldPrompt} />
+      return item.request ? (
+        <RequestPrompt item={item} request={item.request} onHold={onHoldPrompt} />
+      ) : (
+        <UserBubble item={item} onHold={onHoldPrompt} />
+      )
     case 'assistant':
       return (
         <View>

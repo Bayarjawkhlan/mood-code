@@ -2,13 +2,16 @@ import { type ReactNode, memo } from 'react'
 
 import { Pressable, View } from 'react-native'
 
+import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+import type { BotRing, BotView, ProjectView, ThreadSummary } from '@mood-code/protocol'
 
+import { BotAvatar } from '@/components/bot-face'
 import { Icon, type IconName } from '@/components/icon'
 import { ProjectIcon } from '@/components/project-icon'
 import { RING_LABELS, StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import { BOT_STATUS } from '@/features/bots/labels'
 import { showRowActions } from '@/features/threads/thread-actions'
 import { type ThreadRing, threadRing } from '@/features/threads/utils'
 import { relativeTime } from '@/lib/time'
@@ -186,3 +189,127 @@ export function SettledHeadingRow({ count, open, onToggle }: { count: number; op
     </View>
   )
 }
+
+type BotsHeadingProps = {
+  count: number
+  needsYou: number
+  ring: BotRing
+  open: boolean
+  onToggle: () => void
+}
+
+export function BotsHeadingRow({ count, needsYou, ring, open, onToggle }: BotsHeadingProps) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  const status = open || ring === 'idle' ? null : t(BOT_STATUS[ring])
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole='button'
+      accessibilityLabel={status ? t`Bots (${count}), ${status}` : t`Bots (${count})`}
+      accessibilityState={{ expanded: open }}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        marginTop: 6,
+        paddingLeft: 18,
+        paddingRight: 18,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        opacity: pressed ? 0.6 : 1
+      })}
+    >
+      <Txt variant='label' weight='medium' tone='secondary' style={{ flex: 1 }}>
+        {t`Bots`}
+      </Txt>
+      {status ? <StatusRing state={ring} size={12} decorative /> : null}
+      {open ? null : <Meta>{needsYou > 0 ? needsYou : count}</Meta>}
+      <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} color={theme.chevron} weight='semibold' />
+    </Pressable>
+  )
+}
+
+function Mark({ icon, count, color }: { icon: IconName; count?: number; color: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <Icon name={icon} size={12} color={color} />
+      {count === undefined ? null : (
+        <Txt variant='caption' mono color={color} style={{ fontVariant: ['tabular-nums'] }}>
+          {count}
+        </Txt>
+      )}
+    </View>
+  )
+}
+
+type BotRowProps = { bot: BotView; now: number; selected: boolean; onOpen: (botId: string) => void }
+
+export const DrawerBotRow = memo(function DrawerBotRow({ bot, now, selected, onOpen }: BotRowProps) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  const { name, needsYou, newSuggestions, activity } = bot
+  const age = bot.activityAt === null ? null : relativeTime(t, bot.activityAt, now)
+  const label = [
+    name,
+    t(BOT_STATUS[bot.ring]),
+    bot.unread ? t`Unread` : null,
+    needsYou > 0 ? t`${needsYou} waiting for you` : null,
+    newSuggestions > 0 ? t`${plural(newSuggestions, { one: '# new suggestion', other: '# new suggestions' })}` : null,
+    bot.muted ? t`Muted` : null,
+    activity,
+    age
+  ]
+  const surface = selected ? theme.selected : theme.rail
+  return (
+    <Pressable
+      onPress={() => onOpen(bot.id)}
+      accessibilityRole='button'
+      accessibilityLabel={label.filter(Boolean).join(', ')}
+      accessibilityState={{ selected }}
+      style={({ pressed }) => ({
+        minHeight: 54,
+        marginHorizontal: 8,
+        paddingLeft: 5,
+        paddingRight: 10,
+        paddingVertical: 7,
+        gap: 9,
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: RADIUS,
+        backgroundColor: selected ? theme.selected : pressed ? theme.raise : 'transparent'
+      })}
+    >
+      <View style={{ opacity: bot.paused ? 0.5 : 1 }}>
+        <BotAvatar face={bot.face} ring={bot.ring} size={28} surface={surface} />
+      </View>
+      <View style={{ flex: 1, gap: 1, opacity: bot.paused ? 0.6 : 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Txt
+            variant='meta'
+            weight={bot.unread ? 'semibold' : selected ? 'medium' : 'regular'}
+            numberOfLines={1}
+            style={{ flexShrink: 1 }}
+          >
+            {name}
+          </Txt>
+          {bot.muted ? <Icon name='bellOff' size={11} color={theme.textSecondary} /> : null}
+          <View style={{ flex: 1 }} />
+          {age ? <Meta>{age}</Meta> : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Txt
+            variant='caption'
+            weight={bot.unread ? 'medium' : 'regular'}
+            tone={bot.unread ? 'primary' : 'secondary'}
+            numberOfLines={1}
+            style={{ flex: 1 }}
+          >
+            {activity}
+          </Txt>
+          {newSuggestions > 0 ? <Mark icon='suggestion' count={newSuggestions} color={theme.textSecondary} /> : null}
+          {needsYou > 0 ? <Mark icon='approval' count={needsYou} color={theme.warn} /> : null}
+        </View>
+      </View>
+    </Pressable>
+  )
+})

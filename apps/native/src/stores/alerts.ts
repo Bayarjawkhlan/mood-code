@@ -1,6 +1,7 @@
 import type { ThreadSummary } from '@mood-code/protocol'
 import { create } from 'zustand'
 
+import { botOf } from '@/stores/bots'
 import { useConnection } from '@/stores/connection'
 
 export type AlertKind = 'needsInput' | 'finished'
@@ -8,7 +9,7 @@ export type AlertKind = 'needsInput' | 'finished'
 export type ToastKind = 'success' | 'failure' | 'working'
 
 export type InAppAlert =
-  | { id: number; kind: AlertKind; threadId: string; title: string }
+  | { id: number; kind: AlertKind; threadId: string; title: string; chat?: { botId: string; isHome: boolean } }
   | { id: number; kind: ToastKind; title: string; message: string; pullRequest?: { repo: string; number: number } }
 
 export const useAlerts = create<{ alert: InAppAlert | null }>(() => ({ alert: null }))
@@ -28,12 +29,17 @@ function changeOf(before: ThreadSummary, after: ThreadSummary): AlertKind | null
 
 // `open` is true while a screen shows the thread: what is on screen needs no alert.
 export function noticeThreadChange(before: ThreadSummary | undefined, after: ThreadSummary, open: boolean) {
-  if (!before || open) return
+  const { bot } = after
+  if (!before || open || bot?.role === 'look') return
+  if (bot?.role === 'chat' && botOf(bot.botId)?.muted) return
   const kind = changeOf(before, after)
   if (!kind) return
   const { alertApprovals, alertFinished } = useConnection.getState().settings
   if (kind === 'needsInput' ? !alertApprovals : !alertFinished) return
-  useAlerts.setState({ alert: { id: ++counter, kind, threadId: after.id, title: after.title } })
+  const chat = bot?.role === 'chat' ? { botId: bot.botId, isHome: bot.isHome } : undefined
+  useAlerts.setState({
+    alert: { id: ++counter, kind, threadId: after.id, title: after.title, ...(chat && { chat }) }
+  })
 }
 
 export function showToast(

@@ -17,12 +17,25 @@ export const useThreads = create<ThreadsState>(() => ({
   error: null
 }))
 
+// A bot's chats and looks live on the bot's page. Its workers are threads of their project like any other.
+export function isOnBotPage(thread: Pick<ThreadSummary, 'bot'>) {
+  return thread.bot?.role === 'chat' || thread.bot?.role === 'look'
+}
+
+const byId = (list: readonly ThreadSummary[]) => Object.fromEntries(list.map((thread) => [thread.id, thread]))
+
+// The desktop lists the threads on bots' pages apart from the others, so each list replaces only its own kind.
+function replaceKind(threads: Record<string, ThreadSummary>, list: ThreadSummary[], onBotPage: boolean) {
+  const others = Object.values(threads).filter((thread) => isOnBotPage(thread) !== onBotPage)
+  return { ...byId(others), ...byId(list) }
+}
+
 export function setThreads(list: ThreadSummary[]) {
-  useThreads.setState({
-    threads: Object.fromEntries(list.map((thread) => [thread.id, thread])),
-    loaded: true,
-    error: null
-  })
+  useThreads.setState((state) => ({ threads: replaceKind(state.threads, list, false), loaded: true, error: null }))
+}
+
+export function setBotThreads(list: ThreadSummary[]) {
+  useThreads.setState((state) => ({ threads: replaceKind(state.threads, list, true) }))
 }
 
 export function upsertThread(thread: ThreadSummary) {
@@ -38,6 +51,7 @@ export function patchThread(id: string, patch: Partial<ThreadSummary>) {
 
 export function removeThread(id: string) {
   useThreads.setState((state) => {
+    if (!state.threads[id]) return state
     const { [id]: _removed, ...rest } = state.threads
     return { threads: rest }
   })

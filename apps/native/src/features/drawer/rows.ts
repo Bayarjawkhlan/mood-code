@@ -1,4 +1,4 @@
-import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+import type { BotRing, BotView, ProjectView, ThreadSummary } from '@mood-code/protocol'
 
 import type { ThreadSorting } from '@/connection/storage'
 import { type ThreadRing, mostUrgentRing, splitThreads } from '@/features/threads/utils'
@@ -10,6 +10,8 @@ type Heading = 'pinned' | 'projects' | 'loose'
 export type DrawerRow =
   | { type: 'page'; page: DrawerPage }
   | { type: 'heading'; heading: Heading }
+  | { type: 'botsHeading'; count: number; needsYou: number; ring: BotRing; open: boolean }
+  | { type: 'bot'; bot: BotView }
   | { type: 'project'; project: ProjectView; count: number; ring: ThreadRing; open: boolean }
   | { type: 'thread'; thread: ThreadSummary; nested: boolean }
   | { type: 'pinned'; thread: ThreadSummary; project: ProjectView | undefined }
@@ -19,6 +21,8 @@ export type DrawerRow =
 
 type Input = {
   pages: readonly DrawerPage[]
+  bots: readonly BotView[]
+  botsFolded: boolean
   projects: readonly ProjectView[]
   threads: Record<string, ThreadSummary>
   query: string
@@ -31,6 +35,20 @@ type Input = {
 const threadRow =
   (nested: boolean) =>
   (thread: ThreadSummary): DrawerRow => ({ type: 'thread', thread, nested })
+
+const BOT_RINGS: readonly BotRing[] = ['needsYou', 'working']
+
+function botRows({ bots, botsFolded }: Input, query: string): DrawerRow[] {
+  const found = bots.filter(({ name, handle }) => `${name}\n@${handle}`.toLowerCase().includes(query))
+  if (found.length === 0) return []
+  const open = query !== '' || !botsFolded
+  const needsYou = found.reduce((sum, bot) => sum + bot.needsYou, 0)
+  const ring = BOT_RINGS.find((candidate) => found.some((bot) => bot.ring === candidate)) ?? 'idle'
+  return [
+    { type: 'botsHeading', count: found.length, needsYou, ring, open },
+    ...(open ? found.map((bot): DrawerRow => ({ type: 'bot', bot })) : [])
+  ]
+}
 
 // A search opens every group it finds something in, hidden projects included, and leaves the saved folds alone.
 export function drawerRows(input: Input): DrawerRow[] {
@@ -82,6 +100,7 @@ export function drawerRows(input: Input): DrawerRow[] {
   const pageRows = searching ? [] : pages.map((page): DrawerRow => ({ type: 'page', page }))
   const rows: DrawerRow[] = [
     ...pageRows,
+    ...botRows(input, query),
     ...withHeading('pinned', pinnedRows),
     ...withHeading('projects', projectRows),
     ...withHeading('loose', looseRows),
@@ -105,12 +124,15 @@ export function drawerRowKey(row: DrawerRow) {
       return `page:${row.page}`
     case 'heading':
       return `heading:${row.heading}`
+    case 'bot':
+      return `bot:${row.bot.id}`
     case 'project':
       return `project:${row.project.id}`
     case 'thread':
     case 'pinned':
     case 'settled':
       return row.thread.id
+    case 'botsHeading':
     case 'settledHeading':
     case 'noMatch':
       return row.type

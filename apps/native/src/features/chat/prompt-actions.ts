@@ -6,8 +6,8 @@ import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
 
 import { errorMessage, request } from '@/connection/session'
-import type { UserItem } from '@/features/chat/chat-item'
 import { type PromptOption, promptOptions } from '@/features/chat/prompt-options'
+import type { UserItem } from '@/features/chat/utils'
 import { confirmIdentity } from '@/features/security/confirm-identity'
 import { fork, withProgress } from '@/features/threads/thread-actions'
 import { type SheetAction, showActions } from '@/lib/action-sheet'
@@ -16,9 +16,16 @@ import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
 import { useThreads } from '@/stores/threads'
 
-type Rewind = { threadId: string; itemId: string; restoreFiles: boolean; onPrompt: (prompt: RewoundPrompt) => void }
+type Rewind = {
+  threadId: string
+  itemId: string
+  // The desktop gives back only the owner's own prompt, never one that someone else asked for.
+  comesBack: boolean
+  restoreFiles: boolean
+  onPrompt: (prompt: RewoundPrompt) => void
+}
 
-async function rewind({ threadId, itemId, restoreFiles, onPrompt }: Rewind) {
+async function rewind({ threadId, itemId, restoreFiles, onPrompt }: Omit<Rewind, 'comesBack'>) {
   if (restoreFiles && !(await confirmIdentity(i18n._(msg`Restore the files`)))) return
   try {
     const { prompt, filesRestored, filesProblem } = await withProgress(
@@ -49,9 +56,13 @@ function confirmRewind(option: Exclude<PromptOption, 'fork'>, target: Omit<Rewin
       return showActions(
         i18n._(msg`Rewind to before this message?`),
         [{ label: i18n._(msg`Rewind`), destructive: true, onPress: run(false) }],
-        i18n._(
-          msg`This message and everything after it leave the chat, and its text goes back into the message box. The files stay as they are now.`
-        )
+        target.comesBack
+          ? i18n._(
+              msg`This message and everything after it leave the chat, and its text goes back into the message box. The files stay as they are now.`
+            )
+          : i18n._(
+              msg`This message and everything after it leave the chat. Its text does not go into the message box, because you did not write it here. The files stay as they are now.`
+            )
       )
     case 'rewindFiles':
       return showActions(
@@ -80,20 +91,23 @@ const LABELS: Record<PromptOption, ReturnType<typeof msg>> = {
 }
 
 export function showPromptActions(thread: ThreadSummary, item: UserItem, onPrompt: (prompt: RewoundPrompt) => void) {
+  const text = item.request?.text ?? item.text
+  const comesBack = item.request === undefined
+  const allowed = thread.bot?.role === 'look' ? undefined : thread.actions
   const running = useThreads.getState().threads[thread.id]?.status === 'running'
-  const options = promptOptions(thread.actions, item.actions, running)
-  const waiting = running && promptOptions(thread.actions, item.actions, false).length > options.length
+  const options = promptOptions(allowed, item.actions, running)
+  const waiting = running && promptOptions(allowed, item.actions, false).length > options.length
   const actions = options.map((option): SheetAction => ({
     label: i18n._(LABELS[option]),
     onPress: () => {
       if (option === 'fork') void fork(thread, item.id, openThread)
-      else confirmRewind(option, { threadId: thread.id, itemId: item.id, onPrompt })
+      else confirmRewind(option, { threadId: thread.id, itemId: item.id, comesBack, onPrompt })
     }
   }))
   void Haptics.selectionAsync()
   showActions(
-    item.text.replace(/\s+/g, ' ').slice(0, 80),
-    [{ label: i18n._(msg`Copy`), onPress: () => void Clipboard.setStringAsync(item.text) }, ...actions],
+    text.replace(/\s+/g, ' ').slice(0, 80),
+    [{ label: i18n._(msg`Copy`), onPress: () => void Clipboard.setStringAsync(text) }, ...actions],
     waiting ? i18n._(msg`Rewinding is possible again when this turn ends.`) : undefined
   )
 }

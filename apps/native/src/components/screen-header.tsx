@@ -12,10 +12,12 @@ import { Txt } from '@/components/text'
 import { useTheme } from '@/theme/use-theme'
 
 const HEADER_HEIGHT = 60
+// The header keeps its height, so its two lines stop growing before they leave it.
+const MAX_SCALE = 1.4
 
-type Props = { title: string; subtitle?: string; left?: ReactNode; right?: ReactNode }
+type Props = { title: string; subtitle?: string; left?: ReactNode; leading?: ReactNode; right?: ReactNode }
 
-export function ScreenHeader({ title, subtitle, left, right }: Props) {
+export function ScreenHeader({ title, subtitle, left, leading, right }: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   const insets = useSafeAreaInsets()
@@ -38,12 +40,19 @@ export function ScreenHeader({ title, subtitle, left, right }: Props) {
         }}
       >
         {left ?? <GlassCircle icon='chevronLeft' label={t`Back`} onPress={() => router.back()} />}
+        {leading}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt variant='navTitle' weight='semibold' numberOfLines={1} accessibilityRole='header'>
+          <Txt
+            variant='navTitle'
+            weight='semibold'
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_SCALE}
+            accessibilityRole='header'
+          >
             {title}
           </Txt>
           {subtitle ? (
-            <Txt variant='caption' tone='secondary' numberOfLines={1}>
+            <Txt variant='caption' tone='secondary' numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE}>
               {subtitle}
             </Txt>
           ) : null}

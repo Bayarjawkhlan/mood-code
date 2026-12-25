@@ -31,6 +31,7 @@ import { attachClient, detachClient } from '@/connection/sync'
 import { keyFingerprint } from '@/lib/fingerprint'
 import { type PairLink, isTailscaleHost, socketUrl } from '@/lib/pair-link'
 import { randomBytes, randomFraction } from '@/lib/random'
+import { resetBots } from '@/stores/bots'
 import { resetChanges } from '@/stores/changes'
 import { resetComposer } from '@/stores/composer'
 import {
@@ -170,6 +171,7 @@ function resetDesktopData() {
   resetTranscripts()
   resetPullRequests()
   resetInbox()
+  resetBots()
   resetSchedules()
   resetGit()
   resetChanges()

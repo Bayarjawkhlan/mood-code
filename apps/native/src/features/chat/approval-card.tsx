@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { Alert, ScrollView, View } from 'react-native'
 
@@ -20,7 +20,15 @@ const TITLES: Record<ApprovalKind, MessageDescriptor> = {
   tool: msg`Use a tool?`
 }
 
-export function ApprovalCard({ threadId, approval }: { threadId: string; approval: ApprovalView }) {
+type Props = {
+  threadId: string
+  approval: ApprovalView
+  // False in a bot's chat, where it would last into turns other people ask for.
+  canAllowThread?: boolean
+  asked?: ReactNode
+}
+
+export function ApprovalCard({ threadId, approval, canAllowThread = true, asked }: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   const [sending, setSending] = useState(false)
@@ -53,6 +61,7 @@ export function ApprovalCard({ threadId, approval }: { threadId: string; approva
           {approval.tool}
         </Txt>
       </View>
+      {asked}
       <View style={{ backgroundColor: theme.surfaceCode, borderRadius: RADIUS, maxHeight: 180 }}>
         <ScrollView nestedScrollEnabled contentContainerStyle={{ padding: 10 }}>
           <Txt variant='codeSmall' mono selectable color={theme.syntax.text}>
@@ -62,13 +71,15 @@ export function ApprovalCard({ threadId, approval }: { threadId: string; approva
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Button label={t`Allow once`} kind='primary' fill disabled={sending} onPress={() => void answer('once')} />
-        <Button
-          label={t`Allow for this thread`}
-          kind='secondary'
-          fill
-          disabled={sending}
-          onPress={() => void answer('thread')}
-        />
+        {canAllowThread ? (
+          <Button
+            label={t`Allow for this thread`}
+            kind='secondary'
+            fill
+            disabled={sending}
+            onPress={() => void answer('thread')}
+          />
+        ) : null}
         <Button label={t`Deny`} kind='destructive' fill disabled={sending} onPress={() => void answer('deny')} />
       </View>
     </View>

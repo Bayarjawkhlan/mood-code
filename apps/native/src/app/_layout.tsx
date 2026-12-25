@@ -73,6 +73,8 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='thread/[threadId]/rename' options={sheet} />
       <Stack.Screen name='thread/[threadId]/queued' options={sheet} />
       <Stack.Screen name='thread/[threadId]/note' options={sheet} />
+      <Stack.Screen name='bot/[botId]/item' options={sheet} />
+      <Stack.Screen name='bot/[botId]/trigger' options={sheet} />
       <Stack.Screen name='terminal/[terminalId]' options={{ headerShown: false }} />
       <Stack.Screen name='pull/index' options={{ headerShown: false }} />
       <Stack.Screen name='schedule/[scheduleId]' options={{ headerShown: false }} />

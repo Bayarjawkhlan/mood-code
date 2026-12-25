@@ -112,6 +112,8 @@ const ICONS = {
   checklist: ['checklist', 'checklist'],
   thought: ['brain', 'psychology'],
   skill: ['book.closed', 'menu_book'],
+  suggestion: ['lightbulb', 'lightbulb'],
+  bellOff: ['bell.slash', 'notifications_off'],
   changes: ['plus.forwardslash.minus', 'difference']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 

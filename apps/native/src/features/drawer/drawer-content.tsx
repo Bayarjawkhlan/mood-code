@@ -5,7 +5,14 @@ import { FlatList, Pressable, View } from 'react-native'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { CAPABILITY_INBOX, CAPABILITY_PULL_REQUESTS, CAPABILITY_SCHEDULES, type ProjectView } from '@mood-code/protocol'
+import {
+  type BotView,
+  CAPABILITY_BOTS,
+  CAPABILITY_INBOX,
+  CAPABILITY_PULL_REQUESTS,
+  CAPABILITY_SCHEDULES,
+  type ProjectView
+} from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 import { type Href, router } from 'expo-router'
 import type { DrawerContentComponentProps } from 'expo-router/drawer'
@@ -16,15 +23,23 @@ import { SearchField } from '@/components/search-field'
 import { useConnectionLabel } from '@/components/status-capsule'
 import { Txt } from '@/components/text'
 import { setSettings } from '@/connection/session'
-import { DrawerProjectRow, DrawerThreadRow, PageRow, SettledHeadingRow } from '@/features/drawer/drawer-row'
+import {
+  BotsHeadingRow,
+  DrawerBotRow,
+  DrawerProjectRow,
+  DrawerThreadRow,
+  PageRow,
+  SettledHeadingRow
+} from '@/features/drawer/drawer-row'
 import { type DrawerPage, type DrawerRow, drawerRowKey, drawerRows, toggleFolded } from '@/features/drawer/rows'
 import { badgeText } from '@/features/inbox/utils'
 import { environmentNames } from '@/features/threads/utils'
-import { openThread } from '@/lib/open-thread'
+import { openBot, openThread } from '@/lib/open-thread'
 import { useNow } from '@/lib/use-now'
+import { useBots } from '@/stores/bots'
 import { useActiveDesktop, useConnection, useKnownCapability } from '@/stores/connection'
 import { useInbox } from '@/stores/inbox'
-import { useThreads } from '@/stores/threads'
+import { isOnBotPage, useThreads } from '@/stores/threads'
 import { HAIRLINE, RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
@@ -34,6 +49,8 @@ const PAGES: Record<DrawerPage, { title: MessageDescriptor; icon: IconName; href
   schedules: { title: msg`Automations`, icon: 'automation', href: '/schedules' },
   pulls: { title: msg`Pull requests`, icon: 'pullRequest', href: '/pulls' }
 }
+
+const NO_BOTS: readonly BotView[] = []
 
 const HEADINGS = { pinned: msg`Pinned`, projects: msg`Projects`, loose: msg`No project` }
 
@@ -77,6 +94,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const { t } = useLingui()
   const now = useNow(30_000)
   const hasInbox = useKnownCapability(CAPABILITY_INBOX)
+  const hasBots = useKnownCapability(CAPABILITY_BOTS)
   const hasSchedules = useKnownCapability(CAPABILITY_SCHEDULES)
   const hasPulls = useKnownCapability(CAPABILITY_PULL_REQUESTS)
   const desktopName = useActiveDesktop()?.machineName
@@ -84,6 +102,8 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const sorting = useConnection((store) => store.settings.threadSorting)
   const settledSection = useConnection((store) => store.settings.settledSection)
   const foldedProjects = useConnection((store) => store.settings.foldedProjects)
+  const botsFolded = useConnection((store) => store.settings.botsFolded)
+  const bots = useBots((store) => store.bots) ?? NO_BOTS
   const inboxBadge = useInbox((store) => badgeText(store.inbox?.count ?? 0))
   const threads = useThreads((store) => store.threads)
   const projects = useThreads((store) => store.projects)
@@ -92,8 +112,15 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const [settledOpen, setSettledOpen] = useState(settledSection === 'expanded')
 
   const route = state.routes[state.index]
-  const params: { threadId?: string } = route?.params ?? {}
+  const params: { threadId?: string; botId?: string } = route?.params ?? {}
   const openThreadId = route?.name === 'thread/[threadId]' ? params.threadId : undefined
+  const openThreadOf = threads[openThreadId ?? '']
+  const openBotId =
+    route?.name === 'bot/[botId]'
+      ? params.botId
+      : openThreadOf && isOnBotPage(openThreadOf)
+        ? openThreadOf.bot?.botId
+        : undefined
 
   const rows = useMemo(() => {
     const pages = (['inbox', 'threads', 'schedules', 'pulls'] as const).filter((page) => {
@@ -102,8 +129,33 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
       return page === 'threads' || hasPulls
     })
     const hideSettled = settledSection === 'hidden'
-    return drawerRows({ pages, projects, threads, query, sorting, foldedProjects, settledOpen, hideSettled })
-  }, [hasInbox, hasSchedules, hasPulls, projects, threads, query, sorting, foldedProjects, settledOpen, settledSection])
+    return drawerRows({
+      pages,
+      bots: hasBots ? bots : NO_BOTS,
+      botsFolded,
+      projects,
+      threads,
+      query,
+      sorting,
+      foldedProjects,
+      settledOpen,
+      hideSettled
+    })
+  }, [
+    hasBots,
+    bots,
+    botsFolded,
+    hasInbox,
+    hasSchedules,
+    hasPulls,
+    projects,
+    threads,
+    query,
+    sorting,
+    foldedProjects,
+    settledOpen,
+    settledSection
+  ])
   const showEnvironments = useMemo(() => environmentNames(projects).length > 1, [projects])
   const projectTitle = (project: ProjectView) =>
     showEnvironments && project.environmentName ? `${project.name} · ${project.environmentName}` : project.name
@@ -118,6 +170,11 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   )
   const choosePage = (page: DrawerPage) => leave(() => router.navigate(PAGES[page].href))
   const chooseThread = useCallback((threadId: string) => leave(() => openThread(threadId)), [leave])
+  const chooseBot = useCallback((botId: string) => leave(() => openBot(botId)), [leave])
+  const toggleBots = () => {
+    void Haptics.selectionAsync()
+    setSettings({ botsFolded: !botsFolded })
+  }
   const toggleProject = useCallback((projectId: string) => {
     void Haptics.selectionAsync()
     const { settings } = useConnection.getState()
@@ -140,6 +197,18 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
       }
       case 'heading':
         return <Heading title={t(HEADINGS[item.heading])} />
+      case 'botsHeading':
+        return (
+          <BotsHeadingRow
+            count={item.count}
+            needsYou={item.needsYou}
+            ring={item.ring}
+            open={item.open}
+            onToggle={toggleBots}
+          />
+        )
+      case 'bot':
+        return <DrawerBotRow bot={item.bot} now={now} selected={item.bot.id === openBotId} onOpen={chooseBot} />
       case 'project':
         return (
           <DrawerProjectRow
@@ -172,7 +241,11 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
       case 'noMatch':
         return (
           <Txt variant='meta' tone='secondary' style={{ paddingHorizontal: 24, paddingTop: 24, textAlign: 'center' }}>
-            {loaded ? t`No project or thread matches.` : t`Loading threads…`}
+            {loaded
+              ? hasBots
+                ? t`No bot, project or thread matches.`
+                : t`No project or thread matches.`
+              : t`Loading threads…`}
           </Txt>
         )
     }
@@ -186,7 +259,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
         <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder={t`Search projects and threads`}
+          placeholder={hasBots ? t`Search bots, projects, threads` : t`Search projects and threads`}
           style={{ height: 44 }}
         />
         <Pressable
@@ -214,7 +287,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
         data={rows}
         keyExtractor={drawerRowKey}
         renderItem={renderRow}
-        extraData={openThreadId ?? route?.name}
+        extraData={openBotId ?? openThreadId ?? route?.name}
         keyboardShouldPersistTaps='handled'
         keyboardDismissMode='on-drag'
         automaticallyAdjustKeyboardInsets

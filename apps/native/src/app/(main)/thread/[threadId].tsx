@@ -15,12 +15,15 @@ import { Redirect, router, useLocalSearchParams, useRoute } from 'expo-router'
 import { useNavigationState } from 'expo-router/react-navigation'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { BotFace } from '@/components/bot-face'
 import { GlassCircle } from '@/components/glass'
 import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
 import { errorMessage, rememberLastThread, request } from '@/connection/session'
 import { loadSuggestions, unwatchThread, watchThread } from '@/connection/sync'
+import { chatTitle } from '@/features/bots/labels'
+import { LookFooter } from '@/features/bots/look-footer'
+import { ThreadAsked } from '@/features/bots/thread-asked'
 import { ApprovalCard } from '@/features/chat/approval-card'
-import type { UserItem } from '@/features/chat/chat-item'
 import { Composer, type ComposerHandle } from '@/features/chat/composer'
 import { showPromptActions } from '@/features/chat/prompt-actions'
 import { rewoundDraft } from '@/features/chat/prompt-options'
@@ -28,6 +31,7 @@ import { QuestionCard } from '@/features/chat/question-card'
 import { QueueList } from '@/features/chat/queue-list'
 import { SUBAGENTS_PILL_SPACE, SubagentsPill } from '@/features/chat/subagents-pill'
 import { type TranscriptHandle, TranscriptList } from '@/features/chat/transcript-list'
+import type { UserItem } from '@/features/chat/utils'
 import { DrawerButton } from '@/features/drawer/drawer-button'
 import { GitMenu } from '@/features/git/git-menu'
 import { confirmIdentity } from '@/features/security/confirm-identity'
@@ -36,13 +40,15 @@ import { ThreadControls } from '@/features/threads/thread-controls'
 import { ThreadMenu } from '@/features/threads/thread-menu'
 import { runningSubagents } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
+import { openBot } from '@/lib/open-thread'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible'
 import { i18n } from '@/locales/i18n'
+import { useBot } from '@/stores/bots'
 import { setSuggestions, useQueue, useSuggestions } from '@/stores/composer'
 import { useActiveDesktop, useCapability, useConnection } from '@/stores/connection'
 import { draftOf, keepDraft } from '@/stores/drafts'
-import { useProject, useThread, useThreads } from '@/stores/threads'
+import { isOnBotPage, useProject, useThread, useThreads } from '@/stores/threads'
 import { useDetail } from '@/stores/transcripts'
 import { useTheme } from '@/theme/use-theme'
 
@@ -111,6 +117,7 @@ function ThreadScreen({ threadId }: { threadId: string }) {
   const thread = useThread(threadId)
   const project = useProject(thread?.projectId)
   const detail = useDetail(threadId)
+  const bot = useBot(thread?.bot?.botId)
   const desktop = useActiveDesktop()
   const connected = useConnection((state) => state.status.kind === 'connected')
   const canTerminal = useCapability('terminal.v1')
@@ -174,7 +181,15 @@ function ThreadScreen({ threadId }: { threadId: string }) {
   // A schedule run has only what the desktop's run card has: the chat and its composer.
   const isRun = thread?.scheduleId !== undefined
   const place = isRun ? t`Automation run` : project?.name
-  const subtitle = [place, desktop?.machineName].filter(Boolean).join(' · ')
+  const onBotPage = thread !== undefined && isOnBotPage(thread)
+  const botId = onBotPage ? thread.bot?.botId : undefined
+  const isLook = thread?.bot?.role === 'look'
+  const botName = bot?.name ?? t`Bot`
+  const title = onBotPage ? botName : (thread?.title ?? t`Thread`)
+  const subtitle = [onBotPage ? chatTitle(t, thread) : place, onBotPage ? null : bot?.name, desktop?.machineName]
+    .filter(Boolean)
+    .join(' · ')
+  const asked = thread?.bot ? <ThreadAsked threadId={threadId} /> : undefined
   const projectId = isRun ? null : (thread?.projectId ?? null)
   const showGit = projectId !== null && canGit && thread !== undefined && !thread.environmentName
   const composerBottom = keyboard ? 8 : Math.max(insets.bottom, 12) + 8
@@ -206,10 +221,16 @@ function ThreadScreen({ threadId }: { threadId: string }) {
           onHoldPrompt={holdPrompt}
         >
           {detail.questions.map((question) => (
-            <QuestionCard key={question.requestId} threadId={threadId} question={question} />
+            <QuestionCard key={question.requestId} threadId={threadId} question={question} asked={asked} />
           ))}
           {detail.approvals.map((approval) => (
-            <ApprovalCard key={approval.requestId} threadId={threadId} approval={approval} />
+            <ApprovalCard
+              key={approval.requestId}
+              threadId={threadId}
+              approval={approval}
+              canAllowThread={thread?.bot?.role !== 'chat'}
+              asked={asked}
+            />
           ))}
         </TranscriptList>
         <View
@@ -248,29 +269,40 @@ function ThreadScreen({ threadId }: { threadId: string }) {
             ) : null}
           </View>
           {queue && queue.length > 0 ? <QueueList threadId={threadId} queue={queue} running={running} /> : null}
-          <Composer
-            ref={composer}
-            threadId={threadId}
-            target={target}
-            menuTop={headerInset}
-            suggestions={idle && !queue?.length ? suggestions : undefined}
-            controls={thread ? <ThreadControls thread={thread} running={running} /> : undefined}
-            placeholder={t`Ask anything…`}
-            inputLabel={t`Message`}
-            sendLabel={running ? t`Queue message` : t`Send`}
-            failedTitle={t`Not sent`}
-            disabled={!connected}
-            canAttach={canAttach}
-            running={running}
-            queued={queue ? 0 : detail.queued}
-            onSend={send}
-            onStop={() => request({ type: 'interrupt', threadId })}
-          />
+          {isLook ? (
+            <LookFooter threadId={threadId} running={running} />
+          ) : (
+            <Composer
+              ref={composer}
+              threadId={threadId}
+              target={target}
+              menuTop={headerInset}
+              suggestions={idle && !queue?.length ? suggestions : undefined}
+              controls={thread ? <ThreadControls thread={thread} running={running} /> : undefined}
+              placeholder={onBotPage ? t`Message ${botName}` : t`Ask anything…`}
+              inputLabel={t`Message`}
+              sendLabel={running ? t`Queue message` : t`Send`}
+              failedTitle={t`Not sent`}
+              disabled={!connected}
+              canAttach={canAttach}
+              running={running}
+              queued={queue ? 0 : detail.queued}
+              onSend={send}
+              onStop={() => request({ type: 'interrupt', threadId })}
+            />
+          )}
         </View>
         <ScreenHeader
-          title={thread?.title ?? t`Thread`}
+          title={title}
           subtitle={subtitle}
-          left={<DrawerButton />}
+          left={
+            botId === undefined ? (
+              <DrawerButton />
+            ) : (
+              <GlassCircle icon='chevronLeft' label={t`Back to ${botName}`} onPress={() => openBot(botId)} />
+            )
+          }
+          leading={onBotPage && bot ? <BotFace face={bot.face} size={32} /> : undefined}
           right={
             thread ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -1064,20 +1064,36 @@ Chromium runtimes. One Tauri app cuts that memory.
   left, pace and time to reset).
   The phone app has a **drawer** like the desktop's rail (spec `_root/0096`). It opens with a right swipe or the button at
   the left of the header, which carries the Inbox count as a badge, on every page and on an open thread, which has the
-  whole screen. It holds a search (projects by name, threads by title, hidden projects included), **New thread**, the
-  pages **Inbox** with its count, **Threads**, **Automations** and **Pull requests**, a **Pinned** group with the pinned
+  whole screen. It holds a search (bots and projects by name, threads by title, hidden projects included), **New thread**, the
+  pages **Inbox** with its count, **Threads**, **Automations** and **Pull requests**, a foldable **Bots** group in the
+  desktop's order (face with a status ring, name, what it does or did last, age, how many answers it needs, a mark for
+  new suggestions; bold when unread, dimmed when paused), a **Pinned** group with the pinned
   threads, which are then left out of their project, the projects with their threads
   (status ring, title, age), threads without a project and a folded **Settled** group. A project folds with a tap, which
   is remembered; folded, it shows its thread count and most urgent ring. The footer has the paired desktop with its
   connection status (opens Environments), Usage and Settings. Files, changes, a diff, a sub-thread, a pull request, a
   terminal and an automation's History open over the drawer with a Back button and the back swipe. The app opens on
   Inbox, or on Threads when the desktop has no Inbox, or in the last thread with that setting on.
-  **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, giving new threads
-  or one thread Full access, merging a pull request, discarding a file and restoring files. One check counts for five minutes, also while the app is in
+  **Bots** (`bots.v1`): a bot has a page beside the others, with its face, name and state in the header and a native menu
+  (Message, New chat, Look around now, Pause or Resume, Mute, Mark as unread or read). It shows, each part only when it has
+  something: **Waiting for your answer**, where approvals and questions are answered right there and triggers that
+  someone proposed are read and answered; **Suggestions** (Start puts the text into a new chat's composer without sending
+  it, Dismiss); **Chats and workers** with the home chat first and settled ones folded; the **Board** by column, where an
+  item opens in a sheet with its note, comments, who asked and link, and can be marked done or handed to the bot;
+  **Triggers** with when they run, the next and last run and a switch; **Channels and last look**; and what the bot does,
+  its agent, access and projects. A **Message** button always opens the home chat, and a new bot says what to do first.
+  A bot's chat is the thread screen with the bot's face and name, going back to its page. Every request says who asked
+  for it and with which access it runs, and a prompt that came from GitHub, Slack, Linear or a trigger is shown apart
+  from the person's own, with who, where and a link. Turning a trigger on first says when it runs, where it works and with
+  which access. A proposed trigger is approved below its whole text, and only for the version that was read: if it changed
+  meanwhile, the new one is shown first. Bots are created and edited on the desktop only.
+  **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, giving new threads,
+  one thread or a bot's trigger Full access, merging a pull request, discarding a file and restoring files. One check counts for five minutes, also while the app is in
   the background, and a phone without a lock is let through.
   **Inbox** (`inbox.v1`) lists the desktop Inbox's
   Needs you, Working and Unread groups live; a swipe or a long press marks a
-  row read or unread. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
+  row read or unread. A bot's chat shows there, and in in-app alerts, with the bot's face and name; a muted bot's chats
+  raise no alert. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
   for an unseen run; an automation opens its History (date, status, duration), a run opens in the thread chat with its
   composer, and a native menu runs it now, pauses or resumes it. Automations are created and edited on the desktop only,
   and automation runs stay out of the phone's Threads page. A page whose capability the desktop doesn't list is hidden.

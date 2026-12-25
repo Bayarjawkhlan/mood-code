@@ -47,6 +47,7 @@ export function DrawerButton() {
           }}
         >
           <Txt
+            maxFontSizeMultiplier={1.4}
             weight='semibold'
             color={theme.onTint}
             style={{ fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums'] }}

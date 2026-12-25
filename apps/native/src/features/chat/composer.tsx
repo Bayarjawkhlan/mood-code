@@ -36,7 +36,7 @@ import {
 } from '@/lib/pick-images'
 import { useDictation } from '@/lib/use-dictation'
 import { useConnection } from '@/stores/connection'
-import { type Draft, draftOf, keepDraft } from '@/stores/drafts'
+import { type Draft, draftOf, keepDraft, onPlacedText } from '@/stores/drafts'
 import { FONTS } from '@/theme/fonts'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
@@ -234,6 +234,15 @@ export function Composer({
   useEffect(() => {
     if (threadId !== undefined) keepDraft(threadId, { text, images })
   }, [threadId, text, images])
+
+  useEffect(() => {
+    if (threadId === undefined) return
+    return onPlacedText(threadId, (draft) => {
+      setText(draft.text)
+      setImages(draft.images)
+      setCursor(draft.text.length)
+    })
+  }, [threadId])
 
   useImperativeHandle(ref, () => ({
     restore: (draft) => {

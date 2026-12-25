@@ -7,6 +7,7 @@ import { router } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { BotFace } from '@/components/bot-face'
 import { Glass } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { StatusRing } from '@/components/status-ring'
@@ -14,6 +15,7 @@ import { Txt } from '@/components/text'
 import { appear, disappear } from '@/lib/motion'
 import { openThread } from '@/lib/open-thread'
 import { type InAppAlert, dismissAlert, useAlerts } from '@/stores/alerts'
+import { useBot } from '@/stores/bots'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
@@ -35,6 +37,8 @@ export function AlertBanner() {
   const insets = useSafeAreaInsets()
   const { t } = useLingui()
   const alert = useAlerts((state) => state.alert)
+  const chat = alert && 'chat' in alert ? alert.chat : undefined
+  const bot = useBot(chat?.botId)
 
   useEffect(() => {
     if (!alert) return
@@ -59,7 +63,9 @@ export function AlertBanner() {
 
   const icon = alert.kind === 'needsInput' ? 'approval' : alert.kind === 'failure' ? 'warning' : 'checkCircle'
   const tone = alert.kind === 'needsInput' ? theme.warning : alert.kind === 'failure' ? theme.danger : theme.success
-  const detail = toast ? toast.message : alert.kind === 'needsInput' ? t`Needs your answer` : t`Finished its turn`
+  const change = alert.kind === 'needsInput' ? t`Needs your answer` : t`Finished its turn`
+  const chatName = bot && !chat?.isHome ? alert.title : ''
+  const detail = toast ? toast.message : chatName ? `${change} · ${chatName}` : change
   const hint = !toast ? t`Opens the thread` : pullRequest ? t`Opens the pull request` : t`Dismisses the message`
 
   return (
@@ -81,12 +87,14 @@ export function AlertBanner() {
           >
             {alert.kind === 'working' ? (
               <StatusRing state='working' decorative />
+            ) : bot ? (
+              <BotFace face={bot.face} size={28} />
             ) : (
               <Icon name={icon} size={20} color={tone} />
             )}
             <View style={{ flex: 1 }}>
               <Txt variant='meta' weight='semibold' numberOfLines={1}>
-                {alert.title}
+                {bot?.name ?? alert.title}
               </Txt>
               <Txt variant='caption' tone='secondary' numberOfLines={alert.kind === 'failure' ? 4 : 2}>
                 {detail}

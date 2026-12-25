@@ -1,6 +1,7 @@
 import {
   type ApprovalView,
   CAPABILITY_ARCHIVE,
+  CAPABILITY_BOTS,
   CAPABILITY_COMPOSER,
   CAPABILITY_FILES,
   CAPABILITY_GIT,
@@ -32,9 +33,11 @@ import {
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
   type PromptImage,
+  type PromptRequestView,
   type ProtocolError,
   type ProviderLimitsView,
   type ProviderView,
+  type QuestionView,
   type QueuedPromptView,
   type ServerSettingsView,
   type SettingChange,
@@ -65,6 +68,7 @@ import {
 
 import { setSocketFactory } from '@/connection/socket'
 import { type DesktopEnd, memorySocketPair, unreachableSocket } from '@/dev/memory-socket'
+import { botThreadRefusal, createMockBots } from '@/dev/mock-bots'
 import { answerChanges, nextTurn, turnTotals } from '@/dev/mock-changes'
 import {
   BUG_REPORT,
@@ -92,6 +96,7 @@ import { answerPullRequests } from '@/dev/mock-pull-requests'
 import { type MockSchedule, mockInbox, mockRunThread, mockSchedules, scheduleView } from '@/dev/mock-schedules'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
 import { randomBytes } from '@/lib/random'
+import { isOnBotPage } from '@/stores/threads'
 
 const LAN_HOST = '192.168.1.20'
 const TAILSCALE_HOST = '100.101.102.103'
@@ -114,6 +119,7 @@ const threads = new Map<string, ThreadSummary>()
 const archived = new Map<string, ThreadSummary>()
 const transcripts = new Map<string, ChatItemView[]>()
 const approvals = new Map<string, ApprovalView[]>()
+const questions = new Map<string, QuestionView[]>()
 const subThreads = new Map<string, SubThreadView[]>()
 const queues = new Map<string, QueuedPromptView[]>()
 const promptImages = new Map<string, PromptImage[]>()
@@ -123,6 +129,7 @@ const epochs = new Map<string, string>()
 const turns = new Map<string, Turn>()
 const terminals = new Map<string, Terminal>()
 const NO_REPO_PROJECT = 'p-ledger'
+let bots: ReturnType<typeof createMockBots> | null = null
 let schedules: MockSchedule[] = []
 let inbox: InboxView | null = null
 let counter = 0
@@ -160,6 +167,16 @@ function seed() {
   for (const [id, list] of Object.entries(MOCK_APPROVALS)) approvals.set(id, list)
   for (const [id, list] of Object.entries(MOCK_SUBTHREADS)) subThreads.set(id, list)
   for (const [id, list] of Object.entries(MOCK_QUEUES)) queues.set(id, list)
+  bots = createMockBots({
+    threads,
+    transcripts,
+    approvals,
+    questions,
+    broadcast,
+    update: updateThread,
+    runTurn: runRequest,
+    nextId
+  })
   const shell = createMockShell('mood-code')
   terminals.set('term-1', { terminalId: 'term-1', title: 'Terminal 1', cols: 80, rows: 24, projectId: 'p-mood', shell })
 }
@@ -170,7 +187,10 @@ function broadcast(event: Event, threadId?: string) {
   for (const connection of connections) {
     if (!threadId || connection.watching.has(threadId)) connection.send(event)
   }
-  if (event.type === 'threadCreated' || event.type === 'threadUpdated' || event.type === 'threadRemoved') syncInbox()
+  if (event.type === 'threadCreated' || event.type === 'threadUpdated' || event.type === 'threadRemoved') {
+    syncInbox()
+    bots?.sync()
+  }
 }
 
 function syncInbox() {
@@ -329,7 +349,15 @@ function changeQueue(threadId: string, queue: QueuedPromptView[]) {
   updateThread(threadId, { queued: queue.length })
 }
 
+const BOT_CHOICE: ThreadChoice = {
+  providerId: 'claude:default',
+  model: 'claude-opus-5-5',
+  effort: 'high',
+  access: 'auto'
+}
+
 function choiceOf(thread: ThreadSummary): ThreadChoice {
+  if (thread.bot) return choices.get(thread.id) ?? BOT_CHOICE
   const isClaude = thread.agent === 'claude'
   const fallback: ThreadChoice = isClaude
     ? { providerId: 'claude:default', model: 'claude-opus-5-5', effort: 'high', access: 'autoEdits' }
@@ -356,8 +384,23 @@ function reply(text: string) {
   return `On it. I read the relevant files and made the change.\n\n- Updated \`src/features/workspace/store.ts\`\n- Added a migration for the old shape\n\nRun \`pnpm check-types\` to confirm.`
 }
 
-function runTurn(threadId: string, text: string, imageCount = 0, images: PromptImage[] = []) {
+const runRequest = (threadId: string, text: string, request?: PromptRequestView) =>
+  setTimeout(() => runTurn(threadId, text, 0, [], request), 300)
+
+function runTurn(
+  threadId: string,
+  text: string,
+  imageCount = 0,
+  images: PromptImage[] = [],
+  request?: PromptRequestView
+) {
   const promptId = nextId('user')
+  const unnamed = threads.get(threadId)
+  if (unnamed?.bot?.role === 'chat' && unnamed.title === '') {
+    const named = { ...unnamed, title: text.split(/\s+/).slice(0, 7).join(' ') }
+    threads.set(threadId, named)
+    broadcast({ type: 'threadCreated', thread: named })
+  }
   if (images.length > 0) promptImages.set(promptId, images)
   updateThread(threadId, {
     status: 'running',
@@ -365,7 +408,7 @@ function runTurn(threadId: string, text: string, imageCount = 0, images: PromptI
     lastActivityAt: Date.now(),
     preview: text.slice(0, 80)
   })
-  append(threadId, { kind: 'user', id: promptId, text, imageCount })
+  append(threadId, { kind: 'user', id: promptId, text, imageCount, ...(request && { request }) })
   const toolId = nextId('tool')
   later(threadId, 700, () =>
     append(threadId, {
@@ -604,6 +647,8 @@ function cleanPath(path: string): string | null {
 }
 
 function answer(command: Command, connection: Connection): Answer {
+  const refusal = 'threadId' in command ? botThreadRefusal(command, threads.get(command.threadId ?? '')) : null
+  if (refusal) return refusal
   switch (command.type) {
     case 'hello':
       return null
@@ -614,6 +659,7 @@ function answer(command: Command, connection: Connection): Answer {
     case 'listThreads': {
       const list = [...threads.values()].filter(
         (thread) =>
+          !isOnBotPage(thread) &&
           (!command.projectId || thread.projectId === command.projectId) &&
           (!command.statuses || command.statuses.includes(thread.status))
       )
@@ -642,6 +688,7 @@ function answer(command: Command, connection: Connection): Answer {
           type: 'getThread',
           thread,
           approvals: approvals.get(thread.id) ?? [],
+          questions: questions.get(thread.id) ?? [],
           queued: thread.queued,
           subThreads: subThreads.get(thread.id) ?? []
         }
@@ -769,21 +816,39 @@ function answer(command: Command, connection: Connection): Answer {
           id: toolId,
           name: approval.tool,
           detail: approval.detail,
-          output:
-            'Your keypair was generated successfully\nPrivate: ~/.tauri/mood-code.key (keep it secret)\nPublic: dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk=',
+          output: threads.get(threadId)?.bot
+            ? ' Test Files  1 passed (1)\n      Tests  50 passed (50)'
+            : 'Your keypair was generated successfully\nPrivate: ~/.tauri/mood-code.key (keep it secret)\nPublic: dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk=',
           outputTruncated: false,
           isError: false
         })
       )
       const assistantId = nextId('assistant')
       later(threadId, 1800, () => append(threadId, { kind: 'assistant', id: assistantId, text: '' }))
-      const text =
-        'Generated the new key. Next, replace `TAURI_SIGNING_PRIVATE_KEY` in the GitHub secrets with the contents of `~/.tauri/mood-code.key`, and the public key in `tauri.conf.json` is already updated.'
-      stream(threadId, assistantId, text, 1900, () => endTurn(threadId, 'done', 'Generated the new signing key.'))
+      const isBots = threads.get(threadId)?.bot !== undefined
+      const text = isBots
+        ? 'It passed 50 times in a row, so the fake clock fixes it.'
+        : 'Generated the new key. Next, replace `TAURI_SIGNING_PRIVATE_KEY` in the GitHub secrets with the contents of `~/.tauri/mood-code.key`, and the public key in `tauri.conf.json` is already updated.'
+      stream(threadId, assistantId, text, 1900, () => endTurn(threadId, 'done', text.slice(0, 90)))
       return { result: { type: 'answerApproval' } }
     }
-    case 'answerQuestion':
-      return { error: { code: 'notFound', message: 'The mock desktop asks no questions.', retryable: false } }
+    case 'answerQuestion': {
+      const { threadId, requestId } = command
+      const list = questions.get(threadId) ?? []
+      if (!list.some((question) => question.requestId === requestId))
+        return refuse('That question was already answered.')
+      questions.set(
+        threadId,
+        list.filter((question) => question.requestId !== requestId)
+      )
+      broadcast({ type: 'questionResolved', threadId, requestId }, threadId)
+      updateThread(threadId, { status: 'running', pendingQuestions: 0, turnStartedAt: Date.now() })
+      const assistantId = nextId('assistant')
+      const text = `Understood: ${command.answers.join(', ')}. Both items are on the board now.`
+      later(threadId, 600, () => append(threadId, { kind: 'assistant', id: assistantId, text: '' }))
+      stream(threadId, assistantId, text, 700, () => endTurn(threadId, 'done', text))
+      return { result: { type: 'answerQuestion' } }
+    }
     case 'getSnoozeOptions':
       return { result: { type: 'getSnoozeOptions', options: snoozeOptions() } }
     case 'snooze':
@@ -978,7 +1043,8 @@ function answer(command: Command, connection: Connection): Answer {
     }
     case 'getSuggestedPrompts': {
       const { threadId } = command
-      if (threads.get(threadId)?.agent !== 'claude') return { result: { type: 'getSuggestedPrompts', prompts: [] } }
+      if (threads.get(threadId)?.agent !== 'claude' || !transcripts.get(threadId)?.length)
+        return { result: { type: 'getSuggestedPrompts', prompts: [] } }
       setTimeout(
         () =>
           broadcast(
@@ -1120,7 +1186,7 @@ function answer(command: Command, connection: Connection): Answer {
       return {
         result: {
           type: 'rewindThread',
-          prompt: { text: item.text, images, imagesOmitted: item.imageCount - images.length },
+          prompt: item.request ? null : { text: item.text, images, imagesOmitted: item.imageCount - images.length },
           filesRestored: command.restoreFiles && filesProblem === null,
           filesProblem
         }
@@ -1141,6 +1207,7 @@ function answer(command: Command, connection: Connection): Answer {
     case 'setBotTriggerEnabled':
     case 'setBotItemDone':
     case 'handOverBotItem':
+      return bots?.answer(command) ?? notFound('bots')
     case 'getJobBoard':
     case 'listFinishedJobs':
     case 'searchJobs':
@@ -1272,7 +1339,8 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_THREAD_CHOICE,
                 CAPABILITY_TURN_CHANGES,
                 CAPABILITY_REVIEW_NOTES,
-                CAPABILITY_THREAD_ACTIONS
+                CAPABILITY_THREAD_ACTIONS,
+                CAPABILITY_BOTS
               ],
               desktopReady: true,
               serverTime: Date.now()

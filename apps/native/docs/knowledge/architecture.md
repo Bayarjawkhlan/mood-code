@@ -23,6 +23,9 @@ All in `src/app/`.
 | `(main)/schedules.tsx`        | The desktop's schedules; Run now, Pause, Resume in a menu    |
 | `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
 | `(main)/thread/[threadId].tsx` | A thread: chat, approvals, queue, composer                  |
+| `(main)/bot/[botId].tsx`      | A bot: what waits for an answer, suggestions, chats, board, triggers, channels |
+| `bot/[botId]/item.tsx`        | Sheet: a board item with its note and comments, Mark done, Hand to the bot |
+| `bot/[botId]/trigger.tsx`     | Sheet: a trigger with its whole prompt; Approve and Turn down for a proposal |
 | `schedule/[scheduleId].tsx`   | A schedule's History; a run opens as a thread             |
 | `pull/index.tsx`              | One pull request: checks, files, activity, actions menu      |
 | `pull/file.tsx`               | One changed file's diff, from GitHub's patch                 |
@@ -68,7 +71,20 @@ All in `src/app/`.
 `confirmIdentity(reason)` in `src/features/security/confirm-identity.ts` asks for Face ID, a fingerprint or the passcode
 and resolves to whether the action may go on. Call it after the confirmation and before the request. A pass counts for
 five minutes unless Settings → Security says otherwise, and a phone without a lock is let through. Full access goes
-through `confirmFullAccess()` beside it, which also asks the question, for new threads and for one thread.
+through `confirmFullAccess()` beside it, which also asks the question, for new threads, for one thread and for a bot's
+trigger that is approved or turned on.
+
+### Bots
+
+- Which threads belong to a bot is in `ThreadSummary.bot`. A bot's chats and looks are in the `threads` store like any
+  other, but show only on its page and in the Inbox: `isOnBotPage()` keeps them out of the Threads page and the drawer.
+  Workers are threads of their project and show in both places. An empty title is a chat nobody wrote in: `chatTitle()`.
+- A chat opens in the thread screen, whose Back button goes to the bot. The desktop refuses to settle a home chat, to
+  snooze any chat and to do more than read a look, so `rowAllows()` hides those actions.
+- `asked-line.tsx` names who asked and with which access, on every waiting request; `request-prompt.tsx` shows a prompt
+  that came from a channel or a trigger, so it never looks typed by the owner.
+- Approving a trigger sends the fingerprint of the text that was on screen. The sheet keeps that text while it is open
+  and never swaps it for a newer one by itself.
 
 ### Changes and notes
 
@@ -85,7 +101,8 @@ In `src/stores/`, in memory only:
 | Store         | Holds                                                                                   |
 | ------------- | --------------------------------------------------------------------------------------- |
 | `connection`  | Paired desktops, settings, connection status, the desktop's `hello`, pairing progress   |
-| `threads`     | Thread summaries by id, projects, snooze options                                        |
+| `threads`     | Thread summaries by id, bots' chats and looks included, projects, snooze options        |
+| `bots`        | The bots in the desktop's order, the last page of each opened one, pictures by id       |
 | `transcripts` | Chat items per thread or sub-thread with paging; approvals, queue count and sub-threads |
 | `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` events             |
 | `server-settings` | The paired desktop's settings view; `serverSettingsChanged` events replace it       |
@@ -94,13 +111,13 @@ In `src/stores/`, in memory only:
 | `inbox`       | The desktop's Inbox groups and count, replaced by each `inboxChanged` event             |
 | `schedules`   | The desktop's schedules, replaced by `schedulesChanged`, and each opened History's runs |
 | `composer`    | Per thread: the queue, the model, effort and access with their options, suggested prompts |
-| `drafts`      | The unsent message of each thread, so a rewound prompt has a place while its screen is closed |
+| `drafts`      | The unsent message of each thread, so a rewound prompt or a bot's suggestion has a place while its screen is closed |
 | `changes`     | The last answer per thread and scope, shown while a new one loads                       |
 | `notes`       | Notes to the agent per thread; saved by `src/connection/notes.ts`                       |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
 `hello` lists the `terminal.v1` or `files.v1` capability. Inbox, Automations and Pull requests are in the drawer when the
-desktop has `inbox.v1`, `schedules.v1` and `pullRequests.v1`, read from the last hello it sent (kept on its record), so
+desktop has `inbox.v1`, `schedules.v1` and `pullRequests.v1`, and Bots when it has `bots.v1` and at least one bot, read from the last hello it sent (kept on its record), so
 they stay while it is offline. The parts of a thread follow the data too: the queue, the controls, the changes card and
 each thread action are shown only when the desktop sent them, so threads from another environment have fewer.
 

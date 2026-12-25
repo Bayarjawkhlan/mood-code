@@ -1,19 +1,23 @@
 import {
+  type BotView,
+  CAPABILITY_BOTS,
   CAPABILITY_COMPOSER,
   CAPABILITY_INBOX,
   CAPABILITY_SCHEDULES,
   CAPABILITY_THREAD_CHOICE,
-  type Event
+  type Event,
+  type ThreadSummary
 } from '@mood-code/protocol'
 import type { ProtocolClient } from '@mood-code/protocol/client'
 
 import { noticeThreadChange } from '@/stores/alerts'
+import { setBotHome, setBotHomeError, setBotPicture, setBots, useBots } from '@/stores/bots'
 import { setChoice, setChoiceOptions, setQueue, setSuggestions } from '@/stores/composer'
 import { useConnection } from '@/stores/connection'
 import { setInbox } from '@/stores/inbox'
 import { setSchedules } from '@/stores/schedules'
 import { setServerSettings } from '@/stores/server-settings'
-import { patchThread, removeThread, setThreads, upsertThread, useThreads } from '@/stores/threads'
+import { patchThread, removeThread, setBotThreads, setThreads, upsertThread, useThreads } from '@/stores/threads'
 import {
   appendItem,
   markFailed,
@@ -33,6 +37,9 @@ type TerminalListener = { output: (data: string) => void; exited: (code: number 
 
 const PAGE = 50
 const watched = new Map<string, number>()
+const shownHomes = new Map<string, number>()
+const homeAsks = new Map<string, number>()
+const pictureAsks = new Set<string>()
 const detailRefreshes = new Map<string, ReturnType<typeof setTimeout>>()
 const terminalListeners = new Map<string, Set<TerminalListener>>()
 let active: ProtocolClient | null = null
@@ -47,13 +54,18 @@ function assertShape(condition: boolean, what: string): asserts condition {
   if (!condition) throw new Error(`malformed ${what}`)
 }
 
+// A bot's page shows what its threads ask and finish, as the thread's own screen does.
+function isOnScreen(thread: ThreadSummary) {
+  return watched.has(thread.id) || (thread.bot !== undefined && shownHomes.has(thread.bot.botId))
+}
+
 function handleEvent(event: Event) {
   assertShape(isRecord(event) && typeof event.type === 'string', 'event')
   switch (event.type) {
     case 'threadCreated':
     case 'threadUpdated':
       assertShape(isRecord(event.thread) && typeof event.thread.id === 'string', event.type)
-      noticeThreadChange(useThreads.getState().threads[event.thread.id], event.thread, watched.has(event.thread.id))
+      noticeThreadChange(useThreads.getState().threads[event.thread.id], event.thread, isOnScreen(event.thread))
       upsertThread(event.thread)
       return
     case 'threadRemoved':
@@ -109,6 +121,8 @@ function handleEvent(event: Event) {
       useConnection.setState((state) =>
         state.hello ? { hello: { ...state.hello, desktopReady: event.ready } } : state
       )
+      // The page that was asked may have reloaded, and then it no longer knows which homes this phone shows.
+      if (event.ready) void refreshBots()
       return
     case 'error':
       return
@@ -129,6 +143,13 @@ function handleEvent(event: Event) {
     case 'schedulesChanged':
       assertShape(Array.isArray(event.schedules), event.type)
       setSchedules(event.schedules)
+      return
+    case 'botsChanged':
+      assertShape(Array.isArray(event.bots), event.type)
+      takeBots(event.bots)
+      return
+    case 'botHomeChanged':
+      if (shownHomes.has(event.botId)) void loadBotHome(event.botId)
       return
     case 'serverSettingsChanged':
       assertShape(
@@ -156,12 +177,14 @@ function handleEvent(event: Event) {
 }
 
 async function loadInitial(client: ProtocolClient) {
-  const [projects, threads, snooze] = await Promise.allSettled([
+  const [projects, threads, snooze, botThreads] = await Promise.allSettled([
     client.request({ type: 'listProjects' }),
     client.request({ type: 'listThreads' }),
-    client.request({ type: 'getSnoozeOptions' })
+    client.request({ type: 'getSnoozeOptions' }),
+    supports(CAPABILITY_BOTS) ? client.request({ type: 'listBotThreads' }) : null
   ])
   if (client !== active) return
+  if (botThreads.status === 'fulfilled' && botThreads.value) setBotThreads(botThreads.value.threads)
   if (projects.status === 'fulfilled' && Array.isArray(projects.value.projects))
     useThreads.setState({ projects: projects.value.projects })
   if (threads.status === 'fulfilled' && Array.isArray(threads.value.threads)) setThreads(threads.value.threads)
@@ -194,6 +217,66 @@ export async function refreshSchedules() {
   if (active) await loadSchedules(active)
 }
 
+// The list names each bot's picture; the picture itself is asked for once per id.
+function takeBots(bots: BotView[]) {
+  setBots(bots)
+  for (const { id, face } of bots) {
+    if (face.type !== 'picture' || useBots.getState().pictures[face.pictureId]) continue
+    void loadPicture(id, face.pictureId)
+  }
+}
+
+async function loadPicture(botId: string, wanted: string) {
+  if (!active || pictureAsks.has(wanted)) return
+  pictureAsks.add(wanted)
+  try {
+    const { pictureId, mediaType, dataBase64 } = await active.request({ type: 'getBotPicture', botId })
+    if (mediaType.startsWith('image/')) setBotPicture(pictureId, `data:${mediaType};base64,${dataBase64}`)
+  } catch {
+    // The face keeps its placeholder until the list comes again.
+  } finally {
+    pictureAsks.delete(wanted)
+  }
+}
+
+async function loadBots(client: ProtocolClient) {
+  if (!supports(CAPABILITY_BOTS)) return
+  const { bots } = await client.request({ type: 'listBots' })
+  if (client === active) takeBots(bots)
+}
+
+async function refreshBots() {
+  if (!active || !supports(CAPABILITY_BOTS)) return
+  for (const botId of shownHomes.keys()) void loadBotHome(botId)
+  await Promise.all([loadBots(active), loadInitial(active)]).catch(() => undefined)
+}
+
+// Two answers can be on their way at once, and only the one asked for last is sure to be current.
+export async function loadBotHome(botId: string) {
+  const client = active
+  if (!client || !supports(CAPABILITY_BOTS)) return
+  const ask = (homeAsks.get(botId) ?? 0) + 1
+  homeAsks.set(botId, ask)
+  const isLatest = () => client === active && homeAsks.get(botId) === ask
+  try {
+    const { home } = await client.request({ type: 'getBotHome', botId })
+    if (isLatest()) setBotHome(home)
+  } catch (error) {
+    if (isLatest()) setBotHomeError(botId, error instanceof Error ? error.message : String(error))
+  }
+}
+
+export function watchBotHome(botId: string) {
+  shownHomes.set(botId, (shownHomes.get(botId) ?? 0) + 1)
+  void loadBotHome(botId)
+}
+
+export function unwatchBotHome(botId: string) {
+  const count = shownHomes.get(botId) ?? 0
+  if (count > 1) shownHomes.set(botId, count - 1)
+  else shownHomes.delete(botId)
+}
+
 export async function refreshInbox() {
   if (active) await Promise.all([loadInitial(active), loadInbox(active)])
 }
@@ -217,6 +300,8 @@ export function attachClient(
   void loadInitial(client).catch(onFault)
   void loadInbox(client).catch(() => undefined)
   void loadSchedules(client).catch(() => undefined)
+  void loadBots(client).catch(() => undefined)
+  for (const botId of shownHomes.keys()) void loadBotHome(botId)
   for (const threadId of watched.keys()) void rewatch(client, threadId)
 }
 
@@ -275,7 +360,7 @@ function refreshDetailSoon(threadId: string) {
   detailRefreshes.set(threadId, timer)
 }
 
-async function loadDetail(threadId: string) {
+export async function loadDetail(threadId: string) {
   if (!active) return
   try {
     const result = await active.request({ type: 'getThread', threadId })

@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 
 import { errorMessage, request } from '@/connection/session'
+import { chatTitle } from '@/features/bots/labels'
 import { showActions } from '@/lib/action-sheet'
 import { openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
@@ -127,19 +128,22 @@ export function openRename(threadId: string) {
 
 export function showRowActions(thread: ThreadSummary, open: (threadId: string) => void = openThread) {
   const { actions } = thread
-  showActions(thread.title, [
-    ...(actions?.rename ? [{ label: i18n._(msg`Rename`), onPress: () => openRename(thread.id) }] : []),
-    ...(actions?.pin
-      ? [
-          {
-            label: thread.pinned ? i18n._(msg`Unpin`) : i18n._(msg`Pin`),
-            onPress: () => void pin(thread, !thread.pinned)
-          }
-        ]
-      : []),
-    ...(actions?.fork ? [{ label: i18n._(msg`Fork`), onPress: () => void fork(thread, null, open) }] : []),
-    thread.unread
-      ? { label: i18n._(msg`Mark as read`), onPress: () => void markUnread(thread, false) }
-      : { label: i18n._(msg`Mark as unread`), onPress: () => void markUnread(thread, true) }
-  ])
+  showActions(
+    chatTitle((descriptor) => i18n._(descriptor), thread),
+    [
+      ...(actions?.rename ? [{ label: i18n._(msg`Rename`), onPress: () => openRename(thread.id) }] : []),
+      ...(actions?.pin
+        ? [
+            {
+              label: thread.pinned ? i18n._(msg`Unpin`) : i18n._(msg`Pin`),
+              onPress: () => void pin(thread, !thread.pinned)
+            }
+          ]
+        : []),
+      ...(actions?.fork ? [{ label: i18n._(msg`Fork`), onPress: () => void fork(thread, null, open) }] : []),
+      thread.unread
+        ? { label: i18n._(msg`Mark as read`), onPress: () => void markUnread(thread, false) }
+        : { label: i18n._(msg`Mark as unread`), onPress: () => void markUnread(thread, true) }
+    ]
+  )
 }

@@ -5,16 +5,20 @@ import { Pressable, View } from 'react-native'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ProjectView, PullRequestView, ThreadSummary, TurnSubThreadsView } from '@mood-code/protocol'
 
+import { BotFace } from '@/components/bot-face'
 import { Icon } from '@/components/icon'
 import { ProjectIcon } from '@/components/project-icon'
 import { ProviderMark } from '@/components/provider-mark'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import { chatTitle } from '@/features/bots/labels'
 import { type SwipePrimary, SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
 import { showRowActions } from '@/features/threads/thread-actions'
 import { runningSubagents, subagentsRunningLabel } from '@/features/threads/utils'
 import { openThread } from '@/lib/open-thread'
 import { relativeTime, untilTime } from '@/lib/time'
+import { useBot } from '@/stores/bots'
+import { isOnBotPage } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
 function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
@@ -135,7 +139,12 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
   const faded = thread.status === 'running'
   const queued = thread.queued
   const preview = thread.preview || ' '
+  const bot = useBot(thread.bot?.botId)
+  const onBotPage = isOnBotPage(thread)
   const projectName = thread.scheduleId ? t`Automation run` : (project?.name ?? t`No project`)
+  const place = onBotPage
+    ? (bot?.name ?? t`Bot`)
+    : [projectName, bot?.name, environment].filter((part) => part !== undefined).join(' · ')
   const actions = useRowAccessibilityActions(thread)
   const subagents = runningSubagents(thread)
   return (
@@ -151,9 +160,9 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
         <View style={{ paddingLeft: 17, paddingTop: 15, paddingBottom: 14, paddingRight: 18, gap: 5 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: faded ? 0.55 : 1 }}>
-              <ProjectIcon project={project} size={14} />
+              {onBotPage && bot ? <BotFace face={bot.face} size={20} /> : <ProjectIcon project={project} size={14} />}
               <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ flexShrink: 1 }}>
-                {environment ? `${projectName} · ${environment}` : projectName}
+                {place}
               </Txt>
               {thread.pinned ? <Icon name='pin' size={11} color={theme.textTertiary} /> : null}
             </View>
@@ -161,7 +170,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
           </View>
           <View style={{ opacity: faded ? 0.55 : 1, gap: 4 }}>
             <Txt variant='rowTitle' weight='medium' numberOfLines={2}>
-              {thread.title}
+              {chatTitle(t, thread)}
             </Txt>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
               <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>

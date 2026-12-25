@@ -78,6 +78,7 @@ export default function MainDrawer() {
       <Drawer.Screen name='schedules' />
       <Drawer.Screen name='pulls' />
       <Drawer.Screen name='thread/[threadId]' />
+      <Drawer.Screen name='bot/[botId]' />
     </Drawer>
   )
 }

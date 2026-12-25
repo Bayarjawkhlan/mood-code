@@ -102,6 +102,7 @@ export function mockInbox(threads: Iterable<ThreadSummary>): InboxView {
   const inbox: InboxView = { needsYou: [], working: [], unread: [], count: 0 }
   const sorted = [...threads].sort((a, b) => b.lastActivityAt - a.lastActivityAt)
   for (const thread of sorted) {
+    if (thread.bot?.role === 'look') continue
     const entry = (reason: InboxEntryView['reason']) => ({ threadId: thread.id, reason })
     if (thread.status === 'waitingApproval')
       inbox.needsYou.push(entry((thread.pendingQuestions ?? 0) > 0 ? 'question' : 'approval'))

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { Alert, Pressable, TextInput, View } from 'react-native'
 
@@ -97,7 +97,9 @@ function OptionRow({
   )
 }
 
-export function QuestionCard({ threadId, question }: { threadId: string; question: QuestionView }) {
+type CardProps = { threadId: string; question: QuestionView; asked?: ReactNode }
+
+export function QuestionCard({ threadId, question, asked }: CardProps) {
   const theme = useTheme()
   const { t } = useLingui()
   const [entries, setEntries] = useState<Entry[]>(() => question.questions.map(() => ({ picked: [], text: '' })))
@@ -142,6 +144,7 @@ export function QuestionCard({ threadId, question }: { threadId: string; questio
           {t`The agent has a question`}
         </Txt>
       </View>
+      {asked}
       {question.questions.map((prompt, index) => {
         const entry = entries[index] ?? { picked: [], text: '' }
         return (

@@ -6,6 +6,8 @@ import type { Translate } from '@/locales/i18n'
 
 import { type RunItem, isRunItem } from './tool-runs'
 
+export type UserItem = Extract<ChatItemView, { kind: 'user' }>
+
 export type SubagentItem = Extract<ChatItemView, { kind: 'subThread' }>
 
 export type ChatRow =

@@ -1,4 +1,4 @@
-import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+import type { BotRing, BotView, ProjectView, ThreadSummary } from '@mood-code/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { type DrawerRow, drawerRowKey, drawerRows, toggleFolded } from './rows'
@@ -34,9 +34,29 @@ const project = (id: string, patch: Partial<ProjectView> = {}): ProjectView => (
   ...patch
 })
 
+const bot = (id: string, needsYou = 0, ring: BotRing = 'idle'): BotView => ({
+  id,
+  handle: `${id}-bot`,
+  name: id,
+  face: { type: 'picture', pictureId: 'p' },
+  paused: false,
+  muted: false,
+  unread: false,
+  ring,
+  activity: '',
+  activityAt: null,
+  needsYou,
+  workersRunning: 0,
+  newSuggestions: 0,
+  folderGone: false,
+  agentMissing: false
+})
+
 const build = (threads: ThreadSummary[], patch: Partial<Parameters<typeof drawerRows>[0]> = {}) =>
   drawerRows({
     pages: ['inbox', 'threads'],
+    bots: [],
+    botsFolded: false,
     projects: [project('app'), project('site')],
     threads: Object.fromEntries(threads.map((item) => [item.id, item])),
     query: '',
@@ -167,5 +187,32 @@ describe('toggleFolded', () => {
   it('adds a project and takes it out again', () => {
     expect(toggleFolded(['a'], 'b')).toEqual(['a', 'b'])
     expect(toggleFolded(['a', 'b'], 'a')).toEqual(['b'])
+  })
+})
+
+describe('the Bots group', () => {
+  const bots = [bot('moss', 2, 'working'), bot('pixel', 1, 'needsYou')]
+
+  it('sits between the pages and the pinned threads, in the order sent', () => {
+    const rows = build([thread('pin', { pinned: true })], { pages: ['inbox'], projects: [], bots })
+    expect(rows.map((row) => row.type)).toEqual(['page', 'botsHeading', 'bot', 'bot', 'heading', 'pinned'])
+    expect(rows.flatMap((row) => (row.type === 'bot' ? [row.bot.id] : []))).toEqual(['moss', 'pixel'])
+  })
+
+  it('says on its folded heading what the hidden bots need', () => {
+    const rows = build([], { pages: [], projects: [], bots, botsFolded: true })
+    expect(rows).toEqual([{ type: 'botsHeading', count: 2, needsYou: 3, ring: 'needsYou', open: false }])
+  })
+
+  it('is found by name or handle, also while folded', () => {
+    const find = (query: string) => build([], { bots, botsFolded: true, query }).map((row) => row.type)
+    expect(find('MOSS')).toEqual(['botsHeading', 'bot'])
+    expect(find('@pixel-b')).toEqual(['botsHeading', 'bot'])
+    expect(find('nothing')).toEqual(['noMatch'])
+  })
+
+  it('is left out without bots, and a bot’s chats never show among the threads', () => {
+    const chat = thread('chat', { bot: { role: 'chat', botId: 'moss', isHome: false } })
+    expect(build([chat], { pages: [], projects: [] })).toEqual([])
   })
 })

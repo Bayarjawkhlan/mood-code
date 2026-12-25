@@ -66,6 +66,7 @@ export type AppSettings = {
   alertFinished: boolean
   identityAsk: IdentityAsk
   foldedProjects: string[]
+  botsFolded: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -87,7 +88,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   alertApprovals: true,
   alertFinished: true,
   identityAsk: 'fiveMinutes',
-  foldedProjects: []
+  foldedProjects: [],
+  botsFolded: false
 }
 
 // Mock pairings live under their own keys so switching the dev flag never mixes them with real desktops.

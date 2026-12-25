@@ -48,6 +48,9 @@ Only the encrypted `deviceRevoked` event removes a desktop automatically.
   its details and the newest 50 transcript items.
 - The Inbox and the schedule list are fetched too when the desktop lists `inbox.v1` or `schedules.v1`; their events
   replace them whole. Schedule runs arrive as threads with `scheduleId` and are kept out of the Threads page and the drawer.
+- With `bots.v1`, the bots and the threads on their pages (`listBotThreads`) are fetched too, and each picture once per id.
+  `botsChanged` replaces the list. A bot's page is fetched when it opens; `botHomeChanged` says once that it went out of
+  date, so it is fetched again while it shows, and also when `desktopStatus` says ready. The answer asked for last wins.
 - A thread screen calls `watchThread` and `unwatchThread`; the calls are counted, so two screens can share a thread.
 - A watched thread also loads its queue and its model, effort and access when the desktop lists `composer.v1` and
   `threadChoice.v1`; `queueChanged`, `threadChoiceChanged` and `suggestedPromptsChanged` replace them. Suggested prompts

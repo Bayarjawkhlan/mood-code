@@ -20,8 +20,10 @@ All in `src/app/`.
 | `(main)/index.tsx`            | Never seen: sends to Inbox, or to Threads without `inbox.v1` |
 | `(main)/inbox.tsx`            | The desktop's Inbox: Needs you, Working, Unread              |
 | `(main)/threads.tsx`          | The thread list, with filters and search                     |
+| `(main)/jobs.tsx`             | The job board: a page per column, the factory, the away card, merges |
 | `(main)/schedules.tsx`        | The desktop's schedules; Run now, Pause, Resume in a menu    |
 | `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
+| `(main)/issues.tsx`           | GitHub and Linear issues, with filters; picked ones become jobs |
 | `(main)/thread/[threadId].tsx` | A thread: chat, approvals, queue, composer                  |
 | `(main)/bot/[botId].tsx`      | A bot: what waits for an answer, suggestions, chats, board, triggers, channels |
 | `bot/[botId]/item.tsx`        | Sheet: a board item with its note and comments, Mark done, Hand to the bot |
@@ -30,6 +32,14 @@ All in `src/app/`.
 | `pull/index.tsx`              | One pull request: checks, files, activity, actions menu      |
 | `pull/file.tsx`               | One changed file's diff, from GitHub's patch                 |
 | `pull/reply.tsx`              | Sheet: comment, or request changes, on a pull request        |
+| `issue/index.tsx`             | One issue with its comments; make a job, start a thread      |
+| `job/[jobId]/index.tsx`       | A job: what it needs, proof, files, text, settings, timeline |
+| `job/[jobId]/look.tsx`        | Sheet: what an action does before it is done, from the desktop |
+| `job/[jobId]/{when,edit,ask}.tsx` | Sheets: when it starts, its form, a text for its agent   |
+| `job/[jobId]/{report,output,diff}.tsx` | Its report, the check's output, one file's diff with notes |
+| `new-job.tsx`, `new-jobs.tsx` | Sheets: one job, or several from a pasted list               |
+| `job-factory.tsx`             | Sheet: start queued jobs or not, and how many at once        |
+| `jobs-merge.tsx`              | Sheet: merge all that is ready, or a landing branch          |
 | `(onboarding)/welcome.tsx`    | First run and "pair another desktop": scan or paste a link   |
 | `(onboarding)/scan.tsx`       | QR scanner                                                   |
 | `pair.tsx`                    | Pairing progress and this phone's key fingerprint            |
@@ -86,12 +96,25 @@ trigger that is approved or turned on.
 - Approving a trigger sends the fingerprint of the text that was on screen. The sheet keeps that text while it is open
   and never swaps it for a newer one by itself.
 
+### Jobs and issues
+
+- The desktop decides what a job may do: `card.actions`, `card.main` and the texts on a card are its words, in its
+  language. The phone never derives an action from a job's state. `screenActions()` only picks which of them are buttons.
+- An action that ends, merges or deletes something first opens `look.tsx` with the desktop's `lookAtJob` answer. The
+  sheet sends back what was on screen (`at`, `tree`, commit), so a job that changed meanwhile is refused and shown again.
+- Whatever adds or moves a job goes through `requestOnce()` (`src/features/jobs/request.ts`): one `requestId` per tap, so
+  asking again after a lost connection does nothing twice. `addJobFromThread` takes no id, so it is not asked again.
+- A job that needs you stands in the Inbox for its thread, unless the thread itself asks (`isAskedInThread`). The Inbox
+  count is the desktop's and counts threads only.
+- Text from an issue or from somebody else is marked with its author on the job, the thread bar and the new thread sheet.
+
 ### Changes and notes
 
 - `changes.tsx` and `diff.tsx` take their scope as route params (`DiffScopeParams`): build them with `scopeParams()` and
   read them with `parseScope()` in `src/features/git/scopes.ts`.
 - A note keeps its scope and the text of its lines. `placeNotes()` (`src/features/notes/utils.ts`) finds the lines again
   by that text, so a note follows code that moved; one whose lines are gone is listed above the diff.
+- Notes on a job's diff have the key `job:<id>` and go with **Ask for changes**.
 - `TextSheet` (`src/components/text-sheet.tsx`) is the sheet for editing one text.
 
 ## Stores
@@ -104,11 +127,13 @@ In `src/stores/`, in memory only:
 | `threads`     | Thread summaries by id, bots' chats and looks included, projects, snooze options        |
 | `bots`        | The bots in the desktop's order, the last page of each opened one, pictures by id       |
 | `transcripts` | Chat items per thread or sub-thread with paging; approvals, queue count and sub-threads |
-| `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` events             |
+| `alerts`      | The in-app alert banner's current alert, raised from `threadUpdated` and `jobsChanged` events |
 | `server-settings` | The paired desktop's settings view; `serverSettingsChanged` events replace it       |
 | `pull-requests` | The last pull request list and each opened pull request, kept for offline reading     |
 | `git`         | The last git status per thread, read by the header menu and the git screens             |
 | `inbox`       | The desktop's Inbox groups and count, replaced by each `inboxChanged` event             |
+| `jobs`        | The board, job cards by id, opened jobs, how far the finished ones were read, follow-ups added here |
+| `issues`      | The places issues come from and the last list, kept for offline reading                 |
 | `schedules`   | The desktop's schedules, replaced by `schedulesChanged`, and each opened History's runs |
 | `composer`    | Per thread: the queue, the model, effort and access with their options, suggested prompts |
 | `drafts`      | The unsent message of each thread, so a rewound prompt or a bot's suggestion has a place while its screen is closed |
@@ -116,16 +141,16 @@ In `src/stores/`, in memory only:
 | `notes`       | Notes to the agent per thread; saved by `src/connection/notes.ts`                       |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
-`hello` lists the `terminal.v1` or `files.v1` capability. Inbox, Automations and Pull requests are in the drawer when the
-desktop has `inbox.v1`, `schedules.v1` and `pullRequests.v1`, and Bots when it has `bots.v1` and at least one bot, read from the last hello it sent (kept on its record), so
+`hello` lists the `terminal.v1` or `files.v1` capability. Inbox, Jobs, Automations, Pull requests and Issues are in the drawer when
+the desktop has `inbox.v1`, `jobs.v1`, `schedules.v1`, `pullRequests.v1` and `issues.v1`, and Bots when it has `bots.v1` and at least one bot, read from the last hello it sent (kept on its record), so
 they stay while it is offline. The parts of a thread follow the data too: the queue, the controls, the changes card and
 each thread action are shown only when the desktop sent them, so threads from another environment have fewer.
 
 ## Mock desktop
 
 Start Metro with `EXPO_PUBLIC_MOCK_DESKTOP=1` to work without a computer. `src/dev/mock-desktop.ts` replaces the socket
-with an in-memory one and speaks the real protocol, with sample threads, files and a shell. The welcome screen then
-shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
+with an in-memory one and speaks the real protocol, with sample threads, files and a shell. Jobs and issues are in
+`mock-jobs.ts`, `mock-job-data.ts` and `mock-issues.ts`. The welcome screen then shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
 
 Release bundles leave the mock out only because every load of it is a dynamic `import()` behind an inline
 `process.env.EXPO_PUBLIC_MOCK_DESKTOP` check. Keep that shape.

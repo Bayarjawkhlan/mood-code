@@ -9,6 +9,8 @@ import {
   type BotView,
   CAPABILITY_BOTS,
   CAPABILITY_INBOX,
+  CAPABILITY_ISSUES,
+  CAPABILITY_JOBS,
   CAPABILITY_PULL_REQUESTS,
   CAPABILITY_SCHEDULES,
   type ProjectView
@@ -39,6 +41,7 @@ import { useNow } from '@/lib/use-now'
 import { useBots } from '@/stores/bots'
 import { useActiveDesktop, useConnection, useKnownCapability } from '@/stores/connection'
 import { useInbox } from '@/stores/inbox'
+import { useJobs } from '@/stores/jobs'
 import { isOnBotPage, useThreads } from '@/stores/threads'
 import { HAIRLINE, RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
@@ -46,8 +49,10 @@ import { useTheme } from '@/theme/use-theme'
 const PAGES: Record<DrawerPage, { title: MessageDescriptor; icon: IconName; href: Href }> = {
   inbox: { title: msg`Inbox`, icon: 'inbox', href: '/inbox' },
   threads: { title: msg`Threads`, icon: 'threads', href: '/threads' },
+  jobs: { title: msg`Jobs`, icon: 'jobs', href: '/jobs' },
   schedules: { title: msg`Automations`, icon: 'automation', href: '/schedules' },
-  pulls: { title: msg`Pull requests`, icon: 'pullRequest', href: '/pulls' }
+  pulls: { title: msg`Pull requests`, icon: 'pullRequest', href: '/pulls' },
+  issues: { title: msg`Issues`, icon: 'issue', href: '/issues' }
 }
 
 const NO_BOTS: readonly BotView[] = []
@@ -97,6 +102,8 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const hasBots = useKnownCapability(CAPABILITY_BOTS)
   const hasSchedules = useKnownCapability(CAPABILITY_SCHEDULES)
   const hasPulls = useKnownCapability(CAPABILITY_PULL_REQUESTS)
+  const hasJobs = useKnownCapability(CAPABILITY_JOBS)
+  const hasIssues = useKnownCapability(CAPABILITY_ISSUES)
   const desktopName = useActiveDesktop()?.machineName
   const connection = useConnectionLabel()
   const sorting = useConnection((store) => store.settings.threadSorting)
@@ -105,6 +112,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const botsFolded = useConnection((store) => store.settings.botsFolded)
   const bots = useBots((store) => store.bots) ?? NO_BOTS
   const inboxBadge = useInbox((store) => badgeText(store.inbox?.count ?? 0))
+  const jobsBadge = useJobs((store) => badgeText(store.board?.counts.needsYou ?? 0))
   const threads = useThreads((store) => store.threads)
   const projects = useThreads((store) => store.projects)
   const loaded = useThreads((store) => store.loaded)
@@ -123,11 +131,15 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
         : undefined
 
   const rows = useMemo(() => {
-    const pages = (['inbox', 'threads', 'schedules', 'pulls'] as const).filter((page) => {
-      if (page === 'inbox') return hasInbox
-      if (page === 'schedules') return hasSchedules
-      return page === 'threads' || hasPulls
-    })
+    const shown: Record<DrawerPage, boolean> = {
+      inbox: hasInbox,
+      threads: true,
+      jobs: hasJobs,
+      schedules: hasSchedules,
+      pulls: hasPulls,
+      issues: hasIssues
+    }
+    const pages = (['inbox', 'threads', 'jobs', 'schedules', 'pulls', 'issues'] as const).filter((page) => shown[page])
     const hideSettled = settledSection === 'hidden'
     return drawerRows({
       pages,
@@ -146,6 +158,8 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
     bots,
     botsFolded,
     hasInbox,
+    hasJobs,
+    hasIssues,
     hasSchedules,
     hasPulls,
     projects,
@@ -189,7 +203,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
           <PageRow
             icon={page.icon}
             title={t(page.title)}
-            badge={item.page === 'inbox' ? inboxBadge : null}
+            badge={item.page === 'inbox' ? inboxBadge : item.page === 'jobs' ? jobsBadge : null}
             selected={route?.name === item.page}
             onPress={() => choosePage(item.page)}
           />

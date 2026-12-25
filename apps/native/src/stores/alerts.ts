@@ -1,16 +1,20 @@
-import type { ThreadSummary } from '@mood-code/protocol'
+import type { JobCard, ThreadSummary } from '@mood-code/protocol'
 import { create } from 'zustand'
 
 import { botOf } from '@/stores/bots'
 import { useConnection } from '@/stores/connection'
+import { isAskedInThread } from '@/stores/jobs'
 
 export type AlertKind = 'needsInput' | 'finished'
 
 export type ToastKind = 'success' | 'failure' | 'working'
 
+type ToastExtras = { pullRequest?: { repo: string; number: number }; undo?: () => void }
+
 export type InAppAlert =
   | { id: number; kind: AlertKind; threadId: string; title: string; chat?: { botId: string; isHome: boolean } }
-  | { id: number; kind: ToastKind; title: string; message: string; pullRequest?: { repo: string; number: number } }
+  | { id: number; kind: 'jobNeedsYou'; jobId: string; title: string; reason: string | null }
+  | ({ id: number; kind: ToastKind; title: string; message: string } & ToastExtras)
 
 export const useAlerts = create<{ alert: InAppAlert | null }>(() => ({ alert: null }))
 
@@ -42,14 +46,16 @@ export function noticeThreadChange(before: ThreadSummary | undefined, after: Thr
   })
 }
 
-export function showToast(
-  kind: ToastKind,
-  title: string,
-  message: string,
-  pullRequest?: { repo: string; number: number }
-) {
+export function noticeJobChange(before: JobCard | undefined, after: JobCard, open: boolean) {
+  if (!before || open || before.group === 'needsYou' || after.group !== 'needsYou') return
+  if (isAskedInThread(after) || !useConnection.getState().settings.alertApprovals) return
+  const { id: jobId, title, reason } = after
+  useAlerts.setState({ alert: { id: ++counter, kind: 'jobNeedsYou', jobId, title, reason: reason?.text ?? null } })
+}
+
+export function showToast(kind: ToastKind, title: string, message: string, extras: ToastExtras = {}) {
   const id = ++counter
-  useAlerts.setState({ alert: { id, kind, title, message, ...(pullRequest && { pullRequest }) } })
+  useAlerts.setState({ alert: { id, kind, title, message, ...extras } })
   return id
 }
 

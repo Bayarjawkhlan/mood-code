@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { FlatList, Pressable, View } from 'react-native'
 
@@ -12,7 +12,7 @@ import {
   type ProjectView,
   type ProviderView
 } from '@mood-code/protocol'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import Animated, {
   SlideInLeft,
   SlideInRight,
@@ -147,8 +147,19 @@ export default function NewThreadSheet() {
   const canWorktree = useCapability(CAPABILITY_WORKTREE)
   const canCompose = useCapability(CAPABILITY_COMPOSER)
 
+  // Set when the sheet opens with a text already written, from an issue.
+  const {
+    projectId: givenId,
+    draft,
+    textBy
+  } = useLocalSearchParams<{
+    projectId?: string
+    draft?: string
+    textBy?: string
+  }>()
+  const [given] = useState(() => projects.find((project) => project.id === givenId))
   const [query, setQuery] = useState('')
-  const [target, setTarget] = useState<Target>(undefined)
+  const [target, setTarget] = useState<Target>(given)
   const [forward, setForward] = useState(true)
   const [options, setOptions] = useState<Options>({ providers: [], branch: null, worktreeDefault: false })
   const [pick, setPick] = useState<ModelPick | null>(null)
@@ -204,6 +215,11 @@ export default function NewThreadSheet() {
         // The desktop still starts the thread with its own default model; only the menu and branch are missing.
       })
   }
+
+  const loadGiven = useRef(loadOptions)
+  useEffect(() => {
+    if (given) loadGiven.current(given)
+  }, [given])
 
   const choose = (next: ProjectView | null) => {
     loadOptions(next)
@@ -392,7 +408,16 @@ export default function NewThreadSheet() {
             ) : null}
           </View>
         ) : null}
+        {textBy === undefined ? null : (
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 18 }}>
+            <Icon name='pencil' size={14} color={theme.textSecondary} style={{ marginTop: 2 }} />
+            <Txt variant='caption' tone='secondary' style={{ flex: 1 }}>
+              {t`The quoted text is by ${textBy}, and its agent is told so. Read it before you send it.`}
+            </Txt>
+          </View>
+        )}
         <Composer
+          threadId={draft}
           placeholder={t`Ask anything…`}
           inputLabel={t`First prompt`}
           sendLabel={t`Start thread`}

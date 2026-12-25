@@ -80,6 +80,19 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='schedule/[scheduleId]' options={{ headerShown: false }} />
       <Stack.Screen name='pull/file' options={{ headerShown: false }} />
       <Stack.Screen name='pull/reply' options={sheet} />
+      <Stack.Screen name='job/[jobId]/index' options={{ headerShown: false }} />
+      <Stack.Screen name='job/[jobId]/diff' options={{ headerShown: false }} />
+      <Stack.Screen name='job/[jobId]/report' options={{ headerShown: false }} />
+      <Stack.Screen name='job/[jobId]/output' options={{ headerShown: false }} />
+      <Stack.Screen name='job/[jobId]/look' options={sheet} />
+      <Stack.Screen name='job/[jobId]/when' options={sheet} />
+      <Stack.Screen name='job/[jobId]/ask' options={sheet} />
+      <Stack.Screen name='job/[jobId]/edit' options={sheet} />
+      <Stack.Screen name='new-job' options={sheet} />
+      <Stack.Screen name='new-jobs' options={sheet} />
+      <Stack.Screen name='job-factory' options={sheet} />
+      <Stack.Screen name='jobs-merge' options={sheet} />
+      <Stack.Screen name='issue/index' options={{ headerShown: false }} />
     </Stack>
   )
 }

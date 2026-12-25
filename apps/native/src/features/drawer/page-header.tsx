@@ -17,6 +17,7 @@ export function PageHeader({ title, right }: { title: string; right?: ReactNode 
           variant='brand'
           weight='semibold'
           numberOfLines={1}
+          maxFontSizeMultiplier={1.4}
           adjustsFontSizeToFit
           minimumFontScale={0.8}
           accessibilityRole='header'

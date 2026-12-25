@@ -75,8 +75,10 @@ export default function MainDrawer() {
       <Drawer.Screen name='index' />
       <Drawer.Screen name='inbox' />
       <Drawer.Screen name='threads' />
+      <Drawer.Screen name='jobs' />
       <Drawer.Screen name='schedules' />
       <Drawer.Screen name='pulls' />
+      <Drawer.Screen name='issues' />
       <Drawer.Screen name='thread/[threadId]' />
       <Drawer.Screen name='bot/[botId]' />
     </Drawer>

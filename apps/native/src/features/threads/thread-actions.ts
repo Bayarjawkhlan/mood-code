@@ -1,17 +1,20 @@
 import { Alert } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
-import { CAPABILITY_UNREAD, type SnoozeOption, type ThreadSummary } from '@mood-code/protocol'
+import { CAPABILITY_JOBS, CAPABILITY_UNREAD, type SnoozeOption, type ThreadSummary } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 
 import { errorMessage, request } from '@/connection/session'
 import { chatTitle } from '@/features/bots/labels'
+import { makeJobOfThread } from '@/features/jobs/actions'
+import { canMakeJob } from '@/features/jobs/board'
 import { showActions } from '@/lib/action-sheet'
-import { openThread } from '@/lib/open-thread'
+import { openJob, openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
 import { dismissAlert, showToast } from '@/stores/alerts'
 import { useConnection } from '@/stores/connection'
+import { jobOfThread } from '@/stores/jobs'
 import { patchThread, upsertThread, useThreads } from '@/stores/threads'
 
 const PROGRESS_AFTER_MS = 600
@@ -128,6 +131,8 @@ export function openRename(threadId: string) {
 
 export function showRowActions(thread: ThreadSummary, open: (threadId: string) => void = openThread) {
   const { actions } = thread
+  const job = jobOfThread(thread.id)
+  const hasJobs = useConnection.getState().hello?.capabilities.includes(CAPABILITY_JOBS) === true
   showActions(
     chatTitle((descriptor) => i18n._(descriptor), thread),
     [
@@ -141,6 +146,11 @@ export function showRowActions(thread: ThreadSummary, open: (threadId: string) =
           ]
         : []),
       ...(actions?.fork ? [{ label: i18n._(msg`Fork`), onPress: () => void fork(thread, null, open) }] : []),
+      ...(job
+        ? [{ label: i18n._(msg`Open its job`), onPress: () => openJob(job.id) }]
+        : hasJobs && canMakeJob(thread)
+          ? [{ label: i18n._(msg`Make a job`), onPress: () => void makeJobOfThread(thread.id) }]
+          : []),
       thread.unread
         ? { label: i18n._(msg`Mark as read`), onPress: () => void markUnread(thread, false) }
         : { label: i18n._(msg`Mark as unread`), onPress: () => void markUnread(thread, true) }

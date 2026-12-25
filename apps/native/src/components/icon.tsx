@@ -114,7 +114,13 @@ const ICONS = {
   skill: ['book.closed', 'menu_book'],
   suggestion: ['lightbulb', 'lightbulb'],
   bellOff: ['bell.slash', 'notifications_off'],
-  changes: ['plus.forwardslash.minus', 'difference']
+  changes: ['plus.forwardslash.minus', 'difference'],
+  jobs: ['rectangle.split.3x1', 'view_kanban'],
+  share: ['square.and.arrow.up', 'ios_share'],
+  issue: ['smallcircle.filled.circle', 'adjust'],
+  minus: ['minus', 'remove'],
+  overlap: ['square.on.square', 'filter_none'],
+  report: ['doc.text.magnifyingglass', 'summarize']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

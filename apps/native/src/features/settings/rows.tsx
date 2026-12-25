@@ -115,7 +115,7 @@ export function SwitchRow({ icon, label, description, value, separator, disabled
             </Txt>
           ) : null}
         </View>
-        <NativeSwitch value={value} onValueChange={change} disabled={disabled} />
+        <NativeSwitch label={label} value={value} onValueChange={change} disabled={disabled} />
       </View>
       {separator ? <Separator inset={icon ? 44 : 16} /> : null}
     </View>

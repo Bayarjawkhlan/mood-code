@@ -51,6 +51,9 @@ Only the encrypted `deviceRevoked` event removes a desktop automatically.
 - With `bots.v1`, the bots and the threads on their pages (`listBotThreads`) are fetched too, and each picture once per id.
   `botsChanged` replaces the list. A bot's page is fetched when it opens; `botHomeChanged` says once that it went out of
   date, so it is fetched again while it shows, and also when `desktopStatus` says ready. The answer asked for last wins.
+- With `jobs.v1`, the board is fetched too, without the finished jobs past the first ones: those come in pages of 50 as
+  the Done column is scrolled. `jobsChanged` updates cards; `jobChanged` says that an opened job went out of date.
+- Job and issue requests may wait on git or GitHub, so they get 65 s instead of the usual timeout.
 - A thread screen calls `watchThread` and `unwatchThread`; the calls are counted, so two screens can share a thread.
 - A watched thread also loads its queue and its model, effort and access when the desktop lists `composer.v1` and
   `threadChoice.v1`; `queueChanged`, `threadChoiceChanged` and `suggestedPromptsChanged` replace them. Suggested prompts

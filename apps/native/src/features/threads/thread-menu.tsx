@@ -2,14 +2,17 @@ import { View } from 'react-native'
 
 import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import { useLingui } from '@lingui/react/macro'
-import type { ThreadSummary } from '@mood-code/protocol'
+import { CAPABILITY_JOBS, type ThreadSummary } from '@mood-code/protocol'
 
 import { GlassCircleFace } from '@/components/glass'
 import { chatTitle } from '@/features/bots/labels'
+import { makeJobOfThread } from '@/features/jobs/actions'
+import { canMakeJob } from '@/features/jobs/board'
 import { fork, openRename, pin, settle } from '@/features/threads/thread-actions'
 import { rowAllows } from '@/features/threads/utils'
-import { openThread } from '@/lib/open-thread'
-import { useConnection } from '@/stores/connection'
+import { openJob, openThread } from '@/lib/open-thread'
+import { useConnection, useKnownCapability } from '@/stores/connection'
+import { useJobOfThread } from '@/stores/jobs'
 import { isOnBotPage } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
@@ -23,6 +26,8 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
   const isSettled = thread.settledAt !== null
   // Other threads settle from their row in the thread list, which a bot's chat is not in.
   const canSettle = isOnBotPage(thread) && rowAllows(thread).settle
+  const hasJobs = useKnownCapability(CAPABILITY_JOBS)
+  const job = useJobOfThread(thread.id)
   const attributes = { disabled: !connected }
 
   const actions: MenuAction[] = [
@@ -39,6 +44,11 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
         ]
       : []),
     ...(allowed?.fork ? [{ id: 'fork', title: t`Fork thread`, image: 'arrow.branch' as const, attributes }] : []),
+    ...(job
+      ? [{ id: 'openJob', title: t`Open its job`, image: 'rectangle.split.3x1' as const }]
+      : hasJobs && canMakeJob(thread)
+        ? [{ id: 'makeJob', title: t`Make a job`, image: 'rectangle.split.3x1' as const, attributes }]
+        : []),
     ...(canSettle
       ? [
           {
@@ -57,6 +67,8 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
     if (id === 'rename') openRename(thread.id)
     if (id === 'pin') void pin(thread, !thread.pinned)
     if (id === 'fork') void fork(thread, null, openThread)
+    if (id === 'openJob' && job) openJob(job.id)
+    if (id === 'makeJob') void makeJobOfThread(thread.id)
     if (id === 'settle') void settle(thread, !isSettled)
   }
 

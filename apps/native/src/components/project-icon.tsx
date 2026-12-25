@@ -28,6 +28,7 @@ export function ProjectIcon({ project, size = 16 }: { project: ProjectView | und
       <Txt
         weight='semibold'
         color='#FFFFFF'
+        allowFontScaling={false}
         style={{ fontSize: size * (letters.length > 1 ? 0.42 : 0.56), lineHeight: size * 0.6, letterSpacing: -0.2 }}
       >
         {letters}

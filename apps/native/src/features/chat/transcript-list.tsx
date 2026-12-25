@@ -46,13 +46,15 @@ type Props = {
   running: boolean
   since: number | null
   bottomSpace: number
+  // What covers the chat below the header.
+  topSpace?: number
   onHoldPrompt?: (item: UserItem) => void
   ref?: Ref<TranscriptHandle>
   children?: ReactNode
 }
 
 export function TranscriptList(props: Props) {
-  const { threadId, subThreadId, running, since, bottomSpace, onHoldPrompt, ref, children } = props
+  const { threadId, subThreadId, running, since, bottomSpace, topSpace = 0, onHoldPrompt, ref, children } = props
   const theme = useTheme()
   const { t } = useLingui()
   const headerInset = useHeaderInset()
@@ -187,7 +189,7 @@ export function TranscriptList(props: Props) {
       }}
       keyboardDismissMode='interactive'
       keyboardShouldPersistTaps='handled'
-      contentContainerStyle={{ paddingTop: bottomSpace, paddingBottom: headerInset + 12 }}
+      contentContainerStyle={{ paddingTop: bottomSpace, paddingBottom: headerInset + topSpace + 12 }}
     />
   )
 }

@@ -40,7 +40,7 @@ export function StatusCapsule({ onPress }: { onPress: () => void }) {
         alignItems: 'center',
         gap: 5,
         paddingHorizontal: 8,
-        height: 22,
+        minHeight: 22,
         borderRadius: RADIUS,
         borderWidth: HAIRLINE,
         borderColor: theme.line,
@@ -48,7 +48,7 @@ export function StatusCapsule({ onPress }: { onPress: () => void }) {
       })}
     >
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-      <Txt variant='label' weight='medium' tone='secondary'>
+      <Txt variant='label' weight='medium' tone='secondary' maxFontSizeMultiplier={1.2}>
         {label}
       </Txt>
     </Pressable>

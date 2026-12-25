@@ -44,6 +44,8 @@ import {
 import { resetDrafts } from '@/stores/drafts'
 import { resetGit } from '@/stores/git'
 import { resetInbox } from '@/stores/inbox'
+import { resetIssues } from '@/stores/issues'
+import { resetJobs } from '@/stores/jobs'
 import { resetPullRequests } from '@/stores/pull-requests'
 import { resetSchedules } from '@/stores/schedules'
 import { resetThreads } from '@/stores/threads'
@@ -90,6 +92,11 @@ class OfflineError extends Error {
 export function request<C extends Command>(command: C, timeoutMs?: number): Promise<ResultFor<C['type']>> {
   if (!client) return Promise.reject(new OfflineError())
   return client.request(command, timeoutMs === undefined ? undefined : { timeoutMs })
+}
+
+// The answer got lost, not the command: the desktop may have done it.
+export function isUnanswered(error: unknown) {
+  return error instanceof ConnectionClosedError || (error instanceof RequestError && error.code === 'timeout')
 }
 
 export function errorMessage(error: unknown): string {
@@ -173,6 +180,8 @@ function resetDesktopData() {
   resetInbox()
   resetBots()
   resetSchedules()
+  resetJobs()
+  resetIssues()
   resetGit()
   resetChanges()
   resetComposer()

@@ -13,20 +13,22 @@ import { Icon } from '@/components/icon'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { appear, disappear } from '@/lib/motion'
-import { openThread } from '@/lib/open-thread'
+import { openJob, openThread } from '@/lib/open-thread'
 import { type InAppAlert, dismissAlert, useAlerts } from '@/stores/alerts'
 import { useBot } from '@/stores/bots'
-import { RADIUS } from '@/theme/identity'
+import { HAIRLINE, RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const VISIBLE_MS = 5000
 // A failure carries the desktop's reason, which takes longer to read.
 const FAILURE_VISIBLE_MS = 9000
+const UNDO_VISIBLE_MS = 8000
 // Whoever shows it takes it away when the work ends; this is past the longest a command may take.
 const WORKING_VISIBLE_MS = 70_000
 const VISIBLE: Record<InAppAlert['kind'], number> = {
   needsInput: VISIBLE_MS,
   finished: VISIBLE_MS,
+  jobNeedsYou: VISIBLE_MS,
   success: VISIBLE_MS,
   failure: FAILURE_VISIBLE_MS,
   working: WORKING_VISIBLE_MS
@@ -42,7 +44,8 @@ export function AlertBanner() {
 
   useEffect(() => {
     if (!alert) return
-    const timer = setTimeout(() => dismissAlert(alert.id), VISIBLE[alert.kind])
+    const visible = 'undo' in alert && alert.undo ? UNDO_VISIBLE_MS : VISIBLE[alert.kind]
+    const timer = setTimeout(() => dismissAlert(alert.id), visible)
     return () => clearTimeout(timer)
   }, [alert])
 
@@ -50,23 +53,37 @@ export function AlertBanner() {
 
   const toast = 'message' in alert ? alert : null
   const threadId = alert.kind === 'needsInput' || alert.kind === 'finished' ? alert.threadId : null
+  const jobId = alert.kind === 'jobNeedsYou' ? alert.jobId : null
   const pullRequest = toast?.pullRequest
+  const undo = toast?.undo
 
   const open = () => {
     dismissAlert(alert.id)
     if (threadId !== null) {
       openThread(threadId)
+    } else if (jobId !== null) {
+      openJob(jobId)
     } else if (pullRequest) {
       router.push({ pathname: '/pull', params: { repo: pullRequest.repo, number: String(pullRequest.number) } })
     }
   }
 
-  const icon = alert.kind === 'needsInput' ? 'approval' : alert.kind === 'failure' ? 'warning' : 'checkCircle'
-  const tone = alert.kind === 'needsInput' ? theme.warning : alert.kind === 'failure' ? theme.danger : theme.success
+  const needsYou = alert.kind === 'needsInput' || alert.kind === 'jobNeedsYou'
+  const icon = needsYou ? 'approval' : alert.kind === 'failure' ? 'warning' : 'checkCircle'
+  const tone = needsYou ? theme.warning : alert.kind === 'failure' ? theme.danger : theme.success
   const change = alert.kind === 'needsInput' ? t`Needs your answer` : t`Finished its turn`
   const chatName = bot && !chat?.isHome ? alert.title : ''
-  const detail = toast ? toast.message : chatName ? `${change} · ${chatName}` : change
-  const hint = !toast ? t`Opens the thread` : pullRequest ? t`Opens the pull request` : t`Dismisses the message`
+  const threadText = chatName ? `${change} · ${chatName}` : change
+  const detail =
+    alert.kind === 'jobNeedsYou' ? (alert.reason ?? t`This job needs you`) : toast ? toast.message : threadText
+  const hint =
+    jobId !== null
+      ? t`Opens the job`
+      : !toast
+        ? t`Opens the thread`
+        : pullRequest
+          ? t`Opens the pull request`
+          : t`Dismisses the message`
 
   return (
     <Animated.View
@@ -75,13 +92,14 @@ export function AlertBanner() {
       exiting={disappear}
       style={{ position: 'absolute', top: insets.top + 6, left: 12, right: 12 }}
     >
-      <Pressable
-        onPress={open}
-        accessibilityRole='button'
-        accessibilityHint={hint}
-        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-      >
-        <Glass interactive style={{ borderRadius: RADIUS }}>
+      <Glass interactive style={{ borderRadius: RADIUS, flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable
+          onPress={open}
+          accessibilityRole='button'
+          accessibilityLabel={`${bot?.name ?? alert.title}, ${detail}`}
+          accessibilityHint={hint}
+          style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}
+        >
           <View
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}
           >
@@ -101,8 +119,31 @@ export function AlertBanner() {
               </Txt>
             </View>
           </View>
-        </Glass>
-      </Pressable>
+        </Pressable>
+        {undo ? (
+          <Pressable
+            onPress={() => {
+              dismissAlert(alert.id)
+              undo()
+            }}
+            accessibilityRole='button'
+            style={({ pressed }) => ({
+              minHeight: 44,
+              marginRight: 8,
+              paddingHorizontal: 14,
+              justifyContent: 'center',
+              borderRadius: RADIUS,
+              borderWidth: HAIRLINE,
+              borderColor: theme.line2,
+              opacity: pressed ? 0.6 : 1
+            })}
+          >
+            <Txt variant='meta' weight='medium' maxFontSizeMultiplier={1.4}>
+              {t`Undo`}
+            </Txt>
+          </Pressable>
+        ) : null}
+      </Glass>
     </Animated.View>
   )
 }

@@ -3,7 +3,7 @@ import type { BotRing, BotView, ProjectView, ThreadSummary } from '@mood-code/pr
 import type { ThreadSorting } from '@/connection/storage'
 import { type ThreadRing, mostUrgentRing, splitThreads } from '@/features/threads/utils'
 
-export type DrawerPage = 'inbox' | 'threads' | 'schedules' | 'pulls'
+export type DrawerPage = 'inbox' | 'threads' | 'jobs' | 'schedules' | 'pulls' | 'issues'
 
 type Heading = 'pinned' | 'projects' | 'loose'
 

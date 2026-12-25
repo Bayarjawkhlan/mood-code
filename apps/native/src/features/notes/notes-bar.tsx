@@ -16,7 +16,7 @@ import { confirmDiscardNotes, sendNotes } from '@/features/notes/actions'
 import { linesLabel } from '@/features/notes/labels'
 import { appear, disappear } from '@/lib/motion'
 import { useConnection } from '@/stores/connection'
-import { useThreadNotes } from '@/stores/notes'
+import { jobOfNotes, useThreadNotes } from '@/stores/notes'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
@@ -30,6 +30,7 @@ export function NotesBar({ threadId }: { threadId: string }) {
   const notes = useThreadNotes(threadId)
   const connected = useConnection((state) => state.status.kind === 'connected')
   const [sending, setSending] = useState(false)
+  const jobId = jobOfNotes(threadId)
   const count = notes.length
   if (count === 0) return null
 
@@ -49,10 +50,16 @@ export function NotesBar({ threadId }: { threadId: string }) {
       return
     }
     const note = notes.find((candidate) => candidate.id === event)
-    if (note) router.push({ pathname: '/thread/[threadId]/diff', params: { threadId, path: note.path, ...note.scope } })
+    if (!note) return
+    if (jobId !== null) router.push({ pathname: '/job/[jobId]/diff', params: { jobId, path: note.path } })
+    else router.push({ pathname: '/thread/[threadId]/diff', params: { threadId, path: note.path, ...note.scope } })
   }
 
   const send = async () => {
+    if (jobId !== null) {
+      router.push({ pathname: '/job/[jobId]/ask', params: { jobId } })
+      return
+    }
     setSending(true)
     await sendNotes(threadId, notes)
     setSending(false)
@@ -110,7 +117,7 @@ export function NotesBar({ threadId }: { threadId: string }) {
           >
             {sending ? <ActivityIndicator size='small' color={theme.background} /> : null}
             <Txt variant='meta' weight='medium' color={theme.background} maxFontSizeMultiplier={MAX_SCALE}>
-              {t`Send to agent`}
+              {jobId === null ? t`Send to agent` : t`Ask for changes`}
             </Txt>
           </Pressable>
         </View>

@@ -27,6 +27,13 @@ function setThreadNotes(threadId: string, change: (notes: ReviewNote[]) => Revie
   })
 }
 
+const JOB = 'job:'
+
+// A job's notes are kept beside those of the threads: they go to its agent with the job, not as a prompt.
+export const jobNotesKey = (jobId: string) => `${JOB}${jobId}`
+
+export const jobOfNotes = (key: string) => (key.startsWith(JOB) ? key.slice(JOB.length) : null)
+
 export function setAllNotes(desktopId: string | null, notes: Record<string, ReviewNote[]>) {
   useNotes.setState({ desktopId, notes, draft: null })
 }

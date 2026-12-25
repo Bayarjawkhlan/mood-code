@@ -16,11 +16,14 @@ import { reconnectNow } from '@/connection/session'
 import { refreshInbox } from '@/connection/sync'
 import { PageHeader } from '@/features/drawer/page-header'
 import { type InboxItem, type InboxSection, inboxItems } from '@/features/inbox/utils'
+import { needsYou } from '@/features/jobs/board'
+import { JobRow } from '@/features/jobs/job-row'
 import { OfflineBanner } from '@/features/pairing/offline-banner'
 import { ThreadRow } from '@/features/threads/thread-row'
 import { useNow } from '@/lib/use-now'
 import { useConnection, useKnownCapability } from '@/stores/connection'
 import { useInbox } from '@/stores/inbox'
+import { isAskedInThread, useJobs } from '@/stores/jobs'
 import { useThreads } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
@@ -40,10 +43,18 @@ export default function InboxScreen() {
   const inbox = useInbox((state) => state.inbox)
   const threads = useThreads((state) => state.threads)
   const projects = useThreads((state) => state.projects)
+  const cards = useJobs((state) => state.cards)
   const [refreshing, setRefreshing] = useState(false)
 
   const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects])
-  const items = useMemo(() => (inbox ? inboxItems(inbox, threads) : []), [inbox, threads])
+  const items = useMemo(() => {
+    if (!inbox) return []
+    return inboxItems(
+      inbox,
+      threads,
+      needsYou(cards).filter((card) => !isAskedInThread(card))
+    )
+  }, [inbox, threads, cards])
 
   const refresh = useCallback(async () => {
     setRefreshing(true)
@@ -90,6 +101,7 @@ export default function InboxScreen() {
           {`${t(SECTION_TITLES[item.section])} · ${item.count}`}
         </Txt>
       )
+    if (item.type === 'job') return <JobRow card={item.card} project={projectById.get(item.card.projectId ?? '')} />
     return (
       <ThreadRow thread={item.thread} project={projectById.get(item.thread.projectId ?? '')} now={now} swipe='read' />
     )
@@ -99,7 +111,13 @@ export default function InboxScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <FlatList
         data={items}
-        keyExtractor={(item) => (item.type === 'section' ? `section:${item.section}` : item.thread.id)}
+        keyExtractor={(item) =>
+          item.type === 'section'
+            ? `section:${item.section}`
+            : item.type === 'job'
+              ? `job:${item.card.id}`
+              : item.thread.id
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={<View style={{ height: 420 }}>{empty()}</View>}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}

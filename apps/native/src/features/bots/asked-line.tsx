@@ -8,7 +8,7 @@ import { accessLabel, askerText } from '@/features/bots/labels'
 import type { AskedFor } from '@/features/bots/utils'
 import { useTheme } from '@/theme/use-theme'
 
-function Fact({ icon, text, color }: { icon: IconName; text: string; color: string }) {
+export function AskedFact({ icon, text, color }: { icon: IconName; text: string; color: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
       <Icon name={icon} size={13} color={color} />
@@ -32,8 +32,8 @@ export function AskedLine({ request, access }: AskedFor) {
       accessibilityLabel={`${asker}, ${runs}`}
       style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}
     >
-      <Fact icon={isTrigger ? 'automation' : 'person'} text={asker} color={theme.text} />
-      <Fact icon='shield' text={runs} color={access === 'full' ? theme.warning : theme.textSecondary} />
+      <AskedFact icon={isTrigger ? 'automation' : 'person'} text={asker} color={theme.text} />
+      <AskedFact icon='shield' text={runs} color={access === 'full' ? theme.warning : theme.textSecondary} />
     </View>
   )
 }

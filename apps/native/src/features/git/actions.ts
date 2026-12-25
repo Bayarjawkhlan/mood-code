@@ -44,7 +44,7 @@ function failed(title: string, error: unknown) {
 function succeeded(title: string, message: string, push: GitPushView | null) {
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
   const pullRequest = push?.pullRequestUrl ? parsePullRequestUrl(push.pullRequestUrl) : null
-  showToast('success', title, message, pullRequest ?? undefined)
+  showToast('success', title, message, pullRequest ? { pullRequest } : {})
 }
 
 function pushedText(push: GitPushView) {

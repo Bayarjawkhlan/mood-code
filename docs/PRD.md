@@ -1065,7 +1065,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   The phone app has a **drawer** like the desktop's rail (spec `_root/0096`). It opens with a right swipe or the button at
   the left of the header, which carries the Inbox count as a badge, on every page and on an open thread, which has the
   whole screen. It holds a search (bots and projects by name, threads by title, hidden projects included), **New thread**, the
-  pages **Inbox** with its count, **Threads**, **Automations** and **Pull requests**, a foldable **Bots** group in the
+  pages **Inbox** with its count, **Threads**, **Jobs** with how many need you, **Automations**, **Pull requests** and
+  **Issues**, a foldable **Bots** group in the
   desktop's order (face with a status ring, name, what it does or did last, age, how many answers it needs, a mark for
   new suggestions; bold when unread, dimmed when paused), a **Pinned** group with the pinned
   threads, which are then left out of their project, the projects with their threads
@@ -1087,12 +1088,28 @@ Chromium runtimes. One Tauri app cuts that memory.
   from the person's own, with who, where and a link. Turning a trigger on first says when it runs, where it works and with
   which access. A proposed trigger is approved below its whole text, and only for the version that was read: if it changed
   meanwhile, the new one is shown first. Bots are created and edited on the desktop only.
+  **Jobs** (`jobs.v1`) runs the desktop's job board: its four columns side by side with a swipe or a tab, a project
+  filter, search and the finished jobs page by page. Above them stand what happened while you were away, the factory
+  (start queued jobs or not, how many at once) and, on Done, what is ready to merge, landing branches and the last merge
+  with **Undo** and **Keep it**. A job is added by hand with images, settings and done-when points, from a pasted list
+  that is shown before anything is added, from a thread or from issues, and is queued as soon as there is room, in a wave,
+  after certain jobs or at a time. A job's screen starts with what it needs: a plan to answer, a check to allow, a
+  question, a conflict. Then come its report, proof, points, suggested follow-ups, files with diffs and notes to its
+  agent, text, settings and timeline. Its buttons and menu hold only what the desktop allows then. Merging, stopping,
+  taking it as it is, finishing with work left, throwing away and deleting first show what will happen, in the desktop's
+  words; if the job changed since, nothing is done and the new state is shown. Queueing, starting and finishing can be
+  undone from the banner for 15 minutes, and a merge stops when the branch changed after the yes. A thread that belongs to a job has a line that opens it, and who asked for a job, or wrote its
+  text, is always named with the access it runs with. Cards are put in order on the desktop only.
+  **Issues** (`issues.v1`) lists the GitHub issues of the desktop's projects and the Linear issues of its teams, by
+  state, whose, label and order, with search and more on scroll; several can be picked and added as jobs. An issue opens
+  with its text and comments, and makes a job, opens the job it has, or starts a thread whose first message is prepared
+  and marked as written by the issue's author.
   **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, giving new threads,
-  one thread or a bot's trigger Full access, merging a pull request, discarding a file and restoring files. One check counts for five minutes, also while the app is in
+  one thread or a bot's trigger Full access, merging a pull request or jobs, running a job's check that waits for a yes, taking a job as it is, starting somebody else's job as one's own, deleting a job's work, discarding a file and restoring files. One check counts for five minutes, also while the app is in
   the background, and a phone without a lock is let through.
   **Inbox** (`inbox.v1`) lists the desktop Inbox's
   Needs you, Working and Unread groups live; a swipe or a long press marks a
-  row read or unread. A bot's chat shows there, and in in-app alerts, with the bot's face and name; a muted bot's chats
+  row read or unread. A job that needs you shows there in place of its thread, and raises an in-app alert. A bot's chat shows there, and in in-app alerts, with the bot's face and name; a muted bot's chats
   raise no alert. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
   for an unseen run; an automation opens its History (date, status, duration), a run opens in the thread chat with its
   composer, and a native menu runs it now, pauses or resumes it. Automations are created and edited on the desktop only,

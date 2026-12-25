@@ -34,6 +34,9 @@ import { type TranscriptHandle, TranscriptList } from '@/features/chat/transcrip
 import type { UserItem } from '@/features/chat/utils'
 import { DrawerButton } from '@/features/drawer/drawer-button'
 import { GitMenu } from '@/features/git/git-menu'
+import { JobAsked } from '@/features/jobs/asked'
+import { JobBar } from '@/features/jobs/job-bar'
+import { useJobDetail } from '@/features/jobs/use-job'
 import { confirmIdentity } from '@/features/security/confirm-identity'
 import { markOpenedRead } from '@/features/threads/thread-actions'
 import { ThreadControls } from '@/features/threads/thread-controls'
@@ -48,6 +51,7 @@ import { useBot } from '@/stores/bots'
 import { setSuggestions, useQueue, useSuggestions } from '@/stores/composer'
 import { useActiveDesktop, useCapability, useConnection } from '@/stores/connection'
 import { draftOf, keepDraft } from '@/stores/drafts'
+import { useJobOfThread } from '@/stores/jobs'
 import { isOnBotPage, useProject, useThread, useThreads } from '@/stores/threads'
 import { useDetail } from '@/stores/transcripts'
 import { useTheme } from '@/theme/use-theme'
@@ -119,6 +123,9 @@ function ThreadScreen({ threadId }: { threadId: string }) {
   const detail = useDetail(threadId)
   const bot = useBot(thread?.bot?.botId)
   const desktop = useActiveDesktop()
+  const job = useJobOfThread(threadId)
+  const isForOther = job?.tags.some(({ kind }) => kind === 'askedBy' || kind === 'textBy') === true
+  const jobDetail = useJobDetail(shown && isForOther ? job?.id : undefined)
   const connected = useConnection((state) => state.status.kind === 'connected')
   const canTerminal = useCapability('terminal.v1')
   const canFiles = useCapability('files.v1')
@@ -130,6 +137,7 @@ function ThreadScreen({ threadId }: { threadId: string }) {
   const keyboard = useKeyboardVisible()
   const transcript = useRef<TranscriptHandle>(null)
   const composer = useRef<ComposerHandle>(null)
+  const [barHeight, setBarHeight] = useState(0)
   const [composerHeight, setComposerHeight] = useState(48)
   const [desktopId] = useState(desktop?.id)
 
@@ -189,7 +197,11 @@ function ThreadScreen({ threadId }: { threadId: string }) {
   const subtitle = [onBotPage ? chatTitle(t, thread) : place, onBotPage ? null : bot?.name, desktop?.machineName]
     .filter(Boolean)
     .join(' · ')
-  const asked = thread?.bot ? <ThreadAsked threadId={threadId} /> : undefined
+  const asked = thread?.bot ? (
+    <ThreadAsked threadId={threadId} />
+  ) : jobDetail ? (
+    <JobAsked askedBy={jobDetail.askedBy} textBy={jobDetail.textBy} />
+  ) : undefined
   const projectId = isRun ? null : (thread?.projectId ?? null)
   const showGit = projectId !== null && canGit && thread !== undefined && !thread.environmentName
   const composerBottom = keyboard ? 8 : Math.max(insets.bottom, 12) + 8
@@ -218,6 +230,7 @@ function ThreadScreen({ threadId }: { threadId: string }) {
           running={running}
           since={thread?.turnStartedAt ?? null}
           bottomSpace={composerSpace}
+          topSpace={job ? barHeight : 0}
           onHoldPrompt={holdPrompt}
         >
           {detail.questions.map((question) => (
@@ -292,6 +305,7 @@ function ThreadScreen({ threadId }: { threadId: string }) {
             />
           )}
         </View>
+        {job ? <JobBar card={job} detail={jobDetail} top={headerInset} onHeight={setBarHeight} /> : null}
         <ScreenHeader
           title={title}
           subtitle={subtitle}

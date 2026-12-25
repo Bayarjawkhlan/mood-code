@@ -8,3 +8,8 @@ export function openThread(threadId: string) {
 export function openBot(botId: string) {
   router.dismissTo({ pathname: '/bot/[botId]', params: { botId } })
 }
+
+// A job opens over the drawer, from the board, a thread, the Inbox or an alert.
+export function openJob(jobId: string) {
+  router.push({ pathname: '/job/[jobId]', params: { jobId } })
+}

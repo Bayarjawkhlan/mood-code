@@ -23,6 +23,8 @@ type Props = {
   singleLine?: boolean
   saveLabel: string
   disabled?: boolean
+  // It can be sent without a text, because something else goes with it.
+  optional?: boolean
   right?: ReactNode
   children?: ReactNode
   // Resolves to whether it was saved; the sheet closes then.
@@ -38,6 +40,7 @@ export function TextSheet({
   singleLine = false,
   saveLabel,
   disabled = false,
+  optional = false,
   right,
   children,
   onSave
@@ -48,7 +51,7 @@ export function TextSheet({
   const [text, setText] = useState(initial)
   const [saving, setSaving] = useState(false)
 
-  const canSave = text.trim() !== '' && !saving && !disabled
+  const canSave = (optional || text.trim() !== '') && !saving && !disabled
   const left = maxLength === undefined ? null : maxLength - text.length
 
   const save = async () => {

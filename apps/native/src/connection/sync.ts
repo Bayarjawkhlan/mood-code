@@ -3,18 +3,31 @@ import {
   CAPABILITY_BOTS,
   CAPABILITY_COMPOSER,
   CAPABILITY_INBOX,
+  CAPABILITY_JOBS,
   CAPABILITY_SCHEDULES,
   CAPABILITY_THREAD_CHOICE,
   type Event,
+  type JobCard,
   type ThreadSummary
 } from '@mood-code/protocol'
-import type { ProtocolClient } from '@mood-code/protocol/client'
+import { type ProtocolClient, RequestError } from '@mood-code/protocol/client'
 
-import { noticeThreadChange } from '@/stores/alerts'
+import { noticeJobChange, noticeThreadChange } from '@/stores/alerts'
 import { setBotHome, setBotHomeError, setBotPicture, setBots, useBots } from '@/stores/bots'
 import { setChoice, setChoiceOptions, setQueue, setSuggestions } from '@/stores/composer'
 import { useConnection } from '@/stores/connection'
 import { setInbox } from '@/stores/inbox'
+import {
+  ALL_PROJECTS,
+  addFinishedJobs,
+  changeJobs,
+  setJobBoard,
+  setJobDetail,
+  setJobDetailError,
+  setJobGone,
+  setJobsError,
+  useJobs
+} from '@/stores/jobs'
 import { setSchedules } from '@/stores/schedules'
 import { setServerSettings } from '@/stores/server-settings'
 import { patchThread, removeThread, setBotThreads, setThreads, upsertThread, useThreads } from '@/stores/threads'
@@ -36,9 +49,15 @@ import {
 type TerminalListener = { output: (data: string) => void; exited: (code: number | null) => void }
 
 const PAGE = 50
+const FINISHED_PAGE = 50
+// The desktop itself takes up to 60 s for what has to ask git first.
+const GIT_TIMEOUT_MS = 65_000
 const watched = new Map<string, number>()
 const shownHomes = new Map<string, number>()
 const homeAsks = new Map<string, number>()
+const shownJobs = new Map<string, number>()
+const jobAsks = new Map<string, number>()
+let boardAsk = 0
 const pictureAsks = new Set<string>()
 const detailRefreshes = new Map<string, ReturnType<typeof setTimeout>>()
 const terminalListeners = new Map<string, Set<TerminalListener>>()
@@ -122,7 +141,10 @@ function handleEvent(event: Event) {
         state.hello ? { hello: { ...state.hello, desktopReady: event.ready } } : state
       )
       // The page that was asked may have reloaded, and then it no longer knows which homes this phone shows.
-      if (event.ready) void refreshBots()
+      if (event.ready) {
+        void refreshBots()
+        void refreshJobs()
+      }
       return
     case 'error':
       return
@@ -150,6 +172,14 @@ function handleEvent(event: Event) {
       return
     case 'botHomeChanged':
       if (shownHomes.has(event.botId)) void loadBotHome(event.botId)
+      return
+    case 'jobsChanged':
+      assertShape(Array.isArray(event.cards) && Array.isArray(event.removed), event.type)
+      takeJobs(event.cards)
+      changeJobs(event.cards, event.removed, event.state)
+      return
+    case 'jobChanged':
+      if (shownJobs.has(event.jobId)) void loadJob(event.jobId)
       return
     case 'serverSettingsChanged':
       assertShape(
@@ -277,6 +307,80 @@ export function unwatchBotHome(botId: string) {
   else shownHomes.delete(botId)
 }
 
+function takeJobs(cards: readonly JobCard[]) {
+  const known = useJobs.getState().cards
+  for (const card of cards) noticeJobChange(known[card.id], card, shownJobs.has(card.id))
+}
+
+export async function loadJobBoard() {
+  const client = active
+  if (!client || !supports(CAPABILITY_JOBS)) return
+  const ask = ++boardAsk
+  try {
+    const { state, cards, omitted } = await client.request({ type: 'getJobBoard' })
+    if (client === active && ask === boardAsk) setJobBoard(state, cards, omitted)
+  } catch (error) {
+    if (client === active && ask === boardAsk) setJobsError(error instanceof Error ? error.message : String(error))
+  }
+}
+
+export async function refreshJobs() {
+  if (!active || !supports(CAPABILITY_JOBS)) return
+  await Promise.all([loadJobBoard(), ...[...shownJobs.keys()].map(loadJob)])
+}
+
+let pagingFinished = false
+
+export async function loadFinishedJobs(projectId: string | null) {
+  const client = active
+  const key = projectId ?? ALL_PROJECTS
+  const { finished } = useJobs.getState()
+  const pages = finished[key] ?? { read: 0, hasMore: finished[ALL_PROJECTS]?.hasMore ?? false }
+  if (!client || pagingFinished || !pages.hasMore) return
+  pagingFinished = true
+  try {
+    const { cards, hasMore } = await client.request({
+      type: 'listFinishedJobs',
+      offset: pages.read,
+      limit: FINISHED_PAGE,
+      ...(projectId !== null && { projectId })
+    })
+    if (client === active) addFinishedJobs(key, pages.read, cards, hasMore)
+  } catch {
+    // Scrolling to the end asks again.
+  } finally {
+    pagingFinished = false
+  }
+}
+
+// As for a bot's page, only the answer asked for last is sure to be current.
+export async function loadJob(jobId: string) {
+  const client = active
+  if (!client || !supports(CAPABILITY_JOBS)) return
+  const ask = (jobAsks.get(jobId) ?? 0) + 1
+  jobAsks.set(jobId, ask)
+  const isLatest = () => client === active && jobAsks.get(jobId) === ask
+  try {
+    const { job } = await client.request({ type: 'getJob', jobId }, { timeoutMs: GIT_TIMEOUT_MS })
+    if (isLatest()) setJobDetail(job)
+  } catch (error) {
+    if (!isLatest()) return
+    if (error instanceof RequestError && error.code === 'notFound') setJobGone(jobId)
+    else setJobDetailError(jobId, error instanceof Error ? error.message : String(error))
+  }
+}
+
+export function watchJob(jobId: string) {
+  shownJobs.set(jobId, (shownJobs.get(jobId) ?? 0) + 1)
+  void loadJob(jobId)
+}
+
+export function unwatchJob(jobId: string) {
+  const count = shownJobs.get(jobId) ?? 0
+  if (count > 1) shownJobs.set(jobId, count - 1)
+  else shownJobs.delete(jobId)
+}
+
 export async function refreshInbox() {
   if (active) await Promise.all([loadInitial(active), loadInbox(active)])
 }
@@ -301,6 +405,7 @@ export function attachClient(
   void loadInbox(client).catch(() => undefined)
   void loadSchedules(client).catch(() => undefined)
   void loadBots(client).catch(() => undefined)
+  void refreshJobs()
   for (const botId of shownHomes.keys()) void loadBotHome(botId)
   for (const threadId of watched.keys()) void rewatch(client, threadId)
 }

@@ -6,6 +6,8 @@ import {
   CAPABILITY_FILES,
   CAPABILITY_GIT,
   CAPABILITY_INBOX,
+  CAPABILITY_ISSUES,
+  CAPABILITY_JOBS,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_PULL_REQUESTS,
@@ -92,6 +94,8 @@ import {
 } from '@/dev/mock-data'
 import { mockList, mockRead } from '@/dev/mock-files'
 import { answerGit } from '@/dev/mock-git'
+import { createMockIssues } from '@/dev/mock-issues'
+import { createMockJobs } from '@/dev/mock-jobs'
 import { answerPullRequests } from '@/dev/mock-pull-requests'
 import { type MockSchedule, mockInbox, mockRunThread, mockSchedules, scheduleView } from '@/dev/mock-schedules'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
@@ -130,6 +134,8 @@ const turns = new Map<string, Turn>()
 const terminals = new Map<string, Terminal>()
 const NO_REPO_PROJECT = 'p-ledger'
 let bots: ReturnType<typeof createMockBots> | null = null
+let jobs: ReturnType<typeof createMockJobs> | null = null
+let issues: ReturnType<typeof createMockIssues> | null = null
 let schedules: MockSchedule[] = []
 let inbox: InboxView | null = null
 let counter = 0
@@ -177,6 +183,8 @@ function seed() {
     runTurn: runRequest,
     nextId
   })
+  jobs = createMockJobs({ threads, broadcast, transcript: (threadId) => transcripts.get(threadId) ?? [] })
+  issues = createMockIssues(jobs)
   const shell = createMockShell('mood-code')
   terminals.set('term-1', { terminalId: 'term-1', title: 'Terminal 1', cols: 80, rows: 24, projectId: 'p-mood', shell })
 }
@@ -1234,11 +1242,14 @@ function answer(command: Command, connection: Connection): Answer {
     case 'keepJobsMerge':
     case 'setJobFactory':
     case 'dismissJobsAway':
+      return jobs?.answer(command) ?? notFound('jobs')
     case 'getIssueSources':
     case 'listIssues':
     case 'listIssueLabels':
     case 'getIssue':
     case 'addJobsFromIssues':
+      return issues?.answer(command) ?? notFound('issues')
+    default:
       return { error: { code: 'unknownCommand', message: 'The demo desktop does not do that yet.', retryable: false } }
   }
 }
@@ -1340,7 +1351,9 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_TURN_CHANGES,
                 CAPABILITY_REVIEW_NOTES,
                 CAPABILITY_THREAD_ACTIONS,
-                CAPABILITY_BOTS
+                CAPABILITY_BOTS,
+                CAPABILITY_JOBS,
+                CAPABILITY_ISSUES
               ],
               desktopReady: true,
               serverTime: Date.now()

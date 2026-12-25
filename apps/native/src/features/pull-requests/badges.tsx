@@ -100,7 +100,7 @@ export function StateBadge({ state }: { state: PullRequestState }) {
         alignItems: 'center',
         gap: 4,
         paddingHorizontal: 10,
-        height: 26,
+        minHeight: 26,
         borderRadius: RADIUS,
         backgroundColor: color
       }}
@@ -144,7 +144,7 @@ export function LabelChip({ label }: { label: PullRequestLabel }) {
     <View
       style={{
         paddingHorizontal: 8,
-        height: 20,
+        minHeight: 20,
         borderRadius: RADIUS,
         justifyContent: 'center',
         backgroundColor: color

@@ -23,8 +23,8 @@ import { worktreeSlug } from '@/features/worktrees/names'
 import {
   createThreadWorktree,
   defaultBase,
-  deleteThreadWorktree,
   hasHadWorktree,
+  removeThreadWorktree,
   restoreWorktree
 } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
@@ -39,7 +39,7 @@ import { jobFacts, withReviews } from './facts'
 import { cancelStale, forgetGateWork, gateWork, pinStart, readChange, takeGateStep } from './gatekeeper'
 import { canBeReadOnly, dropHelperThreads, noReviewer, reviewersFor, usualChoice } from './helpers'
 import { whyNotAlone } from './land'
-import { forgetLanes, landRulesOf, landingBase, landingNow, runLanes } from './landing'
+import { forgetLanes, isLanding, landRulesOf, landingBase, landingNow, runLanes } from './landing'
 import { highUsage, overLimit, spentOf } from './limits'
 import type { LimitKind } from './limits'
 import { tellAbout } from './notices'
@@ -70,7 +70,7 @@ import {
   wrapUpPrompt
 } from './prompts'
 import { isAuto, recipeOf } from './recipes'
-import { isCoveredBy, readRemains } from './remains'
+import { isCoveredBy, isReadable, readRemains } from './remains'
 import type { JobRemains } from './remains'
 import { watchPrMentions } from './ship'
 import { readsWeb, useJobs, withEvent } from './store'
@@ -905,6 +905,21 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains, how?: { al
   if (problem !== null) toast.error(problem)
 }
 
+const isMergingNow = () => t`It is being merged right now.`
+
+// Resolves to why it stays. A worktree that Git cannot read stays too.
+const dropWorktree = async (job: Pick<Job, 'threadId' | 'projectId'>, shown: JobRemains): Promise<string | null> => {
+  const remains = await readRemains(job)
+  if (remains && !isReadable(remains)) {
+    const { problem } = remains
+    return t`Git could not read its worktree, so its work was kept: ${problem}`
+  }
+  if (remains && !isCoveredBy(remains, shown)) return t`Its worktree changed since you looked, so its work was kept.`
+  if (job.threadId === null || !findThread(job.threadId)?.worktree) return null
+  const problem = await removeThreadWorktree(job.threadId, { force: true })
+  return problem === null ? null : t`Its worktree could not be deleted, so its work was kept: ${problem}`
+}
+
 // Deletes the worktree with what is not committed. Commits stay on the branch, and the thread stays, settled. Resolves
 // to why something of it was kept.
 export const dropWork = async (
@@ -912,17 +927,14 @@ export const dropWork = async (
   shown: JobRemains,
   { alsoBranch = false } = {}
 ): Promise<string | null> => {
-  const { threadId, projectId } = findJob(jobId) ?? {}
+  if (landingNow().has(jobId)) return isMergingNow()
+  const { threadId, projectId = null } = findJob(jobId) ?? {}
   takeOffQueue(jobId)
   if (threadId == null) return null
   if (!(await agentsStopped(threadId))) return t`The agent did not stop in time, so its work was kept.`
-  const remains = await readRemains({
-    threadId,
-    projectId: findJob(jobId)?.projectId ?? null
-  })
-  if (remains && !isCoveredBy(remains, shown)) return holdsMore()
-  if (findThread(threadId)?.worktree && !(await deleteThreadWorktree(threadId, true))) return worktreeStays()
-  const kept = alsoBranch && projectId != null ? await deleteBranch(projectId, shown) : null
+  const problem = await dropWorktree({ threadId, projectId }, shown)
+  if (problem !== null) return problem
+  const kept = alsoBranch && projectId !== null ? await deleteBranch(projectId, shown) : null
   change(jobId, (job) => ({
     ...job,
     ...NO_THREAD,
@@ -941,10 +953,6 @@ export const dropWork = async (
   refreshNow()
   return kept
 }
-
-const holdsMore = () => t`Its worktree holds more than you were shown, so its work was kept.`
-
-const worktreeStays = () => t`Its worktree could not be deleted, so its work was kept.`
 
 // Takes only the commits the user read by name: a branch that moved since then stays.
 const deleteBranch = async (projectId: string, { branch, only }: JobRemains): Promise<string | null> => {
@@ -970,11 +978,11 @@ export const throwAwayBranch = async (jobId: string, shown: JobRemains) => {
 export const dropBranch = async (jobId: string, shown: JobRemains): Promise<string | null> => {
   const job = findJob(jobId)
   if (!job || job.threadId === null || job.projectId === null) return t`It has no branch of its own.`
+  if (landingNow().has(jobId) || isLanding(job)) return isMergingNow()
   if (store().views.get(jobId)?.isOpen) return t`Its agent still works.`
-  const remains = await readRemains(job)
-  if (remains && !isCoveredBy(remains, shown)) return holdsMore()
-  if (findThread(job.threadId)?.worktree && !(await deleteThreadWorktree(job.threadId, true))) return worktreeStays()
-  return deleteBranch(job.projectId, shown)
+  // A rule that is on could begin to merge it while its worktree goes.
+  change(jobId, (current) => ({ ...current, isHeldBack: true }))
+  return (await dropWorktree(job, shown)) ?? deleteBranch(job.projectId, shown)
 }
 
 // After an end

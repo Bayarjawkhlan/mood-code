@@ -11,6 +11,8 @@ import type {
   Outcome,
   ResultFor
 } from '@mood-code/protocol'
+import { jobActions } from '@/features/jobs/actions'
+import { useJobDialogs } from '@/features/jobs/dialogs'
 import { FakeGit } from '@/features/jobs/fake-git'
 import {
   HOUR,
@@ -28,12 +30,14 @@ import {
 import { findJob } from '@/features/jobs/now'
 import { refreshNow, watchJobs } from '@/features/jobs/runner'
 import { useJobs } from '@/features/jobs/store'
-import type { Job } from '@/features/jobs/types'
+import type { Job, JobView } from '@/features/jobs/types'
+import { answerHow, moveJob } from '@/features/jobs/utils'
 import { useProviders } from '@/features/models/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
-import type { JobCommitLine, ProviderInstance, RemoteBridgeMessage, SessionEvent } from '@/lib/ipc'
+import type { JobCommitLine, ProviderInstance, RemoteBridgeMessage, RemoteStatus, SessionEvent } from '@/lib/ipc'
+import { useRemote } from './store'
 import { watchRemote } from './utils'
 
 const ROOT = '/code/p1'
@@ -46,6 +50,11 @@ const app = vi.hoisted(() => ({
   events: [] as Array<Event>,
   git: null as unknown as FakeGit,
   uncommitted: 0,
+  // Another name for files that are as many as before and not the same.
+  files: 'one',
+  gitProblem: null as string | null,
+  removeProblem: null as string | null,
+  before: null as ((call: string) => void) | null,
   onCommit: null as (() => void) | null,
   removed: [] as Array<string>,
   branchesGone: [] as Array<[string, string]>,
@@ -55,9 +64,11 @@ const app = vi.hoisted(() => ({
   sessions: new Map<string, (event: SessionEvent) => void>()
 }))
 
+const toasts = vi.hoisted(() => [] as Array<string>)
+
 vi.mock('sonner', () => {
-  const toast = () => undefined
-  return { toast: Object.assign(toast, { error: toast, success: toast, dismiss: toast }) }
+  const toast = (text: string) => toasts.push(text)
+  return { toast: Object.assign(toast, { error: toast, success: toast, dismiss: () => undefined }) }
 })
 
 vi.mock('@/lib/ipc', async (original) => {
@@ -88,7 +99,12 @@ vi.mock('@/lib/ipc', async (original) => {
         ignored: { count: 0, complete: true }
       }
     },
+    jobFingerprint: (path: string) => {
+      if (app.gitProblem !== null) throw new Error(app.gitProblem)
+      return `${app.git.commands.jobFingerprint(path)}:${app.uncommitted}:${app.files}`
+    },
     worktreeRemove: (_root: string, path: string) => {
+      if (app.removeProblem !== null) throw new Error(app.removeProblem)
       app.removed.push(path)
       return { branchDeleted: false }
     },
@@ -139,6 +155,7 @@ vi.mock('@/lib/ipc', async (original) => {
       get:
         (_target, name: string) =>
         async (...args: Array<never>) => {
+          app.before?.(name)
           const fake = known[name] ?? (app.git.commands as Record<string, (...args: Array<never>) => unknown>)[name]
           return (await fake?.(...args)) ?? null
         }
@@ -153,11 +170,11 @@ const settle = (ms = 400) => vi.advanceTimersByTimeAsync(ms)
 
 let dispatches = 0
 
-const ask = async (command: Command, ms = 400) => {
+const ask = async (command: Command, ms = 400, deviceId = 'phone') => {
   dispatches += 1
   const dispatchId = dispatches
   const reply = new Promise<Outcome>((resolve) => app.replies.set(dispatchId, resolve))
-  app.onMessage?.({ type: 'command', dispatchId, deviceId: 'phone', command })
+  app.onMessage?.({ type: 'command', dispatchId, deviceId, command })
   await settle(ms)
   return reply
 }
@@ -253,6 +270,9 @@ const handedIn = (id: string, patch: Partial<Job> = {}) => {
   })
 }
 
+const paused = (id: string) =>
+  handedIn(id, { handIn: null, check: null, review: null, phase: { kind: 'running', at: Date.now() - 1000 } })
+
 const threadFor = (id: string, patch: Partial<Thread> = {}) =>
   threadOf(id, { lastTurnStatus: 'done', lastTurnEndedAt: Date.now() - 60_000, ...patch })
 
@@ -274,7 +294,12 @@ beforeEach(async () => {
   vi.setSystemTime(T0 + 10 * HOUR)
   app.git = new FakeGit(FILES)
   app.uncommitted = 0
+  app.files = 'one'
+  app.gitProblem = null
+  app.removeProblem = null
+  app.before = null
   app.onCommit = null
+  toasts.length = 0
   for (const list of [app.events, app.removed, app.branchesGone, app.reportsGone, app.sent, app.capped]) list.length = 0
   app.sessions.clear()
   useProviders.setState({ instances: [account as unknown as ProviderInstance], load: () => Promise.resolve() })
@@ -402,6 +427,19 @@ describe('changes of the board', () => {
     useJobs.getState().change('a', (job) => ({ ...job, description: 'Even more' }))
     await settle(2_000)
     expect(told()).toEqual([{ type: 'jobChanged', jobId: 'a' }])
+  })
+
+  it('keeps an eye on the 50 jobs read last, and tells the phones about one that goes', async () => {
+    put(Array.from({ length: 51 }, (_, index) => aJob(`j${index}`, { order: index })))
+    for (let index = 0; index < 51; index += 1) {
+      await resultOf<'getJob'>({ type: 'getJob', jobId: `j${index}` }, 0)
+    }
+    await settle(2_000)
+    const told = () => app.events.flatMap((event) => (event.type === 'jobChanged' ? [event.jobId] : []))
+    expect(told()).toEqual(['j0'])
+    useJobs.getState().change('j50', (job) => ({ ...job, description: 'More to say' }))
+    await settle(2_000)
+    expect(told()).toEqual(['j0', 'j50'])
   })
 })
 
@@ -545,6 +583,122 @@ describe('when a job starts', () => {
   })
 })
 
+describe('taking a move back', () => {
+  const queued2 = async () => {
+    put([aJob('a')])
+    const { undoId } = await resultOf<'queueJob'>({ type: 'queueJob', jobId: 'a', when: { type: 'wave', wave: 1 } })
+    return { type: 'undoJobMove', undoId: undoId ?? '' } as const
+  }
+
+  it('is possible for a quarter of an hour', async () => {
+    const undo = await queued2()
+    await settle(15 * 60_000)
+    expect(await refusalOf(undo)).toBe('invalidState')
+    expect(must('a').phase.kind).toBe('queued')
+  })
+
+  it('is over when the remote is switched off, not when a phone is away for a moment', async () => {
+    const first = await queued2()
+    app.onMessage?.({ type: 'connections', count: 0, desktops: 0 })
+    app.onMessage?.({ type: 'connections', count: 1, desktops: 0 })
+    await resultOf<'undoJobMove'>(first)
+    const second = await queued2()
+    const status = { enabled: false, devices: [] } as unknown as RemoteStatus
+    useRemote.setState({ status })
+    useRemote.setState({ status: { ...status, enabled: true } })
+    expect(await refusalOf(second)).toBe('invalidState')
+  })
+
+  it('is refused while the job is being merged', async () => {
+    const failed = aCheck('failed', { at: Date.now() - 1000, command: COMMAND })
+    put([handedIn('a', { check: failed })], [threadFor('a')])
+    const shown = await look('a', 'finish')
+    const { undoId } = await act('a', { type: 'finish', lookId: shown.id, deleteWork: false })
+    const landing = { by: 'owner', target: 'main', at: 1, isAsIs: false, shown: null, move: null, rounds: 0 } as const
+    useJobs.getState().change('a', (job) => ({ ...job, landing: { ...landing, batch: null, problem: null } }))
+    expect(await refusalOf({ type: 'undoJobMove', undoId: undoId ?? '' })).toBe('invalidState')
+    expect(must('a').phase.kind).toBe('finished')
+  })
+})
+
+describe('when the desktop asks at the same time', () => {
+  it('keeps what the phone chose when that question goes away', async () => {
+    put([aJob('a')])
+    moveJob('a', 'waiting')
+    expect(useJobDialogs.getState().ask).toMatchObject({ kind: 'queue', jobId: 'a' })
+    const { undoId } = await resultOf<'queueJob'>({ type: 'queueJob', jobId: 'a', when: { type: 'wave', wave: 1 } })
+    expect(useJobDialogs.getState().ask).toBeNull()
+    answerHow(null)
+    expect(must('a')).toMatchObject({ wave: 1, phase: { kind: 'queued' } })
+    await resultOf<'undoJobMove'>({ type: 'undoJobMove', undoId: undoId ?? '' })
+    expect(must('a').phase.kind).toBe('pending')
+  })
+})
+
+describe('a request that is sent again', () => {
+  const add = (requestId: string, title = 'One') =>
+    ({ type: 'addJobs', jobs: [{ title }], requestId }) satisfies Command
+
+  const count = () => useJobs.getState().jobs.length
+
+  it('gets the first answer, and adds nothing again', async () => {
+    const first = await ask(add('r1'))
+    expect(await ask(add('r1'))).toEqual(first)
+    expect(count()).toBe(1)
+    await ask(add('r2'))
+    expect(count()).toBe(2)
+    // Without an id, as before.
+    await ask({ type: 'addJobs', jobs: [{ title: 'One' }] })
+    expect(count()).toBe(3)
+  })
+
+  it('is refused with other content, and is another one from another phone', async () => {
+    await ask(add('r1'))
+    expect(await refusalOf(add('r1', 'Two'))).toBe('badRequest')
+    expect(await refusalOf({ type: 'copyJob', jobId: 'x', requestId: 'r1' })).toBe('badRequest')
+    expect(count()).toBe(1)
+    await ask(add('r1', 'Two'), 400, 'tablet')
+    expect(count()).toBe(2)
+  })
+
+  it('takes no empty or endless id', async () => {
+    expect(await refusalOf(add(''))).toBe('badRequest')
+    expect(await refusalOf(add('x'.repeat(65)))).toBe('badRequest')
+    expect(count()).toBe(0)
+  })
+
+  it('waits for the first one while that is still at work', async () => {
+    put([paused('a')], [threadFor('a')])
+    const { id } = await look('a', 'stop')
+    const stop = {
+      type: 'actOnJob',
+      jobId: 'a',
+      act: { type: 'stop', lookId: id, loses: 'worktree' },
+      requestId: 'r1'
+    } satisfies Command
+    const [first, second] = await Promise.all([ask(stop, 0), ask(stop, 0)])
+    expect(first).toMatchObject({ status: 'ok', result: { done: true } })
+    expect(second).toEqual(first)
+    expect(app.removed).toEqual(['/wt/a'])
+    expect(await ask(stop)).toEqual(first)
+  })
+
+  it('answers an undo that went through the same way again', async () => {
+    put([aJob('a'), queued('b', 1)])
+    const { undoId } = await resultOf<'queueJob'>({ type: 'queueJob', jobId: 'a', when: { type: 'wave', wave: 2 } })
+    const undo = { type: 'undoJobMove', undoId: undoId ?? '', requestId: 'r1' } satisfies Command
+    expect(await ask(undo)).toMatchObject({ status: 'ok' })
+    expect(await ask(undo)).toMatchObject({ status: 'ok' })
+  })
+
+  it('is forgotten after a while', async () => {
+    await ask(add('r1'))
+    await settle(15 * 60_000 + 1)
+    await ask(add('r1'))
+    expect(count()).toBe(2)
+  })
+})
+
 describe('jobs somebody else asked for', () => {
   it('asks before it starts one, and starts it for them', async () => {
     put([aJob('a', { request: fromAna })])
@@ -590,11 +744,28 @@ describe('jobs somebody else asked for', () => {
     const waiting = { request: fromAna, check: null, review: null }
     put([handedIn('a', { ...waiting, phase: { kind: 'running', at: Date.now() - 60_000 } })], [threadFor('a')])
     const { job } = await resultOf<'getJob'>({ type: 'getJob', jobId: 'a' })
-    expect(job.check?.asksFor).toEqual({ by: 'ana-k', tree: must('a').change?.tree })
-    expect(await refusedAct('a', { type: 'allowCheck', tree: 'other files' })).toBe('invalidState')
+    const { tree = null, at = 0 } = must('a').change ?? {}
+    expect(job.check?.asksFor).toEqual({ by: 'ana-k', tree, at })
+    expect(await refusedAct('a', { type: 'allowCheck', tree: 'other files', at })).toBe('invalidState')
     expect(must('a').checkYes).toBeNull()
-    await act('a', { type: 'allowCheck', tree: job.check?.asksFor?.tree ?? null })
-    expect(must('a').checkYes?.tree).toBe(job.check?.asksFor?.tree)
+    await act('a', { type: 'allowCheck', tree, at })
+    expect(must('a').checkYes?.tree).toBe(tree)
+  })
+
+  it('tells two looks at files without Git apart by their time', async () => {
+    const waiting = { request: fromAna, check: null, review: null }
+    const plain = handedIn('a', { ...waiting, phase: { kind: 'running', at: Date.now() - 60_000 } })
+    put([{ ...plain, change: plain.change && { ...plain.change, tree: null } }], [threadFor('a')])
+    const { job } = await resultOf<'getJob'>({ type: 'getJob', jobId: 'a' })
+    const shown = job.check?.asksFor
+    if (!shown) throw new Error('It asks for no check')
+    expect(shown.tree).toBeNull()
+    const later = shown.at + 5
+    useJobs.getState().change('a', (now) => ({ ...now, change: now.change && { ...now.change, at: later } }))
+    expect(await refusedAct('a', { type: 'allowCheck', tree: null, at: shown.at })).toBe('invalidState')
+    expect(must('a').checkYes).toBeNull()
+    await act('a', { type: 'allowCheck', tree: null, at: later })
+    expect(must('a').checkYes).not.toBeNull()
   })
 })
 
@@ -676,7 +847,45 @@ describe('merging from the phone', () => {
     await act('a', mergeOf(shown))
     await settle(3_000)
     expect(app.git.moves).toEqual([])
-    expect(must('a').landing?.problem).toMatchObject({ kind: 'failed' })
+    expect(must('a').landing?.problem).toEqual({ kind: 'changed' })
+  })
+
+  it('stops a merge when a commit comes right after the yes', async () => {
+    put([handedIn('a')], [threadFor('a')])
+    const shown = await look('a', 'merge')
+    let looks = 0
+    app.before = (call) => {
+      // The first is the look before the yes counts, the second is the lane's own.
+      if (call !== 'jobLandLook') return
+      looks += 1
+      if (looks === 2) app.git.commitOn('a', { 'b.ts': 'more' })
+    }
+    expect(await act('a', mergeOf(shown))).toMatchObject({ done: true })
+    await settle(5_000)
+    expect(looks).toBeGreaterThan(1)
+    expect(app.git.moves).toEqual([])
+    expect(must('a').landing?.problem).toEqual({ kind: 'changed' })
+  })
+
+  it('offers only to call off a merge that waits, and refuses to stop the job', async () => {
+    put([handedIn('a')], [threadFor('a')])
+    const shown = await look('a', 'merge')
+    const answers: Array<Promise<Outcome>> = []
+    let offered: ReadonlyArray<string> = []
+    app.before = (call) => {
+      if (call !== 'jobCommit') return
+      app.before = null
+      for (const type of ['pause', 'handIn', 'stopForReview'] as const) {
+        answers.push(ask({ type: 'actOnJob', jobId: 'a', act: { type } }, 0))
+      }
+      offered = jobActions(must('a'), useJobs.getState().views.get('a') as JobView, true)
+    }
+    await act('a', mergeOf(shown))
+    await settle(3_000)
+    expect(offered).toEqual(['cancelMerge'])
+    expect(await Promise.all(answers)).toMatchObject(answers.map(() => ({ error: { code: 'invalidState' } })))
+    expect(answers).toHaveLength(3)
+    expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
   })
 
   it('offers its agent for a conflict and merges nothing', async () => {
@@ -707,12 +916,46 @@ describe('merging from the phone', () => {
     await settle(3_000)
     expect(app.git.filesOn('main')).toEqual({ ...FILES, 'a.ts': 'a' })
   })
+
+  it('asks again when a job began to merge or was stopped while Git was read', async () => {
+    put([handedIn('a'), handedIn('b')], [threadFor('a'), threadFor('b')])
+    const { look: shown } = await resultOf<'previewJobsMerge'>({ type: 'previewJobsMerge', projectId: P1 })
+    expect(shown.going.map(({ jobId }) => jobId)).toEqual(['a', 'b'])
+    app.before = (call) => {
+      if (call !== 'jobLandLook') return
+      app.before = null
+      useJobs.getState().change('b', (job) => ({ ...job, phase: { kind: 'paused', at: Date.now(), why: 'user' } }))
+      refreshNow()
+    }
+    const answer = await resultOf<'mergeJobs'>({ type: 'mergeJobs', projectId: P1, lookId: shown.id })
+    expect(answer).toMatchObject({ done: false, look: { going: [{ jobId: 'a' }] } })
+    await settle(3_000)
+    expect([must('a').landing, must('b').landing, app.git.moves]).toEqual([null, null, []])
+  })
+
+  it('does not begin a landing branch again that began to merge while Git was read', async () => {
+    openLandingBranch()
+    app.git.commitOn('landing/tonight', { 'a.ts': 'a' })
+    const { commit, from } = { commit: app.git.tip('landing/tonight'), from: app.git.tip('main') }
+    const landed = { target: 'landing/tonight', from, commit, at: 1 }
+    put([handedIn('a', { landed })], [threadFor('a')])
+    const { look: shown } = await resultOf<'previewJobsMerge'>({
+      type: 'previewJobsMerge',
+      projectId: P1,
+      branch: 'landing/tonight'
+    })
+    const finish = { at: 7, isAsIs: false, shown: null, move: null, rounds: 0, problem: null }
+    app.before = (call) => {
+      if (call !== 'jobLandLook') return
+      app.before = null
+      useJobs.setState(({ nights }) => ({ nights: nights.map((night) => ({ ...night, finish })) }))
+    }
+    const merge = { type: 'mergeJobs', projectId: P1, branch: 'landing/tonight', lookId: shown.id } as const
+    expect(await refusalOf(merge)).toBe('invalidState')
+  })
 })
 
 describe('questions about the work', () => {
-  const paused = (id: string) =>
-    handedIn(id, { handIn: null, check: null, review: null, phase: { kind: 'running', at: Date.now() - 1000 } })
-
   it('stops with the work only when no more is lost than was shown', async () => {
     put([paused('a')], [threadFor('a')])
     app.uncommitted = 1
@@ -728,6 +971,41 @@ describe('questions about the work', () => {
     expect(app.removed).toEqual(['/wt/a'])
     expect(app.branchesGone).toEqual([['a', app.git.tip('a')]])
     expect(must('a')).toMatchObject({ phase: { kind: 'pending' }, threadId: null })
+  })
+
+  it('asks again when as many files are left but other ones', async () => {
+    put([paused('a')], [threadFor('a')])
+    app.uncommitted = 1
+    const shown = await look('a', 'stop')
+    app.files = 'another'
+    const refused = await act('a', { type: 'stop', lookId: shown.id, loses: 'worktree' })
+    expect(refused).toMatchObject({ done: false, look: { facts: { loss: { uncommitted: 1 } } } })
+    expect(app.removed).toEqual([])
+    expect(must('a').threadId).not.toBeNull()
+  })
+
+  it('offers no deletion of a worktree Git cannot read', async () => {
+    put([paused('a')], [threadFor('a')])
+    app.gitProblem = 'index.lock exists'
+    const shown = await look('a', 'stop')
+    expect(shown.facts).toMatchObject({ loss: null, worktreeText: null, branchText: null })
+    expect(shown.lines.map(({ text }) => text).join(' ')).toContain('index.lock exists')
+    expect(await refusedAct('a', { type: 'stop', lookId: shown.id, loses: 'worktree' })).toBe('invalidState')
+    expect(app.removed).toEqual([])
+    expect(await act('a', { type: 'stop', lookId: shown.id, loses: 'nothing' })).toMatchObject({ done: true })
+  })
+
+  it('tells the phone why a worktree could not be deleted, and the desktop nothing twice', async () => {
+    put([paused('a')], [threadFor('a')])
+    const { id } = await look('a', 'stop')
+    app.removeProblem = 'Permission denied'
+    const outcome = await ask({ type: 'actOnJob', jobId: 'a', act: { type: 'stop', lookId: id, loses: 'worktree' } })
+    expect(outcome).toMatchObject({
+      error: { message: 'Its worktree could not be deleted, so its work was kept: Permission denied' }
+    })
+    expect(toasts.filter((text) => text.includes('Permission denied') || text.includes('delete')).length).toBeLessThan(
+      2
+    )
   })
 
   it('stops and keeps the work whatever became of it, but never without a question', async () => {
@@ -782,6 +1060,16 @@ describe('questions about the work', () => {
     await act('r', { type: 'delete', lookId: asked.look?.id ?? '' })
     expect([findJob('r'), app.reportsGone]).toEqual([undefined, ['r']])
   })
+
+  it('asks before it deletes a job with images, which no undo keeps', async () => {
+    const images = [{ mimeType: 'image/png', data: 'x' }] as unknown as Job['images']
+    put([aJob('a', { images })])
+    const asked = await act('a', { type: 'delete' })
+    expect(asked.done).toBe(false)
+    expect(asked.look?.lines.map(({ text }) => text).join(' ')).toContain('images')
+    const { undoId } = await act('a', { type: 'delete', lookId: asked.look?.id ?? '' })
+    expect([findJob('a'), undoId]).toEqual([undefined, null])
+  })
 })
 
 describe('what a job does not offer', () => {
@@ -793,7 +1081,7 @@ describe('what a job does not offer', () => {
       { type: 'handIn' },
       { type: 'stopForReview' },
       { type: 'answerPlan', at: 1, approve: true },
-      { type: 'allowCheck', tree: null },
+      { type: 'allowCheck', tree: null, at: 1 },
       { type: 'checkAgain' },
       { type: 'cancelMerge' },
       { type: 'goOnWithout' },

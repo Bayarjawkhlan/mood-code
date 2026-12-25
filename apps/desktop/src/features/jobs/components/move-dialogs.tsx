@@ -35,7 +35,7 @@ import {
 } from '../questions'
 import type { QuestionLine } from '../questions'
 import { readRemains } from '../remains'
-import type { JobRemains } from '../remains'
+import type { JobRemains, Remains } from '../remains'
 import { jobReviewKey, requestWithNotes } from '../review'
 import {
   askForHandIn,
@@ -205,9 +205,9 @@ const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
   )
 }
 
-// Undefined until Git has answered, null when the job has no worktree of its own.
+// Undefined until Git has answered.
 const useRemains = (job: Job) => {
-  const [remains, setRemains] = useState<JobRemains | null | undefined>(undefined)
+  const [remains, setRemains] = useState<Remains | undefined>(undefined)
 
   useEffect(() => {
     let isCurrent = true
@@ -228,7 +228,7 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
   const [alsoBranch, setAlsoBranch] = useState(false)
   const { title, lines } = stopQuestion(job, { remains, alsoBranch })
-  const lost = remains && canThrowAway(remains) ? remains : null
+  const lost = canThrowAway(remains) ? remains : null
 
   const handleKeep = () => {
     onClose()
@@ -308,10 +308,11 @@ const SettleQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
   const [alsoBranch, setAlsoBranch] = useState(false)
   const { title, lines } = settleQuestion(job, { remains, alsoBranch })
+  const lost = canThrowAway(remains) ? remains : null
 
   const handleFinish = () => {
     onClose()
-    if (alsoBranch && remains) void throwAwayBranch(job.id, remains).then((isGone) => isGone && acceptJob(job.id))
+    if (alsoBranch && lost) void throwAwayBranch(job.id, lost).then((isGone) => isGone && acceptJob(job.id))
     else acceptJob(job.id)
   }
 
@@ -333,9 +334,7 @@ const SettleQuestion = ({ job, onClose }: QuestionProps) => {
         </>
       }
     >
-      {remains && canThrowAway(remains) ? (
-        <BranchTick remains={remains} isTicked={alsoBranch} onChange={setAlsoBranch} />
-      ) : null}
+      {lost ? <BranchTick remains={lost} isTicked={alsoBranch} onChange={setAlsoBranch} /> : null}
     </Frame>
   )
 }
@@ -343,7 +342,7 @@ const SettleQuestion = ({ job, onClose }: QuestionProps) => {
 const ThrowAwayQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
   const { title, lines } = throwAwayQuestion(job, remains)
-  const lost = remains && canThrowAway(remains) ? remains : null
+  const lost = canThrowAway(remains) ? remains : null
 
   const handleThrowAway = () => {
     onClose()

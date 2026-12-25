@@ -220,7 +220,7 @@ const checkOf = (job: Job, view: JobView, { command, recipe }: LandRules): JobCh
       text: inputLabel(input),
       detail: input.detail
     })),
-    asksFor: reason?.kind === 'checkAsks' ? { by: reason.by, tree: change?.tree ?? null } : null
+    asksFor: reason?.kind === 'checkAsks' ? { by: reason.by, tree: change?.tree ?? null, at: change?.at ?? 0 } : null
   }
 }
 

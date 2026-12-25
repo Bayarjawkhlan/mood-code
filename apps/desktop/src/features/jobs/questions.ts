@@ -7,7 +7,8 @@ import type { StartWarning } from './engine'
 import { firstLabel, holdsBackNoMore, landProblemLabel, notAloneLabel, warningLabel } from './labels'
 import { landsAsIs, whyAsIs, whyUnproven } from './landing'
 import type { MergeView } from './landing'
-import type { JobRemains } from './remains'
+import { isReadable } from './remains'
+import type { JobRemains, Remains } from './remains'
 import type { Job } from './types'
 
 // What the app asks before a job's action, in the same words in its dialogs and on a phone.
@@ -79,8 +80,8 @@ const lossLines = (remains: JobRemains, how: { alsoBranch: boolean }) => [
 const sharerLine = (sharer: string) => plain(t`“${sharer}” works in the same worktree, so its files stay.`)
 
 // Nothing can be thrown away while a thread outside the job works in the same worktree.
-export const canThrowAway = (remains: JobRemains | null): remains is JobRemains =>
-  remains !== null && remains.sharers.length === 0
+export const canThrowAway = (remains: Remains | undefined): remains is JobRemains =>
+  isReadable(remains) && remains.sharers.length === 0
 
 export const branchTickText = ({ branch, only }: Pick<JobRemains, 'branch' | 'only'>) =>
   plural(only.length, {
@@ -88,9 +89,12 @@ export const branchTickText = ({ branch, only }: Pick<JobRemains, 'branch' | 'on
     other: `Also delete the branch ${branch} and its # commits, which are nowhere else`
   })
 
-type Known = { remains: JobRemains | null | undefined; alsoBranch: boolean }
+type Known = { remains: Remains | undefined; alsoBranch: boolean }
 
 const readingLine = () => plain(t`Reading what is in its worktree…`)
+
+const unreadableLine = (problem: string) =>
+  warning(t`Git could not read its worktree, so nothing in it can be thrown away: ${problem}`)
 
 export const stopQuestion = (
   { title, isReadOnly }: Pick<Job, 'title' | 'isReadOnly'>,
@@ -106,6 +110,7 @@ export const stopQuestion = (
             : t`It has no worktree of its own, so what it changed stays in the folder.`
         )
       ]
+    if (!isReadable(remains)) return [unreadableLine(remains.problem)]
     const [sharer] = remains.sharers
     return [
       plain(remainsLine(remains)),
@@ -123,10 +128,12 @@ export const settleQuestion = (
   { remains, alsoBranch }: Known
 ): Question => {
   const branch = work?.branch ?? ''
-  const count = remains?.only.length ?? 0
-  const uncommitted = remains?.uncommitted ?? 0
+  const { only, uncommitted } = isReadable(remains) ? remains : { only: [], uncommitted: 0 }
+  const count = only.length
+  const settledLine = () => plain(t`Its thread is settled. A worktree with nothing to lose goes as your settings say.`)
   const about = () => {
     if (remains === undefined) return [readingLine()]
+    if (remains && !isReadable(remains)) return [unreadableLine(remains.problem), settledLine()]
     if (remains && alsoBranch) return [plain(remainsLine(remains)), ...lossLines(remains, { alsoBranch: true })]
     return [
       plain(
@@ -147,16 +154,17 @@ export const settleQuestion = (
             )
           ]
         : []),
-      plain(t`Its thread is settled. A worktree with nothing to lose goes as your settings say.`)
+      settledLine()
     ]
   }
   return { title: t`Finish “${title}” without merging it?`, lines: about() }
 }
 
-export const throwAwayQuestion = ({ title }: Pick<Job, 'title'>, remains: JobRemains | null | undefined): Question => {
+export const throwAwayQuestion = ({ title }: Pick<Job, 'title'>, remains: Remains | undefined): Question => {
   const about = () => {
     if (remains === undefined) return [readingLine()]
     if (remains === null) return [plain(t`It has no worktree of its own any more, so there is nothing to throw away.`)]
+    if (!isReadable(remains)) return [unreadableLine(remains.problem)]
     const [sharer] = remains.sharers
     if (sharer !== undefined) return [sharerLine(sharer)]
     return [
@@ -168,12 +176,15 @@ export const throwAwayQuestion = ({ title }: Pick<Job, 'title'>, remains: JobRem
   return { title: t`Throw away the work of “${title}”?`, lines: about() }
 }
 
-export const deleteQuestion = ({ title, report, threadId }: Pick<Job, 'title' | 'report' | 'threadId'>): Question => ({
+type Deleted = Pick<Job, 'title' | 'images' | 'report' | 'threadId'>
+
+export const deleteQuestion = ({ title, images, report, threadId }: Deleted): Question => ({
   title: t`Delete “${title}”?`,
   lines: [
     ...(report === null
       ? []
       : [plain(t`Its report is deleted with it, for good. Save it to the project first if you want to keep it.`)]),
+    ...(images.length === 0 ? [] : [plain(t`Its images are deleted with it, for good.`)]),
     ...(threadId === null ? [] : [plain(t`Its thread and its files stay where they are.`)])
   ]
 })

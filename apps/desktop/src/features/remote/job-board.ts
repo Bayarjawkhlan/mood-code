@@ -28,7 +28,7 @@ import { useSettings } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
 import { translate } from '@/lib/i18n'
-import { JOB_CARDS_MAX, JOB_CARDS_PER_EVENT, JOB_CHECK_MS } from './constants'
+import { JOBS_SHOWN_MAX, JOB_CARDS_MAX, JOB_CARDS_PER_EVENT, JOB_CHECK_MS } from './constants'
 import { compareCards, toAway, toCounts, toFactoryView, toJobCard, toJobDetail, toMergeRecord } from './job-views'
 import type { JobCardFacts } from './job-views'
 import { failure, ok } from './lookup'
@@ -191,7 +191,10 @@ const searchJobs = ({ text, projectId }: CommandOf<'searchJobs'>): Outcome => {
 
 // Every version of a job that phones were given, by its id: two phones can hold different ones. A job goes out of the
 // list when its phones are told to ask again. Its card is not part of it, because that is sent by itself.
-const shownJobs = new Map<string, Set<string>>()
+const shownJobs = new Map<string, ReadonlySet<string>>()
+
+// No job reads like this, so the next check tells the phones to ask again.
+const LET_GO: ReadonlySet<string> = new Set([''])
 
 const versionOf = ({ card: _card, ...rest }: JobDetail) => JSON.stringify(rest)
 
@@ -199,7 +202,11 @@ export const readJob = (jobId: string): JobDetail | null => {
   const found = placedJobs().find(({ job }) => job.id === jobId)
   if (!found) return null
   const detail = detailOf(found.job, found.view)
-  shownJobs.set(jobId, new Set([...(shownJobs.get(jobId) ?? []), versionOf(detail)]))
+  const versions = new Set([...(shownJobs.get(jobId) ?? []), versionOf(detail)])
+  shownJobs.delete(jobId)
+  shownJobs.set(jobId, versions)
+  const over = Math.max(0, shownJobs.size - JOBS_SHOWN_MAX)
+  for (const oldest of [...shownJobs.keys()].slice(0, over)) shownJobs.set(oldest, LET_GO)
   return detail
 }
 

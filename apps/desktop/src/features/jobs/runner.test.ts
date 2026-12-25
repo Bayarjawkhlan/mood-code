@@ -20,7 +20,8 @@ import { jobTree } from './engine'
 import { HOUR, P1, P2, aJob, aRequest, queued } from './fixtures'
 import { lookAgain } from './gatekeeper'
 import { landsAsIs } from './landing'
-import { readRemains } from './remains'
+import { stopQuestion } from './questions'
+import { isReadable, readRemains } from './remains'
 import {
   allowCheck,
   approvePlan,
@@ -116,6 +117,10 @@ const app = vi.hoisted(() => ({
     unmerged: 0,
     ignored: { count: 0, complete: true }
   } as WorktreeState,
+  // What Git says about the files of every worktree. Null when it cannot read them.
+  fingerprint: 'files-1' as string | null,
+  removeProblem: null as string | null,
+  onInterrupt: null as (() => void) | null,
   worktreeProblem: null as ((branch: string) => string | null) | null,
   doesStop: true,
   saved: null as unknown,
@@ -244,7 +249,12 @@ vi.mock('@/lib/ipc', async (original) => {
       root: `/wt/${id}`
     }),
     worktreeState: () => app.remains,
+    jobFingerprint: () => {
+      if (app.fingerprint === null) throw new Error('index.lock exists')
+      return app.fingerprint
+    },
     worktreeRemove: (_root: string, path: string) => {
+      if (app.removeProblem !== null) throw new Error(app.removeProblem)
       app.removed.push(path)
       return { branchDeleted: false }
     },
@@ -337,6 +347,7 @@ vi.mock('@/lib/ipc', async (original) => {
       app.act?.(threadId, text)
     },
     sessionInterrupt: (threadId: string) => {
+      app.onInterrupt?.()
       if (app.doesStop) endTurn(threadId, 'stopped')
     },
     agentAnswerQuestion: (threadId: string, requestId: string, answers: Array<string> | null) => {
@@ -409,6 +420,7 @@ const account = {
 let stops: Array<() => void> = []
 
 const nothing = {
+  fingerprint: 'files-1',
   branch: 'x',
   uncommitted: 0,
   ignored: { count: 0, complete: true },
@@ -418,6 +430,12 @@ const nothing = {
 }
 
 const settle = (ms = 2_500) => vi.advanceTimersByTimeAsync(ms)
+
+const remainsOf = async (id: string) => {
+  const remains = await readRemains(must(id))
+  if (!isReadable(remains)) throw new Error(`Nothing to read of job ${id}`)
+  return remains
+}
 
 const jobsNow = () => useJobs.getState().jobs
 
@@ -505,6 +523,9 @@ beforeEach(async () => {
     ignored: { count: 0, complete: true }
   }
   app.worktreeProblem = null
+  app.fingerprint = 'files-1'
+  app.removeProblem = null
+  app.onInterrupt = null
   app.doesStop = true
   app.act = null
   app.trees.clear()
@@ -735,14 +756,14 @@ describe('moving a running job', () => {
       ignored: { count: 1, complete: true }
     }
     await begin([queued('a'), queued('b')])
-    const shown = await readRemains(must('a'))
+    const shown = await remainsOf('a')
     expect(shown).toMatchObject({
       uncommitted: 2,
       ignored: { count: 1 },
       sharers: []
     })
     app.remains = { ...app.remains, ignored: { count: 2, complete: true } }
-    if (shown) await throwAwayWork('a', shown)
+    await throwAwayWork('a', shown)
     expect(app.removed).toEqual([])
     expect(placeOf('a')).toEqual(['pending', null, 'keepsWork'])
     useWorkspace.getState().addThread({
@@ -751,10 +772,62 @@ describe('moving a running job', () => {
       title: 'A fork',
       items: []
     })
-    const shared = await readRemains(must('b'))
-    expect(shared?.sharers).toEqual(['A fork'])
-    if (shared) await throwAwayWork('b', shared)
+    const shared = await remainsOf('b')
+    expect(shared.sharers).toEqual(['A fork'])
+    await throwAwayWork('b', shared)
     expect(app.removed).toEqual([])
+  })
+
+  it('keeps the work when as many files are left but other ones', async () => {
+    await begin([queued('a')])
+    app.remains = { ...app.remains, uncommitted: 1 }
+    const shown = await remainsOf('a')
+    app.fingerprint = 'files-2'
+    await throwAwayWork('a', shown)
+    expect(app.removed).toEqual([])
+    expect(must('a').threadId).not.toBeNull()
+    expect(toasts.at(-1)?.text).toBe('Its worktree changed since you looked, so its work was kept.')
+  })
+
+  it('looks again after its agent stopped, which may have written until then', async () => {
+    await begin([queued('a')])
+    const shown = await remainsOf('a')
+    app.onInterrupt = () => {
+      app.fingerprint = 'files-2'
+    }
+    const dropping = throwAwayWork('a', shown)
+    await settle()
+    await dropping
+    expect(app.removed).toEqual([])
+    expect(placeOf('a')).toEqual(['pending', null, 'keepsWork'])
+  })
+
+  it('keeps a worktree Git cannot read, and says so before and after the question', async () => {
+    await begin([queued('a')])
+    const shown = await remainsOf('a')
+    app.fingerprint = null
+    expect(await readRemains(must('a'))).toEqual({ problem: 'index.lock exists' })
+    const question = stopQuestion(must('a'), { remains: await readRemains(must('a')), alsoBranch: false })
+    expect(question.lines.map(({ text }) => text).join(' ')).toContain('index.lock exists')
+    const dropping = throwAwayWork('a', shown)
+    await settle()
+    await dropping
+    expect(app.removed).toEqual([])
+    expect(toasts.at(-1)?.text).toContain('index.lock exists')
+  })
+
+  it('gives the real reason once when its worktree cannot be deleted', async () => {
+    await begin([queued('a')])
+    const shown = await remainsOf('a')
+    app.removeProblem = 'Permission denied'
+    toasts.length = 0
+    const dropping = throwAwayWork('a', shown)
+    await settle()
+    await dropping
+    expect(toasts.map(({ text }) => text)).toEqual([
+      'Its worktree could not be deleted, so its work was kept: Permission denied'
+    ])
+    expect(must('a').threadId).not.toBeNull()
   })
 
   it('holds its sub-threads and their worktrees for as long as it is open', async () => {
@@ -1092,6 +1165,66 @@ describe('moves on the board', () => {
     await startJob('b')
     undoClose?.()
     expect(must('b').phase.kind).toBe('running')
+  })
+
+  it('puts back only a job that the question itself queued', async () => {
+    await begin([aJob('a')])
+    useJobs.getState().setPaused(true)
+    moveJob('a', 'waiting')
+    // Another question about it was answered elsewhere meanwhile.
+    useJobs.getState().change('a', (job) => ({ ...job, wave: 1, phase: { kind: 'queued', at: Date.now() } }))
+    answerHow(null)
+    expect(placeOf('a')[0]).toBe('waiting')
+    moveJob('a', 'pending')
+    moveJob('a', 'waiting')
+    useJobs.getState().change('a', (job) => ({ ...job, wave: 1, phase: { kind: 'queued', at: Date.now() } }))
+    const { phase } = must('a')
+    answerHow({ wave: null, after: [], startAt: Date.now() + HOUR })
+    expect(must('a')).toMatchObject({ wave: 1, startAt: null })
+    expect(must('a').phase).toBe(phase)
+    expect(toasts.at(-1)?.undo).toBeNull()
+  })
+
+  it('offers no undo for a card that starts by being dropped on another wave', async () => {
+    await begin([queued('a', 1), queued('b', 2)])
+    expect(must('b').phase.kind).toBe('queued')
+    dropJob('b', { column: 'waiting', groupKey: 'wave-1', beforeId: null })
+    await settle()
+    expect(must('b').phase.kind).toBe('running')
+    expect(toasts.filter((toast) => toast.undo !== null)).toEqual([])
+  })
+
+  it('does not undo a move whose job is being merged, or was, since then', async () => {
+    await begin([queued('a')])
+    await handIn(threadOfJob('a').id)
+    endTurn(threadOfJob('a').id)
+    await settle()
+    acceptJob('a')
+    const { phase } = must('a')
+    const back = toasts.at(-1)?.undo
+    const landed = { target: 'main', from: 'c1', commit: 'c2', at: 5 }
+    useJobs.getState().change('a', (job) => ({ ...job, landed }))
+    back?.()
+    expect(must('a').phase).toBe(phase)
+    expect(must('a').landed).toBe(landed)
+  })
+
+  it('does not undo a move that would make two jobs wait for each other', async () => {
+    await begin([])
+    useJobs.getState().setPaused(true)
+    useJobs.getState().add([aJob('x'), queued('j', 1, { after: ['x'] })])
+    refreshNow()
+    moveJob('j', 'pending')
+    const back = toasts.at(-1)?.undo
+    useJobs.getState().change('x', (job) => ({
+      ...job,
+      phase: { kind: 'queued', at: Date.now() },
+      wave: 1,
+      after: ['j']
+    }))
+    refreshNow()
+    back?.()
+    expect(must('j').phase.kind).toBe('pending')
   })
 
   it('asks before a start that goes over the limit or past the queue', async () => {

@@ -13,8 +13,8 @@ import {
   landsAsIs,
   lookAtMerge,
   lookAtNight,
+  lookBeforeAll,
   mergeAllPlan,
-  othersBeforeAll,
   whyUnproven
 } from '@/features/jobs/landing'
 import { findJob, findThread } from '@/features/jobs/now'
@@ -36,11 +36,11 @@ import {
   uncommittedText
 } from '@/features/jobs/questions'
 import type { Question } from '@/features/jobs/questions'
-import { isCoveredBy, readRemains } from '@/features/jobs/remains'
-import type { JobRemains } from '@/features/jobs/remains'
+import { isCoveredBy, isReadable, readRemains } from '@/features/jobs/remains'
+import type { JobRemains, Remains } from '@/features/jobs/remains'
 import { boardNow } from '@/features/jobs/runner'
 import { useJobs } from '@/features/jobs/store'
-import type { Job, JobChange, Night } from '@/features/jobs/types'
+import type { Job, JobChange, LandShown, Night } from '@/features/jobs/types'
 import { hidesWork, waitingFor } from '@/features/jobs/utils'
 import { newId } from '@/features/workspace/store'
 import { JOB_COMMITS_NAMED, JOB_LOOKS_KEPT, JOB_LOOK_KEPT_MS } from './constants'
@@ -55,7 +55,7 @@ type Shown = Question & {
   remains: JobRemains | null
 }
 
-type JobShown = Shown & { change: JobChange | null }
+type JobShown = Shown & { change: JobChange | null; shown: LandShown | null }
 
 export type Standing = NonNullable<ReturnType<typeof standingOf>>
 
@@ -81,6 +81,8 @@ const NEEDED: Record<JobLookAction, ReadonlyArray<Exclude<JobAction['kind'], 're
 
 export const isOffered = ({ actions }: Pick<Standing, 'actions'>, action: JobLookAction) =>
   NEEDED[action].some((kind) => actions.includes(kind))
+
+const knownOf = (remains: Remains) => (isReadable(remains) ? remains : null)
 
 const lossOf = (remains: JobRemains | null): JobLoss | null =>
   remains && {
@@ -128,6 +130,7 @@ const toStart = ({ job, world, board }: Standing): JobShown => {
     key: JSON.stringify(warnings),
     remains: null,
     change: null,
+    shown: null,
     facts: {
       action: 'start',
       canStart,
@@ -139,12 +142,14 @@ const toStart = ({ job, world, board }: Standing): JobShown => {
 }
 
 const toStop = async (job: Job): Promise<JobShown> => {
-  const remains = await readRemains(job)
+  const found = await readRemains(job)
+  const remains = knownOf(found)
   return {
-    ...stopQuestion(job, { remains, alsoBranch: false }),
+    ...stopQuestion(job, { remains: found, alsoBranch: false }),
     key: '',
     remains,
     change: null,
+    shown: null,
     facts: {
       action: 'stop',
       loss: lossOf(remains),
@@ -161,6 +166,7 @@ const toTakeAsIs = async (job: Job): Promise<JobShown> => {
     key: JSON.stringify(proofKey(job, change)),
     remains: null,
     change,
+    shown: null,
     facts: { action: 'takeAsIs', proof: proofOf(job, change) }
   }
 }
@@ -169,12 +175,14 @@ const toFinish = async (job: Job): Promise<JobShown> => {
   const change = await changeNow(job)
   const current = findJob(job.id) ?? job
   const isHiding = hidesWork(current)
-  const remains = isHiding ? await readRemains(current) : null
+  const found = isHiding ? await readRemains(current) : null
+  const remains = knownOf(found)
   return {
-    ...(isHiding ? settleQuestion(current, { remains, alsoBranch: false }) : finishQuestion(current)),
+    ...(isHiding ? settleQuestion(current, { remains: found, alsoBranch: false }) : finishQuestion(current)),
     key: JSON.stringify([isHiding, ...proofKey(current, change)]),
     remains,
     change,
+    shown: null,
     facts: {
       action: 'finish',
       proof: proofOf(current, change),
@@ -186,12 +194,14 @@ const toFinish = async (job: Job): Promise<JobShown> => {
 }
 
 const toThrowAway = async (job: Job): Promise<JobShown> => {
-  const remains = await readRemains(job)
+  const found = await readRemains(job)
+  const remains = knownOf(found)
   return {
-    ...throwAwayQuestion(job, remains),
+    ...throwAwayQuestion(job, found),
     key: '',
     remains,
     change: null,
+    shown: null,
     facts: { action: 'throwAway', loss: lossOf(remains), canThrowAway: canThrowAway(remains) }
   }
 }
@@ -202,7 +212,7 @@ const toMerge = async (job: Job): Promise<JobShown | string> => {
   const target = landTargetOf(current)
   if (target === null) return 'This job has no branch of its own to merge.'
   const view = await lookAtMerge(job.id, target)
-  const { look, problem } = view
+  const { look, problem, shown } = view
   const isAsIs = landsAsIs(current)
   const { title, lines } = mergeQuestion(current, target, view)
   const uncommitted = uncommittedText(look)
@@ -210,9 +220,10 @@ const toMerge = async (job: Job): Promise<JobShown | string> => {
   return {
     title,
     lines: all,
-    key: JSON.stringify([all, target, look.target, look.commit, look.tree, isAsIs, ...proofKey(current, change)]),
+    key: JSON.stringify([all, target, look.target, look.commit, shown, isAsIs, ...proofKey(current, change)]),
     remains: null,
     change,
+    shown,
     facts: {
       action: 'merge',
       proof: proofOf(current, change, look.commit),
@@ -233,9 +244,10 @@ const toDelete = (job: Job): JobShown => {
   const waiting = waitingFor(job.id).map(({ id, title }) => ({ jobId: id, title }))
   return {
     ...deleteQuestion(job),
-    key: JSON.stringify([job.report, waiting.map(({ jobId }) => jobId)]),
+    key: JSON.stringify([job.report, job.images.length, waiting.map(({ jobId }) => jobId)]),
     remains: null,
     change: null,
+    shown: null,
     facts: { action: 'delete', reportChars: job.report?.chars ?? null, waiting }
   }
 }
@@ -325,20 +337,25 @@ export const shownLook = (id: string, jobId: string, action: JobLookAction) =>
 // Merging every ready job of a project, or a landing branch
 
 type MergeShown = Omit<JobsMergeLook, 'id' | 'projectId' | 'branch' | 'lines'> &
-  Question & { key: string; night: Night | null }
+  Question & {
+    key: string
+    lands: { kind: 'all'; shown: ReadonlyMap<string, LandShown> } | { kind: 'night'; night: Night; shown: LandShown }
+  }
 
 const lookAtAll = async (projectId: string): Promise<MergeShown | string> => {
   await Promise.all(mergeAllPlan(projectId).going.map((job) => lookAgain(job.id)))
-  const { going, left, targets } = mergeAllPlan(projectId)
+  const { firsts, shown } = await lookBeforeAll(mergeAllPlan(projectId).going.map((job) => job.id))
+  // Git took a moment, in which jobs can have begun to merge, changed or gone.
+  const { going: ready, left, targets } = mergeAllPlan(projectId)
+  const going = ready.filter((job) => shown.has(job.id))
   if (going.length === 0) return 'No finished job in this project can be merged with the others.'
-  const firsts = await othersBeforeAll(going.map((job) => job.id))
   const { title, lines } = mergeAllQuestion({ targets, count: going.length, firsts })
   return {
     title,
     lines,
     key: JSON.stringify([
       lines,
-      going.map((job) => [job.id, landTargetOf(job), job.change?.snapshot, ...proofKey(job, job.change)])
+      going.map((job) => [job.id, landTargetOf(job), shown.get(job.id), ...proofKey(job, job.change)])
     ]),
     going: going.map((job) => ({
       jobId: job.id,
@@ -354,20 +371,28 @@ const lookAtAll = async (projectId: string): Promise<MergeShown | string> => {
     })),
     asIs: false,
     canMerge: true,
-    night: null
+    lands: { kind: 'all', shown }
   }
 }
 
-const lookAtBranch = async (projectId: string, branch: string): Promise<MergeShown | string> => {
-  const { nights, jobs, checks } = useJobs.getState()
+const waitingBranch = (projectId: string, branch: string) => {
+  const { nights, jobs } = useJobs.getState()
   const night = nights.find((candidate) => candidate.projectId === projectId && candidate.branch === branch)
   if (!night) return 'That landing branch is gone.'
   if (night.finish !== null && night.finish.problem === null) return 'That landing branch is being merged already.'
   const going = jobsOnNight(night, jobs)
-  if (going.length === 0) return 'No finished job waits on that landing branch.'
-  const view = await lookAtNight(night)
+  return going.length === 0 ? 'No finished job waits on that landing branch.' : { night, going }
+}
+
+const lookAtBranch = async (projectId: string, branch: string): Promise<MergeShown | string> => {
+  const before = waitingBranch(projectId, branch)
+  if (typeof before === 'string') return before
+  const view = await lookAtNight(before.night)
+  const now = waitingBranch(projectId, branch)
+  if (typeof now === 'string') return now
+  const { night, going } = now
   const isAsIs = isNightAsIs(night)
-  const hasCheck = checks[projectId] !== undefined
+  const hasCheck = useJobs.getState().checks[projectId] !== undefined
   const { title, lines } = mergeNightQuestion({ base: night.base, view, isAsIs, hasCheck })
   const named = going.map((job) => ({
     jobId: job.id,
@@ -383,7 +408,7 @@ const lookAtBranch = async (projectId: string, branch: string): Promise<MergeSho
     left: [],
     asIs: isAsIs,
     canMerge: view.problem === null,
-    night
+    lands: { kind: 'night', night, shown: view.shown }
   }
 }
 

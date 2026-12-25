@@ -62,6 +62,7 @@ import type {
   LandMode,
   LandMove,
   LandProblem,
+  LandShown,
   LandTidy,
   MergeRecord,
   Night,
@@ -303,6 +304,7 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
       return { kind: 'left', folder: stringOr(raw.folder, ''), paths: textsOf(raw.paths) }
     case 'nothing':
     case 'keepsMoving':
+    case 'changed':
       return { kind: raw.kind }
     case 'cutOff':
       return { kind: 'cutOff', obstacle: null, left: textsOf(raw.left) }
@@ -310,6 +312,9 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
       return { kind: 'failed', text: stringOr(raw.text, '') }
   }
 }
+
+const parseShown = (raw: unknown): LandShown | null =>
+  isRecord(raw) ? { commit: stringOr(raw.commit, null), tree: stringOr(raw.tree, null) } : null
 
 const isBlocked = (raw: Record<string, unknown>) => isRecord(raw.problem) && raw.problem.kind === 'blocked'
 
@@ -323,6 +328,7 @@ const parseLanding = (raw: unknown): JobLanding | null =>
         by: oneOf(raw.by, ['owner', 'rule'], 'rule'),
         target: raw.target,
         isAsIs: raw.isAsIs === true,
+        shown: parseShown(raw.shown),
         move: parseMove(raw.move),
         rounds: countOr(raw.rounds, 0),
         batch: stringOr(raw.batch, null),

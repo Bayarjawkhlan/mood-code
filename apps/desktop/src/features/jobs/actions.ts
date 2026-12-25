@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { openThreadById } from '@/features/threads/utils'
 import { useJobDialogs } from './dialogs'
 import { canLand } from './land'
-import { letAgentMerge, tryLandingAgain } from './landing'
+import { isLanding, letAgentMerge, tryLandingAgain } from './landing'
 import type { Move } from './moves'
 import { openJobOnBoard } from './open'
 import { checkState, reviewState } from './results'
@@ -47,8 +47,15 @@ const askToMerge = (jobId: string) => useJobDialogs.getState().setLandAsk({ kind
 const isWorthMerging = (job: Job, view: JobView) =>
   canLand(job, view) && !job.change?.isOnBase && job.change?.fileCount !== 0
 
+const isOver = ({ phase }: Job) => phase.kind === 'handedIn' || phase.kind === 'stopped'
+
+// In the lane or waiting for it. Its branch and worktree are Git's until it is merged or the merge is called off.
+const isMerging = (job: Job, view: JobView) =>
+  isOver(job) && (isLanding(job) || (view.isOpen && view.group === 'toReview' && view.reason?.kind !== 'stopping'))
+
 // The one thing a card offers without opening a menu: what gets this job going again, or done.
 export const mainAction = (job: Job, view: JobView): JobAction | null => {
+  if (isMerging(job, view)) return null
   const start = (label: string): JobAction => ({ kind: 'start', label, run: () => startByHand(job.id) })
   switch (view.reason?.kind) {
     case 'question':
@@ -118,6 +125,7 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
             ? { kind: 'merge', label: t`Merge…`, run: () => askToMerge(job.id) }
             : { kind: 'merge', label: t`Try again`, run: () => tryLandingAgain(job.id) }
         case 'cutOff':
+        case 'changed':
           return { kind: 'merge', label: t`Merge again…`, run: () => askToMerge(job.id) }
         default:
           return { kind: 'merge', label: t`Try again`, run: () => tryLandingAgain(job.id) }
@@ -138,8 +146,8 @@ const JUDGED: ReadonlySet<string | undefined> = new Set([
 // What a job allows besides its main action, for its menu, its panel and a phone.
 export const jobStanding = (job: Job, view: JobView, hasThread: boolean) => {
   const kind = view.reason?.kind
-  const isOver = job.phase.kind === 'handedIn' || job.phase.kind === 'stopped'
-  const isReviewable = view.group === 'toReview' && !view.isOpen
+  const isBeingMerged = isMerging(job, view)
+  const isReviewable = view.group === 'toReview' && !view.isOpen && !isBeingMerged
   const isWaiting = !view.isOpen && (view.column === 'pending' || view.column === 'waiting')
   const canMerge = kind === 'handedIn' && isWorthMerging(job, view)
   return {
@@ -149,24 +157,28 @@ export const jobStanding = (job: Job, view: JobView, hasThread: boolean) => {
     // Handed in, and what the check or the review said waits for the user.
     isHeld:
       hasThread && view.group === 'needsYou' && !view.isOpen && job.handIn !== null && job.phase.kind === 'running',
-    isOutdated: view.group === 'toReview' && (checkState(job) === 'old' || reviewState(job) === 'old'),
+    isOutdated:
+      view.group === 'toReview' && !isBeingMerged && (checkState(job) === 'old' || reviewState(job) === 'old'),
+    isBeingMerged,
     isReviewable,
     isWaiting,
     isQueued: job.phase.kind === 'queued' && !view.isOpen,
-    isLandStopped: kind === 'landStopped',
-    canPause: view.isOpen && kind !== 'stopping',
+    isLandStopped: kind === 'landStopped' && !isBeingMerged,
+    canPause: view.isOpen && kind !== 'stopping' && !isBeingMerged,
     canMerge,
-    canCancelMerge: job.landing !== null && isOver && !view.isOpen,
-    canShip: isOver && !view.isOpen && job.change?.tree != null && hasThread,
+    canCancelMerge: job.landing !== null && job.landing.move === null && isOver(job),
+    canShip: isOver(job) && !view.isOpen && !isBeingMerged && job.change?.tree != null && hasThread,
     // The main action merges, so finishing without that stands beside it.
     canFinishUnmerged:
-      kind === 'landStopped' || (view.group === 'toReview' && isWorthMerging(job, view) && job.landing === null),
+      !isBeingMerged &&
+      (kind === 'landStopped' || (view.group === 'toReview' && isWorthMerging(job, view) && job.landing === null)),
     canThrowAway: isReviewable && hasThread && job.work !== null
   }
 }
 
 export const jobActions = (job: Job, view: JobView, hasThread: boolean): Array<JobActionKind> => {
   const is = jobStanding(job, view, hasThread)
+  if (is.isBeingMerged) return is.canCancelMerge ? ['cancelMerge'] : []
   const main = mainAction(job, view)?.kind ?? null
   const isAtWork = view.isOpen || view.column === 'implementing'
   const canHandIn = isAtWork && job.handIn === null && hasThread && view.reason?.kind !== 'stopping'

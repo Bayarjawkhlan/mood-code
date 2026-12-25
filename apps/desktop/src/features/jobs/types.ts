@@ -188,6 +188,8 @@ export type LandProblem =
   | { kind: 'left'; folder: string; paths: Array<string> }
   | { kind: 'nothing' }
   | { kind: 'keepsMoving' }
+  // The branch is not the one the owner said yes to.
+  | { kind: 'changed' }
   // Mood Code went away while it was at it. The obstacle keeps its files from being put back; those in `left` stay.
   | ({ kind: 'cutOff' } & CutOff)
   | { kind: 'failed'; text: string }
@@ -195,6 +197,9 @@ export type LandProblem =
 // A branch is about to move, or was when the app went away. Written down before it does.
 // `isFirst` when it only brings the target commits that were there before the job.
 export type LandMove = { from: string; commit: string; isFirst?: boolean }
+
+// The branch as the owner saw it. `commit` is null while files were not committed; `tree` then names all of them.
+export type LandShown = { commit: string | null; tree: string | null }
 
 // A move that was cut off. It is only ever put right, never carried on, whatever became of the merge it belonged to.
 export type LandTidy = Pick<JobLanding, 'by' | 'target' | 'batch'> & {
@@ -214,6 +219,8 @@ export type JobLanding = {
   target: string
   // The owner saw that nothing vouches for it and wants it all the same.
   isAsIs: boolean
+  // Null when a rule began it. What Mood Code merges into the branch on the way takes its place.
+  shown: LandShown | null
   move: LandMove | null
   rounds: number
   // Merged together, and undone together.
@@ -230,7 +237,7 @@ export type Night = {
   base: string
   at: number
   lastAt: number
-  finish: Pick<JobLanding, 'at' | 'isAsIs' | 'move' | 'rounds' | 'problem'> | null
+  finish: Pick<JobLanding, 'at' | 'isAsIs' | 'shown' | 'move' | 'rounds' | 'problem'> | null
 }
 
 // The last thing Mood Code merged in a project, for as long as it can be taken back.

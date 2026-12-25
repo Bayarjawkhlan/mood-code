@@ -142,7 +142,7 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
           <Trans>Throw away its work…</Trans>
         </Item>
       ) : null}
-      <Item variant='destructive' disabled={view.isOpen} onSelect={() => deleteJob(job.id)}>
+      <Item variant='destructive' disabled={view.isOpen || is.isBeingMerged} onSelect={() => deleteJob(job.id)}>
         <Trash2Icon />
         {job.report ? <Trans>Delete job…</Trans> : <Trans>Delete job</Trans>}
       </Item>

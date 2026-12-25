@@ -27,8 +27,8 @@ import {
   letAgentMerge,
   lookAtMerge,
   lookAtNight,
+  lookBeforeAll,
   mergeAllPlan,
-  othersBeforeAll,
   whyUnproven
 } from '../landing'
 import { errorText } from '../now'
@@ -147,7 +147,7 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
 
   const handleMerge = () => {
     onClose()
-    askToLand(jobId, { isAsIs })
+    if (seen) askToLand(jobId, { isAsIs, shown: seen.shown })
   }
 
   const handleAgent = () => {
@@ -203,15 +203,23 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
   const views = useJobs((state) => state.views)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectId))
 
-  const { going, left, targets } = mergeAllPlan(projectId, views)
+  const plan = mergeAllPlan(projectId, views)
+  const { left, targets } = plan
+  const view = useLook(() => lookBeforeAll(plan.going.map((job) => job.id)), projectId)
+  const seen = view && 'shown' in view ? view : null
+  const firsts = seen?.firsts ?? null
+  // One that became ready since is left for the next time, because nobody looked at it.
+  const going = seen ? plan.going.filter((job) => seen.shown.has(job.id)) : plan.going
   const count = going.length
-  const view = useLook(() => othersBeforeAll(going.map((job) => job.id)), projectId)
-  const firsts = Array.isArray(view) ? view : null
   const { title, lines } = mergeAllQuestion({ targets, count, firsts })
 
   const handleMerge = () => {
     onClose()
-    landAll(going.map((job) => job.id))
+    if (seen)
+      landAll(
+        going.map((job) => job.id),
+        seen.shown
+      )
   }
 
   return (
@@ -272,7 +280,7 @@ const MergeNight = ({ night, onClose }: { night: Night; onClose: () => void }) =
 
   const handleMerge = () => {
     onClose()
-    askToLandNight(night, { isAsIs })
+    if (seen) askToLandNight(night, { isAsIs, shown: seen.shown })
   }
 
   return (

@@ -267,6 +267,8 @@ export const landProblemLabel = (problem: LandProblem, target: string): string =
       return t`It has no commit that ${target} does not have`
     case 'keepsMoving':
       return t`Not merged: ${target} or its own files kept changing meanwhile`
+    case 'changed':
+      return t`Not merged: its branch changed since you looked. Look again, then merge.`
     case 'cutOff': {
       if (problem.obstacle !== null) {
         const why = obstacleLabel(problem.obstacle, target)

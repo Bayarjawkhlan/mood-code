@@ -31,6 +31,7 @@ import {
   takeOffQueue
 } from '@/features/jobs/runner'
 import { useJobs } from '@/features/jobs/store'
+import type { Job } from '@/features/jobs/types'
 import {
   acceptAs,
   closeAs,
@@ -43,7 +44,7 @@ import {
 } from '@/features/jobs/utils'
 import type { Moved } from '@/features/jobs/utils'
 import { newId } from '@/features/workspace/store'
-import { JOB_UNDOS_KEPT } from './constants'
+import { JOB_UNDOS_KEPT, JOB_UNDO_KEPT_MS } from './constants'
 import {
   NOT_NOW,
   isOffered,
@@ -64,21 +65,24 @@ const noJob = () => failure('notFound', 'That job is no longer on the board.')
 
 const notNow = () => failure('invalidState', NOT_NOW)
 
-const undos = new Map<string, () => boolean>()
+const undos = new Map<string, { at: number; undo: () => boolean }>()
+
+export const forgetUndos = () => undos.clear()
 
 export const keepUndo = ({ undo }: Pick<Moved, 'undo'>) => {
   if (undo === null) return null
   const id = newId()
-  undos.set(id, undo)
+  undos.set(id, { at: Date.now(), undo })
   const [oldest] = undos.keys()
   if (undos.size > JOB_UNDOS_KEPT && oldest !== undefined) undos.delete(oldest)
   return id
 }
 
 export const undoMove = (undoId: string): Outcome => {
-  const undo = undos.get(undoId)
+  const kept = undos.get(undoId)
   undos.delete(undoId)
-  return undo?.() === true ? ok({ type: 'undoJobMove' }) : failure('invalidState', movedOn())
+  const isInTime = kept !== undefined && Date.now() - kept.at <= JOB_UNDO_KEPT_MS
+  return isInTime && kept.undo() ? ok({ type: 'undoJobMove' }) : failure('invalidState', movedOn())
 }
 
 const done = (undoId: string | null = null) => ok({ type: 'actOnJob', done: true, look: null, undoId })
@@ -109,12 +113,15 @@ const confirm = async (
   if (typeof now === 'string') return failure('invalidState', now)
   const asked = lookId === undefined ? null : shownLook(lookId, jobId, action)
   if (asked && isSameLook(now, asked, { deletes })) return { shown: now }
-  if (lookId === undefined && asksNothing(now.facts, now.lines.length)) return { shown: now }
+  if (lookId === undefined && asksNothing(jobId, now)) return { shown: now }
   return ok({ type: 'actOnJob', done: false, look: keepLook(jobId, action, now), undoId: null })
 }
 
-const asksNothing = (facts: Confirmed['shown']['facts'], lines: number) =>
-  (facts.action === 'start' && lines === 0) || (facts.action === 'delete' && facts.reportChars === null)
+const hasImages = (jobId: string) => (findJob(jobId)?.images.length ?? 0) > 0
+
+const asksNothing = (jobId: string, { facts, lines }: Confirmed['shown']) =>
+  (facts.action === 'start' && lines.length === 0) ||
+  (facts.action === 'delete' && facts.reportChars === null && !hasImages(jobId))
 
 type ActOf<Type extends JobAct['type']> = Extract<JobAct, { type: Type }>
 
@@ -185,8 +192,8 @@ const throwAway = async (jobId: string, { lookId }: ActOf<'throwAway'>): Promise
 const merge = async (jobId: string, act: ActOf<'merge' | 'letAgentMerge'>): Promise<Outcome> => {
   const confirmed = await confirm(jobId, { action: 'merge', lookId: act.lookId })
   if ('status' in confirmed) return confirmed
-  const { facts, change } = confirmed.shown
-  if (facts.action !== 'merge') return notNow()
+  const { facts, change, shown } = confirmed.shown
+  if (facts.action !== 'merge' || shown === null) return notNow()
   if (act.type === 'letAgentMerge') {
     if (!facts.canLetAgentMerge) return failure('invalidState', 'There is no conflict for its agent to solve.')
     const problem = await askAgentToMerge(jobId, facts.target)
@@ -196,9 +203,8 @@ const merge = async (jobId: string, act: ActOf<'merge' | 'letAgentMerge'>): Prom
     return failure('badRequest', 'That is not what the question was about.')
   }
   if (!facts.canMerge) return failure('invalidState', 'This job cannot be merged now.')
-  // The merge compares its first step with this, so files that change from here on stop it.
   if (facts.asIs) changeJob(jobId, (job) => (job.change === change ? job : { ...job, change }))
-  return askToLand(jobId, { isAsIs: facts.asIs }) ? done() : notNow()
+  return askToLand(jobId, { isAsIs: facts.asIs, shown }) ? done() : notNow()
 }
 
 const remove = async (jobId: string, { lookId }: ActOf<'delete'>): Promise<Outcome> => {
@@ -206,8 +212,10 @@ const remove = async (jobId: string, { lookId }: ActOf<'delete'>): Promise<Outco
   if ('status' in confirmed) return confirmed
   const job = findJob(jobId)
   if (!job) return noJob()
-  if (job.report === null) return moved(removeJob(job))
-  deleteJobAndReport(jobId)
+  // Images are too large to be kept for an undo, so the question said that they go for good.
+  if (job.report === null && job.images.length === 0) return moved(removeJob(job))
+  if (job.report === null) removeJob(job)
+  else deleteJobAndReport(jobId)
   return done()
 }
 
@@ -239,6 +247,10 @@ const told = (change: (jobId: string) => void, jobId: string) => {
   return done()
 }
 
+// Without Git there is no tree, and only the time says which look at the files the yes is about.
+const isAsked = ({ change }: Job, { tree, at }: ActOf<'allowCheck'>) =>
+  change !== null && change.tree === tree && (tree !== null || change.at === at)
+
 const runPlain = (standing: Standing, act: PlainAct): Outcome => {
   const { job, world, board } = standing
   const needed: JobActionKind = act.type
@@ -259,7 +271,7 @@ const runPlain = (standing: Standing, act: PlainAct): Outcome => {
     case 'answerPlan':
       return answerPlan(standing, act)
     case 'allowCheck':
-      return act.tree === (job.change?.tree ?? null)
+      return isAsked(job, act)
         ? told(allowCheck, job.id)
         : failure('invalidState', 'Its files changed since you looked. Read the change again.')
     case 'checkAgain':
@@ -319,9 +331,17 @@ const mergeJobs = async (command: CommandOf<'mergeJobs'>): Promise<Outcome> => {
     return ok({ type: 'mergeJobs', done: false, look: keepMergeLook(projectId, branch, now) })
   }
   if (!now.canMerge) return failure('invalidState', 'This branch cannot be merged now.')
-  if (now.night) askToLandNight(now.night, { isAsIs: now.asIs })
-  else landAll(now.going.map(({ jobId }) => jobId))
-  return ok({ type: 'mergeJobs', done: true, look: null })
+  const { lands } = now
+  const isBegun =
+    lands.kind === 'night'
+      ? askToLandNight(lands.night, { isAsIs: now.asIs, shown: lands.shown })
+      : landAll(
+          now.going.map(({ jobId }) => jobId),
+          lands.shown
+        )
+  return isBegun
+    ? ok({ type: 'mergeJobs', done: true, look: null })
+    : failure('invalidState', 'These jobs have moved on. Look again, then merge.')
 }
 
 const cancelBranch = ({ projectId, branch }: CommandOf<'cancelJobsMerge'>): Outcome => {

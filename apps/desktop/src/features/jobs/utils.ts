@@ -18,13 +18,14 @@ import { dropBreakdown } from './breakdown'
 import { useCarry } from './carry'
 import { DEFAULT_JOB_LIMITS, DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
 import { useJobDialogs } from './dialogs'
+import type { JobAsk } from './dialogs'
 import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
 import { pinStart } from './gatekeeper'
 import { isLinearOnBoard, issuesOnBoard } from './issues'
 import { canFlipKind, flippedKind, withKind } from './kinds'
 import { holdsBackNoMore, whenLabel } from './labels'
-import { landRulesOf } from './landing'
+import { isLanding, landRulesOf } from './landing'
 import { planMove, reorder } from './moves'
 import type { Move } from './moves'
 import { errorText, findJob } from './now'
@@ -95,14 +96,25 @@ const neighboursOf = (jobId: string) => {
   return null
 }
 
-// Puts a job back as it was, as long as nothing else has happened to it since.
-const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
-  if (findJob(before.id)?.phase !== after) return false
-  // Only what the move changed goes back; the job may have been edited since.
-  change(before.id, (job) => ({ ...job, ...movedParts(before) }))
-  alsoUndo?.()
-  refreshNow()
-  return true
+const openJobs = () => store().jobs.filter((job) => store().views.get(job.id)?.group !== 'finished')
+
+// Puts a job back as it was, as long as nothing else has happened to it since. Called right after the move.
+const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => {
+  const { id } = before
+  // A phone's undo is kept for a while, so it does not hold on to the whole job with its images.
+  const parts = movedParts(before)
+  const { landing, landed } = findJob(id) ?? before
+  return () => {
+    const now = findJob(id)
+    if (now?.phase !== after || now.landing !== landing || now.landed !== landed || isLanding(now)) return false
+    // Other jobs may have been told to wait for this one since.
+    if (parts.phase.kind === 'queued' && wouldLoop(openJobs(), { ...now, ...parts })) return false
+    // Only what the move changed goes back; the job may have been edited since.
+    change(id, (job) => ({ ...job, ...parts }))
+    alsoUndo?.()
+    refreshNow()
+    return true
+  }
 }
 
 const phaseOf = (jobId: string) => findJob(jobId)?.phase ?? { kind: 'pending' as const, at: 0 }
@@ -626,6 +638,7 @@ export const removeJob = (job: Job): Moved & { undo: () => boolean } => {
     description: job.threadId === null ? job.title : t`Its thread and its files stay where they are.`,
     undo: () => {
       if (findJob(jobId) || (job.threadId !== null && jobOfThread(job.threadId))) return false
+      if (job.phase.kind === 'queued' && wouldLoop(openJobs(), job)) return false
       store().add([job])
       for (const id of linked) {
         const other = findJob(id)
@@ -673,15 +686,19 @@ export const waitsForItself = () => t`That would make the job wait for itself, s
 
 const loopRefused = () => toast.error(waitsForItself(), { id: MOVE_TOAST })
 
-const queueJob = (jobId: string, plan: QueuePlan): boolean => {
+const queueJob = (jobId: string, plan: QueuePlan, phase?: JobPhase): boolean => {
   if (!findJob(jobId)) return false
-  const isQueued = putInQueue(jobId, plan)
+  const isQueued = putInQueue(jobId, plan, { phase })
   if (!isQueued) loopRefused()
   return isQueued
 }
 
 // False when the job would wait for itself. Nothing changes then.
-const putInQueue = (jobId: string, plan: QueuePlan, { runsOnAuto = false } = {}): boolean => {
+const putInQueue = (
+  jobId: string,
+  plan: QueuePlan,
+  { runsOnAuto = false, phase }: { runsOnAuto?: boolean; phase?: JobPhase } = {}
+): boolean => {
   const { jobs } = store()
   const job = findJob(jobId)
   if (!job || wouldLoop(jobs, { ...job, ...plan })) return false
@@ -692,7 +709,7 @@ const putInQueue = (jobId: string, plan: QueuePlan, { runsOnAuto = false } = {})
       ...current,
       ...plan,
       ...(runsOnAuto && onAuto(current, now)),
-      phase: { kind: 'queued', at: now },
+      phase: phase ?? { kind: 'queued', at: now },
       isDue: false,
       without: [],
       startError: null,
@@ -859,9 +876,12 @@ export const wavesFor = ({ id, projectId }: Pick<Job, 'id' | 'projectId'>, { job
 
 type Placed = Pick<ReturnType<typeof store>, 'jobs' | 'views'>
 
-// Every way out of the question but a choice: the job is where it came from, as if nobody had asked.
-export const putBack = ({ jobId, before }: { jobId: string; before: Job }) => {
-  if (before.phase.kind === 'queued' || findJob(jobId)?.phase.kind !== 'queued') return
+type QueueAsk = Pick<Extract<JobAsk, { kind: 'queue' }>, 'jobId' | 'before' | 'phase'>
+
+// Every way out of the question but a choice: the job is where it came from, as if nobody had asked. Whatever a phone
+// did with it meanwhile stays.
+export const putBack = ({ jobId, before, phase }: QueueAsk) => {
+  if (before.phase.kind === 'queued' || findJob(jobId)?.phase !== phase) return
   change(jobId, (current) => ({ ...current, ...movedParts(before) }))
   refreshNow()
 }
@@ -871,9 +891,10 @@ export const askHow = (jobId: string, wave?: number) => {
   const before = findJob(jobId)
   if (!before) return
   const plan = usualPlan(before)
+  const phase = { kind: 'queued' as const, at: Date.now() }
   // Open before the job is in the queue, or it could start while the user still picks when.
-  useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before })
-  if (!queueJob(jobId, { ...plan, wave: wave ?? plan.wave })) useJobDialogs.getState().setAsk(null)
+  useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before, phase })
+  if (!queueJob(jobId, { ...plan, wave: wave ?? plan.wave }, phase)) useJobDialogs.getState().setAsk(null)
 }
 
 const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
@@ -902,6 +923,12 @@ export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) =
     refreshNow()
     return
   }
+  if (job.phase !== ask.phase) {
+    setAsk(null)
+    toast(movedOn(), { id: MOVE_TOAST })
+    refreshNow()
+    return
+  }
   const moved = queueAs(before, plan, { runsOnAuto })
   if (!moved) {
     loopRefused()
@@ -910,6 +937,12 @@ export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) =
   setAsk(null)
   tellMoved(moved)
   refreshNow()
+}
+
+// For whoever queues the job elsewhere while the desktop still asks when it should start.
+export const dropHowQuestion = (jobId: string) => {
+  const { ask } = useJobDialogs.getState()
+  if (ask?.kind === 'queue' && ask.jobId === jobId) answerHow(null)
 }
 
 // Null when it would wait for itself. `before` is what an undo goes back to.
@@ -934,7 +967,7 @@ export const queueAs = (before: Job, plan: QueuePlan, { runsOnAuto = false } = {
 export const changeWhen = (jobId: string) => {
   answerHow(null)
   const before = findJob(jobId)
-  if (before) useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before })
+  if (before) useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before, phase: before.phase })
 }
 
 // Everything in the project that the same stuck jobs hold back goes on, not only the card that was clicked.
@@ -1147,9 +1180,12 @@ const moveInWaiting = (job: Job, target: DropTarget) => {
   if (wave === null) return
   const ids = idsIn('waiting', target.groupKey)
   if (wave !== job.wave) {
-    if (!queueJob(job.id, { wave, after: job.after, startAt: null })) return
-    const undo = undoTo(job, phaseOf(job.id))
-    tellMoved({ jobId: job.id, message: t`Moved to wave ${wave}`, description: job.title, undo })
+    const moved = queueAs(job, { wave, after: job.after, startAt: null })
+    if (!moved) {
+      loopRefused()
+      return
+    }
+    tellMoved({ ...moved, message: t`Moved to wave ${wave}` })
   }
   setOrder(reorder(ids, job.id, target.beforeId))
   refreshNow()

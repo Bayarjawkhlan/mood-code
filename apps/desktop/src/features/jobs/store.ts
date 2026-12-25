@@ -326,7 +326,9 @@ export const movedParts = ({
 const withoutOpenQuestion = (jobs: ReadonlyArray<Job>) => {
   const { ask } = useJobDialogs.getState()
   if (ask?.kind !== 'queue' || ask.before.phase.kind === 'queued') return jobs
-  return jobs.map((job) => (job.id === ask.jobId ? { ...job, ...movedParts(ask.before) } : job))
+  return jobs.map((job) =>
+    job.id === ask.jobId && job.phase === ask.phase ? { ...job, ...movedParts(ask.before) } : job
+  )
 }
 
 export const jobsSnapshot = () => {

@@ -71,7 +71,7 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
           </Button>
         </>
       ) : null}
-      {view.group === 'toReview' && hasThread ? (
+      {view.group === 'toReview' && hasThread && !is.isBeingMerged ? (
         <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'implementing')}>
           <Trans>Ask for changes…</Trans>
         </Button>

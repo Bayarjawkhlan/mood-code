@@ -16,6 +16,7 @@ import {
   copyDraft,
   defaultProjectId,
   draftOfJob,
+  dropHowQuestion,
   emptyDraft,
   followUpDrafts,
   jobProjects,
@@ -263,7 +264,10 @@ const queueJob = ({ jobId, when, runsOnAuto = false }: CommandOf<'queueJob'>): O
   if (runsOnAuto && !offersAuto(job)) {
     return failure('invalidState', 'This job cannot be put on Auto. Change its access on the computer.')
   }
-  const moved = queueAs(job, planOf(when, job), { runsOnAuto })
+  dropHowQuestion(jobId)
+  // As it was before the desktop asked, or its undo would bring that question's place back.
+  const before = findJob(jobId) ?? job
+  const moved = queueAs(before, planOf(when, before), { runsOnAuto })
   return moved ? ok({ type: 'queueJob', undoId: keepUndo(moved) }) : failure('invalidState', waitsForItself())
 }
 

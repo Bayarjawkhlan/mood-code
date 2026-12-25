@@ -42,7 +42,7 @@ it('leaves a state from a newer version alone and saves nothing over it', async 
   const older = disk.state
   disk.state = { version: 1000, workspace: {}, layout: { sidebarWidth: 444 } }
   expect(await hydrate()).toContain('newer version')
-  await saveStateNow()
+  await expect(saveStateNow()).rejects.toThrow('not saved')
   expect(disk.calls).toEqual([])
   expect(useLayout.getState().sidebarWidth).not.toBe(444)
   disk.state = older
@@ -51,7 +51,7 @@ it('leaves a state from a newer version alone and saves nothing over it', async 
 it('leaves a state it cannot read alone', async () => {
   disk.readError = 'Too many open files'
   expect(await hydrate()).toContain('Too many open files')
-  await saveStateNow()
+  await expect(saveStateNow()).rejects.toThrow('not saved')
   expect(disk.calls).toEqual([])
   disk.readError = null
 })

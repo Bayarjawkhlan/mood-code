@@ -1237,7 +1237,7 @@ msgstr "{count} Tokens"
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
-#: src/features/environments/compute.ts:428
+#: src/features/environments/compute.ts:435
 msgid "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 
@@ -1395,7 +1395,7 @@ msgstr "{folder} ist ein Sparse-Checkout, den Mood Code nicht anfasst"
 msgid "{found, plural, one {# suggestion} other {# suggestions}}"
 msgstr "{found, plural, one {# Vorschlag} other {# Vorschläge}}"
 
-#: src/features/environments/compute.ts:431
+#: src/features/environments/compute.ts:438
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB frei · {cores}"
 
@@ -1971,7 +1971,7 @@ msgstr "{name} wurde nicht gespeichert"
 msgid "{name} was not saved: line {line} does not parse"
 msgstr "{name} wurde nicht gespeichert: Zeile {line} ist ungültig"
 
-#: src/features/environments/compute.ts:409
+#: src/features/environments/compute.ts:416
 msgid "{name} went offline during this turn. Nothing from it was applied here."
 msgstr "{name} ist während dieses Durchlaufs offline gegangen. Nichts davon wurde hier übernommen."
 
@@ -6187,6 +6187,10 @@ msgstr "Änderungen in {name} sind zugeklappt."
 msgid "Changes in {path}"
 msgstr "Änderungen in {path}"
 
+#: src/lib/persist.ts:864
+msgid "Changes in this run are not saved."
+msgstr "Änderungen in dieser Sitzung werden nicht gespeichert."
+
 #: src/features/bots/templates/coding.ts:188
 msgid "Changes merged into the main branch of your projects"
 msgstr "Änderungen, die in den Haupt-Branch deiner Projekte gemergt wurden"
@@ -7850,7 +7854,7 @@ msgstr "Nicht lesbar"
 msgid "Could not be written"
 msgstr "Konnte nicht geschrieben werden"
 
-#: src/features/environments/compute.ts:205
+#: src/features/environments/compute.ts:211
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Die Änderungen von {name} konnten nicht zurückgeholt werden; nichts wurde übernommen. {reason}"
 
@@ -8312,7 +8316,7 @@ msgstr "Zurückspulen fehlgeschlagen: {reason}"
 msgid "Could not run {title}"
 msgstr "{title} konnte nicht ausgeführt werden"
 
-#: src/features/environments/compute.ts:308
+#: src/features/environments/compute.ts:315
 msgid "Could not run this turn on {name}: {reason}"
 msgstr "Dieser Durchlauf konnte nicht auf {name} laufen: {reason}"
 
@@ -21142,7 +21146,7 @@ msgstr "Anzeigen"
 #: src/features/threads/components/thread-actions-menu.tsx:138
 #: src/features/worktrees/components/project-worktrees-group.tsx:182
 #: src/features/worktrees/components/project-worktrees-group.tsx:186
-#: src/lib/persist.ts:878
+#: src/lib/persist.ts:883
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
 
@@ -21831,7 +21835,7 @@ msgstr "Pausiert gespeichert, damit der Test einen Platz im Verlauf hat"
 msgid "Saved prompts"
 msgstr "Gespeicherte Prompts"
 
-#: src/lib/persist.ts:873
+#: src/lib/persist.ts:878
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
@@ -23353,6 +23357,10 @@ msgstr "Sanft"
 #: src/features/plugins/constants.ts:93
 msgid "Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones."
 msgstr "Sanfte Pastell-Symbole für Dateien und Ordner, Mocha bei dunklen und Latte bei hellen Designs."
+
+#: src/features/environments/compute.ts:179
+msgid "Some files a cut-off turn left on {name} could not be read, so they were not copied here."
+msgstr "Einige Dateien, die ein unterbrochener Durchlauf auf {name} hinterlassen hat, konnten nicht gelesen werden und wurden nicht hierher kopiert."
 
 #: src/features/jobs/utils.ts:440
 msgid "Some issues could not be read"
@@ -25511,7 +25519,7 @@ msgstr "Der andere Computer hat sie nicht kopiert."
 msgid "The other computer did not list its folders."
 msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 
-#: src/features/environments/compute.ts:283
+#: src/features/environments/compute.ts:289
 msgid "The other computer did not make the mirror folder."
 msgstr "Der andere Computer hat den Spiegelordner nicht angelegt."
 
@@ -25531,7 +25539,7 @@ msgstr "Der andere Computer hat die Datei nicht gesendet."
 msgid "The other computer did not send the thread."
 msgstr "Der andere Computer hat den Thread nicht gesendet."
 
-#: src/features/environments/compute.ts:245
+#: src/features/environments/compute.ts:251
 msgid "The other computer did not start the thread."
 msgstr "Der andere Computer hat den Thread nicht gestartet."
 
@@ -26446,7 +26454,7 @@ msgstr "Dieser Thread ist erledigt. Mit dem Senden eines Prompts kommt er zurüc
 msgid "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
-#: src/features/environments/compute.ts:281
+#: src/features/environments/compute.ts:287
 #: src/features/threads/utils.ts:714
 #: src/features/threads/utils.ts:769
 msgid "This thread’s project was removed."
@@ -29143,7 +29151,7 @@ msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Der Systemstandard wird ge
 msgid "Your commits, pull requests and the branches of your agents"
 msgstr "Deine Commits, Pull Requests und die Branches deiner Agenten"
 
-#: src/lib/persist.ts:929
+#: src/lib/persist.ts:937
 msgid "Your data was saved by a newer version of Mood Code. It is safe, but this version can’t open it, and changes in this run are not saved. Update Mood Code to get your projects back."
 msgstr "Deine Daten wurden von einer neueren Version von Mood Code gespeichert. Sie sind sicher, aber diese Version kann sie nicht öffnen, und Änderungen in dieser Sitzung werden nicht gespeichert. Aktualisiere Mood Code, um deine Projekte zurückzubekommen."
 
@@ -29163,7 +29171,7 @@ msgstr "Dein Gedächtnis um neun Uhr morgens."
 msgid "Your messages"
 msgstr "Deine Nachrichten"
 
-#: src/lib/persist.ts:939
+#: src/lib/persist.ts:947
 msgid "Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. {reason}"
 msgstr "Dein alter Stand konnte vor diesem Update nicht kopiert werden, deshalb werden Änderungen noch nicht gespeichert. Mood Code versucht es bei jeder Änderung erneut. {reason}"
 
@@ -29179,23 +29187,23 @@ msgstr "Deine Plugins"
 msgid "your prompt named “{word}”"
 msgstr "dein Prompt nannte „{word}“"
 
-#: src/lib/persist.ts:915
+#: src/lib/persist.ts:922
 msgid "Your saved data could not be read this time. It was left as it is, and changes in this run are not saved. Restart Mood Code to try again. {reason}"
 msgstr "Deine gespeicherten Daten konnten diesmal nicht gelesen werden. Sie wurden nicht verändert, und Änderungen in dieser Sitzung werden nicht gespeichert. Starte Mood Code neu, um es noch einmal zu versuchen. {reason}"
 
-#: src/lib/persist.ts:875
+#: src/lib/persist.ts:880
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Deine gespeicherten Prompts liegen in saved-prompts.md im Datenordner von Mood Code."
 
-#: src/lib/persist.ts:953
+#: src/lib/persist.ts:962
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:948
+#: src/lib/persist.ts:956
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:947
+#: src/lib/persist.ts:955
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

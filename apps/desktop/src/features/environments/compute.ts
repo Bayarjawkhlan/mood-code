@@ -174,6 +174,12 @@ const keptItem = (kept: SyncOutReport['kept'], run: ComputeRun): ChatItem => {
   return { id: newId(), kind: 'notice', tone: 'info', text, conflicts: kept, root: run.request?.root }
 }
 
+const missedItem = (run: ComputeRun): ChatItem => {
+  const name = environmentName(run.environmentId)
+  const text = t`Some files a cut-off turn left on ${name} could not be read, so they were not copied here.`
+  return { id: newId(), kind: 'notice', tone: 'error', text }
+}
+
 const finish = (run: ComputeRun) => {
   runs.delete(run.threadId)
   if (run.shadowId) {
@@ -291,8 +297,9 @@ export const runOnEnvironment = async (threadId: string, prompt: Prompt, handler
         envFiles: target.envFiles,
         turnId: newId()
       }
-      const { kept } = await ipc.environmentSyncOut(run.request)
+      const { kept, missed } = await ipc.environmentSyncOut(run.request)
       if (kept.length > 0) appendItems(threadId, [keptItem(kept, run)])
+      if (missed) appendItems(threadId, [missedItem(run)])
     }
     if (runs.get(threadId) !== run) return
     if (run.isStopRequested) {

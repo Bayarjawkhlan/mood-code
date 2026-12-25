@@ -859,6 +859,11 @@ const exportSavedPrompts = async (): Promise<string | null> => {
   return path
 }
 
+// Rejecting keeps whoever saves before going on, such as an event about to be marked as handled, from losing its work.
+const saveNothing = () => {
+  saveNow = () => Promise.reject(new Error(t`Changes in this run are not saved.`))
+}
+
 export const saveStateNow = async () => {
   await saveNow?.()
 }
@@ -902,6 +907,7 @@ const moveImageToFile = async (project: Project): Promise<Project> => {
 // `state-sync` instead.
 export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {}): Promise<string | null> => {
   lastWrite = Promise.resolve()
+  saveNow = null
   let parsed: Parsed
   let raw: unknown
   try {
@@ -909,6 +915,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   } catch (error) {
     console.error('Could not read the saved state', error)
     void initProviders()
+    if (!readOnly) saveNothing()
     const reason = String(error)
     return readOnly
       ? null
@@ -924,6 +931,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
 
   if (parsed.kind === 'newer') {
     void initProviders()
+    if (!readOnly) saveNothing()
     return readOnly
       ? null
       : t`Your data was saved by a newer version of Mood Code. It is safe, but this version can’t open it, and changes in this run are not saved. Update Mood Code to get your projects back.`
@@ -948,6 +956,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
         : t`Your saved state could not be read, so Mood Code started fresh.`
     } catch (error) {
       void initProviders()
+      saveNothing()
       // Saving now would overwrite the unreadable file with defaults, so this run does not persist.
       const reason = String(error)
       return t`Your saved state could not be read or moved aside, so changes in this run are not saved. ${reason}`

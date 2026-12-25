@@ -2423,6 +2423,7 @@ export type SyncOutReport = {
   deleted: number
   full: boolean
   kept: Array<SyncConflict>
+  missed: boolean
 }
 
 export type SyncBackReport = {

@@ -88,6 +88,8 @@ pub struct SyncOutReport {
     pub full: bool,
     // The agent's versions from turns that were cut off, saved here before the mirror is reset.
     pub kept: Vec<Conflict>,
+    // Some of the agent's versions could not be read over there, so they are not in `kept`.
+    pub missed: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -558,6 +560,27 @@ async fn run(
     wait: Duration,
     host: &str,
 ) -> AppResult<()> {
+    match run_or_partial(program, args, input, wait, host).await? {
+        Finish::Whole => Ok(()),
+        Finish::Partial(error) => Err(error),
+    }
+}
+
+enum Finish {
+    Whole,
+    // rsync copied what it could: some files were unreadable or vanished meanwhile.
+    Partial(AppError),
+}
+
+const RSYNC_PARTIAL: [i32; 2] = [23, 24];
+
+async fn run_or_partial(
+    program: &str,
+    args: Vec<String>,
+    input: Option<Vec<u8>>,
+    wait: Duration,
+    host: &str,
+) -> AppResult<Finish> {
     let mut child = Command::new(program)
         .args(&args)
         .stdin(if input.is_some() {
@@ -577,9 +600,16 @@ async fn run(
         .await
         .map_err(|_| AppError::msg(format!("Syncing with {host} took too long.")))??;
     if output.status.success() {
-        return Ok(());
+        return Ok(Finish::Whole);
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
+    let is_partial = output
+        .status
+        .code()
+        .is_some_and(|code| RSYNC_PARTIAL.contains(&code));
+    if program == "rsync" && is_partial {
+        return Ok(Finish::Partial(ssh::ssh_error(&stderr, host)));
+    }
     if program == "rsync" && stderr.contains("command not found") {
         return Err(AppError::msg(format!("rsync is not installed on {host}.")));
     }
@@ -620,9 +650,13 @@ fn ensure_open(state: &mut SyncState, turn_id: &str) -> AppResult<()> {
     Ok(())
 }
 
-async fn pull(target: &SshTarget, paths: &Paths, env_files: bool) -> AppResult<PathBuf> {
-    let staging = paths.state_dir.join(STAGING);
-    std::fs::create_dir_all(&staging)?;
+async fn pull(
+    target: &SshTarget,
+    paths: &Paths,
+    staging: &Path,
+    env_files: bool,
+) -> AppResult<Finish> {
+    std::fs::create_dir_all(staging)?;
     let root = paths.root.clone();
     let excludes = blocking(move || exclude_file(&root, env_files)).await?;
     let mut args = vec![
@@ -636,9 +670,7 @@ async fn pull(target: &SshTarget, paths: &Paths, env_files: bool) -> AppResult<P
         remote_spec(target, &paths.remote_dir)?,
         format!("{}/", staging.to_string_lossy()),
     ]);
-    // Nothing is compared or applied unless the whole pull finished.
-    run("rsync", args, None, RSYNC_WAIT, &target.host).await?;
-    Ok(staging)
+    run_or_partial("rsync", args, None, RSYNC_WAIT, &target.host).await
 }
 
 // Applies nothing: the user was told that turn changed nothing here, so its files only become copies to compare.
@@ -691,7 +723,12 @@ pub async fn sync_out(
     };
     if full {
         if state.dirty {
-            let staging = pull(target, paths, env_files).await?;
+            let staging = paths.state_dir.join(STAGING);
+            // One unreadable file must not hold up every later turn, so what did arrive is kept and the rest is named.
+            report.missed = matches!(
+                pull(target, paths, &staging, env_files).await?,
+                Finish::Partial(_)
+            );
             let copies = paths.state_dir.join(CONFLICTS).join(turn_id);
             let (base, cache, local) = (state.base.clone(), state.staged.clone(), local.clone());
             report.kept = blocking(move || {
@@ -763,7 +800,11 @@ pub async fn sync_back(
     if !is_key(turn_id) {
         return Err(AppError::msg("That turn cannot be synced."));
     }
-    let staging = pull(target, paths, env_files).await?;
+    let staging = paths.state_dir.join(STAGING);
+    // Nothing is compared or applied unless the whole pull finished.
+    if let Finish::Partial(error) = pull(target, paths, &staging, env_files).await? {
+        return Err(error);
+    }
 
     let state_dir = paths.state_dir.clone();
     let root = paths.root.clone();
@@ -899,6 +940,38 @@ mod tests {
         let here = std::fs::read_to_string(root.join("edited.ts")).unwrap();
         assert_eq!(here, "before");
         assert!(!root.join("src/new.ts").exists());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_file_rsync_cannot_read_leaves_a_partial_copy() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "from/ok.txt", "ok");
+        write(dir.path(), "from/locked.txt", "no");
+        let locked = dir.path().join("from/locked.txt");
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Root reads it anyway, as in some CI containers, and a machine may have no rsync.
+        if std::fs::read(&locked).is_ok()
+            || Command::new("rsync")
+                .arg("--version")
+                .output()
+                .await
+                .is_err()
+        {
+            return;
+        }
+        let args = || {
+            vec![
+                "-a".into(),
+                format!("{}/", dir.path().join("from").to_string_lossy()),
+                format!("{}/", dir.path().join("to").to_string_lossy()),
+            ]
+        };
+        let finish = run_or_partial("rsync", args(), None, RSYNC_WAIT, "pi").await;
+        assert!(matches!(finish, Ok(Finish::Partial(_))));
+        assert!(dir.path().join("to/ok.txt").exists());
+        assert!(run("rsync", args(), None, RSYNC_WAIT, "pi").await.is_err());
     }
 
     #[test]

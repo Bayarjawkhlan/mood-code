@@ -49,6 +49,7 @@ pub async fn allow_microphone() -> bool {
 mod os {
     use std::ffi::c_void;
     use std::path::Path;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
     use block2::RcBlock;
@@ -75,6 +76,9 @@ mod os {
         fn AXIsProcessTrusted() -> bool;
         fn AXIsProcessTrustedWithOptions(options: *const c_void) -> bool;
     }
+
+    static SCREEN_RESET: AtomicBool = AtomicBool::new(false);
+    static ACCESSIBILITY_RESET: AtomicBool = AtomicBool::new(false);
 
     const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -234,21 +238,26 @@ mod os {
 
     // A grant given to a build with another signature keeps its switch on in System Settings but never applies,
     // and macOS won't ask again until that record is gone.
-    async fn forget_stale_grant(identifier: &str, service: &str) -> AppResult<()> {
-        // `tauri dev` shares the installed app's identifier, so a reset there would remove the real app's grant.
-        if !is_bundled(&std::env::current_exe()?) {
-            return Ok(());
+    async fn forget_stale_grant(identifier: &str, service: &str, was_reset: &AtomicBool) {
+        // Without a bundle the grant belongs to the terminal that started the app, not to this identifier.
+        if !std::env::current_exe().is_ok_and(|executable| is_bundled(&executable)) {
+            return;
+        }
+        // Once per run: a grant given after that applies only from the next start, and a second reset would remove it.
+        if was_reset.swap(true, Ordering::Relaxed) {
+            return;
         }
         let output = Command::new("/usr/bin/tccutil")
             .args(["reset", service, identifier])
             .output()
-            .await?;
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(AppError::msg(
-                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-            ))
+            .await;
+        match output {
+            Ok(output) if output.status.success() => {}
+            Ok(output) => eprintln!(
+                "Could not reset {service}: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ),
+            Err(error) => eprintln!("Could not reset {service}: {error}"),
         }
     }
 
@@ -261,7 +270,7 @@ mod os {
                 if unsafe { CGPreflightScreenCaptureAccess() } {
                     return Ok(());
                 }
-                forget_stale_grant(identifier, "ScreenCapture").await?;
+                forget_stale_grant(identifier, "ScreenCapture", &SCREEN_RESET).await;
                 // SAFETY: plain C call; macOS prompts once, later calls only list the app in Settings.
                 unsafe { CGRequestScreenCaptureAccess() };
                 Ok(())
@@ -275,7 +284,7 @@ mod os {
                 if unsafe { AXIsProcessTrusted() } {
                     return Ok(());
                 }
-                forget_stale_grant(identifier, "Accessibility").await?;
+                forget_stale_grant(identifier, "Accessibility", &ACCESSIBILITY_RESET).await;
                 let key = NSString::from_str("AXTrustedCheckOptionPrompt");
                 let options = NSDictionary::from_slices(&[&*key], &[&*NSNumber::new_bool(true)]);
                 let pointer = std::ptr::from_ref(&*options).cast::<c_void>();

@@ -15,6 +15,8 @@ use crate::workspace::fs::write_atomic;
 
 pub const MAIN_WINDOW: &str = "main";
 const HIDDEN_FLAG: &str = "--hidden";
+// Set by the SSH start script when it runs the app under xvfb.
+pub const NO_DISPLAY_ENV: &str = "MOOD_CODE_NO_DISPLAY";
 const IDE_PREFIX: &str = "ide-";
 const IDE_BOUNDS_FILE: &str = "ide-window.json";
 const IDE_SIZE: (f64, f64) = (1200.0, 800.0);
@@ -387,9 +389,15 @@ pub async fn window_show_page(app: AppHandle, page: String) -> AppResult<()> {
 }
 
 pub fn on_second_launch<R: Runtime>(app: &AppHandle<R>, args: &[String]) {
-    if !args.iter().any(|arg| arg == HIDDEN_FLAG) {
-        super::tray::show_main(app);
+    if args.iter().any(|arg| arg == HIDDEN_FLAG) {
+        return;
     }
+    // This copy's window is on a virtual display nobody sees. It makes way, and the next launch opens a real one.
+    if std::env::var_os(NO_DISPLAY_ENV).is_some() {
+        app.exit(0);
+        return;
+    }
+    super::tray::show_main(app);
 }
 
 // Brings back a hidden or minimized window, as a click on a notification does.

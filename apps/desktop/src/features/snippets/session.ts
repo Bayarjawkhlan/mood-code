@@ -146,6 +146,8 @@ const sessions = StateField.define<ReadonlyArray<Session>>({
 
 const current = (state: EditorState) => state.field(sessions, false)?.at(-1) ?? null
 
+export const isFillingSnippet = (state: EditorState) => current(state) !== null
+
 const selectionOf = (places: ReadonlyArray<Pick<Place, 'from' | 'to'>>) =>
   EditorSelection.create(places.map(({ from, to }) => EditorSelection.range(from, to)))
 

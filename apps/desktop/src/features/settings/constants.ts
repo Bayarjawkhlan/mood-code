@@ -893,7 +893,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'editor',
     label: msg`Editor`,
-    description: msg`Text, wrapping, indentation, saving and language servers in the code editor.`,
+    description: msg`Text, wrapping, indentation, AI suggestions, saving and language servers in the code editor.`,
     group: msg`Editing`,
     icon: CodeXmlIcon,
     rows: [
@@ -962,6 +962,38 @@ export const SETTINGS_SECTIONS = [
         title: msg`Emmet`,
         description: msg`In HTML, CSS and JSX, Tab turns a short form such as ul>li*3 or m10 into the full code. It is also in the list of completions.`,
         group: msg`Typing`
+      },
+      {
+        field: 'codeSuggestionProvider',
+        title: msg`Provider`,
+        description: msg`An AI model writes the next piece of code in gray at the cursor, and Tab takes it. You bring your own key.`,
+        keywords: msg`ai completion autocomplete ghost text copilot codestral openai anthropic openrouter mistral ollama api key`,
+        group: msg`AI suggestions`
+      },
+      {
+        field: 'codeSuggestionSetups',
+        title: msg`Key and model`,
+        description: msg`Each provider keeps its own. Keys are stored on this computer and are never part of exported settings.`,
+        keywords: msg`ai suggestions api key address model effort reasoning test`,
+        group: msg`AI suggestions`,
+        stacked: true,
+        dependsOn: (settings) => settings.codeSuggestionProvider !== null
+      },
+      {
+        field: 'codeSuggestions',
+        title: msg`Show suggestions`,
+        description: msg`Off, no code is sent from any file. Each project has its own switch in its Project settings.`,
+        keywords: msg`ai completion autocomplete ghost text off privacy`,
+        group: msg`AI suggestions`,
+        dependsOn: (settings) => settings.codeSuggestionProvider !== null
+      },
+      {
+        field: 'codeSuggestionsAutomatic',
+        title: msg`Suggest while you type`,
+        description: msg`Asks each time you pause. Off, it asks only when you press the shortcut of Ask for a suggestion, which you find in Keybindings.`,
+        keywords: msg`ai suggestions automatic pause shortcut cost`,
+        group: msg`AI suggestions`,
+        dependsOn: (settings) => settings.codeSuggestionProvider !== null && settings.codeSuggestions
       },
       {
         field: 'autoSave',
@@ -1056,7 +1088,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'editor',
-    keywords: msg`font size wrap breadcrumbs sticky scroll outline preview tabs indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side indent guides bracket pair colors colours whitespace rulers column emmet closing tag linked html jsx`
+    keywords: msg`font size wrap breadcrumbs sticky scroll outline preview tabs indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side indent guides bracket pair colors colours whitespace rulers column emmet closing tag linked html jsx ai suggestions completion api key model`
   },
   {
     id: 'snippets',

@@ -4,7 +4,7 @@ import type { FileIndent } from './indentation'
 
 type Cursor = { line: number; column: number; selected: number; count: number }
 
-export type StatusMenu = 'cursor' | 'indent' | 'lineEnding' | 'encoding' | 'language'
+export type StatusMenu = 'cursor' | 'indent' | 'lineEnding' | 'encoding' | 'language' | 'suggestions'
 
 type StatusStore = {
   formats: Record<string, TextFormat>

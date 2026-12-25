@@ -200,6 +200,7 @@ const parseProject = (raw: unknown): Project | null => {
     archived: raw.archived === true,
     ...parseHiddenAt(raw.hiddenAt),
     threadDefaults: parseChoice(raw.threadDefaults),
+    ...(raw.codeSuggestions === false && { codeSuggestions: false }),
     ...(typeof raw.lastRunsOn === 'string' && { lastRunsOn: raw.lastRunsOn }),
     ...(raw.syncEnvFiles === true && { syncEnvFiles: true }),
     ...(raw.mirror === true && { mirror: true }),

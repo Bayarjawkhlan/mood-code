@@ -127,6 +127,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   `m10` into code with Tab or from the list of completions, in HTML, CSS and JSX, and a closing tag follows its opening tag. **Snippets**
   of your own, for all or some languages, are in Settings → Snippets: VS Code's syntax with tab stops, placeholders,
   choices and variables, and its files to import and export. A snippet is only ever text; nothing in it runs.
+- **AI suggestions** (spec `desktop/0095`): after a pause in typing, an AI model writes the next piece of code in gray
+  at the cursor. Tab takes it in one undo step, ⌥→ takes one word, Escape removes it, and ⌥\ asks right away. With the
+  completion list open too, Tab takes the suggestion and Enter picks from the list. Settings → Editor → AI suggestions
+  sets it up with your own key: OpenAI, Anthropic, OpenRouter, Mistral, Ollama, or another OpenAI-compatible or
+  Anthropic-compatible address, each with its own model and effort, and a Test button. Keys stay in the macOS keychain,
+  or on Windows and Linux in a file only the user can read, and are never exported. Only the code around the cursor and
+  the file's name are sent, and nothing from `.env` and key files or near a secret. It can be off everywhere, off for
+  one project in its Project settings, or ask only on the shortcut. An icon in the bottom line shows on, off, slow or
+  failed, and why. Nothing is sent before a provider is set up.
 - **Marks in the editor**: indent guides (on), colored bracket pairs (off), spaces and tabs (off, in the selection,
   everywhere) and rulers, all in Settings → Editor and off in large files. **Bookmarks** (⌥⌘K sets one, ⌥⌘L and ⌥⌘J
   go to the next and previous one in the file, Show bookmarks lists those of all files) stay on their line while you edit and come

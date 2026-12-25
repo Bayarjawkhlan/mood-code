@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
+import { PROVIDERS, PROVIDER_IDS } from '@/features/code-suggestions/constants'
 import { FORMATTER_CATALOG } from '@/features/formatter/constants'
 import { useProviders } from '@/features/models/store'
 import { NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
@@ -153,6 +154,14 @@ const rowLayoutText = (layout: Settings['rowLayout']) => {
 const shownFirst = (shown: ReadonlyArray<string>, restName: string, rest: ReadonlyArray<string>) =>
   [shown.join(', ') || t`None`, ...(rest.length > 0 ? [`${restName}: ${rest.join(', ')}`] : [])].join('; ')
 
+// The address too: a settings file from somebody else could send the code elsewhere.
+const setupsText = ({ codeSuggestionSetups }: Settings) =>
+  PROVIDER_IDS.flatMap((provider) => {
+    const { address, model, effort } = codeSuggestionSetups[provider] ?? {}
+    const parts = [address, model, effort].filter(Boolean)
+    return parts.length > 0 ? [`${translate(PROVIDERS[provider].name)}: ${parts.join(' ')}`] : []
+  }).join(', ')
+
 // Null for a setting that is no list.
 const listText = (settings: Settings, field: SettingsField): string | null => {
   switch (field) {
@@ -184,6 +193,12 @@ const listText = (settings: Settings, field: SettingsField): string | null => {
       return settings.hiddenTabs.map((id) => translate(TAB_LABELS[id] ?? id)).join(', ') || t`None`
     case 'scmProviders':
       return settings.scmProviders.map((id) => PROVIDER_INFO[id].name).join(', ') || t`None`
+    case 'codeSuggestionProvider': {
+      const provider = settings.codeSuggestionProvider
+      return provider === null ? t`None` : translate(PROVIDERS[provider].name)
+    }
+    case 'codeSuggestionSetups':
+      return setupsText(settings) || t`None`
     case 'voiceDictionary':
       return settings.voiceDictionary.map((entry) => entry.term).join(', ') || t`None`
     case 'disabledFormatters':

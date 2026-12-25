@@ -29,6 +29,20 @@ it('puts the agents on this computer and the two best known ones first', () => {
   expect(firstAgents(agents, found)).toEqual([claude, codex, gemini])
 })
 
+it('lists an agent that is off only when its program is on this computer', () => {
+  const off = (binary: string | null) => ({ state: 'disabled', binary }) as ProviderInstanceStatus
+  const found = { 'gemini:default': off('/usr/local/bin/gemini'), 'grok:default': off(null) }
+  expect(firstAgents(agents, found)).toEqual([claude, codex, gemini])
+
+  const ollama = agent('ollama')
+  const throughClaude = (setup: 'notInstalled' | 'notRunning') =>
+    firstAgents([ollama], {
+      [ollama.id]: { ...off('/usr/local/bin/claude'), ollama: { setup } } as ProviderInstanceStatus
+    })
+  expect(throughClaude('notInstalled')).toEqual([])
+  expect(throughClaude('notRunning')).toEqual([ollama])
+})
+
 it('names a ready agent only when the default one is known not to be', () => {
   expect(readyInstead(claude, agents, {})).toBeNull()
   expect(readyInstead(claude, agents, statuses({ claude: 'authenticated', grok: 'authenticated' }))).toBeNull()

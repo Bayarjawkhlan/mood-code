@@ -9,8 +9,13 @@ export const isInstallCommand = (hint: string) => /^(npm|curl|brew|uv) /.test(hi
 // What is on this computer, and the two best known ones. The rest waits behind a button.
 export const firstAgents = (instances: ReadonlyArray<ProviderInstance>, statuses: Statuses) =>
   instances.filter(({ id, kind }) => {
-    const state = statuses[id]?.state
-    return FIRST_AGENTS.includes(kind) || (state !== undefined && state !== 'notInstalled')
+    const status = statuses[id]
+    if (FIRST_AGENTS.includes(kind)) return true
+    if (status === undefined || status.state === 'notInstalled') return false
+    // Most agents are off in a new install, so off alone does not say that the program is here.
+    if (status.state !== 'disabled') return true
+    // Ollama runs through the program of Claude, so its binary is the wrong one to ask about.
+    return status.ollama ? status.ollama.setup !== 'notInstalled' : status.binary !== null
   })
 
 // A ready agent to name when the default one cannot start a thread.

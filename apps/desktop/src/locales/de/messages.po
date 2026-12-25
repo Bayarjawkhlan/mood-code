@@ -8708,6 +8708,7 @@ msgid "Could not turn {name} off"
 msgstr "{name} konnte nicht ausgeschaltet werden"
 
 #: src/features/settings/components/provider-list.tsx:31
+#: src/features/setup/components/agent-row.tsx:28
 msgid "Could not turn {name} on"
 msgstr "{name} konnte nicht eingeschaltet werden"
 
@@ -10102,8 +10103,11 @@ msgstr "Für jedes Projekt gilt seine eigene Merge-Regel."
 msgid "Each project’s name, icon, scripts and the defaults its threads start with."
 msgstr "Name, Symbol und Skripte jedes Projekts und die Vorgaben, mit denen seine Threads starten."
 
-#: src/features/settings/constants.ts:976
 #: src/features/setup/components/suggestions-row.tsx:50
+msgid "Each provider keeps its own key and model. Keys are stored on this computer and are never part of exported settings."
+msgstr "Jeder Anbieter behält seinen eigenen Schlüssel und sein eigenes Modell. Schlüssel werden auf diesem Computer gespeichert und stehen nie in exportierten Einstellungen."
+
+#: src/features/settings/constants.ts:976
 msgid "Each provider keeps its own. Keys are stored on this computer and are never part of exported settings."
 msgstr "Jeder Anbieter behält seine eigenen Angaben. Schlüssel werden auf diesem Computer gespeichert und stehen nie in exportierten Einstellungen."
 
@@ -13276,7 +13280,7 @@ msgstr "Prüfen"
 
 #: src/features/plugins/components/install-picker-dialog.tsx:132
 #: src/features/plugins/components/plugin-card.tsx:146
-#: src/features/setup/components/agent-row.tsx:61
+#: src/features/setup/components/agent-row.tsx:79
 #: src/features/setup/components/github-setup-row.tsx:61
 #: src/features/simulators/components/tool-rows.tsx:150
 #: src/features/source-control/components/git-install-actions.tsx:53
@@ -13290,7 +13294,7 @@ msgstr "Installieren"
 msgid "Install · {displayName}"
 msgstr "Installieren · {displayName}"
 
-#: src/features/setup/components/agent-row.tsx:56
+#: src/features/setup/components/agent-row.tsx:74
 msgid "Install {displayName}"
 msgstr "{displayName} installieren"
 
@@ -13443,7 +13447,7 @@ msgstr "Die Installation läuft in einem Terminal-Tab. Sie wird aktiv, sobald da
 msgid "Installing Mood Code {version}…"
 msgstr "Mood Code {version} wird installiert…"
 
-#: src/features/setup/components/agent-row.tsx:38
+#: src/features/setup/components/agent-row.tsx:51
 #: src/features/source-control/components/git-install-actions.tsx:41
 #: src/features/source-control/components/provider-row.tsx:120
 msgid "Installing…"
@@ -22100,7 +22104,7 @@ msgstr "Ausführen, wenn es nicht zu spät ist"
 
 #: src/features/settings/components/ollama-setup.tsx:86
 #: src/features/settings/components/provider-detail.tsx:209
-#: src/features/setup/components/agent-row.tsx:76
+#: src/features/setup/components/agent-row.tsx:94
 msgid "Run in a terminal"
 msgstr "In einem Terminal ausführen"
 
@@ -23115,7 +23119,7 @@ msgstr "Einrichten"
 msgid "Set up · {displayName}"
 msgstr "Einrichten · {displayName}"
 
-#: src/features/setup/components/agent-row.tsx:68
+#: src/features/setup/components/agent-row.tsx:86
 msgid "Set up {displayName}"
 msgstr "{displayName} einrichten"
 
@@ -23716,7 +23720,7 @@ msgid "sign in"
 msgstr "anmelden"
 
 #: src/features/settings/components/provider-detail.tsx:209
-#: src/features/setup/components/agent-row.tsx:76
+#: src/features/setup/components/agent-row.tsx:94
 #: src/features/setup/components/github-setup-row.tsx:50
 #: src/features/source-control/components/provider-row.tsx:138
 #: src/features/source-control/components/provider-row.tsx:148
@@ -23739,7 +23743,7 @@ msgstr "Anmelden öffnet einen Terminal-Tab mit diesem Befehl und schließt die 
 msgid "Sign in opens Codeberg. For another server, run fj -H <host> auth login in a terminal."
 msgstr "Die Anmeldung öffnet Codeberg. Für einen anderen Server führe fj -H <host> auth login in einem Terminal aus."
 
-#: src/features/setup/components/agent-row.tsx:68
+#: src/features/setup/components/agent-row.tsx:86
 msgid "Sign in to {displayName}"
 msgstr "Bei {displayName} anmelden"
 
@@ -25912,7 +25916,7 @@ msgstr "Einer, der sich merkt, dass Maria nie eine Antwort bekommen hat."
 msgid "The colour of the project’s tile."
 msgstr "Die Farbe der Projektkachel."
 
-#: src/features/setup/components/agent-row.tsx:48
+#: src/features/setup/components/agent-row.tsx:61
 msgid "The command ended, but {displayName} was not found. Its terminal shows why."
 msgstr "Der Befehl ist beendet, aber {displayName} wurde nicht gefunden. Den Grund zeigt das Terminal."
 
@@ -27850,7 +27854,7 @@ msgstr "Versuche ein kürzeres oder anderes Wort."
 #: src/features/jobs/components/issue-picker.tsx:285
 #: src/features/models/components/picker-models.tsx:111
 #: src/features/settings/components/voice-models-card.tsx:152
-#: src/features/setup/components/agent-row.tsx:61
+#: src/features/setup/components/agent-row.tsx:79
 #: src/features/setup/components/dictation-rows.tsx:84
 #: src/features/setup/components/language-row.tsx:92
 #: src/features/setup/components/languages-progress.tsx:43
@@ -27874,7 +27878,7 @@ msgstr "Jetzt ausprobieren"
 msgid "Try the rest again"
 msgstr "Rest noch einmal versuchen"
 
-#: src/features/setup/components/agent-row.tsx:56
+#: src/features/setup/components/agent-row.tsx:74
 msgid "Try to install {displayName} again"
 msgstr "Installation von {displayName} erneut versuchen"
 
@@ -27913,6 +27917,14 @@ msgstr "{shownName} ausschalten"
 #: src/features/agent-hub/components/hook-form.tsx:156
 msgid "Turn off this hook"
 msgstr "Diesen Hook ausschalten"
+
+#: src/features/setup/components/agent-row.tsx:67
+msgid "Turn on"
+msgstr "Einschalten"
+
+#: src/features/setup/components/agent-row.tsx:66
+msgid "Turn on {displayName}"
+msgstr "{displayName} einschalten"
 
 #: src/features/bots/components/bot-triggers.tsx:217
 #: src/features/bots/components/home-side.tsx:183

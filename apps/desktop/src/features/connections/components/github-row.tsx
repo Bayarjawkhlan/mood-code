@@ -12,31 +12,11 @@ import { useSourceControl } from '@/features/source-control/store'
 import { loadProvider } from '@/features/source-control/utils'
 import { useNow } from '@/hooks/use-now'
 import { timeAgo, useDateFormat } from '@/lib/dates'
-import type { ScmProviderStatus } from '@/lib/ipc'
 import type { ConnectionUse } from '../uses'
+import { githubSignIn } from '../utils'
 import { ServiceRow } from './service-row'
 
 const NOW_TICK_MS = 30_000
-
-const signIn = (status: ScmProviderStatus | undefined) => {
-  if (!status) return t`Checking…`
-  switch (status.state.type) {
-    case 'signedIn': {
-      const { account } = status.state
-      return account ? t`Signed in as ${account}` : t`Signed in`
-    }
-    case 'signedOut':
-      return t`The GitHub CLI is not signed in.`
-    case 'missing':
-      return t`The GitHub CLI is not installed.`
-    case 'needsSetup':
-      return status.state.detail
-    case 'unknown': {
-      const { detail } = status.state
-      return t`Could not check the sign-in: ${detail}`
-    }
-  }
-}
 
 export const GithubRow = ({ uses }: { uses: ReadonlyArray<ConnectionUse> }) => {
   const status = useSourceControl((state) => state.providers.github)
@@ -84,7 +64,7 @@ export const GithubRow = ({ uses }: { uses: ReadonlyArray<ConnectionUse> }) => {
       mark={<ScmMark icon='github' tone={!isOn ? 'off' : isSignedIn ? 'ready' : 'attention'} />}
       name='GitHub'
       badge={isOn ? null : t`Switched off`}
-      lines={[signIn(status), ...(contact === null ? [] : [t`Last contact: ${contact}`])]}
+      lines={[githubSignIn(status), ...(contact === null ? [] : [t`Last contact: ${contact}`])]}
       uses={isOn && isSignedIn ? uses : []}
       actions={
         <>

@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { VoiceDownload, VoiceModelInfo } from '@/lib/ipc'
-import { canHear, downloadFraction, downloadOf, downloadResult, isMicWaiting, usableModel } from './download'
+import {
+  canHear,
+  downloadFraction,
+  downloadOf,
+  downloadResult,
+  isMicWaiting,
+  offeredModel,
+  usableModel
+} from './download'
 import { useVoice } from './store'
 
 const model = (id: string, installed: boolean, languages: Array<string> | null = null): VoiceModelInfo => ({
@@ -75,5 +83,32 @@ describe('canHear', () => {
     expect(canHear(english, 'mn')).toBe(false)
     expect(canHear(english, null)).toBe(true)
     expect(canHear(model('base', true), 'mn')).toBe(true)
+  })
+})
+
+describe('the offered model', () => {
+  const base = model('whisper-base', false)
+  const v2 = model('parakeet-tdt-v2', false, ['en'])
+  const v3 = model('parakeet-tdt-v3', false, ['en', 'de', 'fr'])
+  const all = [base, model('whisper-small', false), v2, v3]
+  const offer = (over: Partial<Parameters<typeof offeredModel>[0]>) =>
+    offeredModel({ models: all, selected: 'whisper-base', locale: 'en', code: 'en', ...over })
+
+  it('is the best one that hears the app’s and the dictation language', () => {
+    expect(offer({})).toBe('parakeet-tdt-v2')
+    expect(offer({ locale: 'de' })).toBe('parakeet-tdt-v3')
+    expect(offer({ code: 'fr' })).toBe('parakeet-tdt-v3')
+    expect(offer({ code: null })).toBe('parakeet-tdt-v3')
+    expect(offer({ code: 'ja' })).toBe('whisper-base')
+  })
+
+  it('is one that runs on this computer', () => {
+    expect(offer({ models: [base] })).toBe('whisper-base')
+    expect(offer({ models: null })).toBe('whisper-base')
+  })
+
+  it('leaves a model somebody has or picked', () => {
+    expect(offer({ models: [model('whisper-base', true), v2, v3] })).toBe('whisper-base')
+    expect(offer({ selected: 'whisper-small' })).toBe('whisper-small')
   })
 })

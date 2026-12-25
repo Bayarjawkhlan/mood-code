@@ -1,5 +1,5 @@
 import type { Scheme } from '@/lib/theme-map'
-import type { THEME_SORTS } from './constants'
+import type { SCHEME_OPTIONS, THEME_SORTS } from './constants'
 
 export type UserTheme = {
   // `user-` and eight hex digits; never a built-in id.
@@ -17,6 +17,8 @@ export type UserTheme = {
 export type ThemeDraft = Omit<UserTheme, 'id'>
 
 export type PackageThemes = { drafts: Array<ThemeDraft>; failures: Array<string> }
+
+export type SchemeChoice = (typeof SCHEME_OPTIONS)[number]['id']
 
 export type ThemeSortId = (typeof THEME_SORTS)[number]['id']
 

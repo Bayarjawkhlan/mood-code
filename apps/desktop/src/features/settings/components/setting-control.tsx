@@ -12,6 +12,7 @@ import { NotificationSoundSelect } from '@/features/notifications/components/not
 import { SoundVolumeSlider } from '@/features/notifications/components/sound-volume-slider'
 import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
 import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
+import { SchemeControl } from '@/features/themes/components/scheme-control'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { DictateAnywhereSwitch } from '@/features/voice/components/dictate-anywhere-switch'
 import { TriggerKeyRecorder } from '@/features/voice/components/trigger-key-recorder'
@@ -99,6 +100,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
   switch (field) {
     case 'theme':
       return <ThemePicker id={id} describedBy={describedBy} />
+    case 'themeFollowsSystem':
+      return <SchemeControl labelledBy={`${id}-label`} describedBy={describedBy} />
     case 'iconTheme':
       return <IconThemeSelect id={id} describedBy={describedBy} />
     case 'editorFontSize':

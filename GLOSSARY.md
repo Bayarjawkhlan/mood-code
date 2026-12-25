@@ -233,6 +233,10 @@ closed; the **splits** show the focused tab's thread beside others.
 **Page**: Threads, Inbox, Jobs, Automations, Agent Hub, Memory, Pull requests or Plugins. Threads shows the splits; the
 other pages fill the window right of the rail on their own.
 
+**Setup**: the four screens (Look, Agents, First project and languages, Extras) a new install starts with, also opened
+from Settings → General and the Help menu. Not a **Page**: it takes the whole window and has no tab. Avoid: onboarding,
+wizard, welcome screen.
+
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
 computer, per project and thread.
 

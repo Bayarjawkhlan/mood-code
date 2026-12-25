@@ -10,7 +10,8 @@ export const DEFAULT_PLUGINS: PluginsSnapshot = {
   declined: {}
 }
 
-type ToolchainRun = { pluginId: string; toolIds: Array<string> }
+// `onTab` hears which terminal tab the commands run in, when they are run.
+type ToolchainRun = { pluginId: string; toolIds: Array<string>; onTab?: (tabId: string) => void }
 
 type PluginsStore = PluginsSnapshot & {
   catalog: Array<PluginInfo> | null

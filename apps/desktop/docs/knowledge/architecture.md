@@ -37,6 +37,9 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   instead of the shell. It reads `state.json` but never saves it (`save_state` refuses any window but `main`);
   settings and keybindings travel between windows on the `state-sync` event, and Settings open in the main window.
 - Settings is a page tab (`/settings`, in `PAGES` but not `GO_PAGES`, so it has ⌘, instead of a ⌥⌘ digit).
+- `/setup`: the first-run setup (`features/setup`), without rail, title row or tab: the root route renders only its
+  outlet there. At launch `/` goes to it while `isSetupNext()` (`features/setup/utils.ts`) says so. `isDone` in
+  its store is false only after `hydrate()` found no `state.json` and none set aside (`state_was_kept`). A state without a `setup` entry counts as done.
 - `/bots/$botId`: a bot's page (`features/bots`). `PAGES` has one `bot` entry so `/bots/…` is a full page; each open
   bot is its own tab (`botIds` in the tabs store), and its section is `sections` in the bots store, not the URL. A
   bot's chat is a thread with `bot.role: 'chat'`, hidden like a schedule run; `/threads/<its id>` redirects to the

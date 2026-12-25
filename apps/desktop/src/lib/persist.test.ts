@@ -1,6 +1,7 @@
 import './page-stub'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PERSISTED_BOTS_KEYS, botsSnapshot, useBots } from '@/features/bots/store'
+import { setupSnapshot, useSetup } from '@/features/setup/store'
 import { useLayout } from '@/features/shell/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type * as Ipc from './ipc'
@@ -10,6 +11,7 @@ const disk = vi.hoisted(() => ({
   calls: [] as Array<string>,
   isFull: true,
   readError: null as string | null,
+  wasKept: false as boolean | null,
   state: { version: 7, workspace: {}, layout: { sidebarWidth: 333 } } as unknown
 }))
 
@@ -18,7 +20,12 @@ vi.mock('./ipc', async (importOriginal) => {
   const known: Record<string, () => unknown> = {
     loadState: () => {
       if (disk.readError) throw new Error(disk.readError)
+      if (disk.state instanceof Error) throw disk.state
       return disk.state
+    },
+    stateWasKept: () => {
+      if (disk.wasKept === null) throw new Error('Permission denied')
+      return disk.wasKept
     },
     homeDir: () => '/home',
     keepOldState: () => {
@@ -139,4 +146,74 @@ it('sets aside a state that is broken for good', async () => {
   disk.state = 'expected value at line 1'
   await hydrate()
   expect(disk.calls).toEqual(['moveAside'])
+})
+
+describe('the first-run setup', () => {
+  const hidden = {
+    isDone: true,
+    isLeft: false,
+    step: 'look',
+    projectId: null,
+    pickedIds: [],
+    languages: null,
+    installing: []
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    disk.isFull = false
+    disk.wasKept = false
+    disk.state = null
+    useSetup.setState({ isDone: true, step: 'look', projectId: null, languages: null })
+  })
+
+  afterEach(() => vi.useRealTimers())
+
+  it('starts on a new install', async () => {
+    await hydrate()
+    expect(setupSnapshot()).toEqual({ ...hidden, isDone: false })
+  })
+
+  it('never greets somebody who used the app before', async () => {
+    const used: Array<[string, unknown, boolean | null]> = [
+      ['a state from before the setup', { version: 8, workspace: {} }, false],
+      ['a much older state', { version: 1 }, false],
+      ['a state of a newer version', { version: 99 }, false],
+      ['a damaged state', 'nonsense', false],
+      ['a damaged entry', { version: 8, setup: 'nonsense' }, false],
+      ['an entry without an answer', { version: 8, setup: { step: 'agents' } }, false],
+      ['a state that cannot be read', new Error('Permission denied'), false],
+      ['no state, but one that was set aside', null, true],
+      ['no state, and no answer about older ones', null, null]
+    ]
+    for (const [name, state, wasKept] of used) {
+      disk.state = state
+      disk.wasKept = wasKept
+      await hydrate()
+      expect([name, useSetup.getState().isDone]).toEqual([name, true])
+    }
+  })
+
+  it('is left to the main window', async () => {
+    await hydrate({ readOnly: true })
+    expect(useSetup.getState().isDone).toBe(true)
+  })
+
+  it('goes on where it stopped', async () => {
+    const setup = {
+      isDone: false,
+      isLeft: true,
+      step: 'project',
+      projectId: 'p',
+      pickedIds: ['p'],
+      languages: ['rust'],
+      installing: ['go']
+    }
+    disk.state = { version: 8, setup }
+    await hydrate()
+    expect(setupSnapshot()).toEqual(setup)
+    disk.state = { version: 8, setup: { isDone: false, step: 'a later screen', projectId: 7, languages: 'rust' } }
+    await hydrate()
+    expect(setupSnapshot()).toEqual({ ...hidden, isDone: false })
+  })
 })

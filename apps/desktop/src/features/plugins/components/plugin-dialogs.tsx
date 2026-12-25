@@ -22,7 +22,12 @@ export const PluginDialogs = () => {
     <>
       {picker ? <InstallPickerDialog key={picker.id} plugin={picker} onClose={() => openPicker(null)} /> : null}
       {toolchain && toolchainPlugin ? (
-        <ToolchainDialog plugin={toolchainPlugin} toolIds={toolchain.toolIds} onClose={() => openToolchain(null)} />
+        <ToolchainDialog
+          plugin={toolchainPlugin}
+          toolIds={toolchain.toolIds}
+          onTab={toolchain.onTab}
+          onClose={() => openToolchain(null)}
+        />
       ) : null}
     </>
   )

@@ -14,7 +14,7 @@ import { applyInterfaceFontSize, isDarkTheme, useSettings } from '@/features/set
 import { watchSystemContrast } from '@/features/themes/contrast'
 import { watchDictatedText } from '@/features/voice/anywhere'
 import { activateLanguage, i18n } from '@/lib/i18n'
-import { hydrate } from '@/lib/persist'
+import { hydrate, saveStateNow } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
 import { LucideProvider } from 'lucide-react'
 import { routeTree } from './routeTree.gen'
@@ -50,7 +50,7 @@ const AppToaster = () => {
 // State loads before the first render so persisted threads never flash.
 void hydrate({ readOnly: isIdeWindow }).then(async (notice) => {
   startIdeWindow()
-  await restoreEditor()
+  await restoreEditor(saveStateNow)
   startAutoSave()
   void watchDictatedText()
   // Before the first render, whose worktree cleanup must know what those windows have open.

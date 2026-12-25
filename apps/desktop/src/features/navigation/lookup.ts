@@ -6,12 +6,13 @@ import type { DefinitionTarget } from '@/features/language-server/types'
 import { locationsAt } from '@/features/language-server/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
+import { isAbsolutePath } from '@/lib/parse'
 import { unsavedIn } from './project-symbols'
 
 export const folderOf = (path: string) => {
   const { projects, threads, activeProjectKey } = useWorkspace.getState()
   const worktrees = threads.flatMap(({ worktree }) => worktree?.path ?? [])
-  const scratch = activeProjectKey?.startsWith('/') ? [activeProjectKey] : []
+  const scratch = isAbsolutePath(activeProjectKey) ? [activeProjectKey] : []
   return (
     [...projects.map((project) => project.path), ...worktrees, ...scratch]
       .filter((folder) => isInside(folder, path))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseEditFields, parseTurn } from './parse'
+import { isAbsolutePath, parseEditFields, parseTurn } from './parse'
 
 describe('parseTurn', () => {
   it('reads a recorded turn', () => {
@@ -12,6 +12,15 @@ describe('parseTurn', () => {
     expect(parseTurn(undefined)).toBeNull()
     expect(parseTurn({ durationMs: 'long', status: 'done' })).toBeNull()
     expect(parseTurn({ durationMs: 5, status: 'exploded' })).toBeNull()
+  })
+})
+
+describe('isAbsolutePath', () => {
+  it('knows the native paths of every system', () => {
+    for (const path of ['/Users/me/app', 'C:\\Users\\me', 'd:/work', '\\\\server\\share'])
+      expect(isAbsolutePath(path)).toBe(true)
+    for (const path of ['', 'src/a.ts', '../x', 'C:file', 'moodenv://e1/x', null])
+      expect(isAbsolutePath(path)).toBe(false)
   })
 })
 

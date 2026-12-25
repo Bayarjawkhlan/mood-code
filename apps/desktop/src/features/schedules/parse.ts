@@ -2,7 +2,7 @@ import type { ModelChoice } from '@/features/models/types'
 import { defaultInstanceId, parseChoice } from '@/features/models/utils'
 import type { Thread } from '@/features/workspace/types'
 import type { AfterRun, AutomationWhen, EventFilter, Missed, Repeat } from '@/lib/ipc'
-import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
+import { isAbsolutePath, isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
 import type { Json } from '@/lib/parse'
 import {
   AFTER_OUTCOMES,
@@ -221,7 +221,7 @@ export const parseSchedule = (raw: unknown, threads: ReadonlyMap<string, Thread>
   const choice = parseChoice(raw.choice)
   const createdAt = numberOr(raw.createdAt, Date.now())
   const { triggers, isBroken } = parseTriggers(raw, createdAt)
-  const folder = typeof raw.folder === 'string' && raw.folder.startsWith('/') ? raw.folder : null
+  const folder = isAbsolutePath(raw.folder) ? raw.folder : null
   const workspace = folder === null ? 'none' : raw.workspace === 'worktree' ? 'worktree' : 'checkout'
   const isReadable = choice !== null && !isBroken
   return {

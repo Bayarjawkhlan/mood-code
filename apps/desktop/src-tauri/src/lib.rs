@@ -32,7 +32,16 @@ pub fn run() {
     let remote = remote::Remote::default();
     let environments = environments::Environments::default();
     let connections = connections::Connections::default();
-    let builder = tauri::Builder::default()
+    let mut context = tauri::generate_context!();
+    app::store::separate_dev_build(context.config_mut());
+    let mut builder = tauri::Builder::default();
+    // Registered first, so a second copy exits before anything opens the data. With a data dir of its own it may run.
+    if !app::store::data_dir_overridden() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            app::window::on_second_launch(app, &args);
+        }));
+    }
+    let builder = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -566,7 +575,7 @@ pub fn run() {
             environments::environment_sync_abandon,
             environments::environment_update,
         ]))
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {

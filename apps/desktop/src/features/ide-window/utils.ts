@@ -14,6 +14,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { LocationKey } from '@/features/workspace/types'
 import { expectInUse } from '@/features/worktrees/in-use'
 import { ipc } from '@/lib/ipc'
+import { isAbsolutePath } from '@/lib/parse'
 import { ideWindowKey, isIdeWindow } from '@/lib/window'
 
 const openIdeWindowFor = (key: LocationKey) => {
@@ -44,7 +45,7 @@ export const reopenIdeWindows = async () => {
   })
   const { projects } = useWorkspace.getState()
   for (const { key, isOpen, groups } of sessions.map(parseSession)) {
-    if (isOpen && key !== null && (key.startsWith('/') || projects.some((project) => project.id === key))) {
+    if (isOpen && key !== null && (isAbsolutePath(key) || projects.some((project) => project.id === key))) {
       const tabs = openDocuments(groups)
       expectInUse(
         key,

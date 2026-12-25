@@ -17,6 +17,12 @@ export const isMicWaiting = (download: VoiceDownload, models: Models, selected: 
 export const canHear = (model: VoiceModelInfo, code: string | null) =>
   code === null || model.languages === null || model.languages.includes(code)
 
+// The selected model when it is on this computer, else another one here that hears the language.
+export const usableModel = (models: ReadonlyArray<VoiceModelInfo>, selected: string, code: string | null) =>
+  models.find((model) => model.id === selected && model.installed) ??
+  models.find((model) => model.installed && canHear(model, code)) ??
+  null
+
 // What a finished download changes. `select` is the model to switch to when the selected one is not on this computer.
 export const downloadResult = (id: string, models: Models, selected: string) => {
   const installed = isInstalled(models, id)

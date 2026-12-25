@@ -8,6 +8,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::{Child, Command};
 use tokio::time::{Instant, sleep, timeout};
 
+use crate::app::window::NO_DISPLAY_ENV;
 use crate::error::{AppError, AppResult};
 use crate::remote::grants::{GRANTS_DIR, LISTENING_FILE};
 
@@ -330,7 +331,7 @@ if ! listening; then
   else
     app=$(command -v mood-code) || {{ say "state:missing"; exit 0; }}
     if [ -n "${{DISPLAY:-}}${{WAYLAND_DISPLAY:-}}" ]; then nohup "$app" --hidden >/dev/null 2>&1 &
-    elif command -v xvfb-run >/dev/null 2>&1; then nohup xvfb-run -a "$app" --hidden >/dev/null 2>&1 &
+    elif command -v xvfb-run >/dev/null 2>&1; then {NO_DISPLAY_ENV}=1 nohup xvfb-run -a "$app" --hidden >/dev/null 2>&1 &
     else say "state:nodisplay"; exit 0; fi
   fi
   tries=0

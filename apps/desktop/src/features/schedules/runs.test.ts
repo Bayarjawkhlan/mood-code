@@ -26,7 +26,8 @@ const app = vi.hoisted(() => ({
   onEvent: new Map<string, (event: unknown) => void>(),
   // What happened to sessions, in order.
   log: [] as Array<string>,
-  cleanup: { kind: 'notMerged' }
+  cleanup: { kind: 'notMerged' },
+  checkMs: 0
 }))
 
 vi.mock('@/features/notifications/utils', () => ({ notify: () => Promise.resolve(false) }))
@@ -55,6 +56,10 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
       app.log.push(`clear ${id}`)
     },
     scheduleFiles: () => ({ instructions: 'Check it.', proposed: null }),
+    automationCheck: () =>
+      new Promise((resolve) => {
+        setTimeout(() => resolve({ outcome: 'passed', code: 0, output: '' }), app.checkMs)
+      }),
     scheduleDir: () => '/data/s',
     scratchDir: () => '/scratch',
     gitBranches: () => ({ current: 'main', defaultBranch: 'main', branches: [] }),
@@ -240,6 +245,22 @@ describe('waiting runs', () => {
     useSchedules.getState().update('s', { enabled: false })
     await wait(PULSE_MS)
     expect(newest()).toMatchObject({ status: 'skipped', retryAt: null })
+  })
+
+  it('are not ended by their failed try while a retry gets ready', async () => {
+    app.checkMs = 20_000
+    await start({ check: { command: 'pnpm test', timeoutSecs: 60 } })
+    runNow('s')
+    await wait(20_100)
+    await endTurn(false)
+    const failed = newest().threadId
+    await wait(60_000 + 10_000)
+    expect(newest()).toMatchObject({ status: 'running', threadId: null })
+    await wait(20_000)
+    expect(newest().status).toBe('running')
+    expect(newest().threadId).not.toBeNull()
+    expect(newest().threadId).not.toBe(failed)
+    app.checkMs = 0
   })
 
   it('still retry what the owner started, and a one-time run, of an automation that is off', async () => {

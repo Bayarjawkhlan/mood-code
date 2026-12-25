@@ -73,7 +73,7 @@ fn is_public_key(key: &str) -> bool {
 }
 
 fn updates_mode<R: Runtime>(app: &AppHandle<R>) -> UpdatesMode {
-    if tauri::is_dev() {
+    if crate::app::store::is_dev_build() {
         return UpdatesMode::Development;
     }
     let key = app

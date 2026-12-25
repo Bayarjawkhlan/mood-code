@@ -34,9 +34,10 @@ pub struct KeyStore {
     place: Place,
 }
 
-// A test data dir (MOOD_CODE_DATA_DIR) keeps its keys beside it, so test runs never touch the user's keychain items.
+// A dev build or a test data dir (MOOD_CODE_DATA_DIR) keeps its keys beside its data, so neither touches the
+// installed app's keychain items.
 pub fn store_for(data_dir: &Path, name: KeyName) -> KeyStore {
-    if cfg!(target_os = "macos") && !crate::app::store::data_dir_overridden() {
+    if cfg!(target_os = "macos") && crate::app::store::uses_installed_app_data() {
         KeyStore {
             name,
             place: Place::Keychain,

@@ -11,6 +11,7 @@ use super::run::{self, Launch};
 use super::source::{self, FileHashes, Link, Resolved};
 use super::text::skeleton;
 use super::{paths, storage};
+use crate::app::store::{check_not_blocked, read_own_file};
 use crate::error::{AppError, AppResult};
 use crate::plugins::catalog::CATALOG;
 use crate::workspace::fs::write_atomic;
@@ -428,6 +429,7 @@ pub struct Library {
     data: PathBuf,
     app_version: String,
     records: Mutex<BTreeMap<String, Record>>,
+    blocked: Option<String>,
     loaded: Mutex<HashMap<String, Loaded>>,
     pending: Mutex<HashMap<String, Pending>>,
     revisions: Mutex<HashMap<String, u64>>,
@@ -443,24 +445,16 @@ fn lock<T>(mutex: &Mutex<T>) -> AppResult<MutexGuard<'_, T>> {
 
 impl Library {
     pub fn open(data: PathBuf, app_version: &str) -> Self {
-        let path = data.join(RECORDS_FILE);
-        let records = match std::fs::read(&path) {
-            Ok(bytes) => match serde_json::from_slice::<RecordsFile>(&bytes) {
-                Ok(file) if file.version == RECORDS_VERSION => file.plugins,
-                _ => {
-                    // Kept aside: without readable approvals no plugin may load.
-                    let _ = std::fs::rename(&path, path.with_extension("json.bak"));
-                    BTreeMap::new()
-                }
-            },
-            Err(_) => BTreeMap::new(),
-        };
+        // Without readable approvals no plugin may load.
+        let file = read_own_file::<RecordsFile>(&data.join(RECORDS_FILE), RECORDS_VERSION);
+        let records = file.value.map(|file| file.plugins).unwrap_or_default();
         Self {
             loading: Loading::open(&data),
             private: paths::Private::new(&data, None),
             data,
             app_version: app_version.to_owned(),
             records: Mutex::new(records),
+            blocked: file.blocked,
             loaded: Mutex::default(),
             pending: Mutex::default(),
             revisions: Mutex::default(),
@@ -478,6 +472,7 @@ impl Library {
     }
 
     fn save(&self, records: &BTreeMap<String, Record>) -> AppResult<()> {
+        check_not_blocked(self.blocked.as_ref())?;
         std::fs::create_dir_all(&self.data)?;
         let file = RecordsFile {
             version: RECORDS_VERSION,
@@ -1060,6 +1055,7 @@ fn share_problems(root: &Path) -> Vec<Problem> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::app::store::was_set_aside;
     use serde_json::{Value, json};
 
     pub struct Fixture {
@@ -1364,7 +1360,7 @@ pub mod tests {
         std::fs::write(&file, "{ broken").unwrap();
         fixture.reopen();
         assert!(fixture.library.active("one").is_err());
-        assert!(file.with_extension("json.bak").exists());
+        assert!(was_set_aside(file.parent().unwrap(), RECORDS_FILE));
     }
 
     #[test]

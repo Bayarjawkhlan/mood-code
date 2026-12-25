@@ -10,7 +10,7 @@ import { chosenMicrophone } from './microphone'
 import { createDictationRunner } from './runner'
 import type { Activity, DictationListener, DictationRunner, RunnerState } from './runner'
 import { useVoice } from './store'
-import { loadVoiceModels, startVoiceDownload, voiceModelName } from './utils'
+import { readyVoiceModel, voiceModelName } from './utils'
 
 export type DictationState = Activity | 'downloading'
 
@@ -39,14 +39,12 @@ export const dictationSettings = (microphone: string): DictationOptions => {
 
 // Null while the model is still missing; its download is then on the way.
 const dictationOptions = async (): Promise<DictationOptions | null> => {
-  const settings = useSettings.getState()
-  const model = (await loadVoiceModels()).find((entry) => entry.id === settings.voiceModel)
-  if (!model?.installed) {
+  const model = await readyVoiceModel()
+  if (model === null) {
     useVoice.setState({ isNoticeOpen: true })
-    await startVoiceDownload(settings.voiceModel)
     return null
   }
-  const code = voiceLanguageCode(settings.voiceLanguage)
+  const code = voiceLanguageCode(useSettings.getState().voiceLanguage)
   if (code !== null && !canHear(model, code)) {
     const name = voiceModelName(model.id)
     const language = new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code

@@ -9,13 +9,17 @@ import { hydrate, saveStateNow } from './persist'
 const disk = vi.hoisted(() => ({
   calls: [] as Array<string>,
   isFull: true,
+  readError: null as string | null,
   state: { version: 7, workspace: {}, layout: { sidebarWidth: 333 } } as unknown
 }))
 
 vi.mock('./ipc', async (importOriginal) => {
   const actual = await importOriginal<typeof Ipc>()
   const known: Record<string, () => unknown> = {
-    loadState: () => disk.state,
+    loadState: () => {
+      if (disk.readError) throw new Error(disk.readError)
+      return disk.state
+    },
     homeDir: () => '/home',
     keepOldState: () => {
       disk.calls.push('keep')
@@ -32,6 +36,24 @@ vi.mock('./ipc', async (importOriginal) => {
 beforeEach(() => {
   disk.calls = []
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
+})
+
+it('leaves a state from a newer version alone and saves nothing over it', async () => {
+  const older = disk.state
+  disk.state = { version: 1000, workspace: {}, layout: { sidebarWidth: 444 } }
+  expect(await hydrate()).toContain('newer version')
+  await expect(saveStateNow()).rejects.toThrow('not saved')
+  expect(disk.calls).toEqual([])
+  expect(useLayout.getState().sidebarWidth).not.toBe(444)
+  disk.state = older
+})
+
+it('leaves a state it cannot read alone', async () => {
+  disk.readError = 'Too many open files'
+  expect(await hydrate()).toContain('Too many open files')
+  await expect(saveStateNow()).rejects.toThrow('not saved')
+  expect(disk.calls).toEqual([])
+  disk.readError = null
 })
 
 it('keeps an older state it cannot copy, and saves nothing over it until it could', async () => {
@@ -60,6 +82,32 @@ it('saves the bots whichever part of them changes', async () => {
   vi.useRealTimers()
 })
 
+it('saves while the state never stops changing', async () => {
+  vi.useFakeTimers()
+  disk.calls = []
+  for (let changes = 0; changes < 120; changes += 1) {
+    useLayout.setState({ sidebarWidth: 200 + changes })
+    await vi.advanceTimersByTimeAsync(100)
+  }
+  expect(disk.calls).toEqual(['save', 'save'])
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(disk.calls).toEqual(['save', 'save', 'save'])
+  vi.useRealTimers()
+})
+
+it('keeps the folders a Windows path names', async () => {
+  const path = 'C:\\w\\x'
+  const thread = { id: 't', projectId: 'p', title: 't', agent: 'claude', items: [], cwd: path }
+  const worktree = { base: 'main', branch: 'mood/x', path }
+  disk.isFull = false
+  disk.state = {
+    version: 8,
+    workspace: { projects: [{ id: 'p', name: 'p', path: 'C:\\repo' }], threads: [{ ...thread, worktree }] }
+  }
+  await hydrate()
+  expect(useWorkspace.getState().threads[0]).toMatchObject({ cwd: path, worktree: { path, root: path } })
+})
+
 it('reads where an unused worktree goes back to, and drops what it cannot trust', async () => {
   const start = 'a'.repeat(40)
   const worktree = { base: 'main', branch: 'mood/x', path: '/w/x', root: '/w/x' }
@@ -85,4 +133,10 @@ it('reads where an unused worktree goes back to, and drops what it cannot trust'
     removed,
     removed
   ])
+})
+
+it('sets aside a state that is broken for good', async () => {
+  disk.state = 'expected value at line 1'
+  await hydrate()
+  expect(disk.calls).toEqual(['moveAside'])
 })

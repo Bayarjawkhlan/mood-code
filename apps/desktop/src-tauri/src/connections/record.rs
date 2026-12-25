@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::Service;
+use crate::app::store::{check_not_blocked, read_own_file};
 use crate::error::AppResult;
 use crate::workspace::fs::write_atomic;
 
@@ -53,6 +54,7 @@ pub struct Records {
     known: BTreeMap<&'static str, Record>,
     // The file as it was read, by name. What this version cannot read goes back as it is.
     raw: Map<String, Value>,
+    blocked: Option<String>,
 }
 
 fn path(data_dir: &Path) -> PathBuf {
@@ -78,15 +80,9 @@ impl Records {
     }
 
     pub fn load(data_dir: &Path) -> Self {
-        let file = path(data_dir);
-        let Ok(bytes) = std::fs::read(&file) else {
-            return Self::default();
-        };
-        let raw: Map<String, Value> = serde_json::from_slice(&bytes).unwrap_or_else(|error| {
-            eprintln!("connections.json could not be read: {error}");
-            let _ = std::fs::rename(&file, file.with_extension("broken.json"));
-            Map::new()
-        });
+        // It has no version: entries a newer app wrote are kept in `raw`.
+        let file = read_own_file::<Map<String, Value>>(&path(data_dir), u32::MAX);
+        let raw = file.value.unwrap_or_default();
         let known = Service::ALL
             .iter()
             .filter_map(|service| {
@@ -99,10 +95,15 @@ impl Records {
                     .map(|record| (service.id(), record))
             })
             .collect();
-        Self { known, raw }
+        Self {
+            known,
+            raw,
+            blocked: file.blocked,
+        }
     }
 
     pub fn save(&self, data_dir: &Path) -> AppResult<()> {
+        check_not_blocked(self.blocked.as_ref())?;
         std::fs::create_dir_all(data_dir)?;
         let mut all = self.raw.clone();
         for (id, record) in self.known.iter().filter(|(_, record)| !record.is_found) {
@@ -115,6 +116,7 @@ impl Records {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::store::was_set_aside;
 
     #[test]
     fn what_a_newer_version_wrote_survives_a_save() {
@@ -162,6 +164,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(path(dir.path()), "{broken").unwrap();
         assert_eq!(Records::load(dir.path()), Records::default());
-        assert!(dir.path().join("connections.broken.json").exists());
+        assert!(was_set_aside(dir.path(), FILE));
     }
 }

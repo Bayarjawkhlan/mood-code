@@ -906,7 +906,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   Permissions lists only the running OS's permissions (macOS: microphone, camera, screen recording, accessibility,
   Full Disk Access, automation, local network; Windows: microphone, camera, firewall, Developer Mode; Linux:
   microphone, screen capture, the Android emulator's `kvm` access, firewall), each with what needs it, Granted, Not
-  granted, Not asked yet or Check manually where the OS can't be read, Request where the OS can prompt, Open settings,
+  granted, Not asked yet or Check manually where the OS can't be read, Request where the OS can prompt (on macOS it
+  first clears a screen recording or accessibility grant left by a build with another signature), Open settings,
   and a Refresh that also runs when the window regains focus; Voice dictates on this computer with one selected
   speech model from five, each downloaded (pinned and checksummed; a dropped, cancelled or quit download
   continues where it stopped, and the disk is checked first) or removed on its row, with the same progress and Cancel in

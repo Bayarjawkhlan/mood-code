@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::github::cursor::RepoCursor;
 use super::github::events::Happening;
 use super::rules::{RuleKind, StandingRule};
+use crate::app::store::{check_not_blocked, read_own_file};
 use crate::error::AppResult;
 use crate::workspace::fs::write_atomic;
 
@@ -58,22 +59,22 @@ pub struct AutomationFile {
     pub events: Vec<StoredEvent>,
     pub web_calls: WebCalls,
     pub rules: BTreeMap<String, Vec<StandingRule>>,
+    #[serde(skip)]
+    blocked: Option<String>,
 }
 
 impl AutomationFile {
-    // An unreadable file is set aside: its tokens and rules stop working rather than being guessed at.
+    // Without a readable file its tokens and rules stop working rather than being guessed at.
     pub fn load(path: &Path) -> Self {
-        let Ok(bytes) = std::fs::read(path) else {
-            return Self::default();
-        };
-        serde_json::from_slice(&bytes).unwrap_or_else(|error| {
-            eprintln!("The automations file could not be read and starts over: {error}");
-            let _ = std::fs::rename(path, path.with_extension("broken.json"));
-            Self::default()
-        })
+        let file = read_own_file::<Self>(path, FILE_VERSION);
+        Self {
+            blocked: file.blocked,
+            ..file.value.unwrap_or_default()
+        }
     }
 
     pub fn save(&mut self, path: &Path) -> AppResult<()> {
+        check_not_blocked(self.blocked.as_ref())?;
         self.version = FILE_VERSION;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -126,6 +127,7 @@ pub fn file_path(data_dir: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::store::was_set_aside;
 
     fn event(id: &str, handled: bool) -> StoredEvent {
         StoredEvent {
@@ -155,7 +157,7 @@ mod tests {
         assert_eq!(AutomationFile::load(&path), file);
         std::fs::write(&path, "{broken").unwrap();
         assert_eq!(AutomationFile::load(&path), AutomationFile::default());
-        assert!(dir.path().join("automations.broken.json").exists());
+        assert!(was_set_aside(dir.path(), "automations.json"));
     }
 
     #[test]

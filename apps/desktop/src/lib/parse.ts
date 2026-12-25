@@ -44,3 +44,8 @@ export const parseEditFields = (raw: Json): Pick<ToolItem, 'edits' | 'added' | '
     ...(removed !== null && { removed })
   }
 }
+
+const ABSOLUTE_PATH = /^(?:\/|\\\\|[A-Za-z]:[\\/])/
+
+// Rust sends native paths: `/x` on macOS and Linux, `C:\x` or `\\server\x` on Windows.
+export const isAbsolutePath = (raw: unknown): raw is string => typeof raw === 'string' && ABSOLUTE_PATH.test(raw)

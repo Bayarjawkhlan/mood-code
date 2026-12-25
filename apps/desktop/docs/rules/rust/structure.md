@@ -189,7 +189,8 @@ src/
   commands). `work/`: the draft pull request of a finished run (ADR 0031): `folder.rs` (reading a
   folder the agent writes to, without following a link), `object.rs` (Git's names for files), `record.rs` (the note made
   before the run, `bot-runs/`), `ignored.rs` (`.gitignore` without Git), `changes.rs` (what is different now), `rules.rs`
-  (what has to stay here), `git.rs` (the private repository, `bot-pulls/`, the only place Git runs), `publish.rs` (the
+  (what has to stay here), `owners.rs` (the owner's ignored files by hashes), `words.rs` (texts that call nobody and close
+  nothing), `git.rs` (the private repository, `bot-pulls/`, the only place Git runs), `publish.rs` (the
   start from GitHub, the one commit, the push), `mod.rs` (the draft and `bots_work_end`). Fixtures are in
   `tests/fixtures/bots/`.
 - `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and

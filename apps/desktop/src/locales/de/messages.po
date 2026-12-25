@@ -15,7 +15,7 @@ msgstr " und "
 msgid " or "
 msgstr " oder "
 
-#: src/features/bots/components/trigger-editor.tsx:571
+#: src/features/bots/components/trigger-editor.tsx:644
 msgid ", ran late"
 msgstr ", verspätet"
 
@@ -113,7 +113,7 @@ msgstr "„{title}“ läuft im selben Worktree. Zurückspulen würde auch seine
 msgid "“{title}” is still being worked on"
 msgstr "An „{title}“ wird noch gearbeitet"
 
-#: src/features/worktrees/utils.ts:304
+#: src/features/worktrees/utils.ts:319
 msgid "“{title}” is still running in this worktree."
 msgstr "„{title}“ läuft noch in diesem Worktree."
 
@@ -739,11 +739,19 @@ msgstr "{botName} · Pausiert"
 msgid "{botName} · Waits for your approval"
 msgstr "{botName} · Wartet auf deine Genehmigung"
 
-#: src/features/bots/components/trigger-editor.tsx:327
+#: src/features/bots/components/trigger-editor.tsx:393
+msgid "{botName} can put local work you have not pushed, such as another branch, into its changes."
+msgstr "{botName} kann lokale Arbeit, die du nicht gepusht hast, etwa einen anderen Branch, in seine Änderungen übernehmen."
+
+#: src/features/bots/components/trigger-editor.tsx:404
+msgid "{botName} itself does not push, unless you approve a command that does."
+msgstr "{botName} selbst pusht nicht, außer du erlaubst einen Befehl, der das tut."
+
+#: src/features/bots/components/trigger-editor.tsx:369
 msgid "{botName} leaves its changes uncommitted. Turn on Commits its work in its settings first."
 msgstr "{botName} lässt seine Änderungen uncommittet. Schalte zuerst in seinen Einstellungen „Committet seine Arbeit“ ein."
 
-#: src/features/bots/components/trigger-editor.tsx:306
+#: src/features/bots/components/trigger-editor.tsx:348
 msgid "{botName}’s chat"
 msgstr "Chat von {botName}"
 
@@ -751,7 +759,7 @@ msgstr "Chat von {botName}"
 msgid "{by} asked for the trigger “{name}”"
 msgstr "{by} wollte den Auslöser „{name}“"
 
-#: src/features/bots/components/trigger-editor.tsx:519
+#: src/features/bots/components/trigger-editor.tsx:592
 msgid "{by} asked for this trigger, not you. It never fires before you approve it, and gets at most {cap}."
 msgstr "{by} wollte diesen Auslöser, nicht du. Er startet nie, bevor du ihn genehmigst, und bekommt höchstens {cap}."
 
@@ -888,7 +896,7 @@ msgstr "{count, plural, one {# ausgeblendete Zeile} other {# ausgeblendete Zeile
 msgid "{count, plural, one {# hour} other {# hours}}"
 msgstr "{count, plural, one {# Stunde} other {# Stunden}}"
 
-#: src/features/worktrees/utils.ts:278
+#: src/features/worktrees/utils.ts:293
 msgid "{count, plural, one {# ignored file would be lost} other {# ignored files would be lost}}"
 msgstr "{count, plural, one {# ignorierte Datei ginge verloren} other {# ignorierte Dateien gingen verloren}}"
 
@@ -995,11 +1003,11 @@ msgstr "{count, plural, one {# Thread} other {# Threads}}"
 msgid "{count, plural, one {# try} other {# tries}}"
 msgstr "{count, plural, one {# Versuch} other {# Versuche}}"
 
-#: src/features/worktrees/utils.ts:270
+#: src/features/worktrees/utils.ts:285
 msgid "{count, plural, one {# uncommitted change} other {# uncommitted changes}}"
 msgstr "{count, plural, one {# nicht committete Änderung} other {# nicht committete Änderungen}}"
 
-#: src/features/worktrees/utils.ts:272
+#: src/features/worktrees/utils.ts:287
 msgid "{count, plural, one {# unmerged commit} other {# unmerged commits}}"
 msgstr "{count, plural, one {# nicht gemergter Commit} other {# nicht gemergte Commits}}"
 
@@ -1036,7 +1044,7 @@ msgstr "{count, plural, one {und # weiterer} other {und # weitere}}"
 msgid "{count, plural, one {Approve # change} other {Approve # changes}}"
 msgstr "{count, plural, one {# Änderung freigeben} other {# Änderungen freigeben}}"
 
-#: src/features/worktrees/utils.ts:282
+#: src/features/worktrees/utils.ts:297
 msgid "{count, plural, one {At least # ignored file would be lost} other {At least # ignored files would be lost}}"
 msgstr "{count, plural, one {Mindestens # ignorierte Datei ginge verloren} other {Mindestens # ignorierte Dateien gingen verloren}}"
 
@@ -1044,7 +1052,7 @@ msgstr "{count, plural, one {Mindestens # ignorierte Datei ginge verloren} other
 msgid "{count, plural, one {changed # file} other {changed # files}}"
 msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
-#: src/features/worktrees/utils.ts:788
+#: src/features/worktrees/utils.ts:803
 msgid "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 msgstr "{count, plural, one {# Worktree gelöscht} other {# Worktrees gelöscht}}"
 
@@ -1172,7 +1180,7 @@ msgstr "{count, plural, one {Das Review beanstandet # Punkt} other {Das Review b
 msgid "{count, plural, one {The reviewer still objects to # point} other {The reviewer still objects to # points}}"
 msgstr "{count, plural, one {Das Review beanstandet noch # Punkt} other {Das Review beanstandet noch # Punkte}}"
 
-#: src/features/bots/components/trigger-editor.tsx:406
+#: src/features/bots/components/trigger-editor.tsx:474
 #: src/features/schedules/components/run-options.tsx:78
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Noch # Mal versuchen} other {Noch # Mal versuchen}}"
@@ -1352,17 +1360,25 @@ msgstr "{failed} von {total} Checks fehlgeschlagen"
 msgid "{failed} of {total} failed"
 msgstr "{failed} von {total} fehlgeschlagen"
 
-#: src/features/bots/work-notices.ts:27
+#: src/features/bots/work-notices.ts:35
 msgid "{file} goes through a Git filter such as Git LFS, which Mood Code does not run for a bot, so it opened no pull request. Commit and push the work in the worktree yourself."
 msgstr "{file} läuft durch einen Git-Filter wie Git LFS, den Mood Code für einen Bot nicht ausführt. Es hat deshalb keinen Pull Request geöffnet. Committe und pushe die Arbeit im Worktree selbst."
 
-#: src/features/bots/work-notices.ts:31
+#: src/features/bots/work-notices.ts:25
+msgid "{file} has something in it from one of your ignored files, such as .env, so Mood Code opened no pull request. The work is in the worktree."
+msgstr "{file} enthält etwas aus einer deiner ignorierten Dateien, etwa .env, deshalb hat Mood Code keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
+
+#: src/features/bots/work-notices.ts:39
 msgid "{file} is a link that leads out of the project or not a plain file, so Mood Code opened no pull request. The work is in the worktree."
 msgstr "{file} ist ein Link, der aus dem Projekt herausführt, oder keine normale Datei. Mood Code hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
-#: src/features/bots/work-notices.ts:39
+#: src/features/bots/work-notices.ts:47
 msgid "{file} is too large for a bot’s pull request. A file can have 10 MB and all of them 50 MB. The work is in the worktree."
 msgstr "{file} ist zu groß für den Pull Request eines Bots. Eine Datei darf 10 MB haben, alle zusammen 50 MB. Die Arbeit liegt im Worktree."
+
+#: src/features/bots/work-notices.ts:29
+msgid "{file} is too large for Mood Code to tell which files are ignored, so it opened no pull request. The work is in the worktree."
+msgstr "{file} ist zu groß, als dass Mood Code erkennen könnte, welche Dateien ignoriert werden, deshalb hat es keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
 #: src/features/bots/work-notices.ts:21
 msgid "{file} looks private, or like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree."
@@ -1378,7 +1394,7 @@ msgstr "{file} wurde nicht formatiert"
 msgid "{fileCount, plural, one {# file} other {# files}}"
 msgstr "{fileCount, plural, one {# Datei} other {# Dateien}}"
 
-#: src/features/orchestration/utils.ts:1870
+#: src/features/orchestration/utils.ts:1871
 msgid "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 msgstr "{files, plural, one {# geänderte Datei ist jetzt eine nicht committete Änderung im Ordner des übergeordneten Threads.} other {# geänderte Dateien sind jetzt nicht committete Änderungen im Ordner des übergeordneten Threads.}}"
 
@@ -1415,7 +1431,7 @@ msgstr "{folder} kann nicht zu {to} wechseln, weil der Ordner gerade auf keinem 
 msgid "{folder} can’t switch to {to} while a thread is running in it."
 msgstr "{folder} kann nicht zu {to} wechseln, solange ein Thread darin läuft."
 
-#: src/features/bots/work-notices.ts:35
+#: src/features/bots/work-notices.ts:43
 msgid "{folder} is a Git repository of its own, so Mood Code opened no pull request. The work is in the worktree."
 msgstr "{folder} ist ein eigenes Git-Repository. Mood Code hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
@@ -1944,7 +1960,7 @@ msgstr "{name} sieht sich gerade um. Es ist immer nur ein Bot dran."
 msgid "{name} is not a snippet file"
 msgstr "{name} ist keine Snippet-Datei"
 
-#: src/features/bots/components/service-fields.tsx:124
+#: src/features/bots/components/service-fields.tsx:127
 msgid "{name} is not connected yet. <0>Connect it under Services</0>."
 msgstr "{name} ist noch nicht verbunden. <0>Verbinde es unter Dienste</0>."
 
@@ -2264,7 +2280,7 @@ msgstr "{projectName} hat ein eigenes {foundNames}, das für die Dateien verwend
 msgid "{projectName} has no formatter of its own installed, so the plugin’s formatter is used."
 msgstr "{projectName} hat keinen eigenen Formatierer installiert, daher wird der Formatierer des Plugins verwendet."
 
-#: src/features/bots/components/trigger-editor.tsx:315
+#: src/features/bots/components/trigger-editor.tsx:357
 msgid "{projectName}’s main folder"
 msgstr "Hauptordner von {projectName}"
 
@@ -3630,7 +3646,7 @@ msgstr "Bei jedem Durchlauf ein neuer Scratch-Ordner"
 msgid "a new session"
 msgstr "eine neue Sitzung"
 
-#: src/features/bots/components/trigger-editor.tsx:312
+#: src/features/bots/components/trigger-editor.tsx:354
 msgid "A new worktree of {projectName}"
 msgstr "Ein neuer Worktree von {projectName}"
 
@@ -3776,7 +3792,7 @@ msgstr "Ein kleiner, ruhiger Satz Datei- und Ordnersymbole."
 msgid "A strict housekeeper that trusts no package older than its changelog."
 msgstr "Ein strenger Hausverwalter, der keinem Paket traut, das älter ist als sein Changelog."
 
-#: src/features/orchestration/utils.ts:1022
+#: src/features/orchestration/utils.ts:1023
 msgid "A sub-thread has a question for you"
 msgstr "Ein Sub-Thread hat eine Frage an dich"
 
@@ -3788,7 +3804,7 @@ msgstr "Ein Sub-Thread darf auf einem anderen Anbieter laufen, wann immer der Ag
 msgid "A template cannot name a project, an access level or a command to run first."
 msgstr "Eine Vorlage kann kein Projekt, keine Zugriffsstufe und keinen Befehl nennen, der zuerst läuft."
 
-#: src/features/worktrees/utils.ts:658
+#: src/features/worktrees/utils.ts:673
 msgid "A terminal is running there, or a file has unsaved text."
 msgstr "Dort läuft ein Terminal, oder eine Datei hat ungespeicherten Text."
 
@@ -3913,7 +3929,7 @@ msgid "Accent"
 msgstr "Akzent"
 
 #: src/features/bots/components/bot-access.tsx:143
-#: src/features/bots/components/trigger-editor.tsx:351
+#: src/features/bots/components/trigger-editor.tsx:419
 #: src/features/bots/constants.ts:30
 #: src/features/new-thread/components/thread-options.tsx:99
 #: src/features/schedules/components/schedule-detail.tsx:193
@@ -4120,7 +4136,7 @@ msgstr "Hinzufügen und Wellen einreihen"
 msgid "Add as jobs"
 msgstr "Als Jobs anlegen"
 
-#: src/features/bots/components/service-fields.tsx:107
+#: src/features/bots/components/service-fields.tsx:110
 msgid "Add channel"
 msgstr "Kanal hinzufügen"
 
@@ -4194,6 +4210,10 @@ msgstr "Noch einen hinzufügen"
 msgid "Add option"
 msgstr "Option hinzufügen"
 
+#: src/features/bots/components/service-fields.tsx:151
+msgid "Add people under Access"
+msgstr "Personen unter Zugriff hinzufügen"
+
 #: src/features/bots/components/bot-access.tsx:296
 msgid "Add person"
 msgstr "Person hinzufügen"
@@ -4264,7 +4284,7 @@ msgstr "Snippet hinzufügen"
 msgid "Add space to {rowLabel}"
 msgstr "Abstand einfügen: {rowLabel}"
 
-#: src/features/bots/components/service-fields.tsx:71
+#: src/features/bots/components/service-fields.tsx:73
 msgid "Add team"
 msgstr "Team hinzufügen"
 
@@ -4391,13 +4411,9 @@ msgstr "Nach einem Moment"
 msgid "After a pull request is merged, build and test the main branch."
 msgstr "Den Haupt-Branch bauen und testen, nachdem ein Pull Request gemergt wurde."
 
-#: src/features/bots/components/trigger-editor.tsx:331
-msgid "After a run that changed files, Mood Code puts them into one commit on a new branch in {pullRequestsIn} and opens a draft there. {botName} itself cannot push, and nothing is merged."
-msgstr "Nach einem Lauf, der Dateien geändert hat, legt Mood Code sie als einen Commit auf einen neuen Branch in {pullRequestsIn} und öffnet dort einen Entwurf. {botName} selbst kann nicht pushen, und nichts wird gemergt."
-
-#: src/features/bots/components/trigger-editor.tsx:336
-msgid "After a run that changed files, Mood Code puts them into one commit on a new branch in the GitHub repository of the project and opens a draft there. {botName} itself cannot push, and nothing is merged."
-msgstr "Nach einem Lauf, der Dateien geändert hat, legt Mood Code sie als einen Commit auf einen neuen Branch im GitHub-Repository des Projekts und öffnet dort einen Entwurf. {botName} selbst kann nicht pushen, und nichts wird gemergt."
+#: src/features/bots/components/trigger-editor.tsx:376
+msgid "After a run that changed files, Mood Code puts them into one commit on a new branch in <0>{repository}</0> and opens a draft there. Nothing is merged."
+msgstr "Nach einem Lauf, der Dateien geändert hat, legt Mood Code sie in einem Commit auf einen neuen Branch in <0>{repository}</0> und öffnet dort einen Entwurf. Nichts wird gemergt."
 
 #: src/features/agent-hub/constants.ts:87
 #: src/features/agent-hub/constants.ts:88
@@ -4445,7 +4461,7 @@ msgstr "Release-Prüfung am Nachmittag"
 msgid "Afternoon reminder"
 msgstr "Erinnerung am Nachmittag"
 
-#: src/features/bots/components/trigger-editor.tsx:399
+#: src/features/bots/components/trigger-editor.tsx:467
 #: src/features/schedules/components/run-options.tsx:71
 msgid "Again after 1, 5 and 15 minutes, in the same run."
 msgstr "Erneut nach 1, 5 und 15 Minuten, im selben Durchlauf."
@@ -4735,8 +4751,8 @@ msgid "All threads in {branch} are settled"
 msgstr "Alle Threads in {branch} sind erledigt"
 
 #: src/features/bots/components/home-side.tsx:164
-#: src/features/bots/components/trigger-editor.tsx:198
-#: src/features/bots/components/trigger-editor.tsx:199
+#: src/features/bots/components/trigger-editor.tsx:240
+#: src/features/bots/components/trigger-editor.tsx:241
 msgid "All triggers"
 msgstr "Alle Auslöser"
 
@@ -5067,7 +5083,7 @@ msgid "Approvals and questions are in your Inbox and on your phone too."
 msgstr "Genehmigungen und Fragen stehen auch in deinem Eingang und auf deinem Telefon."
 
 #: src/features/bots/components/thread-requests.tsx:98
-#: src/features/bots/components/trigger-editor.tsx:534
+#: src/features/bots/components/trigger-editor.tsx:607
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:82
 msgid "Approve"
 msgstr "Genehmigen"
@@ -5791,7 +5807,7 @@ msgstr "Beide über {words}"
 msgid "Both tagged {tags}"
 msgstr "Beide mit dem Tag {tags}"
 
-#: src/features/orchestration/utils.ts:1856
+#: src/features/orchestration/utils.ts:1857
 msgid "Both the sub-thread and its parent must be idle to merge."
 msgstr "Der Sub-Thread und sein übergeordneter Thread müssen beide untätig sein, damit du zusammenführen kannst."
 
@@ -6057,7 +6073,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/bots/components/new-bot-skill-dialog.tsx:94
 #: src/features/bots/components/rename-dialog.tsx:57
 #: src/features/bots/components/review-bot-dialog.tsx:90
-#: src/features/bots/components/trigger-editor.tsx:489
+#: src/features/bots/components/trigger-editor.tsx:562
 #: src/features/code-suggestions/components/key-field.tsx:111
 #: src/features/composer/components/access-picker.tsx:125
 #: src/features/composer/components/dictation-notice.tsx:42
@@ -6424,7 +6440,7 @@ msgid "Changes vs {base}"
 msgstr "Änderungen gegenüber {base}"
 
 #: src/features/bots/components/bot-access.tsx:155
-#: src/features/bots/components/service-fields.tsx:95
+#: src/features/bots/components/service-fields.tsx:98
 msgid "Channels"
 msgstr "Kanäle"
 
@@ -6648,7 +6664,7 @@ msgstr "geprüft {checkedAt}"
 msgid "Checked at {checkedAt}"
 msgstr "Geprüft um {checkedAt}"
 
-#: src/features/bots/components/service-fields.tsx:67
+#: src/features/bots/components/service-fields.tsx:69
 msgid "Checked every minute while this Mac is awake, and up to 24 hours back after a break."
 msgstr "Wird jede Minute geprüft, solange dieser Mac wach ist, und nach einer Pause bis zu 24 Stunden zurück."
 
@@ -6982,7 +6998,7 @@ msgstr "Zum Bearbeiten klicken"
 #: src/components/ui/sheet.tsx:80
 #: src/features/bots/components/dialog-frame.tsx:43
 #: src/features/bots/components/template-gallery.tsx:174
-#: src/features/bots/components/trigger-editor.tsx:214
+#: src/features/bots/components/trigger-editor.tsx:256
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/disk-change-bar.tsx:122
@@ -8185,8 +8201,8 @@ msgstr "Der Bot konnte nicht erstellt werden"
 msgid "Could not create the skill: {reason}"
 msgstr "Der Skill konnte nicht erstellt werden: {reason}"
 
-#: src/features/worktrees/utils.ts:128
-#: src/features/worktrees/utils.ts:262
+#: src/features/worktrees/utils.ts:138
+#: src/features/worktrees/utils.ts:277
 msgid "Could not create the worktree: {reason}"
 msgstr "Der Worktree konnte nicht erstellt werden: {reason}"
 
@@ -8211,9 +8227,9 @@ msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 msgid "Could not delete the trigger"
 msgstr "Der Auslöser konnte nicht gelöscht werden"
 
-#: src/features/worktrees/utils.ts:374
-#: src/features/worktrees/utils.ts:472
-#: src/features/worktrees/utils.ts:710
+#: src/features/worktrees/utils.ts:389
+#: src/features/worktrees/utils.ts:487
+#: src/features/worktrees/utils.ts:725
 msgid "Could not delete the worktree"
 msgstr "Der Worktree konnte nicht gelöscht werden"
 
@@ -8329,11 +8345,11 @@ msgstr "Der neue Ordner konnte nicht angelegt werden"
 msgid "Could not make the change: {reason}"
 msgstr "Die Änderung ist nicht gelungen: {reason}"
 
-#: src/features/orchestration/utils.ts:1876
+#: src/features/orchestration/utils.ts:1877
 msgid "Could not merge into the parent"
 msgstr "Zusammenführen mit dem übergeordneten Thread fehlgeschlagen"
 
-#: src/features/worktrees/utils.ts:327
+#: src/features/worktrees/utils.ts:342
 msgid "Could not merge the worktree"
 msgstr "Der Worktree konnte nicht gemergt werden"
 
@@ -8431,11 +8447,11 @@ msgstr "Einsetzen fehlgeschlagen: {reason}"
 msgid "Could not pause the bot"
 msgstr "Der Bot konnte nicht pausiert werden"
 
-#: src/features/bots/requests.ts:51
+#: src/features/bots/requests.ts:57
 msgid "Could not post {name}’s reply on {place}"
 msgstr "Die Antwort von {name} konnte nicht auf {place} gepostet werden"
 
-#: src/features/bots/trigger-runs.ts:603
+#: src/features/bots/trigger-runs.ts:606
 msgid "Could not post {name}’s reply on GitHub"
 msgstr "Die Antwort von {name} konnte nicht auf GitHub gepostet werden"
 
@@ -8665,7 +8681,7 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the job"
 msgstr "Der Job konnte nicht starten"
 
-#: src/features/orchestration/utils.ts:1284
+#: src/features/orchestration/utils.ts:1285
 msgid "Could not start the new thread"
 msgstr "Der neue Thread konnte nicht gestartet werden"
 
@@ -8894,7 +8910,7 @@ msgstr "App erstellen"
 msgid "Create theme"
 msgstr "Theme erstellen"
 
-#: src/features/bots/components/trigger-editor.tsx:448
+#: src/features/bots/components/trigger-editor.tsx:521
 msgid "Create trigger"
 msgstr "Auslöser erstellen"
 
@@ -9154,12 +9170,12 @@ msgstr "Tage Inaktivität bis zum automatischen Erledigen"
 msgid "Debug"
 msgstr "Debug"
 
-#: src/features/bots/components/trigger-editor.tsx:525
+#: src/features/bots/components/trigger-editor.tsx:598
 #: src/features/orchestration/components/thread-handoff-card.tsx:44
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: src/features/orchestration/utils.ts:1268
+#: src/features/orchestration/utils.ts:1269
 msgid "Decline this hand-off, or ask the agent to pick another."
 msgstr "Lehne diese Übergabe ab oder bitte den Agenten, einen anderen zu wählen."
 
@@ -9228,8 +9244,8 @@ msgstr "Definitionen"
 #: src/features/bots/components/board-row.tsx:329
 #: src/features/bots/components/bot-settings.tsx:246
 #: src/features/bots/components/delete-bot-dialog.tsx:36
-#: src/features/bots/components/trigger-editor.tsx:415
-#: src/features/bots/components/trigger-editor.tsx:492
+#: src/features/bots/components/trigger-editor.tsx:483
+#: src/features/bots/components/trigger-editor.tsx:565
 #: src/features/files/components/file-tree.tsx:341
 #: src/features/files/components/file-tree.tsx:391
 #: src/features/formatter/components/custom-formatter-list.tsx:125
@@ -9292,7 +9308,7 @@ msgstr "{name} löschen?"
 msgid "Delete {name}…"
 msgstr "{name} löschen…"
 
-#: src/features/bots/components/trigger-editor.tsx:481
+#: src/features/bots/components/trigger-editor.tsx:554
 msgid "Delete {shownName}?"
 msgstr "{shownName} löschen?"
 
@@ -9397,7 +9413,7 @@ msgstr "Worktree löschen"
 
 #: src/features/worktrees/components/worktree-menu-items.tsx:68
 #: src/features/worktrees/components/worktree-menu-items.tsx:106
-#: src/features/worktrees/utils.ts:386
+#: src/features/worktrees/utils.ts:401
 msgid "Delete worktree…"
 msgstr "Worktree löschen…"
 
@@ -9672,7 +9688,7 @@ msgstr "Deaktiviert"
 
 #: src/features/agent-hub/components/leave-dialog.tsx:50
 #: src/features/bots/components/discard-dialog.tsx:31
-#: src/features/bots/components/trigger-editor.tsx:421
+#: src/features/bots/components/trigger-editor.tsx:489
 #: src/features/git-editor/diff-actions.ts:123
 #: src/features/git/components/changes-list.tsx:106
 #: src/features/review-notes/components/review-bar.tsx:179
@@ -9774,7 +9790,7 @@ msgstr "Anzeigename (optional)"
 msgid "Displays the mobile sidebar."
 msgstr "Zeigt die mobile Seitenleiste an."
 
-#: src/features/bots/components/trigger-editor.tsx:267
+#: src/features/bots/components/trigger-editor.tsx:309
 msgid "Do"
 msgstr "Aufgabe"
 
@@ -9786,7 +9802,7 @@ msgstr "Schließ #433 nicht: 8 Leute haben diesen Monat danach gefragt, und niem
 msgid "Do not merge"
 msgstr "Nicht mergen"
 
-#: src/features/bots/components/trigger-editor.tsx:406
+#: src/features/bots/components/trigger-editor.tsx:474
 #: src/features/schedules/components/run-options.tsx:78
 msgid "Do not try again"
 msgstr "Nicht noch einmal versuchen"
@@ -10115,7 +10131,7 @@ msgstr "Jeder Anbieter behält seine eigenen Angaben. Schlüssel werden auf dies
 msgid "Each run"
 msgstr "Jeder Durchlauf"
 
-#: src/features/bots/components/trigger-editor.tsx:364
+#: src/features/bots/components/trigger-editor.tsx:432
 msgid "Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox."
 msgstr "Jeder Lauf bekommt den niedrigeren Zugriff von diesem und dem des Bots. Genehmigungen stehen auf Home und in deinem Eingang."
 
@@ -10406,8 +10422,8 @@ msgid "Escape"
 msgstr "Escape"
 
 #: src/features/agent-hub/components/add-hook-dialog.tsx:56
-#: src/features/bots/components/service-fields.tsx:34
 #: src/features/bots/components/service-fields.tsx:36
+#: src/features/bots/components/service-fields.tsx:38
 #: src/features/schedules/components/github-fields.tsx:65
 #: src/features/schedules/components/github-fields.tsx:67
 msgid "Event"
@@ -10499,7 +10515,7 @@ msgstr "Jedes Token, live"
 msgid "Every try failed"
 msgstr "Alle Versuche sind fehlgeschlagen"
 
-#: src/features/bots/components/service-channels.tsx:147
+#: src/features/bots/components/service-channels.tsx:148
 msgid "Everybody is on the list already."
 msgstr "Alle stehen schon auf der Liste."
 
@@ -11577,7 +11593,7 @@ msgstr "Aus Link oder Datei…"
 msgid "From its chat"
 msgstr "Aus seinem Chat"
 
-#: src/features/bots/components/service-channels.tsx:146
+#: src/features/bots/components/service-channels.tsx:147
 msgid "From Linear"
 msgstr "Aus Linear"
 
@@ -11592,7 +11608,7 @@ msgstr "Aus Mood Code"
 msgid "From plugins"
 msgstr "Aus Plugins"
 
-#: src/features/bots/components/service-channels.tsx:146
+#: src/features/bots/components/service-channels.tsx:147
 msgid "From Slack"
 msgstr "Aus Slack"
 
@@ -11836,6 +11852,10 @@ msgstr "GitHub hat Mood Code gebremst; es prüft um {resumes} wieder."
 #: src/features/bots/components/bot-access.tsx:556
 msgid "GitHub asked Mood Code to slow down; it waits before checking again."
 msgstr "GitHub hat Mood Code gebremst; es wartet, bevor es wieder prüft."
+
+#: src/features/bots/components/trigger-editor.tsx:390
+msgid "GitHub can run the changed code, for example its tests, as soon as the draft is open."
+msgstr "GitHub kann den geänderten Code ausführen, zum Beispiel seine Tests, sobald der Entwurf offen ist."
 
 #: src/features/connections/components/github-row.tsx:51
 msgid "GitHub did not answer as it should"
@@ -12715,12 +12735,12 @@ msgid "How the thread list shows when a thread was last active."
 msgstr "Wie die Thread-Liste anzeigt, wann ein Thread zuletzt aktiv war."
 
 #: src/features/bots/components/service-channels.tsx:120
-msgid "How to ask: start each message with <0>@Mood Code {handle}</0>, also in a thread. Everybody needs to be on Who can ask, you too."
-msgstr "So fragst du: Beginne jede Nachricht mit <0>@Mood Code {handle}</0>, auch in einem Thread. Alle müssen auf Wer fragen darf stehen, auch du."
+msgid "How to ask: start each message with <0>@Mood Code {handle}</0>, also in a thread. Everybody needs to be on Who can ask, you too. A message that was edited does not count, so write a new one."
+msgstr "So fragst du: Beginne jede Nachricht mit <0>@Mood Code {handle}</0>, auch in einem Thread. Alle müssen auf Wer fragen darf stehen, auch du. Eine bearbeitete Nachricht zählt nicht, schreib also eine neue."
 
 #: src/features/bots/components/service-channels.tsx:115
-msgid "How to ask: write <0>{mention}</0> in a comment, or add the label of the trigger. Others need to be on Who can ask."
-msgstr "So fragst du: Schreib <0>{mention}</0> in einen Kommentar oder füge das Label des Auslösers hinzu. Andere müssen auf Wer fragen darf stehen."
+msgid "How to ask: write <0>{mention}</0> in a comment, or add the label of the trigger. Others need to be on Who can ask. A comment that was edited does not count."
+msgstr "So fragst du: Schreib <0>{mention}</0> in einen Kommentar oder füge das Label des Auslösers hinzu. Andere müssen auf Wer fragen darf stehen. Ein bearbeiteter Kommentar zählt nicht."
 
 #: src/features/bots/components/bot-access.tsx:265
 msgid "How to ask: write <0>{mention}</0> in an issue, a pull request or a comment on these repositories. Others need to be on Who can ask."
@@ -12821,8 +12841,8 @@ msgstr "Untätig · Dieser Mac"
 msgid "If it asks"
 msgstr "Bei Rückfragen"
 
-#: src/features/bots/components/trigger-editor.tsx:399
-#: src/features/bots/components/trigger-editor.tsx:401
+#: src/features/bots/components/trigger-editor.tsx:467
+#: src/features/bots/components/trigger-editor.tsx:469
 #: src/features/schedules/components/run-options.tsx:71
 #: src/features/schedules/components/run-options.tsx:73
 msgid "If it fails"
@@ -12832,8 +12852,8 @@ msgstr "Bei einem Fehler"
 msgid "If it fails or needs me"
 msgstr "Bei Fehlern oder wenn ich gebraucht werde"
 
-#: src/features/bots/components/trigger-editor.tsx:373
-#: src/features/bots/components/trigger-editor.tsx:388
+#: src/features/bots/components/trigger-editor.tsx:441
+#: src/features/bots/components/trigger-editor.tsx:456
 #: src/features/schedules/components/run-options.tsx:100
 #: src/features/schedules/components/run-options.tsx:112
 msgid "If the last run is still going"
@@ -13651,7 +13671,7 @@ msgstr "Es endete ohne Urteil."
 msgid "it failed"
 msgstr "fehlgeschlagen"
 
-#: src/features/worktrees/utils.ts:669
+#: src/features/worktrees/utils.ts:684
 msgid "It has commits that are not pushed."
 msgstr "Er hat Commits, die nicht gepusht sind."
 
@@ -13680,7 +13700,7 @@ msgstr "Er hat noch nichts aufgeschrieben."
 msgid "It has several questions. Open it to answer them."
 msgstr "Er hat mehrere Fragen. Öffne ihn, um sie zu beantworten."
 
-#: src/features/worktrees/utils.ts:665
+#: src/features/worktrees/utils.ts:680
 msgid "It has uncommitted changes."
 msgstr "Er hat nicht committete Änderungen."
 
@@ -13757,7 +13777,7 @@ msgstr "Er schläft trotzdem, wenn der Deckel zu ist, und ein leerer Akku stoppt
 msgid "It stopped before anyone answered."
 msgstr "Er wurde gestoppt, bevor jemand geantwortet hat."
 
-#: src/features/bots/components/trigger-editor.tsx:484
+#: src/features/bots/components/trigger-editor.tsx:557
 msgid "It stops firing and its run history goes. Threads it started stay."
 msgstr "Er löst nicht mehr aus und sein Verlauf wird gelöscht. Threads, die er gestartet hat, bleiben."
 
@@ -13883,7 +13903,7 @@ msgstr "Die Agenten melden keinen Preis"
 msgid "Its branch is gone."
 msgstr "Sein Branch ist weg."
 
-#: src/features/worktrees/utils.ts:667
+#: src/features/worktrees/utils.ts:682
 msgid "Its branch is not merged yet."
 msgstr "Sein Branch ist noch nicht gemergt."
 
@@ -13940,7 +13960,7 @@ msgstr "Sein Ordner hat kein Git-Repository mehr."
 msgid "Its folder is already gone; Mood Code forgets it and prunes git’s record of it."
 msgstr "Sein Ordner ist schon weg; Mood Code vergisst ihn und entfernt den Eintrag in git."
 
-#: src/features/worktrees/utils.ts:663
+#: src/features/worktrees/utils.ts:678
 msgid "Its folder is already gone."
 msgstr "Sein Ordner ist schon weg."
 
@@ -13985,7 +14005,7 @@ msgstr "Der Link dazu"
 msgid "Its merge into {0} was undone"
 msgstr "Sein Merge in {0} wurde zurückgenommen"
 
-#: src/features/worktrees/utils.ts:197
+#: src/features/worktrees/utils.ts:212
 msgid "Its old folder is still there, so it has a new one."
 msgstr "Sein alter Ordner ist noch da, deshalb hat er einen neuen."
 
@@ -14024,7 +14044,7 @@ msgstr "Das Projekt wurde entfernt. Gib dem Job zuerst ein anderes."
 msgid "Its project was removed. Give the job another one."
 msgstr "Das Projekt wurde entfernt. Gib dem Job ein anderes."
 
-#: src/features/bots/trigger-runs.ts:412
+#: src/features/bots/trigger-runs.ts:415
 msgid "its prompt was removed"
 msgstr "sein Prompt wurde entfernt"
 
@@ -14093,7 +14113,7 @@ msgstr "Der Thread wird erledigt, und seine Arbeit bleibt, wo sie ist."
 msgid "Its thread is settled. A worktree with nothing to lose goes as your settings say."
 msgstr "Sein Thread wird erledigt. Ein Worktree ohne eigene Arbeit wird nach deinen Einstellungen entfernt."
 
-#: src/features/bots/trigger-runs.ts:406
+#: src/features/bots/trigger-runs.ts:409
 #: src/features/schedules/runs.ts:651
 msgid "its thread was deleted"
 msgstr "sein Thread wurde gelöscht"
@@ -14161,7 +14181,7 @@ msgstr "Sein Worktree ist auf einem anderen Branch: {text}"
 msgid "Its worktree is on no branch"
 msgstr "Sein Worktree ist auf keinem Branch"
 
-#: src/features/worktrees/utils.ts:384
+#: src/features/worktrees/utils.ts:399
 msgid "Its worktree is still on disk."
 msgstr "Sein Worktree liegt noch auf der Festplatte."
 
@@ -14514,8 +14534,8 @@ msgstr "Art: {label}. Zu {other} wechseln"
 msgid "ktlint formats and lints; JetBrains’ Kotlin LSP for errors and definitions."
 msgstr "ktlint formatiert und prüft; das Kotlin LSP von JetBrains liefert Fehler und Definitionen."
 
-#: src/features/bots/components/service-fields.tsx:45
-#: src/features/bots/components/service-fields.tsx:51
+#: src/features/bots/components/service-fields.tsx:47
+#: src/features/bots/components/service-fields.tsx:53
 #: src/features/memory/components/note-editor.tsx:203
 #: src/features/schedules/constants.ts:59
 msgid "Label"
@@ -15209,6 +15229,10 @@ msgstr "Importe von {moved} werden gesucht"
 msgid "Looking for tasks…"
 msgstr "Aufgaben werden gesucht…"
 
+#: src/features/bots/components/trigger-editor.tsx:386
+msgid "Looking for the project’s repository…"
+msgstr "Das Repository des Projekts wird gesucht …"
+
 #: src/features/worktrees/components/worktree-list.tsx:94
 msgid "Looking for worktrees…"
 msgstr "Worktrees werden gesucht…"
@@ -15649,7 +15673,7 @@ msgstr "Gemergt"
 msgid "Merged changes that people can see: commands, settings, names, defaults"
 msgstr "Gemergte Änderungen, die man sieht: Befehle, Einstellungen, Namen, Standardwerte"
 
-#: src/features/orchestration/utils.ts:1869
+#: src/features/orchestration/utils.ts:1870
 msgid "Merged into “{title}”"
 msgstr "In „{title}“ zusammengeführt"
 
@@ -15658,7 +15682,7 @@ msgstr "In „{title}“ zusammengeführt"
 msgid "Merged into {0}"
 msgstr "In {0} gemergt"
 
-#: src/features/worktrees/utils.ts:324
+#: src/features/worktrees/utils.ts:339
 msgid "Merged into {base}"
 msgstr "In {base} gemergt"
 
@@ -15893,7 +15917,7 @@ msgstr "Mood-Code-Bot"
 msgid "Mood Code cannot read this agent's sessions yet."
 msgstr "Mood Code kann die Sitzungen dieses Agenten noch nicht lesen."
 
-#: src/features/bots/work-notices.ts:61
+#: src/features/bots/work-notices.ts:69
 msgid "Mood Code could not open the pull request: {problem}"
 msgstr "Mood Code konnte den Pull Request nicht öffnen: {problem}"
 
@@ -15998,7 +16022,7 @@ msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen 
 msgid "Mood Code on {name} is too old to search and replace from here. Update it there first."
 msgstr "Mood Code auf {name} ist zu alt, um von hier zu suchen und zu ersetzen. Aktualisiere es dort zuerst."
 
-#: src/features/bots/work-notices.ts:49
+#: src/features/bots/work-notices.ts:57
 msgid "Mood Code opened a draft pull request: {pullRequest}"
 msgstr "Mood Code hat einen Pull Request als Entwurf geöffnet: {pullRequest}"
 
@@ -16034,6 +16058,10 @@ msgstr "Mood Code führt diesen Befehl in einem neuen Terminal-Tab aus und liest
 msgid "Mood Code settings"
 msgstr "Mood-Code-Einstellungen"
 
+#: src/features/bots/components/trigger-editor.tsx:399
+msgid "Mood Code tells {botName} not to push and blocks the usual ways, but with this access it could still find one."
+msgstr "Mood Code sagt {botName}, dass es nicht pushen soll, und sperrt die üblichen Wege. Mit diesem Zugriff könnte es aber trotzdem einen finden."
+
 #: src/features/setup/components/extras-step.tsx:55
 msgid "Mood Code tells you when a thread is done, failed or needs you while you are in another app. The test asks the system to allow it."
 msgstr "Mood Code sagt dir Bescheid, wenn ein Thread fertig ist, fehlschlägt oder dich braucht, während du in einer anderen App bist. Der Test bittet das System um die Erlaubnis."
@@ -16050,7 +16078,7 @@ msgstr "Mood Code nutzt dein ssh, seine Schlüssel und ~/.ssh/config und startet
 msgid "Mood Code waits a minute before it asks by itself again."
 msgstr "Mood Code wartet eine Minute, bevor es wieder von selbst fragt."
 
-#: src/features/bots/trigger-runs.ts:514
+#: src/features/bots/trigger-runs.ts:517
 msgid "Mood Code was closed"
 msgstr "Mood Code wurde beendet"
 
@@ -16364,7 +16392,7 @@ msgstr "Meine Woche im Rückblick"
 #: src/features/bots/components/create-bot-dialog.tsx:185
 #: src/features/bots/components/new-bot-skill-dialog.tsx:61
 #: src/features/bots/components/rename-dialog.tsx:48
-#: src/features/bots/components/trigger-editor.tsx:221
+#: src/features/bots/components/trigger-editor.tsx:263
 #: src/features/formatter/components/custom-formatter-dialog.tsx:76
 #: src/features/jobs/components/recipes-dialog.tsx:188
 #: src/features/schedules/components/editor-page.tsx:155
@@ -16422,7 +16450,7 @@ msgstr "{toolNames} braucht {name}. Installiere es und prüfe dann erneut."
 msgid "Needs <0>{permission}</0>."
 msgstr "Braucht <0>{permission}</0>."
 
-#: src/features/bots/components/trigger-editor.tsx:329
+#: src/features/bots/components/trigger-editor.tsx:371
 msgid "Needs a new worktree for each run."
 msgstr "Braucht einen neuen Worktree für jeden Lauf."
 
@@ -16753,7 +16781,7 @@ msgstr "Neue Threads starten damit. Jeder Thread kann einen anderen verwenden."
 #: src/features/bots/components/bot-triggers.tsx:58
 #: src/features/bots/components/bot-triggers.tsx:85
 #: src/features/bots/components/bot-triggers.tsx:114
-#: src/features/bots/components/trigger-editor.tsx:185
+#: src/features/bots/components/trigger-editor.tsx:227
 msgid "New trigger"
 msgstr "Neuer Auslöser"
 
@@ -17426,7 +17454,7 @@ msgstr "Keine Reviewer"
 msgid "No runs match."
 msgstr "Keine Durchläufe passen."
 
-#: src/features/bots/components/trigger-editor.tsx:458
+#: src/features/bots/components/trigger-editor.tsx:531
 msgid "No runs yet. Each run shows here and in Home."
 msgstr "Noch keine Läufe. Jeder Lauf erscheint hier und in Home."
 
@@ -17622,6 +17650,14 @@ msgstr "Kein passender Worktree"
 msgid "No worktrees made by Mood Code."
 msgstr "Keine von Mood Code erstellten Worktrees."
 
+#: src/features/bots/components/service-fields.tsx:146
+msgid "Nobody from Linear is on Who can ask yet, so only you can start this."
+msgstr "Auf Wer fragen darf steht noch niemand aus Linear, deshalb kannst nur du das starten."
+
+#: src/features/bots/components/service-fields.tsx:148
+msgid "Nobody from Slack is on Who can ask yet, not even you, so no message starts this."
+msgstr "Auf Wer fragen darf steht noch niemand aus Slack, auch du nicht, deshalb startet keine Nachricht das."
+
 #: src/features/bots/components/board-row.tsx:155
 msgid "Nobody touched it for 5 days"
 msgstr "Seit 5 Tagen hat sich hier nichts getan"
@@ -17787,7 +17823,7 @@ msgstr "Noch nicht erstellt"
 msgid "Not enough room"
 msgstr "Nicht genug Platz"
 
-#: src/features/worktrees/utils.ts:281
+#: src/features/worktrees/utils.ts:296
 msgid "Not every ignored file could be checked"
 msgstr "Nicht jede ignorierte Datei konnte geprüft werden"
 
@@ -18539,7 +18575,7 @@ msgstr "Ein bis drei Buchstaben, angezeigt, wenn das Projekt kein Bild und kein 
 msgid "One waits at most for a schedule, and up to 20 for events."
 msgstr "Bei einem Zeitplan wartet höchstens einer, bei Ereignissen bis zu 20."
 
-#: src/features/bots/components/trigger-editor.tsx:380
+#: src/features/bots/components/trigger-editor.tsx:448
 msgid "One waits at most for a schedule, and up to 20 for events. A run that waits for your approval longer than 10 minutes holds nothing up."
 msgstr "Bei einem Zeitplan wartet höchstens einer, bei Ereignissen bis zu 20. Ein Lauf, der länger als 10 Minuten auf deine Genehmigung wartet, hält nichts auf."
 
@@ -18604,7 +18640,7 @@ msgstr "Nur wochentags"
 msgid "Only open files"
 msgstr "Nur offene Dateien"
 
-#: src/features/bots/components/trigger-editor.tsx:242
+#: src/features/bots/components/trigger-editor.tsx:284
 msgid "Only people on Who can ask; other mentions are dropped before the agent sees them."
 msgstr "Nur Personen auf Wer fragen darf; andere Erwähnungen werden verworfen, bevor der Agent sie sieht."
 
@@ -18712,8 +18748,8 @@ msgstr "{title} öffnen"
 msgid "Open a bot file"
 msgstr "Bot-Datei öffnen"
 
-#: src/features/bots/components/trigger-editor.tsx:324
-#: src/features/bots/components/trigger-editor.tsx:346
+#: src/features/bots/components/trigger-editor.tsx:366
+#: src/features/bots/components/trigger-editor.tsx:414
 msgid "Open a draft pull request"
 msgstr "Pull Request als Entwurf öffnen"
 
@@ -19391,11 +19427,11 @@ msgstr "Parakeet TDT v2"
 msgid "Parakeet TDT v3"
 msgstr "Parakeet TDT v3"
 
-#: src/features/orchestration/utils.ts:1169
+#: src/features/orchestration/utils.ts:1170
 msgid "Parent thread “{title}” allowed {tool} once"
 msgstr "Der übergeordnete Thread „{title}“ hat {tool} einmal erlaubt"
 
-#: src/features/orchestration/utils.ts:1169
+#: src/features/orchestration/utils.ts:1170
 msgid "Parent thread “{title}” denied {tool}"
 msgstr "Der übergeordnete Thread „{title}“ hat {tool} abgelehnt"
 
@@ -20795,7 +20831,7 @@ msgstr "Fertig zum Ansehen"
 msgid "Ready. On Wayland no app may paste into another one, so the text goes to the clipboard and you paste it with Ctrl+V."
 msgstr "Bereit. Unter Wayland darf keine App in eine andere einfügen. Der Text kommt deshalb in die Zwischenablage, und du fügst ihn mit Strg+V ein."
 
-#: src/features/orchestration/utils.ts:1176
+#: src/features/orchestration/utils.ts:1177
 msgid "Reason: {reason}"
 msgstr "Grund: {reason}"
 
@@ -21085,7 +21121,7 @@ msgstr "{modelName} aus Favoriten entfernen"
 
 #: src/features/bots/components/bot-access.tsx:648
 #: src/features/bots/components/home-side.tsx:189
-#: src/features/bots/components/service-fields.tsx:156
+#: src/features/bots/components/service-fields.tsx:178
 #: src/features/composer/components/image-thumbnails.tsx:41
 #: src/features/jobs/components/job-editor.tsx:389
 #: src/features/settings/components/fallback-chain-editor.tsx:155
@@ -21364,7 +21400,7 @@ msgstr "Mit eigener Kodierung neu öffnen"
 msgid "Reopening…"
 msgstr "Wird wieder geöffnet…"
 
-#: src/features/bots/components/trigger-editor.tsx:257
+#: src/features/bots/components/trigger-editor.tsx:299
 msgid "Repeat"
 msgstr "Wiederholen"
 
@@ -22125,11 +22161,11 @@ msgstr "Ausführen"
 msgid "Run it after each hand-in"
 msgstr "Nach jeder Abgabe ausführen"
 
-#: src/features/bots/components/trigger-editor.tsx:434
+#: src/features/bots/components/trigger-editor.tsx:502
 msgid "Run it once now"
 msgstr "Jetzt einmal ausführen"
 
-#: src/features/bots/components/trigger-editor.tsx:433
+#: src/features/bots/components/trigger-editor.tsx:501
 msgid "Run it once now with the newest matching event, or with marked samples"
 msgstr "Läuft jetzt einmal mit dem neuesten passenden Ereignis oder mit markierten Beispielen"
 
@@ -22160,7 +22196,7 @@ msgstr "Beim Aufwachen einmal ausführen"
 msgid "Run plain {prefix} commands, without unusual options"
 msgstr "Einfache Befehle mit {prefix} ausführen, ohne ungewöhnliche Optionen"
 
-#: src/features/bots/components/trigger-editor.tsx:393
+#: src/features/bots/components/trigger-editor.tsx:461
 #: src/features/schedules/components/run-options.tsx:117
 msgid "Run side by side"
 msgstr "Gleichzeitig ausführen"
@@ -22262,7 +22298,7 @@ msgstr "läuft…"
 msgid "Running…"
 msgstr "Läuft…"
 
-#: src/features/bots/components/trigger-editor.tsx:454
+#: src/features/bots/components/trigger-editor.tsx:527
 msgid "Runs"
 msgstr "Läufe"
 
@@ -22361,7 +22397,7 @@ msgstr "Beispiel-Threads, wie die Seitenleiste sie zeigt"
 #: src/features/agent-hub/components/leave-dialog.tsx:53
 #: src/features/bots/components/board-row.tsx:396
 #: src/features/bots/components/bot-soul.tsx:358
-#: src/features/bots/components/trigger-editor.tsx:448
+#: src/features/bots/components/trigger-editor.tsx:521
 #: src/features/code-suggestions/components/key-field.tsx:107
 #: src/features/editor/components/save-changes-dialog.tsx:83
 #: src/features/editor/components/unkept-dialog.tsx:62
@@ -22404,7 +22440,7 @@ msgstr "Änderungen an {singleName} speichern?"
 msgid "Save file…"
 msgstr "Datei speichern…"
 
-#: src/features/bots/components/trigger-editor.tsx:431
+#: src/features/bots/components/trigger-editor.tsx:499
 msgid "Save first; Test runs the saved trigger."
 msgstr "Speichere zuerst; Testen führt den gespeicherten Auslöser aus."
 
@@ -22432,7 +22468,7 @@ msgstr "Speichere diese Datei zuerst."
 msgid "Save to project…"
 msgstr "Im Projekt speichern…"
 
-#: src/features/bots/components/trigger-editor.tsx:531
+#: src/features/bots/components/trigger-editor.tsx:604
 msgid "Save your changes first"
 msgstr "Speichere zuerst deine Änderungen"
 
@@ -22969,15 +23005,15 @@ msgstr "Wird in {seconds} s gesendet"
 msgid "Sends right away"
 msgstr "Sendet sofort"
 
-#: src/features/bots/components/trigger-editor.tsx:276
+#: src/features/bots/components/trigger-editor.tsx:318
 msgid "Sent after a line naming the event; these are filled in: <0>{variables}</0>. The issue or message follows, marked as outside content."
 msgstr "Wird nach einer Zeile mit dem Ereignis gesendet; diese werden ausgefüllt: <0>{variables}</0>. Das Issue oder die Nachricht folgt, als Inhalt von außen markiert."
 
-#: src/features/bots/components/trigger-editor.tsx:271
+#: src/features/bots/components/trigger-editor.tsx:313
 msgid "Sent after a line naming the event; these are filled in: <0>{variables}</0>. Titles and text from GitHub follow, marked as outside content."
 msgstr "Wird nach einer Zeile mit dem Ereignis gesendet; diese werden ausgefüllt: <0>{variables}</0>. Titel und Text von GitHub folgen, als Inhalt von außen markiert."
 
-#: src/features/bots/components/trigger-editor.tsx:281
+#: src/features/bots/components/trigger-editor.tsx:323
 msgid "Sent as written, after a line naming the trigger and the time it was due."
 msgstr "Wird so gesendet, wie es hier steht, nach einer Zeile mit dem Auslöser und der fälligen Zeit."
 
@@ -23693,7 +23729,7 @@ msgstr "Nebeneinander"
 msgid "Side by side needs a new worktree per run; without one it skips."
 msgstr "Gleichzeitig geht nur mit einem neuen Worktree pro Durchlauf; ohne ihn wird übersprungen."
 
-#: src/features/bots/components/trigger-editor.tsx:377
+#: src/features/bots/components/trigger-editor.tsx:445
 msgid "Side by side needs a new worktree per run; without one it waits."
 msgstr "Nebeneinander geht nur mit einem neuen Worktree je Lauf, sonst wartet er."
 
@@ -23863,7 +23899,7 @@ msgstr "Überspringen"
 msgid "Skip it"
 msgstr "Überspringen"
 
-#: src/features/bots/components/trigger-editor.tsx:391
+#: src/features/bots/components/trigger-editor.tsx:459
 #: src/features/schedules/components/run-options.tsx:115
 msgid "Skip the new one"
 msgstr "Den neuen überspringen"
@@ -24576,11 +24612,11 @@ msgstr "Startet, sobald du „{title}“ geprüft hast"
 msgid "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 msgstr "Startet den Agenten im ACP-Modus. Setze einen Pfad oder ein Argument mit Leerzeichen in Anführungszeichen."
 
-#: src/features/bots/components/service-fields.tsx:97
+#: src/features/bots/components/service-fields.tsx:100
 msgid "Starts when somebody on Who can ask begins a message there with <0>@Mood Code {handle}</0>. The name of the bot can be left out when no other bot listens in the channel. Missing a channel? Type /invite @Mood Code in it."
 msgstr "Startet, wenn jemand auf Wer fragen darf dort eine Nachricht mit <0>@Mood Code {handle}</0> beginnt. Der Name des Bots kann wegfallen, wenn kein anderer Bot im Kanal zuhört. Fehlt ein Kanal? Schreib dort /invite @Mood Code."
 
-#: src/features/bots/components/service-fields.tsx:59
+#: src/features/bots/components/service-fields.tsx:61
 msgid "Starts when somebody on Who can ask writes <0>{mention}</0> in a comment. A mention from your own account always runs Supervised."
 msgstr "Startet, wenn jemand auf Wer fragen darf <0>{mention}</0> in einen Kommentar schreibt. Eine Erwähnung von deinem eigenen Konto läuft immer Beaufsichtigt."
 
@@ -24778,11 +24814,11 @@ msgid "Stop starting jobs at"
 msgstr "Keine Jobs mehr starten ab"
 
 #: src/features/worktrees/components/project-worktrees-group.tsx:193
-#: src/features/worktrees/utils.ts:300
+#: src/features/worktrees/utils.ts:315
 msgid "Stop the agent first"
 msgstr "Stoppe zuerst den Agenten"
 
-#: src/features/orchestration/utils.ts:1856
+#: src/features/orchestration/utils.ts:1857
 msgid "Stop the agents first"
 msgstr "Stoppe zuerst die Agenten"
 
@@ -24829,7 +24865,7 @@ msgstr "gestoppt"
 msgid "Stopped"
 msgstr "Gestoppt"
 
-#: src/features/orchestration/utils.ts:654
+#: src/features/orchestration/utils.ts:655
 msgid "Stopped “{title}”, because a question to another project may take {minutes} minutes at most"
 msgstr "„{title}“ wurde gestoppt, weil eine Frage an ein anderes Projekt höchstens {minutes} Minuten dauern darf"
 
@@ -25301,7 +25337,7 @@ msgstr "Team"
 msgid "Team: {name}"
 msgstr "Team: {name}"
 
-#: src/features/bots/components/service-fields.tsx:66
+#: src/features/bots/components/service-fields.tsx:68
 msgid "Teams"
 msgstr "Teams"
 
@@ -25402,8 +25438,8 @@ msgid "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
 msgstr "terraform fmt, terraform-ls für Fehler und Hover-Infos sowie TFLint beim Speichern."
 
 #: src/features/agent-hub/components/hook-form.tsx:154
-#: src/features/bots/components/trigger-editor.tsx:439
-#: src/features/bots/components/trigger-editor.tsx:567
+#: src/features/bots/components/trigger-editor.tsx:507
+#: src/features/bots/components/trigger-editor.tsx:640
 #: src/features/code-suggestions/components/setup-editor.tsx:168
 #: src/features/connections/components/github-row.tsx:73
 #: src/features/connections/components/key-service-row.tsx:101
@@ -25526,7 +25562,7 @@ msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als ne
 msgid "That run’s thread no longer exists"
 msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 
-#: src/features/orchestration/utils.ts:1267
+#: src/features/orchestration/utils.ts:1268
 msgid "That thread was deleted"
 msgstr "Dieser Thread wurde gelöscht"
 
@@ -25663,7 +25699,7 @@ msgstr "Der Agent schreibt einen neuen Plan und wartet wieder auf dein Ja. Gebau
 msgid "The agent writes a plan before it changes a file."
 msgstr "Der Agent schreibt einen Plan, bevor er eine Datei ändert."
 
-#: src/features/orchestration/utils.ts:675
+#: src/features/orchestration/utils.ts:676
 msgid "The agents asked other projects {most} questions for this prompt, which is the limit"
 msgstr "Die Agenten haben für diesen Prompt {most} Fragen an andere Projekte gestellt, mehr sind nicht erlaubt"
 
@@ -25679,23 +25715,23 @@ msgstr "Der Android-Emulator wurde nicht gefunden. Die Installation führt <0/> 
 msgid "The Android SDK was not found."
 msgstr "Das Android SDK wurde nicht gefunden."
 
-#: src/features/bots/work-notices.ts:92
+#: src/features/bots/work-notices.ts:100
 msgid "The answer could not be posted in {place}: {reason}"
 msgstr "Die Antwort konnte in {place} nicht gepostet werden: {reason}"
 
-#: src/features/bots/work-notices.ts:78
+#: src/features/bots/work-notices.ts:86
 msgid "The answer is not in {place} yet. Mood Code keeps trying for a day. {reason}"
 msgstr "Die Antwort steht noch nicht in {place}. Mood Code versucht es einen Tag lang weiter. {reason}"
 
-#: src/features/bots/work-notices.ts:72
+#: src/features/bots/work-notices.ts:80
 msgid "The answer looks like it has a password or key in it, so Mood Code did not post it in {place}. The person got a note instead."
 msgstr "Die Antwort scheint ein Passwort oder einen Schlüssel zu enthalten. Deshalb hat Mood Code sie nicht in {place} gepostet. Die Person hat stattdessen einen Hinweis bekommen."
 
-#: src/features/bots/work-notices.ts:85
+#: src/features/bots/work-notices.ts:93
 msgid "The answer may be missing in {place}. Mood Code did not post it again, because it could then be there twice. {reason}"
 msgstr "Die Antwort fehlt vielleicht in {place}. Mood Code hat sie nicht noch einmal gepostet, weil sie dann doppelt dastehen könnte. {reason}"
 
-#: src/features/bots/components/service-fields.tsx:108
+#: src/features/bots/components/service-fields.tsx:111
 msgid "The app is in no other channel. Type /invite @Mood Code in the one you want."
 msgstr "Die App ist in keinem weiteren Kanal. Schreib /invite @Mood Code in den, den du willst."
 
@@ -25735,10 +25771,10 @@ msgid "the bot {name}"
 msgstr "der Bot {name}"
 
 #: src/features/bots/work-notices.ts:17
-msgid "The bot changed {file}, which GitHub acts on by itself, so Mood Code opened no pull request. Look at the work in the worktree and push it yourself."
-msgstr "Der Bot hat {file} geändert, und GitHub reagiert von selbst auf diese Datei. Mood Code hat deshalb keinen Pull Request geöffnet. Sieh dir die Arbeit im Worktree an und pushe sie selbst."
+msgid "The bot changed {file}, which GitHub or a build service acts on by itself, so Mood Code opened no pull request. Look at the work in the worktree and push it yourself."
+msgstr "Der Bot hat {file} geändert. Darauf reagieren GitHub oder ein Build-Dienst von selbst, deshalb hat Mood Code keinen Pull Request geöffnet. Sieh dir die Arbeit im Worktree an und pushe sie selbst."
 
-#: src/features/bots/work-notices.ts:43
+#: src/features/bots/work-notices.ts:51
 msgid "The bot changed more than {limit} files, the most a bot’s pull request can have. The work is in the worktree."
 msgstr "Der Bot hat mehr als {limit} Dateien geändert. Mehr kann der Pull Request eines Bots nicht haben. Die Arbeit liegt im Worktree."
 
@@ -25778,7 +25814,7 @@ msgstr "Der Branch {branch} ist weg."
 msgid "The branch {branch} is kept with its {commits}."
 msgstr "Der Branch {branch} bleibt mit seinen {commits} erhalten."
 
-#: src/features/worktrees/utils.ts:368
+#: src/features/worktrees/utils.ts:383
 msgid "The branch {branch} keeps its unmerged commits."
 msgstr "Der Branch {branch} behält seine nicht gemergten Commits."
 
@@ -26286,11 +26322,11 @@ msgstr "Die Versionen von Mood Code, mit denen es läuft, etwa `{ENGINES_EXAMPLE
 msgid "The most anyone else gets once others can ask. Supervised asks you before commands."
 msgstr "Das Höchste, was andere bekommen, sobald sie fragen können. Beaufsichtigt fragt dich vor Befehlen."
 
-#: src/features/bots/components/trigger-editor.tsx:359
+#: src/features/bots/components/trigger-editor.tsx:427
 msgid "The most it runs with. Each run gets the lowest of this, what the person may use, and {othersAccess}, the most others get. Approvals go to Home and your Inbox."
 msgstr "Mehr Zugriff bekommt kein Lauf. Jeder Lauf bekommt das Niedrigste von diesem, dem, was die Person darf, und {othersAccess}, dem Höchsten für andere. Genehmigungen erscheinen in Home und in deinem Eingang."
 
-#: src/features/bots/components/trigger-editor.tsx:354
+#: src/features/bots/components/trigger-editor.tsx:422
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "Mehr Zugriff bekommt kein Lauf. Deine eigenen Pushes, Pull Requests und Releases bekommen ihn ganz, deine Kommentare nur Beaufsichtigt und Ereignisse von anderen höchstens {othersAccess}. Genehmigungen erscheinen in Home und in deinem Eingang."
 
@@ -26427,7 +26463,7 @@ msgstr "Die Seite funktioniert in einem dunklen und einem hellen Theme und bei 2
 msgid "The pattern takes too long here"
 msgstr "Das Muster braucht hier zu lange"
 
-#: src/features/bots/components/service-fields.tsx:46
+#: src/features/bots/components/service-fields.tsx:48
 msgid "The person who adds the label has to be on Who can ask, not the author of the issue."
 msgstr "Wer das Label hinzufügt, muss auf Wer fragen darf stehen, nicht der Autor des Issues."
 
@@ -26664,7 +26700,7 @@ msgstr "Der Soul und alles, was eingeschaltet ist, kommt in die Datei. Deine Ein
 msgid "The speech model is missing. Mood Code downloads it now, then try again."
 msgstr "Das Sprachmodell fehlt. Mood Code lädt es jetzt. Versuche es danach noch einmal."
 
-#: src/features/orchestration/utils.ts:1079
+#: src/features/orchestration/utils.ts:1080
 msgid "The sub-thread stopped, so it no longer waits for this answer"
 msgstr "Der Sub-Thread wurde gestoppt und wartet nicht mehr auf diese Antwort"
 
@@ -26720,7 +26756,7 @@ msgstr "Die JSON-Datei des Themes."
 msgid "The thread is removed from Mood Code, and this cannot be undone."
 msgstr "Der Thread wird aus Mood Code entfernt. Das lässt sich nicht rückgängig machen."
 
-#: src/features/worktrees/utils.ts:303
+#: src/features/worktrees/utils.ts:318
 msgid "The thread is still running in this worktree."
 msgstr "Der Thread läuft noch in diesem Worktree."
 
@@ -26750,7 +26786,7 @@ msgstr "Das Konto des Threads"
 msgid "The thread’s turn stops and its agent process ends with everything it started, such as dev servers. The next prompt starts the agent again."
 msgstr "Der Turn des Threads stoppt, und sein Agent-Prozess endet mit allem, was er gestartet hat, etwa Dev-Servern. Der nächste Prompt startet den Agenten neu."
 
-#: src/features/worktrees/utils.ts:690
+#: src/features/worktrees/utils.ts:705
 msgid "The thread’s worktree was kept"
 msgstr "Der Worktree des Threads wurde behalten"
 
@@ -26762,9 +26798,9 @@ msgstr "Der Worktree des Threads wurde entfernt."
 msgid "The tile’s colour when the project has no image."
 msgstr "Die Farbe der Kachel, wenn das Projekt kein Bild hat."
 
-#: src/features/bots/work-notices.ts:24
-msgid "The title or text looks like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree."
-msgstr "Der Titel oder Text scheint ein Passwort oder einen Schlüssel zu enthalten. Mood Code hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
+#: src/features/bots/work-notices.ts:32
+msgid "The title or text of the pull request, or the name of its branch, looks like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree."
+msgstr "Der Titel oder Text des Pull Requests oder der Name seines Branches scheint ein Passwort oder einen Schlüssel zu enthalten, deshalb hat Mood Code keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
 #: src/features/sidebar/components/card-lines-editor.tsx:32
 msgid "The title, and what the thread needs from you, always show."
@@ -26822,15 +26858,15 @@ msgstr "Der Windows-Fehler ist wackelig. Derselbe Commit lief vor einer Stunde d
 msgid "The working tree is clean."
 msgstr "Das Arbeitsverzeichnis ist sauber."
 
-#: src/features/worktrees/utils.ts:168
+#: src/features/worktrees/utils.ts:178
 msgid "The worktree is back in {root}, because something else is in its old folder now."
 msgstr "Der Worktree ist zurück in {root}, weil in seinem alten Ordner jetzt etwas anderes liegt."
 
-#: src/features/worktrees/utils.ts:166
+#: src/features/worktrees/utils.ts:176
 msgid "The worktree is back on the new branch {name}, because the name {branch} is taken now."
 msgstr "Der Worktree ist zurück auf dem neuen Branch {name}, weil der Name {branch} inzwischen vergeben ist."
 
-#: src/features/bots/trigger-runs.ts:357
+#: src/features/bots/trigger-runs.ts:360
 msgid "The worktree of this run could not be found"
 msgstr "Der Worktree dieses Laufs wurde nicht gefunden"
 
@@ -26838,19 +26874,19 @@ msgstr "Der Worktree dieses Laufs wurde nicht gefunden"
 msgid "The worktree still has the branch checked out."
 msgstr "Der Worktree hat den Branch noch ausgecheckt."
 
-#: src/features/worktrees/utils.ts:206
+#: src/features/worktrees/utils.ts:221
 msgid "The worktree was removed and its branch {branch} is gone. It is made again from {base}."
 msgstr "Der Worktree wurde entfernt und sein Branch {branch} ist weg. Er wird aus {base} neu erstellt."
 
-#: src/features/worktrees/utils.ts:214
+#: src/features/worktrees/utils.ts:229
 msgid "The worktree was removed, and its branch {branch} and {base} are gone. It is made again from the default branch {from}."
 msgstr "Der Worktree wurde entfernt, und sein Branch {branch} und {base} sind weg. Er wird aus dem Standard-Branch {from} neu erstellt."
 
-#: src/features/worktrees/utils.ts:234
+#: src/features/worktrees/utils.ts:249
 msgid "The worktree was removed. It is made again from its branch {branch}."
 msgstr "Der Worktree wurde entfernt. Er wird aus seinem Branch {branch} neu erstellt."
 
-#: src/features/worktrees/utils.ts:221
+#: src/features/worktrees/utils.ts:236
 msgid "The worktree was removed. It is made again on the new branch {name}, because {branch} is checked out elsewhere."
 msgstr "Der Worktree wurde entfernt. Er wird auf dem neuen Branch {name} neu erstellt, weil {branch} woanders ausgecheckt ist."
 
@@ -26866,7 +26902,7 @@ msgstr "Der Bericht ist entworfen. Zwei Aufgaben gehören noch niemandem."
 msgid "Their branches are kept."
 msgstr "Ihre Branches bleiben erhalten."
 
-#: src/features/worktrees/utils.ts:789
+#: src/features/worktrees/utils.ts:804
 msgid "Their branches are kept. Change this in Settings → Worktrees."
 msgstr "Ihre Branches bleiben erhalten. Ändern unter Einstellungen → Worktrees."
 
@@ -26940,7 +26976,7 @@ msgstr "Es gibt keinen Schlüssel für {name}."
 msgid "There is no note at {path}"
 msgstr "Unter {path} gibt es keine Notiz"
 
-#: src/features/bots/components/service-fields.tsx:72
+#: src/features/bots/components/service-fields.tsx:74
 msgid "There is no other team this key can read."
 msgstr "Es gibt kein weiteres Team, das dieser Schlüssel lesen kann."
 
@@ -26964,7 +27000,7 @@ msgstr "Diese gehören dir und bleiben auf diesem Mac:"
 msgid "These automations would start each other without end"
 msgstr "Diese Automatisierungen würden sich endlos gegenseitig starten"
 
-#: src/features/bots/work-notices.ts:52
+#: src/features/bots/work-notices.ts:60
 msgid "These files are not in the pull request: {files}"
 msgstr "Diese Dateien sind nicht im Pull Request: {files}"
 
@@ -27030,7 +27066,7 @@ msgstr "Dieser Agent kann seinen Chat nicht zurückspulen, der Chat bleibt also,
 msgid "This becomes its SOUL.md, which you can edit any time."
 msgstr "Daraus wird seine SOUL.md, die du jederzeit bearbeiten kannst."
 
-#: src/features/bots/work-notices.ts:57
+#: src/features/bots/work-notices.ts:65
 msgid "This bot does not commit its work, but it did this time. Mood Code left the commits on the branch."
 msgstr "Dieser Bot committet seine Arbeit nicht, hat es diesmal aber getan. Mood Code hat die Commits auf dem Branch gelassen."
 
@@ -27365,7 +27401,7 @@ msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
 #. placeholder {0}: settled.answer.text
-#: src/features/orchestration/utils.ts:1078
+#: src/features/orchestration/utils.ts:1079
 msgid "This was already answered: {0}"
 msgstr "Das wurde schon beantwortet: {0}"
 
@@ -27403,7 +27439,7 @@ msgstr "Thread {position}"
 msgid "Thread actions"
 msgstr "Thread-Aktionen"
 
-#: src/features/worktrees/utils.ts:383
+#: src/features/worktrees/utils.ts:398
 msgid "Thread archived"
 msgstr "Thread archiviert"
 
@@ -27793,7 +27829,7 @@ msgstr "Ein Issue einordnen"
 msgid "Triage new issues"
 msgstr "Neue Issues einordnen"
 
-#: src/features/bots/components/trigger-editor.tsx:288
+#: src/features/bots/components/trigger-editor.tsx:330
 msgid "Triage the issues opened since yesterday and label them."
 msgstr "Sichte die seit gestern eröffneten Issues und versieh sie mit Labels."
 
@@ -27818,7 +27854,7 @@ msgstr "Auslöser"
 msgid "Trigger “{detail}” fired on {where}"
 msgstr "Trigger „{detail}“ auf {where} ausgelöst"
 
-#: src/features/bots/trigger-runs.ts:333
+#: src/features/bots/trigger-runs.ts:336
 msgid "Trigger {name} failed"
 msgstr "Auslöser {name} ist fehlgeschlagen"
 
@@ -27910,7 +27946,7 @@ msgstr "Macht aus jedem neuen Issue, an dem man arbeiten kann, einen Job in Offe
 msgid "Turn off {name}"
 msgstr "{name} ausschalten"
 
-#: src/features/bots/components/trigger-editor.tsx:209
+#: src/features/bots/components/trigger-editor.tsx:251
 msgid "Turn off {shownName}"
 msgstr "{shownName} ausschalten"
 
@@ -27931,7 +27967,7 @@ msgstr "{displayName} einschalten"
 msgid "Turn on {name}"
 msgstr "{name} einschalten"
 
-#: src/features/bots/components/trigger-editor.tsx:209
+#: src/features/bots/components/trigger-editor.tsx:251
 msgid "Turn on {shownName}"
 msgstr "{shownName} einschalten"
 
@@ -28695,7 +28731,7 @@ msgstr "Lautstärke"
 msgid "VS Code snippets"
 msgstr "VS-Code-Snippets"
 
-#: src/features/bots/components/trigger-editor.tsx:392
+#: src/features/bots/components/trigger-editor.tsx:460
 #: src/features/schedules/components/run-options.tsx:116
 msgid "Wait for it"
 msgstr "Auf ihn warten"
@@ -28809,15 +28845,15 @@ msgstr "Aufwecken"
 msgid "Wake on sub-thread results"
 msgstr "Bei Sub-Thread-Ergebnissen aufwecken"
 
-#: src/features/bots/tools.ts:121
+#: src/features/bots/tools.ts:122
 msgid "Wants a trigger: {name}"
 msgstr "Möchte einen Auslöser: {name}"
 
-#: src/features/orchestration/utils.ts:1219
+#: src/features/orchestration/utils.ts:1220
 msgid "Wants to hand off work to “{title}”"
 msgstr "Möchte Arbeit an „{title}“ übergeben"
 
-#: src/features/orchestration/utils.ts:1219
+#: src/features/orchestration/utils.ts:1220
 msgid "Wants to hand off work to a new thread"
 msgstr "Möchte Arbeit an einen neuen Thread übergeben"
 
@@ -28886,7 +28922,7 @@ msgstr "Webhook"
 msgid "Webhooks"
 msgstr "Webhooks"
 
-#: src/features/bots/components/trigger-editor.tsx:231
+#: src/features/bots/components/trigger-editor.tsx:273
 msgid "Webhooks need a public URL, so they wait for a relay."
 msgstr "Webhooks brauchen eine öffentliche URL, deshalb warten sie auf ein Relay."
 
@@ -28899,7 +28935,7 @@ msgstr "Website"
 msgid "Weekday repo audit"
 msgstr "Werktägliche Repo-Prüfung"
 
-#: src/features/bots/components/trigger-editor.tsx:225
+#: src/features/bots/components/trigger-editor.tsx:267
 msgid "Weekday triage"
 msgstr "Werktags-Triage"
 
@@ -29196,8 +29232,8 @@ msgstr "Was du seit dem letzten Speichern getippt hast, geht verloren."
 msgid "What’s new"
 msgstr "Neuerungen"
 
-#: src/features/bots/components/trigger-editor.tsx:231
-#: src/features/bots/components/trigger-editor.tsx:232
+#: src/features/bots/components/trigger-editor.tsx:273
+#: src/features/bots/components/trigger-editor.tsx:274
 #: src/features/jobs/components/start-several-dialog.tsx:220
 #: src/features/jobs/components/start-several-dialog.tsx:223
 #: src/features/schedules/components/editor-page.tsx:178
@@ -29602,8 +29638,8 @@ msgstr "Arbeit"
 msgid "Work for your agents on a board: what waits, runs and is done"
 msgstr "Arbeit für deine Agenten auf einem Board: was wartet, läuft und fertig ist"
 
-#: src/features/bots/components/trigger-editor.tsx:294
-#: src/features/bots/components/trigger-editor.tsx:300
+#: src/features/bots/components/trigger-editor.tsx:336
+#: src/features/bots/components/trigger-editor.tsx:342
 msgid "Work in"
 msgstr "Arbeiten in"
 
@@ -29715,8 +29751,8 @@ msgstr "Worktree {label}, {threadCount}"
 msgid "worktree {placeName}"
 msgstr "Worktree {placeName}"
 
-#: src/features/worktrees/utils.ts:367
-#: src/features/worktrees/utils.ts:469
+#: src/features/worktrees/utils.ts:382
+#: src/features/worktrees/utils.ts:484
 msgid "Worktree deleted"
 msgstr "Worktree gelöscht"
 
@@ -29733,7 +29769,7 @@ msgstr "Worktree dieses Threads · folgt dem aktiven Thread"
 msgid "Worktree on {branch}"
 msgstr "Worktree auf {branch}"
 
-#: src/features/worktrees/utils.ts:84
+#: src/features/worktrees/utils.ts:93
 msgid "Worktree setup"
 msgstr "Worktree-Setup"
 

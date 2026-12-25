@@ -348,10 +348,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   zone), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
   projects, or a project's main folder), **Open a draft pull request** (off; needs a new worktree and a bot that commits
   its work: after a run that changed files Mood Code itself puts them into one commit on a new branch `bot/<bot>/<name>`
-  in the GitHub repository that was set when you turned it on, and opens a draft with the title and text the bot wrote;
-  the agent cannot push, and its own commits stay in the worktree; the work stays there too, and the thread and the
-  answer say why, when the run started from commits that are not on GitHub, changed a file GitHub acts on by itself, such
-  as a workflow, or a file that looks like a password or key, or more than 1,000 files, 10 MB in one or 50 MB in all;
+  in the GitHub repository that is shown beside the switch before you save it, and opens a draft with the title and text the bot wrote;
+  the switch says that GitHub can run the changed code as soon as the draft is open, that a bot can put local work you have
+  not pushed into its changes, and how far the agent is kept from pushing itself; in a public repository nothing names the
+  request, its link or the people; the agent's own commits stay in the worktree; the work stays there too, and the thread and the
+  answer say why, when the run started from commits that are not on GitHub, changed a file GitHub or another build service acts on by itself, such
+  as a workflow, a file that looks like a password or key, or one with something from your ignored files in it, or more than 1,000 files, 10 MB in one or 50 MB in all;
   the pull request starts no bot and no automation), **Access** (the lower of it and the bot's, also for runs in its chat),
   what to do **if the last run is still going** (skip, wait, or side by side in worktrees), **tries again** after a
   failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Discard, Delete
@@ -373,8 +375,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   `{issue.url}`, `{author}` and the like filled in, and titles and text from GitHub follow, wrapped as untrusted
   outside content. A **Slack** trigger picks channels the app was invited to and starts when somebody begins a message
   there, also in a thread, with `@Mood Code moss …`; the message gets an 👀 reaction at once, and the answer says how to
-  write back; the bot's name can be left out when it is the only one that listens in the channel, and
-  otherwise the reply lists the bots. A channel the app has left shows on the trigger and on the Slack row. A **Linear** trigger picks teams and starts when a label is added or `@moss` is
+  write back; an edited message starts nothing and shows in Activity; the bot's name can be left out when it is the only one that listens in the channel, and
+  otherwise the reply lists the bots. A channel the app has left shows on the trigger and on the Slack row, and the trigger says when nobody of the service is on Who can ask. A **Linear** trigger picks teams and starts when a label is added or `@moss` is
   written in a comment. Both start only for people on Who can ask, for a label the person who added it; when Linear does
   not say who that was, nothing starts and Activity says so. A run gets the lowest of the person's level, the trigger's
   and the bot's level for others. The answer goes into the message's thread or a comment on the issue, once, also when
@@ -1008,7 +1010,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   searches files touches a key file. Replace key and Disconnect are on
   the row, and Disconnect names what stops. A key Linear no longer accepts shows there and once in the Inbox, and nothing
   is asked until it is replaced. When Linear asks Mood Code to wait, it waits that long. Slack takes an app of your own: the row opens Slack's page with the manifest filled in, says where to
-  install it and where its two tokens are, and checks both and the app's permissions. The names of the triggers that use Linear or Slack show
+  install it and where its two tokens are, and checks both, that they are from the same app, and the app's permissions. The names of the triggers that use Linear or Slack show
   on their rows.
 - **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
@@ -1156,7 +1158,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   optional setup command; a project whose last thread ran on an environment and a folder that is not a git repository
   keep Main folder. On the first send Mood Code runs `git worktree add` under
   `<app data>/worktrees/<project id>/<slug>` on a new branch `mood/<slug>`, copies the git-ignored files that match the
-  project's `.worktreeinclude` (gitignore syntax, default `.env*`), and runs the setup command in a terminal tab. The
+  project's `.worktreeinclude` (gitignore syntax, default `.env*`; none of them when somebody else asked a bot for the work), and runs the setup command in a terminal tab. The
   thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and
   header show the branch with a worktree icon. The thread menus offer **Merge into <base>** (squash or merge commit;
   refused with the conflicting files, nothing touched, when the branches conflict or the worktree has uncommitted

@@ -9,7 +9,7 @@ mod scaffold;
 mod serve;
 mod source;
 mod storage;
-mod text;
+pub mod text;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ use crate::plugins::icons::{self, IconTheme};
 #[cfg(all(test, unix))]
 pub use library::tests as testing;
 pub use library::{Library, Plugin};
-pub use paths::is_secret_name;
+pub use paths::{is_git_name, is_secret_name};
 pub use serve::{SCHEME, handle};
 
 const CHANGED: &str = "user-plugins-changed";

@@ -329,13 +329,13 @@ export const TriggerEditor = ({
               <Trans>Needs a new worktree for each run.</Trans>
             ) : pullRequestsIn !== null && opensPullRequests ? (
               <Trans>
-                After a run that made commits, Mood Code pushes its branch to {pullRequestsIn} and opens a draft there.{' '}
-                {botName} itself cannot push, and nothing is merged.
+                After a run that changed files, Mood Code puts them into one commit on a new branch in {pullRequestsIn}{' '}
+                and opens a draft there. {botName} itself cannot push, and nothing is merged.
               </Trans>
             ) : (
               <Trans>
-                After a run that made commits, Mood Code pushes its branch to the GitHub repository of the project and
-                opens a draft there. {botName} itself cannot push, and nothing is merged.
+                After a run that changed files, Mood Code puts them into one commit on a new branch in the GitHub
+                repository of the project and opens a draft there. {botName} itself cannot push, and nothing is merged.
               </Trans>
             )
           }

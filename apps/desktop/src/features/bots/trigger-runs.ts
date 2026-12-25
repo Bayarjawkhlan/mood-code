@@ -12,7 +12,7 @@ import { isRunning, onPromptGate, sendPrompt, sendQueuedNow } from '@/features/t
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { PromptRequest, Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import type { Bot, ChannelRequest, ScheduleFire, Trigger, WorkEnd } from '@/lib/ipc'
+import type { Bot, ChannelRequest, PullWords, ScheduleFire, Trigger, WorkEnd } from '@/lib/ipc'
 import { isLimited, lowerAccess } from './caps'
 import { chatForRequest, chatForTrigger } from './chat-threads'
 import { referenceOf } from './chats'
@@ -38,6 +38,7 @@ import {
   repliesDue,
   replyWithWork,
   runRequestOf,
+  splitReply,
   triggerEntries,
   triggerPrompt,
   turnReply
@@ -342,10 +343,15 @@ const settling = new Map<string, ReturnType<typeof setTimeout>>()
 
 const isChatRun = (thread: Thread) => thread.bot?.role === 'chat'
 
-const NO_WORK: WorkEnd = { pullRequest: null, kept: [], hold: null, problem: null }
+const NO_WORK: WorkEnd = { pullRequest: null, leftOut: [], hasCommits: false, hold: null, problem: null }
 
-// What the owner's two switches want done with the branch of a finished run.
-const endWork = async (run: TriggerRun, thread: Thread, bot: Bot, trigger: Trigger): Promise<WorkEnd> => {
+const endWork = async (
+  run: TriggerRun,
+  thread: Thread,
+  bot: Bot,
+  trigger: Trigger,
+  words: PullWords | null
+): Promise<WorkEnd> => {
   const { path, root } = thread.worktree ?? {}
   const worktree = root ?? path
   if (worktree == null) return { ...NO_WORK, problem: t`The worktree of this run could not be found` }
@@ -353,7 +359,8 @@ const endWork = async (run: TriggerRun, thread: Thread, bot: Bot, trigger: Trigg
     title: run.request?.source === undefined ? trigger.name : (run.request.title ?? trigger.name),
     reference: run.request ? referenceOf(run.request) : null,
     url: run.request?.url ?? null,
-    requester: run.request?.requester ?? null
+    requester: run.request?.requester ?? null,
+    words
   }
   return ipc
     .botsWorkEnd(bot.id, trigger.id, { worktree, endedAt: thread.lastTurnEndedAt }, about)
@@ -366,12 +373,13 @@ const finishWork = async (run: TriggerRun, thread: Thread, facts: Facts) => {
   const bot = findBot(run.botId)
   const trigger = bot?.triggers.find((item) => item.id === run.triggerId)
   const isOwnTree = trigger?.workIn.type === 'worktree'
+  const { reply: said, words } = splitReply(facts.reply)
   ending.add(run.id)
-  const end = bot && trigger && isOwnTree ? await endWork(run, thread, bot, trigger) : NO_WORK
+  const end = bot && trigger && isOwnTree ? await endWork(run, thread, bot, trigger, words) : NO_WORK
   ending.delete(run.id)
-  tellWorkEnd(thread.id, end, bot?.commitsWork === true)
+  tellWorkEnd(thread.id, end)
   const wantsPullRequest = bot?.commitsWork === true && trigger?.pullRequestsIn != null
-  const reply = replyWithWork(facts.reply, end, wantsPullRequest)
+  const reply = replyWithWork(said, end, wantsPullRequest)
   finish(run.triggerId, run.id, { status: 'done', isFinal: false }, null, { ...facts, reply })
 }
 

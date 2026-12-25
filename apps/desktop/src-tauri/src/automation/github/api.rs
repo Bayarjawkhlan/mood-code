@@ -105,6 +105,24 @@ pub async fn signed_in_login() -> AppResult<String> {
     Ok(login)
 }
 
+#[derive(Deserialize)]
+pub struct User {
+    pub login: String,
+    pub id: u64,
+}
+
+pub async fn signed_in_user() -> AppResult<User> {
+    let response = get("user", None).await?;
+    if !response.is_ok() {
+        return Err(AppError::msg("gh is not signed in to github.com"));
+    }
+    serde_json::from_value(response.json()?).map_err(|error| {
+        AppError::msg(format!(
+            "GitHub sent a reply Mood Code cannot read: {error}"
+        ))
+    })
+}
+
 // The body goes through stdin, so nothing an agent wrote can become a `gh` flag.
 pub async fn post_comment(repo: &str, number: u64, body: &str) -> AppResult<Option<String>> {
     let mut command = gh();

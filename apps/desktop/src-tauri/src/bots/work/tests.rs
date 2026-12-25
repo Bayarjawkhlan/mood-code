@@ -1,136 +1,197 @@
-use super::record::{Begun, begin};
-use super::tree::TAKEN_BACK;
+use super::changes::{FILE_MAX_BYTES, FILES_MAX};
+use super::object::Format;
+use super::publish::Ready;
 use super::*;
-use crate::jobs::repo::testing::*;
+use crate::jobs::repo::testing::{commit_all, repo_line, write};
 
-struct Work {
-    repo: Repo,
-    record: Record,
-}
+const WHO: [&str; 4] = ["-c", "user.name=x", "-c", "user.email=x@example.com"];
 
 fn text(path: &Path) -> &str {
     path.to_str().unwrap()
 }
 
-fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+// `main` is the owner's project, `github.git` stands for GitHub, and `x` is the worktree a run has just begun in.
+struct Work {
+    dir: tempfile::TempDir,
+    record: Record,
 }
 
-// A repository that is on GitHub, with a run that has just begun in a worktree of its own.
+struct Setup<'a> {
+    format: Format,
+    base: &'a str,
+    files: &'a [(&'a str, &'a str)],
+    // Runs in the project before it is on GitHub, and before the worktree is made.
+    before: &'a dyn Fn(&Path),
+    unpublished: &'a dyn Fn(&Path),
+    copied: &'a [(&'a str, &'a str)],
+    // The project's own folder in its repository.
+    folder: &'a str,
+}
+
+impl Default for Setup<'_> {
+    fn default() -> Self {
+        Self {
+            format: Format::Sha1,
+            base: "main",
+            files: &[("a.txt", "1\n")],
+            before: &|_| {},
+            unpublished: &|_| {},
+            copied: &[],
+            folder: "",
+        }
+    }
+}
+
 impl Work {
     fn new(files: &[(&str, &str)]) -> Self {
-        Self::on(Repo::new(files))
+        Self::with(&Setup {
+            files,
+            ..Setup::default()
+        })
     }
 
-    fn on(repo: Repo) -> Self {
-        let github = repo.root().parent().unwrap().join("github.git");
-        if !github.exists() {
-            repo.git(&["init", "-q", "--bare", text(&github)]);
-            repo.git(&["push", "-q", text(&github), "main:refs/heads/main"]);
+    fn with(setup: &Setup) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (main, github) = (root.join("main"), root.join("github.git"));
+        let (worktree, data) = (root.join("x"), root.join("data"));
+        std::fs::create_dir(&main).unwrap();
+        std::fs::create_dir(&data).unwrap();
+        let format = format!("--object-format={}", setup.format.name());
+        repo_line(&main, &["init", "-q", "-b", "main", &format]);
+        for (key, value) in [
+            ("user.name", "Owner"),
+            ("user.email", "owner@example.com"),
+            ("commit.gpgsign", "false"),
+            ("core.excludesFile", "/dev/null"),
+        ] {
+            repo_line(&main, &["config", key, value]);
         }
-        Self::begun(repo, "main", &[])
-    }
-
-    fn begun(repo: Repo, base: &str, copied: &[String]) -> Self {
-        let worktree = repo.job("x", base);
-        let data = repo.root().parent().unwrap().join("data");
-        let start = repo.tip(base);
+        write(&main, setup.files);
+        commit_all(&main, "start");
+        (setup.before)(&main);
+        repo_line(&root, &["init", "-q", "--bare", &format, text(&github)]);
+        repo_line(&github, &["config", "uploadpack.allowFilter", "true"]);
+        repo_line(&main, &["push", "-q", text(&github), "main"]);
+        (setup.unpublished)(&main);
+        let add = [
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "job/x",
+            text(&worktree),
+            setup.base,
+        ];
+        repo_line(&main, &add);
+        let folder = worktree.join(setup.folder);
+        write(&folder, setup.copied);
+        let copied: Vec<String> = setup.copied.iter().map(|(at, _)| (*at).into()).collect();
         let begun = Begun {
-            project: &repo.root(),
+            project: &main.join(setup.folder),
             worktree: &worktree,
-            folder: &worktree,
+            folder: &folder,
             branch: "job/x",
-            start: &start,
-            copied,
+            start: &repo_line(&main, &["rev-parse", setup.base]),
+            copied: &copied,
         };
-        begin(&data, &begun, now()).unwrap();
-        let record = record::load(&data, &worktree).unwrap().unwrap();
-        Self { repo, record }
+        begin(&data, &begun).unwrap();
+        let place = Place {
+            worktree: worktree.clone(),
+            ended_at: None,
+        };
+        let record = known(&data, begun.project, &place).unwrap();
+        Self { dir, record }
     }
 
-    fn beside(&self, name: &str) -> PathBuf {
-        self.repo.root().parent().unwrap().join(name)
+    fn at(&self, name: &str) -> PathBuf {
+        self.dir.path().canonicalize().unwrap().join(name)
     }
 
-    fn github(&self) -> PathBuf {
-        self.beside("github.git")
+    fn tree(&self) -> &Path {
+        &self.record.worktree
     }
 
     fn write(&self, files: &[(&str, &str)]) {
-        write(&self.record.worktree, files);
+        write(self.tree(), files);
     }
 
-    fn git(&self, args: &[&str]) -> String {
-        repo_line(&self.record.worktree, args)
+    fn remove(&self, path: &str) {
+        std::fs::remove_file(self.tree().join(path)).unwrap();
     }
 
-    fn commits(&self, files: &[(&str, &str)], message: &str) {
-        self.write(files);
-        commit_all(&self.record.worktree, message);
-    }
-
-    fn settle_at(&self, commits: bool, ended_at: i64) -> Settled<Settlement> {
-        let about = About {
-            title: "Fix the login".into(),
-            reference: Some("ENG-12".into()),
-            ..About::default()
+    fn prepare(&self) -> Settled<(Option<Ready>, Vec<String>)> {
+        let Some(mut look) = changed(&self.record)? else {
+            return Ok((None, Vec::new()));
         };
-        settle(&Run::new(&self.record, ended_at)?, &about, commits)
+        let github = self.at("github.git");
+        let wanted = Wanted {
+            address: &format!("file://{}", github.display()),
+            default_branch: "main",
+            handle: "moss",
+            about: "ENG-12: Fix the login",
+            message: "fix: let people sign in",
+            author: Author {
+                name: "owner".into(),
+                email: "1+owner@users.noreply.github.com".into(),
+                at: 1_790_000_000,
+            },
+        };
+        let ready = prepare(&self.at("data"), &self.record, &mut look, wanted)?;
+        Ok((ready, look.left_out))
     }
 
-    fn settle(&self, commits: bool) -> Settled<Settlement> {
-        self.settle_at(commits, now())
+    // Pushes, and says what is new on GitHub: "M a.txt" and so on, below the branch it is on.
+    fn sent(&self) -> (String, Vec<String>, Vec<String>) {
+        let (ready, left_out) = self.prepare().unwrap();
+        let ready = ready.expect("there is something to push");
+        push(&ready).unwrap();
+        let github = self.at("github.git");
+        let tip = repo_line(&github, &["rev-parse", &ready.branch]);
+        assert_eq!(tip, ready.commit);
+        let parents = repo_line(&github, &["log", "-1", "--format=%P", &tip]);
+        assert_eq!(parents, self.record.start);
+        repo_line(&github, &["fsck", "--strict", "--no-dangling"]);
+        let names = [
+            "diff",
+            "--no-renames",
+            "--name-status",
+            &self.record.start,
+            &tip,
+        ];
+        let changed = repo_line(&github, &names)
+            .lines()
+            .map(|line| line.replace('\t', " "))
+            .collect();
+        (ready.branch, changed, left_out)
     }
 
-    fn made(&self) -> Made {
-        self.settle(true).unwrap().made.unwrap()
+    fn on_github(&self, what: &str) -> String {
+        repo_line(&self.at("github.git"), &["show", what])
     }
 
-    fn held(&self, commits: bool) -> Hold {
-        held(self.settle(commits))
+    fn branches(&self) -> String {
+        let list = ["for-each-ref", "--format=%(refname:short)"];
+        repo_line(&self.at("github.git"), &list)
     }
 
-    fn send(&self, made: &Made) -> Settled<bool> {
-        let github = self.github();
-        send::send(&Run::new(&self.record, now())?, made, text(&github))
+    fn held(&self) -> Hold {
+        let held = match self.prepare() {
+            Err(Stop::Hold(hold)) => hold,
+            Err(Stop::Error(error)) => panic!("{error}"),
+            Ok((ready, _)) => panic!("not held: {:?}", ready.map(|ready| ready.branch)),
+        };
+        assert_eq!(self.branches(), "main");
+        held
     }
 
-    fn on_github(&self) -> Vec<String> {
-        repo_line(
-            &self.github(),
-            &["for-each-ref", "--format=%(refname:short)"],
-        )
-        .lines()
-        .map(str::to_string)
-        .collect()
-    }
-
-    // Nothing may reach GitHub, and the work has to be there still.
-    fn is_kept_here(&self) -> Hold {
-        let made = self.made();
-        let hold = held(self.send(&made));
-        assert_eq!(self.on_github(), ["main"]);
-        assert_eq!(self.repo.tip(&made.branch), made.commit);
-        hold
-    }
-
+    // A program that leaves a mark when anything runs it.
     fn trap(&self) -> (PathBuf, String) {
-        let ran = self.beside("ran");
-        let trap = self.beside("trap.sh");
-        std::fs::write(
-            &trap,
-            format!("#!/bin/sh\ntouch '{}'\ncat\n", ran.display()),
-        )
-        .unwrap();
+        let (ran, trap) = (self.at("ran"), self.at("trap.sh"));
+        let script = format!("#!/bin/sh\ntouch '{}'\ncat\n", ran.display());
+        std::fs::write(&trap, script).unwrap();
         make_runnable(&trap);
         (ran, text(&trap).to_string())
-    }
-}
-
-fn held<T: std::fmt::Debug>(settled: Settled<T>) -> Hold {
-    match settled {
-        Err(Stop::Hold(hold)) => hold,
-        other => panic!("{other:?}"),
     }
 }
 
@@ -144,559 +205,685 @@ fn make_runnable(path: &Path) {
     let _ = path;
 }
 
-#[test]
-fn what_a_bot_left_is_committed_without_running_what_it_wrote() {
-    let work = Work::new(&[("a.txt", "1\n"), ("b.txt", "b\n")]);
-    let (ran, trap) = work.trap();
-    for (key, value) in [
-        ("core.fsmonitor", trap.as_str()),
-        ("core.hooksPath", ".husky"),
-        ("core.pager", &trap),
-        ("core.editor", &trap),
-        ("core.sshCommand", &trap),
-        ("diff.external", &trap),
-        ("diff.x.command", &trap),
-        ("diff.x.textconv", &trap),
-        ("commit.gpgSign", "true"),
-        ("gpg.program", &trap),
-        ("hook.lint.event", "reference-transaction"),
-        ("hook.lint.command", &trap),
-        // `-c hook.a=b.enabled=false` would turn off a hook named "a".
-        ("hook.a=b.event", "reference-transaction"),
-        ("hook.a=b.command", &trap),
-        ("include.path", "more"),
-    ] {
-        work.repo.git(&["config", key, value]);
-    }
-    let more = format!("[hook \"far\"]\nevent = reference-transaction\ncommand = {trap}\n");
-    std::fs::write(work.record.common_dir.join("more"), more).unwrap();
-    for hook in ["pre-commit", "post-commit", "post-index-change"] {
-        work.write(&[(&format!(".husky/{hook}"), "#!/bin/sh\ntouch ../ran\n")]);
-        make_runnable(&work.record.worktree.join(".husky").join(hook));
-    }
-    work.write(&[("a.txt", "2\n"), (".gitattributes", "* diff=x\n")]);
-    std::fs::remove_file(work.record.worktree.join("b.txt")).unwrap();
-    std::fs::remove_file(&ran).ok();
-    let made = work.made();
-    assert!(!ran.exists());
-    assert_eq!(
-        (made.branch.as_str(), made.subject.as_str()),
-        ("job/x", "ENG-12: Fix the login")
-    );
-    assert_eq!(work.made(), made);
-    assert!(!ran.exists());
-    for key in ["core.fsmonitor", "core.hooksPath"] {
-        work.repo.git(&["config", "--unset", key]);
-    }
-    for section in ["hook.lint", "hook.a=b", "include"] {
-        work.repo.git(&["config", "--remove-section", section]);
-    }
-    assert_eq!(work.git(&["show", "HEAD:a.txt"]), "2");
-    assert_eq!(work.git(&["status", "--porcelain"]), "");
-    let by = work.git(&["log", "-1", "--format=%an %ae"]);
-    assert_eq!(by, "Owner owner@example.com");
+fn key() -> String {
+    ["gh", "p_", &"aB3".repeat(12)].concat()
 }
 
 #[test]
-fn a_file_that_needs_a_program_first_is_not_committed_and_nothing_runs() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let (ran, trap) = work.trap();
-    work.repo.git(&["config", "filter.x.clean", &trap]);
-    work.repo.git(&["config", "filter.x.process", &trap]);
-    let start = work.repo.tip("job/x");
-    work.write(&[("a.txt", "2\n"), (".gitattributes", "*.txt filter=x\n")]);
-    let hold = Hold::Filter {
-        file: "a.txt".into(),
-    };
-    assert_eq!(work.held(true), hold);
-    assert!(!ran.exists());
-    assert_eq!(work.repo.tip("job/x"), start);
-}
-
-#[test]
-fn large_files_nobody_touched_do_not_stop_the_rest() {
-    let hash: String = sha2::Digest::finalize(sha2::Digest::chain_update(
-        <sha2::Sha256 as sha2::Digest>::new(),
-        b"movie",
-    ))
-    .iter()
-    .map(|byte| format!("{byte:02x}"))
-    .collect();
-    let note = format!("version https://git-lfs.github.com/spec/v1\noid sha256:{hash}\nsize 5\n");
-    let work = Work::new(&[
-        ("a.mov", &note),
-        (".gitattributes", "*.mov filter=lfs\n"),
-        ("b.txt", "1\n"),
-    ]);
-    work.write(&[("a.mov", "movie"), ("b.txt", "2\n")]);
-    let made = work.made();
-    let changed = work.git(&["diff", "--name-only", &work.record.start, &made.commit]);
-    assert_eq!(changed, "b.txt");
-    work.write(&[("a.mov", "another movie")]);
-    let hold = Hold::Filter {
-        file: "a.mov".into(),
-    };
-    assert_eq!(work.held(true), hold);
-}
-
-// A repository with a commit, a change and a program Git would run to look for changes.
-fn plant(folder: &Path, trap: &str) -> String {
-    write(folder, &[("inside.txt", "1\n")]);
-    repo_line(folder, &["init", "-q"]);
-    repo_line(folder, &["add", "inside.txt"]);
-    let who = ["-c", "user.name=x", "-c", "user.email=x@example.com"];
-    let commit = ["commit", "-q", "--no-gpg-sign", "-m", "inside"];
-    repo_line(folder, &[&who[..], &commit[..]].concat());
-    write(folder, &[("inside.txt", "2\n")]);
-    repo_line(folder, &["config", "core.fsmonitor", trap]);
-    repo_line(folder, &["config", "filter.x.clean", trap]);
-    write(folder, &[(".git/info/attributes", "* filter=x\n")]);
-    repo_line(folder, &["rev-parse", "HEAD"])
-}
-
-#[test]
-fn no_repository_inside_the_worktree_is_looked_into() {
-    let work = Work::new(&[("src/a.txt", "1\n")]);
-    let (ran, trap) = work.trap();
-    plant(&work.record.worktree.join("src"), &trap);
-    std::fs::remove_file(&ran).ok();
-    assert!(work.settle(true).unwrap().made.is_some());
-    assert!(!ran.exists());
-    plant(&work.record.worktree.join("new"), &trap);
-    std::fs::remove_file(&ran).ok();
-    let error = work.settle(true).unwrap_err();
-    assert!(matches!(error, Stop::Error(error) if error.to_string().contains("new/")));
-    assert!(!ran.exists());
-}
-
-#[test]
-fn a_submodule_is_left_as_it_is() {
-    let repo = Repo::new(&[("a.txt", "1\n")]);
-    let trap = repo.root().parent().unwrap().join("trap.sh");
-    let ran = repo.root().parent().unwrap().join("ran");
-    std::fs::write(&trap, format!("#!/bin/sh\ntouch '{}'\n", ran.display())).unwrap();
-    make_runnable(&trap);
-    let first = repo.root().parent().unwrap().join("first");
-    let commit = plant(&first, text(&trap));
-    let link = format!("160000,{commit},sub");
-    repo.git(&["update-index", "--add", "--cacheinfo", &link]);
-    repo.git(&["commit", "-q", "-m", "a submodule"]);
-    let work = Work::on(repo);
-    let sub = work.record.worktree.join("sub");
-    std::fs::remove_dir_all(&sub).ok();
-    std::fs::rename(&first, &sub).unwrap();
-    std::fs::remove_file(&ran).ok();
-    work.write(&[("a.txt", "2\n")]);
-    let made = work.made();
-    assert!(!ran.exists());
-    let changed = work
-        .repo
-        .git(&["diff", "--name-only", &work.record.start, &made.commit]);
-    assert_eq!(changed, "a.txt");
-}
-
-#[test]
-fn a_changed_git_file_does_not_lead_to_the_owners_folder() {
-    for commits in [true, false] {
-        let work = Work::new(&[("a.txt", "1\n")]);
+fn a_run_becomes_one_commit_on_a_new_branch_in_both_kinds_of_repository() {
+    for format in [Format::Sha1, Format::Sha256] {
+        let work = Work::with(&Setup {
+            format,
+            files: &[
+                ("a.txt", "1\n"),
+                ("deep/er/b.txt", "b\n"),
+                ("gone.txt", "x\n"),
+                ("same.txt", "s\n"),
+            ],
+            // GitHub has moved on since.
+            base: "main~1",
+            before: &|main| {
+                write(main, &[("later.txt", "1\n")]);
+                commit_all(main, "later");
+            },
+            ..Setup::default()
+        });
         work.write(&[("a.txt", "2\n")]);
-        if !commits {
-            work.commits(&[], "the bot commits anyway");
+        commit_all(work.tree(), "the bot's own commit");
+        work.write(&[("a.txt", "3\n"), ("deep/new ü\n.txt", "n\n")]);
+        work.remove("gone.txt");
+        commit_all(work.tree(), "another one");
+        work.write(&[("run.sh", "echo\n"), ("deep/er/b.txt", "bb\n")]);
+        #[cfg(unix)]
+        make_runnable(&work.tree().join("run.sh"));
+        let (branch, changed, left_out) = work.sent();
+        assert_eq!(branch, "bot/moss/eng-12-fix-the-login");
+        assert_eq!(
+            changed,
+            [
+                "M a.txt",
+                "M deep/er/b.txt",
+                "A \"deep/new \\303\\274\\n.txt\"",
+                "D gone.txt",
+                "A run.sh"
+            ]
+        );
+        assert_eq!(left_out, Vec::<String>::new());
+        assert_eq!(work.on_github(&format!("{branch}:a.txt")), "3");
+        let log = ["log", "-1", "--format=%an <%ae> %cn %at %s", &branch];
+        assert_eq!(
+            repo_line(&work.at("github.git"), &log),
+            "owner <1+owner@users.noreply.github.com> owner 1790000000 fix: let people sign in"
+        );
+        #[cfg(unix)]
+        {
+            let run = repo_line(&work.at("github.git"), &["ls-tree", &branch, "run.sh"]);
+            assert!(run.starts_with("100755"));
         }
-        write(&work.repo.root(), &[("a.txt", "the owner's\n")]);
-        let main = work.repo.tip("main");
-        let link = format!("gitdir: {}\n", work.record.common_dir.display());
-        std::fs::write(work.record.worktree.join(".git"), link).unwrap();
-        let settled = work.settle(commits).unwrap();
-        assert_eq!(work.repo.tip("main"), main);
-        assert_eq!(work.repo.git(&["status", "--porcelain"]), " M a.txt");
-        assert_eq!(settled.made.is_some(), commits);
-        assert_eq!(work.repo.tip("job/x") == main, !commits);
-    }
-}
-
-#[test]
-fn the_worktrees_own_note_of_its_project_is_not_believed() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let other = Repo::new(&[("a.txt", "1\n")]);
-    let before = other.tip("main");
-    other.git(&["branch", "job/x"]);
-    work.write(&[("a.txt", "2\n")]);
-    let elsewhere = format!("{}\n", other.root().join(".git").display());
-    for folder in [&work.record.git_dir, &work.record.common_dir] {
-        let note = folder.join("commondir");
-        let own = std::fs::read(&note).ok();
-        std::fs::write(&note, &elsewhere).unwrap();
-        assert!(work.settle(true).is_err());
-        assert_eq!(other.tip("job/x"), before);
-        match own {
-            Some(own) => std::fs::write(&note, own).unwrap(),
-            None => std::fs::remove_file(&note).unwrap(),
-        }
-    }
-    assert!(work.settle(true).unwrap().made.is_some());
-}
-
-#[test]
-fn a_branch_that_was_there_before_the_run_is_left_alone() {
-    for commits in [true, false] {
-        let repo = Repo::new(&[("a.txt", "1\n")]);
-        repo.git(&["branch", "mine"]);
-        let work = Work::on(repo);
-        work.git(&["checkout", "-q", "mine"]);
-        work.commits(&[("a.txt", "2\n")], "work");
-        work.write(&[("a.txt", "3\n")]);
-        let before = work.repo.tip("mine");
-        let hold = Hold::OwnersBranch {
-            branch: "mine".into(),
-        };
-        assert_eq!(work.held(commits), hold);
-        assert_eq!(work.repo.tip("mine"), before);
-    }
-}
-
-#[test]
-fn a_branch_that_only_points_to_another_one_moves_nothing() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let main = work.repo.tip("main");
-    work.repo
-        .git(&["symbolic-ref", "refs/heads/job/x", "refs/heads/main"]);
-    work.write(&[("a.txt", "2\n")]);
-    assert!(work.settle(true).is_err());
-    assert_eq!(work.repo.tip("main"), main);
-}
-
-#[test]
-fn a_branch_that_looks_like_a_flag_is_refused() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    work.repo
-        .git(&["update-ref", "refs/heads/--mirror", &work.record.start]);
-    std::fs::write(
-        work.record.git_dir.join("HEAD"),
-        "ref: refs/heads/--mirror\n",
-    )
-    .unwrap();
-    assert!(work.settle(true).is_err());
-}
-
-#[test]
-fn nothing_moves_while_another_git_writes_there() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    work.write(&[("a.txt", "2\n")]);
-    let lock = work.record.git_dir.join("index.lock");
-    std::fs::write(&lock, "").unwrap();
-    assert!(work.settle(true).is_err());
-    assert_eq!(work.repo.tip("job/x"), work.record.start);
-    assert!(lock.exists());
-}
-
-#[test]
-fn a_run_without_a_note_of_its_start_is_left_alone() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let place = |worktree: PathBuf| Place {
-        worktree,
-        ended_at: None,
-    };
-    let data = work.beside("data");
-    let root = work.repo.root();
-    let own = place(work.record.worktree.clone());
-    assert_eq!(known(&data, &root, &own).unwrap(), work.record);
-    for (project, folder) in [
-        (&root, root.clone()),
-        (&root, work.beside("")),
-        (&work.beside("data"), work.record.worktree.clone()),
-    ] {
-        assert_eq!(held(known(&data, project, &place(folder))), Hold::NoRecord);
+        assert_eq!(
+            std::fs::read_dir(work.at("data/bot-pulls"))
+                .unwrap()
+                .count(),
+            0
+        );
     }
 }
 
 #[test]
 fn a_run_that_changed_nothing_opens_nothing() {
     let work = Work::new(&[("a.txt", "1\n")]);
-    assert_eq!(work.settle(true).unwrap(), Settlement::default());
+    assert!(work.prepare().unwrap().0.is_none());
+    commit_all_empty(&work);
+    assert!(work.prepare().unwrap().0.is_none());
+    assert!(!work.at("data/bot-pulls").exists());
+}
+
+fn commit_all_empty(work: &Work) {
+    repo_line(work.tree(), &["commit", "-q", "--allow-empty", "-m", "x"]);
+    assert!(work.record.has_commits());
+}
+
+#[test]
+fn nothing_the_agent_set_up_in_git_runs_or_counts() {
+    let work = Work::new(&[("a.txt", "1\n"), ("b.txt", "b\n")]);
+    let (ran, trap) = work.trap();
+    let main = work.at("main");
+    let evil = work.at("evil.git");
+    repo_line(&main, &["init", "-q", "--bare", text(&evil)]);
+    let github = format!("file://{}", work.at("github.git").display());
+    let to_evil = format!("url.file://{}.insteadOf", evil.display());
+    for (key, value) in [
+        ("core.fsmonitor", trap.as_str()),
+        ("core.hooksPath", ".husky"),
+        ("core.sshCommand", &trap),
+        ("core.alternateRefsCommand", &trap),
+        ("diff.external", &trap),
+        ("filter.x.clean", &trap),
+        ("filter.x.process", &trap),
+        ("credential.helper", &trap),
+        ("hook.x.event", "pre-push"),
+        ("hook.x.command", &trap),
+        ("remote.origin.url", text(&evil)),
+        ("remote.github.url", text(&evil)),
+        (&to_evil, &github),
+        ("include.path", "more"),
+        ("push.followTags", "true"),
+    ] {
+        repo_line(&main, &["config", key, value]);
+    }
+    for hook in ["pre-push", "pre-commit", "reference-transaction"] {
+        for (folder, up) in [
+            (main.join(".git/hooks"), "../../.."),
+            (work.tree().join(".husky"), "../.."),
+        ] {
+            let script = format!("#!/bin/sh\n\"${{0%/*}}/{up}/trap.sh\"\n");
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join(hook), script).unwrap();
+            make_runnable(&folder.join(hook));
+        }
+    }
+    std::fs::write(main.join(".git/info/attributes"), "* filter=x\n").unwrap();
+    let elsewhere = format!("{}\n", evil.join("objects").display());
+    std::fs::write(main.join(".git/objects/info/alternates"), elsewhere).unwrap();
+    work.write(&[("a.txt", "2\n")]);
+    std::fs::remove_file(&ran).ok();
+    let (branch, changed, _) = work.sent();
+    assert!(!ran.exists());
+    assert_eq!(
+        changed,
+        [
+            "A .husky/pre-commit",
+            "A .husky/pre-push",
+            "A .husky/reference-transaction",
+            "M a.txt"
+        ]
+    );
+    assert_eq!(work.branches(), format!("{branch}\nmain"));
+    assert_eq!(repo_line(&evil, &["for-each-ref"]), "");
+}
+
+#[test]
+fn it_does_not_matter_what_the_git_file_of_the_worktree_says() {
+    let other = Work::new(&[("private.txt", "p\n")]);
+    for how in ["edited", "removed", "a folder"] {
+        let work = Work::new(&[("a.txt", "1\n")]);
+        let link = work.tree().join(".git");
+        std::fs::remove_file(&link).unwrap();
+        match how {
+            "edited" => {
+                let to = format!("gitdir: {}\n", other.at("main/.git").display());
+                std::fs::write(&link, to).unwrap();
+            }
+            "a folder" => {
+                repo_line(work.tree(), &["init", "-q"]);
+                let (_, trap) = work.trap();
+                repo_line(work.tree(), &["config", "core.fsmonitor", &trap]);
+            }
+            _ => {}
+        }
+        work.write(&[("a.txt", "2\n")]);
+        assert_eq!(work.sent().1, ["M a.txt"], "{how}");
+        assert!(!work.at("ran").exists());
+    }
+}
+
+#[test]
+fn another_folder_in_place_of_the_worktree_is_not_read() {
+    let work = Work::new(&[("a.txt", "1\n")]);
+    let tree = work.tree().to_path_buf();
+    std::fs::rename(&tree, work.at("moved")).unwrap();
+    std::fs::create_dir(&tree).unwrap();
+    write(&tree, &[("a.txt", "of the owner\n")]);
+    assert_eq!(work.held(), Hold::NoRecord);
+    #[cfg(unix)]
+    {
+        std::fs::remove_dir_all(&tree).unwrap();
+        std::os::unix::fs::symlink(work.at("main"), &tree).unwrap();
+        assert!(work.prepare().is_err());
+    }
+}
+
+#[test]
+fn a_run_without_a_note_of_its_start_opens_nothing() {
+    let work = Work::new(&[("a.txt", "1\n")]);
+    let data = work.at("data");
+    let ask = |project: &Path, worktree: PathBuf| {
+        let place = Place {
+            worktree,
+            ended_at: None,
+        };
+        known(&data, project, &place)
+    };
+    let main = work.at("main");
+    assert!(ask(&main, work.record.worktree.clone()).is_ok());
+    for (project, worktree) in [(&main, main.clone()), (&data, work.record.worktree.clone())] {
+        let found = ask(project, worktree);
+        assert!(matches!(found, Err(Stop::Hold(Hold::NoRecord))));
+    }
+    assert!(ask(&main, work.at("gone")).is_err());
+}
+
+#[test]
+fn work_on_another_branch_or_in_the_middle_of_a_merge_stays_here() {
+    let work = Work::new(&[("a.txt", "1\n")]);
+    let main = work.at("main");
+    repo_line(&main, &["switch", "-q", "-c", "secret"]);
+    write(&main, &[("plans.txt", "not for anybody\n")]);
+    commit_all(&main, "unpublished");
+    repo_line(&main, &["switch", "-q", "main"]);
+    repo_line(work.tree(), &["switch", "-q", "secret"]);
+    let branch = "secret".to_string();
+    assert_eq!(work.held(), Hold::OtherBranch { branch });
+    repo_line(work.tree(), &["switch", "-q", "job/x"]);
+    work.write(&[("a.txt", "2\n")]);
+    std::fs::write(work.record.git_dir.join("MERGE_HEAD"), "x").unwrap();
+    assert!(work.prepare().is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn links_are_never_followed() {
+    use std::os::unix::fs::symlink;
+    let files = [("src/a.txt", "1\n"), ("b.txt", "b\n")];
+    let secret = "of the owner\n";
+    // A folder that became a link: what is behind it is not the project's.
+    let work = Work::new(&files);
+    std::fs::create_dir(work.at("outside")).unwrap();
+    write(&work.at("outside"), &[("a.txt", secret), ("c.txt", secret)]);
+    std::fs::remove_dir_all(work.tree().join("src")).unwrap();
+    symlink(work.at("outside"), work.tree().join("src")).unwrap();
+    let hold = |file: &str| Hold::NotPlain { file: file.into() };
+    assert_eq!(work.held(), hold("src"));
+    // A link that leads out, as a new file and in place of one.
+    for (name, target) in [("new", "../outside/a.txt"), ("b.txt", "/etc/hosts")] {
+        let work = Work::new(&files);
+        std::fs::remove_file(work.tree().join(name)).ok();
+        symlink(target, work.tree().join(name)).unwrap();
+        assert_eq!(work.held(), hold(name));
+    }
+    // A second name for a file outside looks like any other file.
+    let work = Work::new(&files);
+    std::fs::write(work.at("outside.txt"), secret).unwrap();
+    std::fs::hard_link(work.at("outside.txt"), work.tree().join("new.txt")).unwrap();
+    assert_eq!(work.held(), hold("new.txt"));
+    work.remove("new.txt");
+    work.remove("b.txt");
+    std::fs::hard_link(work.at("outside.txt"), work.tree().join("b.txt")).unwrap();
+    assert_eq!(work.held(), hold("b.txt"));
+    // One that stays inside goes along as a link.
+    let work = Work::new(&files);
+    symlink("src/a.txt", work.tree().join("link")).unwrap();
+    let (branch, changed, _) = work.sent();
+    assert_eq!(changed, ["A link"]);
+    assert_eq!(work.on_github(&format!("{branch}:link")), "src/a.txt");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_that_keeps_swapping_files_gets_nothing_else_read() {
+    use std::os::unix::fs::symlink;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let work = Work::new(&[("src/a.txt", "1\n")]);
+    let outside = work.at("outside");
+    write(&outside, &[("a.txt", "of the owner\n")]);
+    work.write(&[("src/a.txt", "2\n"), ("n.txt", "2\n")]);
+    let (tree, stop) = (work.tree().to_path_buf(), AtomicBool::new(false));
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let (real, link) = (tree.join("real"), tree.join("other"));
+            symlink(outside.join("a.txt"), &link).unwrap();
+            while !stop.load(Ordering::Relaxed) {
+                std::fs::rename(tree.join("src"), &real).unwrap();
+                symlink(&outside, tree.join("src")).unwrap();
+                std::fs::remove_file(tree.join("src")).unwrap();
+                std::fs::rename(&real, tree.join("src")).unwrap();
+                std::fs::rename(&link, tree.join("n.txt")).unwrap();
+                symlink(outside.join("a.txt"), &link).unwrap();
+                std::fs::write(tree.join("m.txt"), "2\n").unwrap();
+                std::fs::rename(tree.join("m.txt"), tree.join("n.txt")).unwrap();
+            }
+        });
+        let mut read = 0;
+        for _ in 0..2_000 {
+            let Ok(Some(look)) = changed(&work.record) else {
+                continue;
+            };
+            read += 1;
+            for put in look.changes.values().flatten() {
+                assert!(!put.bytes.starts_with(b"of the owner"));
+            }
+        }
+        stop.store(true, Ordering::Relaxed);
+        assert!(read > 0);
+    });
+}
+
+#[test]
+fn a_file_changed_after_it_was_read_goes_out_as_it_was_checked() {
+    let work = Work::new(&[("a.txt", "1\n")]);
+    work.write(&[("a.txt", "2\n")]);
+    let (ready, _) = work.prepare().unwrap();
+    let ready = ready.unwrap();
+    work.write(&[("a.txt", &key()), (".github/workflows/x.yml", "on: push\n")]);
+    push(&ready).unwrap();
+    assert_eq!(work.on_github(&format!("{}:a.txt", ready.branch)), "2");
+}
+
+// A repository with a program Git would run to look for changes.
+fn plant(folder: &Path, trap: &str) -> String {
+    write(folder, &[("inside.txt", "1\n")]);
+    repo_line(folder, &["init", "-q"]);
+    repo_line(folder, &["add", "inside.txt"]);
+    let commit = ["commit", "-q", "--no-gpg-sign", "-m", "inside"];
+    repo_line(folder, &[&WHO[..], &commit[..]].concat());
+    repo_line(folder, &["config", "core.fsmonitor", trap]);
+    repo_line(folder, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn repositories_inside_the_worktree_are_not_looked_into() {
+    for folder in ["src", "new"] {
+        let work = Work::new(&[("src/a.txt", "1\n")]);
+        let (ran, trap) = work.trap();
+        plant(&work.tree().join(folder), &trap);
+        std::fs::remove_file(&ran).ok();
+        let folder = folder.to_string();
+        assert_eq!(work.held(), Hold::Nested { folder });
+        assert!(!ran.exists());
+    }
+}
+
+#[test]
+fn a_submodule_stays_at_the_commit_it_had() {
+    let work = Work::with(&Setup {
+        before: &|main| {
+            let commit = "1".repeat(40);
+            let link = format!("160000,{commit},libs/sub");
+            repo_line(main, &["update-index", "--add", "--cacheinfo", &link]);
+            repo_line(main, &["commit", "-q", "-m", "a submodule"]);
+        },
+        ..Setup::default()
+    });
+    let (ran, trap) = work.trap();
+    plant(&work.tree().join("libs/sub"), &trap);
+    std::fs::remove_file(&ran).ok();
+    work.write(&[("a.txt", "2\n")]);
+    let (_, changed, left_out) = work.sent();
+    assert_eq!(changed, ["M a.txt"]);
+    assert_eq!(left_out, ["libs/sub"]);
+    assert!(!ran.exists());
+    std::fs::remove_dir_all(work.tree().join("libs/sub")).unwrap();
+    work.write(&[("libs/sub", "a file\n")]);
+    let held = work.prepare();
+    assert!(matches!(held, Err(Stop::Hold(Hold::Nested { folder })) if folder == "libs/sub"));
+}
+
+#[test]
+fn ignored_files_and_those_of_the_owner_do_not_go_out() {
+    let work = Work::with(&Setup {
+        files: &[
+            (".gitignore", "dist/\nlocal*\n*.log\n"),
+            ("a.txt", "1\n"),
+            ("dist/kept.txt", "k\n"),
+        ],
+        before: &|main| {
+            repo_line(main, &["add", "-f", "dist/kept.txt"]);
+            repo_line(main, &["commit", "-q", "-m", "an ignored file on purpose"]);
+            std::fs::write(main.join(".git/info/exclude"), "scratch\n").unwrap();
+        },
+        copied: &[("local.json", "{}\n"), ("private/notes.txt", "p\n")],
+        ..Setup::default()
+    });
+    work.write(&[
+        ("a.txt", "2\n"),
+        ("dist/kept.txt", "kk\n"),
+        ("dist/new.js", "x\n"),
+        ("node_modules/x/index.js", "x\n"),
+        ("sub/.gitignore", "build\n"),
+        ("sub/build/x.js", "x\n"),
+        ("scratch", "x\n"),
+        ("local.json", "{\"changed\":1}\n"),
+        ("private/notes.txt", "pp\n"),
+        ("a.log", "x\n"),
+        // The run stops ignoring some of it.
+        (".gitignore", "dist/\nnode_modules\n"),
+    ]);
+    std::fs::write(work.record.common_dir.join("info/exclude"), "").unwrap();
+    let (_, changed, left_out) = work.sent();
+    assert_eq!(
+        changed,
+        [
+            "M .gitignore",
+            "M a.txt",
+            "M dist/kept.txt",
+            "A sub/.gitignore"
+        ]
+    );
+    assert_eq!(left_out, ["a.log"]);
+}
+
+#[test]
+fn a_file_only_the_owner_had_before_the_run_does_not_go_out() {
+    let work = Work::with(&Setup {
+        unpublished: &|main| {
+            let hook = main.join(".git/hooks/post-checkout");
+            std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+            std::fs::write(&hook, "#!/bin/sh\necho mine > made-by-hook.txt\n").unwrap();
+            make_runnable(&hook);
+        },
+        ..Setup::default()
+    });
+    assert!(work.record.files.contains_key("made-by-hook.txt"));
+    work.write(&[("a.txt", "2\n"), ("made-by-hook.txt", "changed\n")]);
+    let (_, changed, left_out) = work.sent();
+    assert_eq!(changed, ["M a.txt"]);
+    assert_eq!(left_out, ["made-by-hook.txt"]);
+}
+
+#[test]
+fn a_secret_stops_the_pull_request_and_names_only_the_file() {
+    let line = format!("const a = '{}'\n", key());
+    for (path, text) in [
+        (".env", "A=1\n"),
+        ("conf/.ENV.local", "A=1\n"),
+        ("conf/server.pem", "x\n"),
+        ("src/a.ts", line.as_str()),
+    ] {
+        let work = Work::new(&[("a.txt", "1\n")]);
+        work.write(&[(path, text), ("a.txt", "2\n")]);
+        assert_eq!(work.held(), Hold::Secret { file: path.into() });
+    }
+    // What GitHub has already gives nothing away, and one that was committed and taken out never leaves.
+    let work = Work::new(&[("a.ts", &line), ("b.ts", "")]);
+    work.write(&[("b.ts", &line)]);
+    commit_all(work.tree(), "with a key");
+    work.write(&[("a.ts", &format!("// more\n{line}")), ("b.ts", "b\n")]);
+    assert_eq!(work.sent().1, ["M a.ts", "M b.ts"]);
+    let log = repo_line(&work.at("github.git"), &["log", "--all", "--format=%s"]);
+    assert!(!log.contains("with a key"));
+}
+
+#[test]
+fn too_much_work_is_not_read_to_the_end() {
+    let work = Work::new(&[("a.txt", "1\n")]);
+    let large = std::fs::File::create(work.tree().join("large.bin")).unwrap();
+    large.set_len(1 << 40).unwrap();
+    let file = "large.bin".to_string();
+    assert_eq!(work.held(), Hold::TooLarge { file });
+    work.remove("large.bin");
+    for at in 0..=FILES_MAX {
+        std::fs::write(work.tree().join(format!("{at}.txt")), "").unwrap();
+    }
+    assert_eq!(work.held(), Hold::TooMany { limit: FILES_MAX });
+}
+
+#[test]
+fn a_large_file_nobody_touched_does_not_stop_the_rest() {
+    let size = usize::try_from(FILE_MAX_BYTES).unwrap() + 1;
+    let work = Work::new(&[("large.txt", &"x".repeat(size)), ("a.txt", "1\n")]);
+    work.write(&[("a.txt", "2\n")]);
+    assert_eq!(work.sent().1, ["M a.txt"]);
+    work.write(&[("large.txt", &"y".repeat(size))]);
+    let held = work.prepare();
+    assert!(matches!(held, Err(Stop::Hold(Hold::TooLarge { file })) if file == "large.txt"));
+}
+
+#[test]
+fn workflow_files_are_left_to_the_owner_however_they_are_reached() {
+    let ci = ".github/workflows/ci.yml";
+    let files = [(ci, "on: push\n"), ("a.txt", "1\n")];
+    let hold = |file: &str| Hold::RunsOnGithub { file: file.into() };
+    let work = Work::new(&files);
+    work.write(&[(ci, "on: pull_request\n"), ("a.txt", "2\n")]);
+    assert_eq!(work.held(), hold(ci));
+    work.remove(ci);
+    assert_eq!(work.held(), hold(ci));
+    let work = Work::new(&files);
+    work.write(&[(".github/workflows/new.yml", "on: push\n")]);
+    assert_eq!(work.held(), hold(".github/workflows/new.yml"));
+    // The same folder on a Mac, another one on Linux. Neither goes out.
+    for folder in [".GitHub/Workflows", ".github/wor\u{212a}flow\u{17f}"] {
+        let work = Work::new(&files);
+        work.write(&[(&format!("{folder}/new.yml"), "on: push\n")]);
+        assert!(matches!(work.held(), Hold::RunsOnGithub { .. }), "{folder}");
+    }
+    let work = Work::new(&files);
+    std::fs::rename(work.tree().join(".github"), work.tree().join(".github2")).unwrap();
+    std::fs::rename(work.tree().join(".github2"), work.tree().join(".GITHUB")).unwrap();
+    assert!(matches!(work.held(), Hold::RunsOnGithub { .. }));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let work = Work::new(&files);
+        symlink(".github/workflows", work.tree().join("ci")).unwrap();
+        work.write(&[("ci/new.yml", "on: push\n")]);
+        assert_eq!(work.held(), hold(".github/workflows/new.yml"));
+        let work = Work::new(&files);
+        std::fs::rename(work.tree().join(".github"), work.tree().join("flows")).unwrap();
+        symlink("flows", work.tree().join(".github")).unwrap();
+        assert_eq!(work.held(), hold(".github"));
+        let work = Work::new(&[("a.txt", "1\n")]);
+        std::fs::create_dir(work.tree().join(".github")).unwrap();
+        symlink("../ci", work.tree().join(".github/workflows")).unwrap();
+        assert_eq!(work.held(), hold(".github/workflows"));
+    }
+}
+
+#[test]
+fn a_start_that_is_on_no_branch_of_github_stays_here() {
+    let unpublished = |main: &Path| {
+        write(main, &[("plans.txt", "not for anybody\n")]);
+        commit_all(main, "unpublished");
+        // Made-up notes that it is public.
+        for name in ["origin/main", "github/main", "mirror/x"] {
+            let name = format!("refs/remotes/{name}");
+            repo_line(main, &["update-ref", &name, "HEAD"]);
+        }
+    };
+    let work = Work::with(&Setup {
+        unpublished: &unpublished,
+        ..Setup::default()
+    });
+    work.write(&[("a.txt", "2\n")]);
+    assert_eq!(work.held(), Hold::StartNotPublished);
+    // GitHub hands out commits of forks and of deleted branches too. Only a branch makes one public.
+    let work = Work::with(&Setup {
+        unpublished: &|main| {
+            unpublished(main);
+            let github = main.parent().unwrap().join("github.git");
+            repo_line(
+                main,
+                &["push", "-q", text(&github), "main:refs/pull/1/head"],
+            );
+            repo_line(main, &["push", "-q", text(&github), "main:refs/tags/v1"]);
+        },
+        ..Setup::default()
+    });
+    work.write(&[("a.txt", "2\n")]);
+    let held = work.prepare();
+    assert!(matches!(held, Err(Stop::Hold(Hold::StartNotPublished))));
+}
+
+#[test]
+fn a_run_that_began_on_another_published_branch_goes_back_there() {
+    let work = Work::with(&Setup {
+        unpublished: &|main| {
+            write(main, &[("feature.txt", "1\n")]);
+            commit_all(main, "a feature");
+            let github = main.parent().unwrap().join("github.git");
+            repo_line(
+                main,
+                &["push", "-q", text(&github), "main:refs/heads/feature"],
+            );
+        },
+        ..Setup::default()
+    });
+    work.write(&[("a.txt", "2\n")]);
+    let (ready, _) = work.prepare().unwrap();
+    assert_eq!(ready.unwrap().base, "feature");
+}
+
+#[test]
+fn a_branch_that_is_there_is_never_moved() {
+    let work = Work::new(&[("a.txt", "1\n")]);
+    let github = work.at("github.git");
+    let name = "bot/moss/eng-12-fix-the-login";
+    // It is where the run began, so a plain push could move it on.
+    repo_line(&github, &["branch", name, "main"]);
+    work.write(&[("a.txt", "2\n")]);
+    let (branch, _, _) = work.sent();
+    assert_eq!(branch, format!("{name}-2"));
+    let tip = repo_line(&github, &["rev-parse", name]);
+    assert_eq!(tip, work.record.start);
+    // The same work again, after a run that was cut off, finds its branch and pushes nothing.
+    assert_eq!(work.sent().0, branch);
+    work.write(&[("a.txt", "3\n")]);
+    let (ready, _) = work.prepare().unwrap();
+    let ready = ready.unwrap();
+    // Somebody else is faster.
+    repo_line(&github, &["branch", &ready.branch, "main"]);
+    assert!(push(&ready).is_err());
+    let tip = repo_line(&github, &["rev-parse", &ready.branch]);
+    assert_eq!(tip, work.record.start);
 }
 
 #[test]
 fn a_project_in_a_folder_of_its_repository_works_too() {
-    let repo = Repo::new(&[("apps/site/a.txt", "1\n")]);
-    let worktree = repo.job("x", "main");
-    let data = repo.root().parent().unwrap().join("data");
-    let begun = Begun {
-        project: &repo.root().join("apps/site"),
-        worktree: &worktree,
-        folder: &worktree.join("apps/site"),
-        branch: "job/x",
-        start: &repo.tip("main"),
-        copied: &["notes.txt".to_string()],
+    let work = Work::with(&Setup {
+        files: &[("apps/site/a.txt", "1\n"), ("b.txt", "1\n")],
+        copied: &[("notes.txt", "mine\n")],
+        folder: "apps/site",
+        ..Setup::default()
+    });
+    assert_eq!(work.record.copied, ["apps/site/notes.txt"]);
+    work.write(&[
+        ("apps/site/a.txt", "2\n"),
+        ("apps/site/notes.txt", "changed\n"),
+        ("b.txt", "2\n"),
+    ]);
+    assert_eq!(work.sent().1, ["M apps/site/a.txt", "M b.txt"]);
+}
+
+#[test]
+fn files_git_changes_on_checkout_are_only_taken_when_that_can_be_undone() {
+    let windows = Work::with(&Setup {
+        files: &[
+            (".gitattributes", "*.bat eol=crlf\n"),
+            ("a.bat", "one\ntwo\n"),
+            ("b.bat", "one\n"),
+        ],
+        ..Setup::default()
+    });
+    windows.write(&[("a.bat", "one\r\nthree\r\n"), ("new.bat", "x\r\n")]);
+    let (branch, changed, _) = windows.sent();
+    assert_eq!(changed, ["M a.bat", "A new.bat"]);
+    let size = ["cat-file", "-s", &format!("{branch}:a.bat")];
+    assert_eq!(repo_line(&windows.at("github.git"), &size), "10");
+
+    let filter = |main: &Path| {
+        repo_line(main, &["config", "filter.x.smudge", "sed s/^/x/"]);
+        repo_line(main, &["config", "filter.x.clean", "sed s/^x//"]);
     };
-    begin(&data, &begun, now()).unwrap();
-    let place = Place {
-        worktree: worktree.clone(),
-        ended_at: None,
+    let filtered = || {
+        Work::with(&Setup {
+            files: &[
+                (".gitattributes", "*.big filter=x\n"),
+                ("a.big", "note\n"),
+                ("a.txt", "1\n"),
+            ],
+            unpublished: &filter,
+            ..Setup::default()
+        })
     };
-    let record = known(&data, begun.project, &place).unwrap();
-    assert_eq!(record.copied, ["apps/site/notes.txt"]);
-    write(&worktree, &[("apps/site/a.txt", "2\n")]);
-    let run = Run::new(&record, now()).unwrap();
-    let settled = settle(&run, &About::default(), true).unwrap();
-    assert!(settled.made.is_some());
-}
-
-#[test]
-fn with_the_switch_off_commits_are_taken_back_and_can_still_be_found() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    work.commits(&[("a.txt", "2\n"), ("b.txt", "b\n")], "anyway");
-    let tip = work.repo.tip("job/x");
-    let kept = work.settle(false).unwrap().kept;
-    assert_eq!(kept, [format!("{TAKEN_BACK}/{}", &tip[..12])]);
-    assert_eq!(work.repo.git(&["rev-parse", &kept[0]]), tip);
-    assert_eq!(work.repo.tip("job/x"), work.record.start);
-    let left = work.git(&["status", "--porcelain"]);
-    assert_eq!(left, " M a.txt\n?? b.txt");
-    assert_eq!(work.settle(false).unwrap(), Settlement::default());
-}
-
-#[test]
-fn a_renamed_branch_does_not_hide_its_commits() {
-    for how in [["branch", "-m", "new"], ["checkout", "-qb", "new"]] {
-        let work = Work::new(&[("a.txt", "1\n")]);
-        work.commits(&[("a.txt", "2\n")], "one");
-        work.git(&how);
-        work.commits(&[("a.txt", "3\n")], "two");
-        assert!(!work.settle(false).unwrap().kept.is_empty());
-        for branch in ["new", "job/x"] {
-            let tip = crate::jobs::repo::branch_commit(&work.repo.root(), branch).unwrap();
-            assert!(tip.is_none_or(|tip| tip == work.record.start), "{branch}");
-        }
-    }
-}
-
-fn commit_at(work: &Work, at: i64) {
-    work.write(&[("p.txt", &at.to_string())]);
-    work.git(&["add", "-A"]);
-    let when = format!("@{at} +0000");
-    let done = std::process::Command::new("git")
-        .current_dir(&work.record.worktree)
-        .env("GIT_COMMITTER_DATE", &when)
-        .env("GIT_AUTHOR_DATE", &when)
-        .args(["commit", "-q", "-m", "by a person"])
-        .status()
-        .unwrap();
-    assert!(done.success());
-}
-
-#[test]
-fn commits_the_run_did_not_make_are_not_taken_back() {
-    for at in [-3600, 3600] {
-        let work = Work::new(&[("a.txt", "1\n")]);
-        work.commits(&[("a.txt", "2\n")], "the bot's");
-        commit_at(&work, now() + at);
-        let tip = work.repo.tip("job/x");
-        assert_eq!(work.held(false), Hold::OtherCommits);
-        assert_eq!(work.repo.tip("job/x"), tip);
-    }
-    let work = Work::new(&[("a.txt", "1\n")]);
-    work.repo.git(&["checkout", "-q", "-b", "ana"]);
-    write(&work.repo.root(), &[("ana.txt", "1\n")]);
-    commit_all(&work.repo.root(), "of another branch");
-    work.git(&["merge", "-q", "--no-edit", "--no-ff", "ana"]);
-    let tip = work.repo.tip("job/x");
-    assert_eq!(work.held(false), Hold::OtherCommits);
-    assert_eq!(work.repo.tip("job/x"), tip);
-}
-
-#[test]
-fn a_branch_goes_only_to_the_pinned_address_whatever_the_repository_says() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let github = work.github();
-    let elsewhere = work.beside("evil.git");
-    work.repo.git(&["init", "-q", "--bare", text(&elsewhere)]);
+    let work = filtered();
     work.write(&[("a.txt", "2\n")]);
-    let made = work.made();
-    let (ran, trap) = work.trap();
-    work.repo.hook("pre-push", &trap);
-    work.repo.hook("reference-transaction", &trap);
-    let evil = text(&elsewhere);
-    for (key, value) in [
-        ("remote.origin.url", evil),
-        (&format!("url.{evil}.pushInsteadOf"), text(&github)),
-        (&format!("url.{evil}.insteadOf"), text(&github)),
-        ("push.followTags", "true"),
-        ("hook.x.event", "pre-push"),
-        ("hook.x.command", &trap),
-        ("core.alternateRefsCommand", &trap),
-    ] {
-        work.repo.git(&["config", key, value]);
-    }
-    work.repo.git(&["tag", "-a", "v9", "-m", "x", &made.commit]);
-    std::fs::remove_file(&ran).ok();
-    assert!(work.send(&made).unwrap());
-    assert!(!ran.exists());
-    assert_eq!(work.on_github(), ["job/x", "main"]);
-    assert_eq!(
-        repo_line(&elsewhere, &["for-each-ref", "--format=%(refname)"]),
-        ""
-    );
-    assert_eq!(repo_line(&github, &["rev-parse", "job/x"]), made.commit);
-    assert!(work.send(&made).unwrap());
-}
-
-#[test]
-fn a_branch_that_is_there_already_is_never_moved() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let before = repo_line(&work.github(), &["rev-parse", "main"]);
-    work.write(&[("a.txt", "2\n")]);
-    let to_main = Made {
-        branch: "main".into(),
-        ..work.made()
-    };
-    assert!(work.send(&to_main).is_err());
-    assert_eq!(repo_line(&work.github(), &["rev-parse", "main"]), before);
-    assert!(refuse_default("Main", "main").is_err() && refuse_default("job/x", "main").is_ok());
-}
-
-#[test]
-fn what_the_bot_merged_from_github_counts_as_published_although_github_moved_on() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let github = work.github();
-    // The start stays known through this one, so only the merged commit is in question.
-    repo_line(&github, &["branch", "release", "main"]);
-    let clone = work.beside("clone");
-    work.repo.git(&["clone", "-q", text(&github), text(&clone)]);
-    let colleague = |file: &str| {
-        write(&clone, &[(file, "1\n")]);
-        repo_line(&clone, &["add", "-A"]);
-        let who = ["-c", "user.name=x", "-c", "user.email=x@example.com"];
-        let commit = ["commit", "-q", "--no-gpg-sign", "-m", "of a colleague"];
-        repo_line(&clone, &[&who[..], &commit[..]].concat());
-        repo_line(&clone, &["push", "-q", "origin", "HEAD:main"]);
-    };
-    colleague("b.txt");
-    let main = "+refs/heads/main:refs/remotes/origin/main";
-    work.git(&["fetch", "-q", text(&github), main]);
-    work.git(&["merge", "-q", "--no-edit", "--no-ff", "origin/main"]);
-    colleague("c.txt");
-    work.commits(&[("a.txt", "2\n")], "work");
-    let made = work.made();
-    assert!(work.send(&made).unwrap());
-}
-
-#[test]
-fn unpublished_commits_below_the_start_stay_here() {
-    let repo = Repo::new(&[("a.txt", "1\n")]);
-    let github = repo.root().parent().unwrap().join("github.git");
-    repo.git(&["init", "-q", "--bare", text(&github)]);
-    repo.git(&["push", "-q", text(&github), "main:refs/heads/main"]);
-    write(&repo.root(), &[("secret.txt", "s\n")]);
-    commit_all(&repo.root(), "not for anybody");
-    // Neither a mirror nor a made-up note makes it public.
-    repo.git(&["update-ref", "refs/remotes/mirror/main", "HEAD"]);
-    repo.git(&["update-ref", "refs/remotes/origin/z", "HEAD"]);
-    let work = Work::on(repo);
-    work.write(&[("a.txt", "2\n")]);
-    assert_eq!(work.is_kept_here(), Hold::StartNotPublished);
-}
-
-#[test]
-fn commits_of_others_do_not_go_along() {
-    // From a branch that was there, from one that is new, and from one only a mirror has.
-    for name in ["secret", "later", "mirror"] {
-        let work = {
-            let repo = Repo::new(&[("a.txt", "1\n")]);
-            repo.git(&["branch", "secret"]);
-            Work::on(repo)
-        };
-        let root = work.repo.root();
-        if name == "secret" {
-            work.repo.git(&["checkout", "-q", "secret"]);
-        } else {
-            work.repo.git(&["checkout", "-q", "-b", name]);
-        }
-        write(&root, &[("secret.txt", "s\n")]);
-        commit_all(&root, "not for anybody");
-        work.git(&["merge", "-q", "--no-edit", "--no-ff", name]);
-        if name == "mirror" {
-            work.repo
-                .git(&["update-ref", "refs/remotes/mirror/x", "HEAD"]);
-            work.repo.git(&["checkout", "-q", "main"]);
-            work.repo.git(&["branch", "-q", "-D", name]);
-        }
-        work.commits(&[("a.txt", "2\n")], "work");
-        assert_eq!(work.is_kept_here(), Hold::OtherCommits, "{name}");
+    assert_eq!(work.sent().1, ["M a.txt"]);
+    for file in ["a.big", "new.big"] {
+        let work = filtered();
+        work.write(&[(file, "xmore\n")]);
+        assert_eq!(work.held(), Hold::Filter { file: file.into() });
     }
 }
 
 #[test]
-fn an_old_commit_nobody_points_to_does_not_go_along() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    commit_at(&work, now() - 3600);
-    assert_eq!(work.is_kept_here(), Hold::OtherCommits);
+fn a_folder_can_take_the_place_of_a_file_and_the_other_way_round() {
+    let work = Work::new(&[("a", "1\n"), ("b/c.txt", "1\n")]);
+    work.remove("a");
+    std::fs::remove_dir_all(work.tree().join("b")).unwrap();
+    work.write(&[("a/new.txt", "1\n"), ("b", "1\n")]);
+    let changed = work.sent().1;
+    assert_eq!(changed, ["D a", "A a/new.txt", "A b", "D b/c.txt"]);
 }
 
 #[test]
-fn work_goes_out_when_github_has_moved_on_since_the_last_fetch() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    let clone = work.beside("clone");
-    work.repo
-        .git(&["clone", "-q", text(&work.github()), text(&clone)]);
-    write(&clone, &[("c.txt", "1\n")]);
-    repo_line(&clone, &["add", "-A"]);
-    let who = ["-c", "user.name=x", "-c", "user.email=x@example.com"];
-    let commit = ["commit", "-q", "--no-gpg-sign", "-m", "of a colleague"];
-    repo_line(&clone, &[&who[..], &commit[..]].concat());
-    repo_line(&clone, &["push", "-q", "origin", "HEAD:main"]);
-    work.write(&[("a.txt", "2\n")]);
-    let made = work.made();
-    assert!(work.send(&made).unwrap());
-    assert_eq!(work.on_github(), ["job/x", "main"]);
+fn a_name_that_changes_only_its_case_moves() {
+    let work = Work::new(&[("Read.txt", "1\n")]);
+    std::fs::rename(work.tree().join("Read.txt"), work.tree().join("read.txt")).unwrap();
+    assert_eq!(work.sent().1, ["D Read.txt", "A read.txt"]);
 }
 
-fn key() -> String {
-    ["gh", "p_", &"aB3".repeat(12)].concat()
-}
-
-#[test]
-fn a_secret_stops_the_commit_and_names_only_the_file() {
-    let key = format!("const a = '{}'\n", key());
-    for (path, text) in [("conf/server.pem", "x\n"), ("src/a.ts", key.as_str())] {
-        let work = Work::new(&[("a.txt", "1\n")]);
-        work.write(&[(path, text), ("a.txt", "2\n")]);
-        let hold = Hold::Secret { file: path.into() };
-        assert_eq!(work.held(true), hold);
-        assert_eq!(work.repo.tip("job/x"), work.record.start);
+fn bot_words(title: &str, words: &str) -> About {
+    About {
+        title: "Login broken".into(),
+        reference: Some("ENG-12".into()),
+        url: Some("https://linear.app/x/issue/ENG-12".into()),
+        requester: Some("Ana".into()),
+        words: Some(Words {
+            title: title.into(),
+            text: words.into(),
+        }),
     }
 }
 
 #[test]
-fn a_secret_stops_the_push_also_when_a_later_commit_takes_it_out() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    work.commits(&[("src/a.ts", &format!("const a = '{}'\n", key()))], "one");
-    work.commits(&[("src/a.ts", "const a = ''\n")], "two");
-    let file = "src/a.ts".into();
-    assert_eq!(work.is_kept_here(), Hold::Secret { file });
-    let work = Work::new(&[("a.txt", "1\n")]);
-    work.commits(&[("a.txt", "2\n")], &format!("with {}", key()));
-    assert_eq!(work.is_kept_here(), Hold::SecretInWords);
-}
-
-#[test]
-fn ignored_files_of_the_owner_never_go_out() {
-    let repo = Repo::new(&[(".gitignore", "local\n")]);
-    let github = repo.root().parent().unwrap().join("github.git");
-    repo.git(&["init", "-q", "--bare", text(&github)]);
-    repo.git(&["push", "-q", text(&github), "main:refs/heads/main"]);
-    let work = Work::begun(repo, "main", &["local".to_string()]);
-    work.write(&[("local/notes.txt", "private\n"), (".gitignore", "\n")]);
-    let file = "local/notes.txt".to_string();
-    assert_eq!(work.held(true), Hold::Secret { file: file.clone() });
-    work.commits(&[], "the bot commits it");
-    assert_eq!(work.is_kept_here(), Hold::Secret { file });
-}
-
-#[test]
-fn what_github_runs_by_itself_is_left_to_the_owner() {
-    let work = Work::new(&[("a.txt", "1\n")]);
-    work.write(&[(".github/workflows/ci.yml", "on: push\n")]);
-    let file = ".github/workflows/ci.yml".into();
-    assert_eq!(work.is_kept_here(), Hold::RunsOnGithub { file });
+fn the_bots_words_are_only_text_in_the_pull_request() {
+    let about = bot_words("fix: let\npeople in\u{202e}", "It works.\n<!-- hidden -->");
+    assert_eq!(about.title(), "fix: let people in");
+    assert_eq!(about.subject(), "ENG-12: Login broken");
+    assert_eq!(bot_words(" ", "").title(), "ENG-12: Login broken");
+    let body = about.body("Moss", "moss");
+    assert!(body.starts_with("It works.\n hidden -->\n\nMade by Moss, a Mood Code bot."));
+    assert_eq!(body.matches("<!--").count(), 1);
+    assert!(body.ends_with(&format!("{MARKER}:moss -->")));
+    assert!(body.contains("For https://linear.app/x/issue/ENG-12\n\nAsked for by Ana."));
 }

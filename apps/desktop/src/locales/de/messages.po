@@ -630,7 +630,7 @@ msgstr "{agent} fragt"
 msgid "{agent} can read any file on this Mac, and its answers are public. While this is off, {name} tells them it cannot answer yet. Claude Code and Codex stay inside the folder they work in."
 msgstr "{agent} kann jede Datei auf diesem Mac lesen, und die Antworten sind öffentlich. Solange das aus ist, sagt {name} ihnen, dass es noch nicht antworten kann. Claude Code und Codex bleiben in dem Ordner, in dem sie arbeiten."
 
-#: src/features/bots/trigger-runs.ts:241
+#: src/features/bots/trigger-runs.ts:242
 msgid "{agent} can read any file on this Mac, so other people’s events do not run on it yet"
 msgstr "{agent} kann jede Datei auf diesem Mac lesen, deshalb laufen Ereignisse von anderen dort noch nicht"
 
@@ -1352,13 +1352,21 @@ msgstr "{failed} von {total} Checks fehlgeschlagen"
 msgid "{failed} of {total} failed"
 msgstr "{failed} von {total} fehlgeschlagen"
 
-#: src/features/bots/work-notices.ts:31
-msgid "{file} goes through a Git filter such as Git LFS, which Mood Code does not run for a bot. The work is still in the worktree. Commit and push it yourself."
-msgstr "{file} läuft durch einen Git-Filter wie Git LFS, den Mood Code für einen Bot nicht ausführt. Die Arbeit liegt noch im Worktree. Committe und pushe sie selbst."
+#: src/features/bots/work-notices.ts:27
+msgid "{file} goes through a Git filter such as Git LFS, which Mood Code does not run for a bot, so it opened no pull request. Commit and push the work in the worktree yourself."
+msgstr "{file} läuft durch einen Git-Filter wie Git LFS, den Mood Code für einen Bot nicht ausführt. Es hat deshalb keinen Pull Request geöffnet. Committe und pushe die Arbeit im Worktree selbst."
 
-#: src/features/bots/work-notices.ts:25
-msgid "{file} looks private, or like it has a password or key in it. Mood Code did not push the bot’s work. It is still in the worktree."
-msgstr "{file} sieht privat aus oder scheint ein Passwort oder einen Schlüssel zu enthalten. Mood Code hat die Arbeit des Bots nicht gepusht. Sie liegt noch im Worktree."
+#: src/features/bots/work-notices.ts:31
+msgid "{file} is a link that leads out of the project or not a plain file, so Mood Code opened no pull request. The work is in the worktree."
+msgstr "{file} ist ein Link, der aus dem Projekt herausführt, oder keine normale Datei. Mood Code hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
+
+#: src/features/bots/work-notices.ts:39
+msgid "{file} is too large for a bot’s pull request. A file can have 10 MB and all of them 50 MB. The work is in the worktree."
+msgstr "{file} ist zu groß für den Pull Request eines Bots. Eine Datei darf 10 MB haben, alle zusammen 50 MB. Die Arbeit liegt im Worktree."
+
+#: src/features/bots/work-notices.ts:21
+msgid "{file} looks private, or like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree."
+msgstr "{file} sieht privat aus oder scheint ein Passwort oder einen Schlüssel zu enthalten. Mood Code hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
 #: src/features/formatter/utils.ts:58
 #: src/features/formatter/utils.ts:106
@@ -1406,6 +1414,10 @@ msgstr "{folder} kann nicht zu {to} wechseln, weil der Ordner gerade auf keinem 
 #: src/features/worktrees/components/checkout-field.tsx:202
 msgid "{folder} can’t switch to {to} while a thread is running in it."
 msgstr "{folder} kann nicht zu {to} wechseln, solange ein Thread darin läuft."
+
+#: src/features/bots/work-notices.ts:35
+msgid "{folder} is a Git repository of its own, so Mood Code opened no pull request. The work is in the worktree."
+msgstr "{folder} ist ein eigenes Git-Repository. Mood Code hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
 #: src/features/jobs/labels.ts:223
 msgid "{folder} is a sparse checkout, which Mood Code leaves alone"
@@ -1649,7 +1661,7 @@ msgstr "{lines, plural, one {# Zeile} other {# Zeilen}}"
 msgid "{locked, plural, one {# file cannot be changed.} other {# files cannot be changed.}}"
 msgstr "{locked, plural, one {# Datei kann nicht geändert werden.} other {# Dateien können nicht geändert werden.}}"
 
-#: src/features/bots/trigger-runs.ts:237
+#: src/features/bots/trigger-runs.ts:238
 msgid "{login} is no longer on Who can ask"
 msgstr "{login} steht nicht mehr auf Wer fragen darf"
 
@@ -1673,7 +1685,7 @@ msgstr "{matches, plural, one {# Stelle umbenennen} other {# Stellen umbenennen}
 msgid "{matches, plural, one {Replace # match…} other {Replace # matches…}}"
 msgstr "{matches, plural, one {# Treffer ersetzen…} other {# Treffer ersetzen…}}"
 
-#: src/features/bots/trigger-runs.ts:127
+#: src/features/bots/trigger-runs.ts:128
 #: src/features/schedules/runs.ts:154
 msgid "{MAX_QUEUED_EVENTS, plural, one {# run was already waiting} other {# runs were already waiting}}"
 msgstr "{MAX_QUEUED_EVENTS, plural, one {# Durchlauf wartete schon} other {# Durchläufe warteten schon}}"
@@ -3456,10 +3468,6 @@ msgstr "Darin läuft noch ein Befehl, der gestoppt wird."
 msgid "A command that runs in the folder before the agent. Exit code 0 starts the run; anything else skips it, so it costs nothing. What it prints is available as <0>{CHECK_OUTPUT}</0>."
 msgstr "Ein Befehl, der vor dem Agenten im Ordner läuft. Exit-Code 0 startet den Durchlauf; alles andere überspringt ihn, dann kostet er nichts. Was er ausgibt, steht als <0>{CHECK_OUTPUT}</0> bereit."
 
-#: src/features/bots/work-notices.ts:28
-msgid "A commit message, the branch name or the title looks like it has a password or key in it. Mood Code did not push the bot’s work. It is still in the worktree."
-msgstr "Eine Commit-Nachricht, der Branch-Name oder der Titel scheint ein Passwort oder einen Schlüssel zu enthalten. Mood Code hat die Arbeit des Bots nicht gepusht. Sie liegt noch im Worktree."
-
 #: src/features/settings/components/job-reviewer-select.tsx:35
 #: src/features/settings/value-text.ts:121
 msgid "A connection that is gone"
@@ -4384,12 +4392,12 @@ msgid "After a pull request is merged, build and test the main branch."
 msgstr "Den Haupt-Branch bauen und testen, nachdem ein Pull Request gemergt wurde."
 
 #: src/features/bots/components/trigger-editor.tsx:331
-msgid "After a run that made commits, Mood Code pushes its branch to {pullRequestsIn} and opens a draft there. {botName} itself cannot push, and nothing is merged."
-msgstr "Nach einem Lauf mit Commits pusht Mood Code seinen Branch nach {pullRequestsIn} und öffnet dort einen Entwurf. {botName} selbst kann nicht pushen, und nichts wird gemergt."
+msgid "After a run that changed files, Mood Code puts them into one commit on a new branch in {pullRequestsIn} and opens a draft there. {botName} itself cannot push, and nothing is merged."
+msgstr "Nach einem Lauf, der Dateien geändert hat, legt Mood Code sie als einen Commit auf einen neuen Branch in {pullRequestsIn} und öffnet dort einen Entwurf. {botName} selbst kann nicht pushen, und nichts wird gemergt."
 
 #: src/features/bots/components/trigger-editor.tsx:336
-msgid "After a run that made commits, Mood Code pushes its branch to the GitHub repository of the project and opens a draft there. {botName} itself cannot push, and nothing is merged."
-msgstr "Nach einem Lauf mit Commits pusht Mood Code seinen Branch in das GitHub-Repository des Projekts und öffnet dort einen Entwurf. {botName} selbst kann nicht pushen, und nichts wird gemergt."
+msgid "After a run that changed files, Mood Code puts them into one commit on a new branch in the GitHub repository of the project and opens a draft there. {botName} itself cannot push, and nothing is merged."
+msgstr "Nach einem Lauf, der Dateien geändert hat, legt Mood Code sie als einen Commit auf einen neuen Branch im GitHub-Repository des Projekts und öffnet dort einen Entwurf. {botName} selbst kann nicht pushen, und nichts wird gemergt."
 
 #: src/features/agent-hub/constants.ts:87
 #: src/features/agent-hub/constants.ts:88
@@ -8427,7 +8435,7 @@ msgstr "Der Bot konnte nicht pausiert werden"
 msgid "Could not post {name}’s reply on {place}"
 msgstr "Die Antwort von {name} konnte nicht auf {place} gepostet werden"
 
-#: src/features/bots/trigger-runs.ts:595
+#: src/features/bots/trigger-runs.ts:603
 msgid "Could not post {name}’s reply on GitHub"
 msgstr "Die Antwort von {name} konnte nicht auf GitHub gepostet werden"
 
@@ -8691,7 +8699,7 @@ msgstr "Zurückwechseln fehlgeschlagen"
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
-#: src/features/bots/trigger-runs.ts:165
+#: src/features/bots/trigger-runs.ts:166
 msgid "Could not test the trigger"
 msgstr "Auslöser konnte nicht getestet werden"
 
@@ -13994,7 +14002,7 @@ msgstr "Die Seite konnte nicht geladen werden."
 msgid "Its plan waits for your yes"
 msgstr "Sein Plan wartet auf dein Ja"
 
-#: src/features/bots/trigger-runs.ts:259
+#: src/features/bots/trigger-runs.ts:260
 msgid "Its project is no longer one of the bot’s projects"
 msgstr "Sein Projekt gehört nicht mehr zu den Projekten des Bots"
 
@@ -14012,7 +14020,7 @@ msgstr "Das Projekt wurde entfernt. Gib dem Job zuerst ein anderes."
 msgid "Its project was removed. Give the job another one."
 msgstr "Das Projekt wurde entfernt. Gib dem Job ein anderes."
 
-#: src/features/bots/trigger-runs.ts:404
+#: src/features/bots/trigger-runs.ts:412
 msgid "its prompt was removed"
 msgstr "sein Prompt wurde entfernt"
 
@@ -14081,7 +14089,7 @@ msgstr "Der Thread wird erledigt, und seine Arbeit bleibt, wo sie ist."
 msgid "Its thread is settled. A worktree with nothing to lose goes as your settings say."
 msgstr "Sein Thread wird erledigt. Ein Worktree ohne eigene Arbeit wird nach deinen Einstellungen entfernt."
 
-#: src/features/bots/trigger-runs.ts:398
+#: src/features/bots/trigger-runs.ts:406
 #: src/features/schedules/runs.ts:651
 msgid "its thread was deleted"
 msgstr "sein Thread wurde gelöscht"
@@ -15881,9 +15889,9 @@ msgstr "Mood-Code-Bot"
 msgid "Mood Code cannot read this agent's sessions yet."
 msgstr "Mood Code kann die Sitzungen dieses Agenten noch nicht lesen."
 
-#: src/features/bots/work-notices.ts:48
-msgid "Mood Code could not finish the branch of this run: {problem}"
-msgstr "Mood Code konnte den Branch dieses Laufs nicht abschließen: {problem}"
+#: src/features/bots/work-notices.ts:61
+msgid "Mood Code could not open the pull request: {problem}"
+msgstr "Mood Code konnte den Pull Request nicht öffnen: {problem}"
 
 #: src/features/code-suggestions/utils.ts:112
 msgid "Mood Code could not reach {name}."
@@ -15938,8 +15946,8 @@ msgid "Mood Code forgets the commands run in its terminals {where} and stops sug
 msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgeführt wurden, und schlägt sie nicht mehr vor. Der Verlauf deiner Shell bleibt unberührt."
 
 #: src/features/bots/work-notices.ts:8
-msgid "Mood Code has no note of how this run began, so it left the branch as it is and pushed nothing."
-msgstr "Mood Code weiß nicht, wie dieser Lauf begonnen hat. Deshalb bleibt der Branch, wie er ist, und nichts wurde gepusht."
+msgid "Mood Code has no note of how this run began, so it opened no pull request. The work is in the worktree."
+msgstr "Mood Code hat keine Notiz, wie dieser Lauf begonnen hat, und hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
 #: src/features/bots/components/connector-help.tsx:45
 msgid "Mood Code is connected to {label}, so people can start the bot there and it answers there. To read older messages or issues by itself it needs an MCP server too. <0>Add one in Agent Hub</0>"
@@ -15986,7 +15994,7 @@ msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen 
 msgid "Mood Code on {name} is too old to search and replace from here. Update it there first."
 msgstr "Mood Code auf {name} ist zu alt, um von hier zu suchen und zu ersetzen. Aktualisiere es dort zuerst."
 
-#: src/features/bots/work-notices.ts:37
+#: src/features/bots/work-notices.ts:49
 msgid "Mood Code opened a draft pull request: {pullRequest}"
 msgstr "Mood Code hat einen Pull Request als Entwurf geöffnet: {pullRequest}"
 
@@ -16038,7 +16046,7 @@ msgstr "Mood Code nutzt dein ssh, seine Schlüssel und ~/.ssh/config und startet
 msgid "Mood Code waits a minute before it asks by itself again."
 msgstr "Mood Code wartet eine Minute, bevor es wieder von selbst fragt."
 
-#: src/features/bots/trigger-runs.ts:506
+#: src/features/bots/trigger-runs.ts:514
 msgid "Mood Code was closed"
 msgstr "Mood Code wurde beendet"
 
@@ -25667,19 +25675,19 @@ msgstr "Der Android-Emulator wurde nicht gefunden. Die Installation führt <0/> 
 msgid "The Android SDK was not found."
 msgstr "Das Android SDK wurde nicht gefunden."
 
-#: src/features/bots/work-notices.ts:79
+#: src/features/bots/work-notices.ts:92
 msgid "The answer could not be posted in {place}: {reason}"
 msgstr "Die Antwort konnte in {place} nicht gepostet werden: {reason}"
 
-#: src/features/bots/work-notices.ts:65
+#: src/features/bots/work-notices.ts:78
 msgid "The answer is not in {place} yet. Mood Code keeps trying for a day. {reason}"
 msgstr "Die Antwort steht noch nicht in {place}. Mood Code versucht es einen Tag lang weiter. {reason}"
 
-#: src/features/bots/work-notices.ts:59
+#: src/features/bots/work-notices.ts:72
 msgid "The answer looks like it has a password or key in it, so Mood Code did not post it in {place}. The person got a note instead."
 msgstr "Die Antwort scheint ein Passwort oder einen Schlüssel zu enthalten. Deshalb hat Mood Code sie nicht in {place} gepostet. Die Person hat stattdessen einen Hinweis bekommen."
 
-#: src/features/bots/work-notices.ts:72
+#: src/features/bots/work-notices.ts:85
 msgid "The answer may be missing in {place}. Mood Code did not post it again, because it could then be there twice. {reason}"
 msgstr "Die Antwort fehlt vielleicht in {place}. Mood Code hat sie nicht noch einmal gepostet, weil sie dann doppelt dastehen könnte. {reason}"
 
@@ -25722,23 +25730,27 @@ msgstr "Das Board ist leer. {name} trägt längere Arbeit hier selbst ein, und d
 msgid "the bot {name}"
 msgstr "der Bot {name}"
 
-#: src/features/bots/work-notices.ts:21
-msgid "The bot changed {file}, which GitHub acts on by itself. The commits are in the worktree. Look at them and push the branch yourself."
-msgstr "Der Bot hat {file} geändert, und GitHub reagiert von selbst auf diese Datei. Die Commits liegen im Worktree. Sieh sie dir an und pushe den Branch selbst."
+#: src/features/bots/work-notices.ts:17
+msgid "The bot changed {file}, which GitHub acts on by itself, so Mood Code opened no pull request. Look at the work in the worktree and push it yourself."
+msgstr "Der Bot hat {file} geändert, und GitHub reagiert von selbst auf diese Datei. Mood Code hat deshalb keinen Pull Request geöffnet. Sieh dir die Arbeit im Worktree an und pushe sie selbst."
+
+#: src/features/bots/work-notices.ts:43
+msgid "The bot changed more than {limit} files, the most a bot’s pull request can have. The work is in the worktree."
+msgstr "Der Bot hat mehr als {limit} Dateien geändert. Mehr kann der Pull Request eines Bots nicht haben. Die Arbeit liegt im Worktree."
 
 #: src/features/bots/components/copy-skill-dialog.tsx:66
 msgid "The bot gets its own copy, so later changes to one do not reach the other."
 msgstr "Der Bot bekommt eine eigene Kopie. Spätere Änderungen an der einen erreichen die andere nicht."
 
-#: src/features/bots/work-notices.ts:17
-msgid "The bot switched to {branch}, a branch that was there before this run. Mood Code left it as it is."
-msgstr "Der Bot hat zu {branch} gewechselt, einem Branch, den es schon vor diesem Lauf gab. Mood Code hat ihn so gelassen, wie er ist."
+#: src/features/bots/work-notices.ts:13
+msgid "The bot switched to {branch}, so Mood Code cannot tell its work from what was there and opened no pull request. The work is in the worktree."
+msgstr "Der Bot hat zu {branch} gewechselt. Mood Code kann seine Arbeit deshalb nicht von dem unterscheiden, was schon da war, und hat keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
 
 #: src/features/connections/components/slack-steps.tsx:70
 msgid "The bot token is on the same Install App page after the installation. For the app-level token, open Basic Information, go down to App-Level Tokens and generate one with the scope connections:write."
 msgstr "Das Bot-Token steht nach der Installation auf derselben Seite Install App. Öffne für das App-Level-Token Basic Information, geh nach unten zu App-Level Tokens und erzeuge eins mit dem Scope connections:write."
 
-#: src/features/bots/trigger-runs.ts:258
+#: src/features/bots/trigger-runs.ts:259
 msgid "The bot’s chat could not be opened"
 msgstr "Der Chat des Bots konnte nicht geöffnet werden"
 
@@ -25788,22 +25800,10 @@ msgstr "Der Branch <0>{branch}</0> bleibt mit {unmerged, plural, one {seinem # C
 msgid "The branch <0>{branch}</0> is kept."
 msgstr "Der Branch <0>{branch}</0> bleibt erhalten."
 
-#: src/features/bots/work-notices.ts:13
-msgid "The branch has commits that this run did not make, so Mood Code did not push it. The work is still in the worktree."
-msgstr "Der Branch enthält Commits, die nicht aus diesem Lauf stammen. Deshalb hat Mood Code ihn nicht gepusht. Die Arbeit liegt noch im Worktree."
-
-#: src/features/bots/work-notices.ts:14
-msgid "The branch has commits that this run did not make, so Mood Code did not take any commits back."
-msgstr "Der Branch enthält Commits, die nicht aus diesem Lauf stammen. Deshalb hat Mood Code keine Commits zurückgenommen."
-
 #: src/features/worktrees/settled.ts:49
 #: src/features/worktrees/settled.ts:56
 msgid "The branch is kept."
 msgstr "Der Branch bleibt erhalten."
-
-#: src/features/bots/work-notices.ts:10
-msgid "The branch of your project that this run started from has commits that are not on GitHub yet, so Mood Code did not push the bot’s branch. The work is still in the worktree."
-msgstr "Der Branch deines Projekts, von dem dieser Lauf ausging, hat Commits, die noch nicht auf GitHub sind. Deshalb hat Mood Code den Branch des Bots nicht gepusht. Die Arbeit liegt noch im Worktree."
 
 #: src/features/settings/components/job-reviewer-select.tsx:31
 #: src/features/settings/components/job-reviewer-select.tsx:62
@@ -26209,11 +26209,11 @@ msgstr "Die Sprache, in der du diktierst. Automatische Erkennung funktioniert, a
 msgid "The last answer was slow. A faster model or less effort helps."
 msgstr "Die letzte Antwort war langsam. Ein schnelleres Modell oder weniger Aufwand hilft."
 
-#: src/features/bots/trigger-runs.ts:121
+#: src/features/bots/trigger-runs.ts:122
 msgid "The last run of this trigger is still going"
 msgstr "Der letzte Lauf dieses Auslösers läuft noch"
 
-#: src/features/bots/trigger-runs.ts:126
+#: src/features/bots/trigger-runs.ts:127
 msgid "the last run was still going"
 msgstr "der letzte Lauf lief noch"
 
@@ -26758,6 +26758,10 @@ msgstr "Der Worktree des Threads wurde entfernt."
 msgid "The tile’s colour when the project has no image."
 msgstr "Die Farbe der Kachel, wenn das Projekt kein Bild hat."
 
+#: src/features/bots/work-notices.ts:24
+msgid "The title or text looks like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree."
+msgstr "Der Titel oder Text scheint ein Passwort oder einen Schlüssel zu enthalten. Mood Code hat deshalb keinen Pull Request geöffnet. Die Arbeit liegt im Worktree."
+
 #: src/features/sidebar/components/card-lines-editor.tsx:32
 msgid "The title, and what the thread needs from you, always show."
 msgstr "Der Titel und was der Thread von dir braucht, stehen immer da."
@@ -26778,15 +26782,15 @@ msgstr "Die Seite des Tools hat gar kein Netz: kein `fetch`, keine fremden Skrip
 msgid "the trigger “{name}” of {bot}"
 msgstr "der Auslöser „{name}“ von {bot}"
 
-#: src/features/bots/trigger-runs.ts:178
+#: src/features/bots/trigger-runs.ts:179
 msgid "the trigger was deleted"
 msgstr "der Auslöser wurde gelöscht"
 
-#: src/features/bots/trigger-runs.ts:277
+#: src/features/bots/trigger-runs.ts:278
 msgid "The trigger was deleted"
 msgstr "Der Auslöser wurde gelöscht"
 
-#: src/features/bots/trigger-runs.ts:178
+#: src/features/bots/trigger-runs.ts:179
 msgid "the trigger was turned off"
 msgstr "der Auslöser wurde ausgeschaltet"
 
@@ -26822,7 +26826,7 @@ msgstr "Der Worktree ist zurück in {root}, weil in seinem alten Ordner jetzt et
 msgid "The worktree is back on the new branch {name}, because the name {branch} is taken now."
 msgstr "Der Worktree ist zurück auf dem neuen Branch {name}, weil der Name {branch} inzwischen vergeben ist."
 
-#: src/features/bots/trigger-runs.ts:351
+#: src/features/bots/trigger-runs.ts:357
 msgid "The worktree of this run could not be found"
 msgstr "Der Worktree dieses Laufs wurde nicht gefunden"
 
@@ -26956,6 +26960,10 @@ msgstr "Diese gehören dir und bleiben auf diesem Mac:"
 msgid "These automations would start each other without end"
 msgstr "Diese Automatisierungen würden sich endlos gegenseitig starten"
 
+#: src/features/bots/work-notices.ts:52
+msgid "These files are not in the pull request: {files}"
+msgstr "Diese Dateien sind nicht im Pull Request: {files}"
+
 #: src/features/files/components/update-imports-dialog.tsx:53
 msgid "These files import “{moved}” or are imported by it."
 msgstr "Diese Dateien importieren „{moved}“ oder werden davon importiert."
@@ -27018,9 +27026,9 @@ msgstr "Dieser Agent kann seinen Chat nicht zurückspulen, der Chat bleibt also,
 msgid "This becomes its SOUL.md, which you can edit any time."
 msgstr "Daraus wird seine SOUL.md, die du jederzeit bearbeiten kannst."
 
-#: src/features/bots/work-notices.ts:42
-msgid "This bot does not commit its work, so Mood Code took its commits back. The files stay changed, and the commits are kept under {refs}."
-msgstr "Dieser Bot committet seine Arbeit nicht. Deshalb hat Mood Code seine Commits zurückgenommen. Die Dateien bleiben geändert, und die Commits sind unter {refs} aufgehoben."
+#: src/features/bots/work-notices.ts:57
+msgid "This bot does not commit its work, but it did this time. Mood Code left the commits on the branch."
+msgstr "Dieser Bot committet seine Arbeit nicht, hat es diesmal aber getan. Mood Code hat die Commits auf dem Branch gelassen."
 
 #: src/routes/bots.$botId.tsx:42
 msgid "This bot no longer exists."
@@ -27284,6 +27292,10 @@ msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 #: src/features/schedules/components/run-card.tsx:89
 msgid "This run did not start a thread."
 msgstr "Dieser Durchlauf hat keinen Thread gestartet."
+
+#: src/features/bots/work-notices.ts:10
+msgid "This run started from commits that are not on GitHub yet, so Mood Code opened no pull request. Push your branch first. The work is in the worktree."
+msgstr "Dieser Lauf begann bei Commits, die noch nicht auf GitHub sind. Mood Code hat deshalb keinen Pull Request geöffnet. Pushe zuerst deinen Branch. Die Arbeit liegt im Worktree."
 
 #: src/features/user-plugins/components/plugin-access.tsx:56
 msgid "This runs a file from the plugin."
@@ -27802,7 +27814,7 @@ msgstr "Auslöser"
 msgid "Trigger “{detail}” fired on {where}"
 msgstr "Trigger „{detail}“ auf {where} ausgelöst"
 
-#: src/features/bots/trigger-runs.ts:332
+#: src/features/bots/trigger-runs.ts:333
 msgid "Trigger {name} failed"
 msgstr "Auslöser {name} ist fehlgeschlagen"
 
@@ -28740,7 +28752,7 @@ msgstr "Wartet auf {titles}"
 msgid "Waits for a free slot"
 msgstr "Wartet auf einen freien Platz"
 
-#: src/features/bots/trigger-runs.ts:152
+#: src/features/bots/trigger-runs.ts:153
 #: src/features/schedules/components/schedule-detail.tsx:78
 #: src/features/schedules/runs.ts:165
 msgid "waits for the run before it"
@@ -28771,7 +28783,7 @@ msgstr "Wartet auf deine Genehmigung"
 msgid "Waits: {percent} % of the usage window is used, goes on {when}"
 msgstr "Wartet: {percent} % des Nutzungsfensters verbraucht, geht weiter {when}"
 
-#: src/features/bots/trigger-runs.ts:153
+#: src/features/bots/trigger-runs.ts:154
 #: src/features/schedules/runs.ts:166
 msgid "waits: 60 runs started in the last hour"
 msgstr "wartet: 60 Durchläufe in der letzten Stunde gestartet"

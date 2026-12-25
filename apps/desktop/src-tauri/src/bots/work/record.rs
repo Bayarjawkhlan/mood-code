@@ -1,52 +1,52 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::changes::{ENTRIES_MAX, FILE_MAX_BYTES, is_under, join};
+use super::folder::{Folder, Kind};
+use super::git::users_ignore_file;
+use super::object::{Format, Mode, with_unix_lines};
 use crate::error::{AppError, AppResult};
-use crate::jobs::repo;
+use crate::user_plugins::is_git_name;
 use crate::workspace::fs::write_atomic;
 
 const FOLDER: &str = "bot-runs";
+const NOTE_MAX_BYTES: u64 = 64 * 1024;
+pub const RULES_MAX_BYTES: u64 = 1024 * 1024;
+pub const DEPTH_MAX: usize = 64;
 
-const SWITCHES: [&str; 6] = [
-    "core.fileMode",
-    "core.ignoreCase",
-    "core.precomposeUnicode",
-    "core.protectNTFS",
-    "core.sparseCheckout",
-    "core.symlinks",
-];
-const CHOICES: [(&str, &[&str]); 2] = [
-    ("core.autocrlf", &["true", "false", "input"]),
-    ("core.eol", &["lf", "crlf", "native"]),
-];
-const FILES: [&str; 2] = ["core.attributesFile", "core.excludesFile"];
-const WORDS: [&str; 2] = ["user.name", "user.email"];
+// A file as the checkout wrote it, by the name Git would give its content.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Was {
+    pub mode: Mode,
+    pub size: u64,
+    pub id: String,
+    // The same without Windows line ends, when it has any: Git may have put them in.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub unix: Option<String>,
+}
 
 // What was so before the agent began. It can write to the worktree and to the project's Git folder, so at the end of the
-// run this is all that counts.
+// run this is what the files are compared with.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Record {
     pub project: PathBuf,
     pub worktree: PathBuf,
+    pub identity: String,
     pub git_dir: PathBuf,
     pub common_dir: PathBuf,
     pub branch: String,
     pub start: String,
-    // In seconds, as Git counts.
-    pub began_at: i64,
-    // Every branch there was besides the run's own.
-    pub branches: Vec<String>,
-    // Where every branch, tag and stash pointed.
-    pub tips: Vec<String>,
-    pub shallow: Option<String>,
-    pub excludes: Option<String>,
-    pub attributes: Option<String>,
     // Ignored files of the owner that were copied into the worktree.
     pub copied: Vec<String>,
-    pub settings: Vec<(String, String)>,
+    pub files: BTreeMap<String, Was>,
+    // The text of each `.gitignore`, by its folder.
+    pub rules: BTreeMap<String, String>,
+    // The project's own list of ignored files, then the user's.
+    pub ignored: Vec<String>,
 }
 
 pub struct Begun<'a> {
@@ -58,106 +58,142 @@ pub struct Begun<'a> {
     pub copied: &'a [String],
 }
 
-// The whole path in the form Git takes. Windows puts `\\?\` in front, which Git does not know.
-pub fn whole(path: &Path) -> std::io::Result<PathBuf> {
-    let path = path.canonicalize()?;
-    if !cfg!(windows) {
-        return Ok(path);
-    }
-    let text = path.to_string_lossy().replace('\\', "/");
-    Ok(match text.strip_prefix("//?/") {
-        Some(share) if share.starts_with("UNC/") => format!("//{}", &share[4..]).into(),
-        Some(plain) => plain.into(),
-        None => text.into(),
-    })
+fn slashes(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
 }
 
-fn settings(dir: &Path) -> Vec<(String, String)> {
-    let get = |key: &str, more: &[&str]| {
-        let mut args = vec!["config"];
-        args.extend(more);
-        args.extend(["--get", key]);
-        repo::line(dir, &args)
-            .ok()
-            .filter(|value| !value.is_empty() && !value.contains('\n'))
-            .map(|value| (key.to_string(), value))
-    };
-    let switches = SWITCHES.iter().filter_map(|key| get(key, &["--type=bool"]));
-    let choices = CHOICES.iter().filter_map(|(key, allowed)| {
-        get(key, &[]).filter(|(_, value)| allowed.contains(&value.as_str()))
-    });
-    let files = FILES.iter().filter_map(|key| {
-        get(key, &["--type=path"]).filter(|(_, value)| Path::new(value).is_absolute())
-    });
-    let words = WORDS.iter().filter_map(|key| get(key, &[]));
-    switches.chain(choices).chain(files).chain(words).collect()
+fn text_in(folder: &Folder, name: &str) -> Option<String> {
+    let bytes = folder.file(name).ok()?.read(NOTE_MAX_BYTES).ok()?;
+    String::from_utf8(bytes).ok()
 }
 
-fn text_at(path: &Path) -> AppResult<Option<String>> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.into()),
-    }
+fn text_at(path: &Path) -> Option<String> {
+    text_in(
+        &Folder::open(path.parent()?).ok()?,
+        path.file_name()?.to_str()?,
+    )
 }
 
 impl Record {
-    fn read(begun: &Begun, now: i64) -> AppResult<Self> {
-        let worktree = whole(begun.worktree)?;
-        let git_dir = whole(&repo::git_dir(&worktree)?)?;
-        let shared = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
-        let common_dir = whole(Path::new(&repo::line(&worktree, &shared)?))?;
-        let refs = repo::run(
-            &worktree,
-            &["for-each-ref", "--format=%(objectname) %(refname)"],
-        )?;
-        let refs: Vec<(&str, &str)> = refs
-            .lines()
-            .filter_map(|line| line.split_once(' '))
-            .filter(|(_, name)| !name.starts_with("refs/mood"))
-            .collect();
-        let branches = refs
-            .iter()
-            .filter_map(|(_, name)| name.strip_prefix("refs/heads/"))
-            .filter(|name| *name != begun.branch)
-            .map(str::to_string)
-            .collect();
-        let mut tips: Vec<String> = refs.iter().map(|(id, _)| (*id).to_string()).collect();
-        tips.sort();
-        tips.dedup();
-        let folder = whole(begun.folder)?;
+    fn read(begun: &Begun) -> AppResult<Self> {
+        let lost = || AppError::msg("The Git folder of the worktree could not be found");
+        let worktree = begun.worktree.canonicalize()?;
+        let top = Folder::open(&worktree)?;
+        let link = text_in(&top, ".git").ok_or_else(lost)?;
+        let link = link.strip_prefix("gitdir: ").ok_or_else(lost)?;
+        let git_dir = worktree.join(link.trim_end()).canonicalize()?;
+        let common = text_at(&git_dir.join("commondir")).ok_or_else(lost)?;
+        let common_dir = git_dir.join(common.trim_end()).canonicalize()?;
+        let folder = begun.folder.canonicalize()?;
         let copied = begun
             .copied
             .iter()
-            .filter_map(|path| {
-                let whole = folder.join(path);
-                let inside = whole.strip_prefix(&worktree).ok()?;
-                Some(inside.to_string_lossy().replace('\\', "/"))
-            })
+            .filter_map(|path| Some(slashes(folder.join(path).strip_prefix(&worktree).ok()?)))
             .collect();
-        Ok(Self {
-            project: whole(begun.project)?,
+        let users = users_ignore_file().and_then(|path| std::fs::read_to_string(path).ok());
+        let ignored = [text_at(&common_dir.join("info/exclude")), users];
+        let mut record = Self {
+            project: begun.project.canonicalize()?,
+            identity: top.identity()?,
             branch: begun.branch.to_string(),
             start: begun.start.to_string(),
-            began_at: now,
-            branches,
-            tips,
-            shallow: text_at(&common_dir.join("shallow"))?,
-            excludes: text_at(&common_dir.join("info/exclude"))?,
-            attributes: text_at(&common_dir.join("info/attributes"))?,
             copied,
-            settings: settings(&worktree),
+            files: BTreeMap::new(),
+            rules: BTreeMap::new(),
+            ignored: ignored.into_iter().flatten().collect(),
             worktree,
             git_dir,
             common_dir,
-        })
+        };
+        let format = record.format()?;
+        let mut left = ENTRIES_MAX;
+        record.note(&top, "", format, DEPTH_MAX, &mut left)?;
+        Ok(record)
     }
 
-    pub fn setting(&self, key: &str) -> Option<&str> {
-        self.settings
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| value.as_str())
+    pub fn format(&self) -> AppResult<Format> {
+        Format::of(&self.start).ok_or_else(|| AppError::msg("The start of the run is not a commit"))
+    }
+
+    pub fn is_copied(&self, path: &str) -> bool {
+        self.copied.iter().any(|copied| is_under(path, copied))
+    }
+
+    fn note(
+        &mut self,
+        folder: &Folder,
+        at: &str,
+        format: Format,
+        depth: usize,
+        left: &mut usize,
+    ) -> AppResult<()> {
+        let entries = folder.entries(*left)?;
+        *left -= entries.len();
+        for entry in entries {
+            let path = join(at, &entry.name);
+            if is_git_name(&entry.name) || self.is_copied(&path) {
+                continue;
+            }
+            let was = match entry.kind {
+                Kind::Folder if depth > 0 => {
+                    self.note(&folder.folder(&entry.name)?, &path, format, depth - 1, left)?;
+                    continue;
+                }
+                Kind::Folder => return Err(AppError::msg("Its folders are nested too deep")),
+                Kind::Other => continue,
+                Kind::Link => {
+                    let target = folder.link(&entry.name)?;
+                    Was {
+                        mode: Mode::Link,
+                        size: target.len() as u64,
+                        id: format.id(target.as_bytes()),
+                        unix: None,
+                    }
+                }
+                Kind::File => {
+                    let file = folder.file(&entry.name)?;
+                    let (size, is_runnable) = (file.size, file.is_runnable);
+                    let (id, unix) = if size > FILE_MAX_BYTES {
+                        (format.id_of_large(file.file, size)?, None)
+                    } else {
+                        let bytes = file.read(FILE_MAX_BYTES)?;
+                        if entry.name == ".gitignore" {
+                            let text = String::from_utf8_lossy(&bytes).into_owned();
+                            self.rules.insert(at.to_string(), text);
+                        }
+                        let unix = with_unix_lines(&bytes).map(|bytes| format.id(&bytes));
+                        (format.id(&bytes), unix)
+                    };
+                    Was {
+                        mode: if is_runnable {
+                            Mode::Runnable
+                        } else {
+                            Mode::Plain
+                        },
+                        size,
+                        id,
+                        unix,
+                    }
+                }
+            };
+            self.files.insert(path, was);
+        }
+        Ok(())
+    }
+
+    // The branch checked out in the worktree when it is not the run's own. The note can be forged, so this only ever
+    // holds work back.
+    pub fn other_branch(&self) -> Option<String> {
+        let head = text_at(&self.git_dir.join("HEAD")).unwrap_or_default();
+        let head = head.trim_end();
+        let name = head.strip_prefix("ref: refs/heads/").unwrap_or(head);
+        // Git's newer kind of store for branches writes ".invalid" here.
+        (name != self.branch && name != ".invalid").then(|| name.to_string())
+    }
+
+    pub fn has_commits(&self) -> bool {
+        text_at(&self.common_dir.join("refs/heads").join(&self.branch))
+            .is_some_and(|tip| tip.trim_end() != self.start)
     }
 }
 
@@ -171,22 +207,26 @@ fn path_of(data: &Path, worktree: &Path) -> PathBuf {
 }
 
 fn drop_old(data: &Path) {
+    #[derive(Deserialize)]
+    struct Place {
+        worktree: PathBuf,
+    }
     let Ok(entries) = std::fs::read_dir(data.join(FOLDER)) else {
         return;
     };
     for path in entries.flatten().map(|entry| entry.path()) {
-        let record = std::fs::read(&path)
+        let place = std::fs::read(&path)
             .ok()
-            .and_then(|bytes| serde_json::from_slice::<Record>(&bytes).ok());
-        if record.is_none_or(|record| !record.worktree.is_dir()) {
+            .and_then(|bytes| serde_json::from_slice::<Place>(&bytes).ok());
+        if place.is_none_or(|place| !place.worktree.is_dir()) {
             let _ = std::fs::remove_file(path);
         }
     }
 }
 
-pub fn begin(data: &Path, begun: &Begun, now: i64) -> AppResult<()> {
+pub fn begin(data: &Path, begun: &Begun) -> AppResult<()> {
     drop_old(data);
-    let record = Record::read(begun, now)?;
+    let record = Record::read(begun)?;
     std::fs::create_dir_all(data.join(FOLDER))?;
     write_atomic(
         &path_of(data, &record.worktree),
@@ -195,8 +235,9 @@ pub fn begin(data: &Path, begun: &Begun, now: i64) -> AppResult<()> {
 }
 
 pub fn load(data: &Path, worktree: &Path) -> AppResult<Option<Record>> {
-    let gone = |_| AppError::msg("The worktree of this run is gone");
-    let worktree = whole(worktree).map_err(gone)?;
+    let worktree = worktree
+        .canonicalize()
+        .map_err(|_| AppError::msg("The worktree of this run is gone"))?;
     match std::fs::read(path_of(data, &worktree)) {
         Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),

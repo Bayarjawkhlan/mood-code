@@ -212,7 +212,7 @@ vi.mock('@/lib/ipc', async (original) => {
 
 vi.mock('@/features/notifications/utils', () => ({ notify: () => Promise.resolve(false) }))
 
-const noWork: WorkEnd = { pullRequest: null, kept: [], hold: null, problem: null }
+const noWork: WorkEnd = { pullRequest: null, leftOut: [], hasCommits: false, hold: null, problem: null }
 
 const aTrigger = (patch: Partial<Trigger> = {}): Trigger => ({
   id: 't1',
@@ -1288,13 +1288,19 @@ describe('requests from Linear and Slack', () => {
     app.workEnd = { ...noWork, pullRequest: 'https://github.com/rs/cors/pull/7' }
     app.asked = [fromSlack('s1', { title: 'Login fails' })]
     await start({ workIn: inWorktree, pullRequestsIn: 'rs/cors' })
-    await endWorker('Fixed.')
-    expect(app.sent[0]?.text).toContain('Mood Code pushes your branch')
+    await endWorker('Fixed.\n<pull-request>\nfix: let people in\n\nThe session was lost.\n</pull-request>')
+    expect(app.sent[0]?.text).toContain('<pull-request>')
     expect(app.opened.every(({ noPush }) => noPush === true)).toBe(true)
     expect(app.ended).toEqual([
       {
         place: { worktree: '/trees/1', endedAt: expect.any(Number) as number },
-        about: { title: 'Login fails', reference: '#eng', url: fromSlack('s1').url, requester: 'Ana' }
+        about: {
+          title: 'Login fails',
+          reference: '#eng',
+          url: fromSlack('s1').url,
+          requester: 'Ana',
+          words: { title: 'fix: let people in', text: 'The session was lost.' }
+        }
       }
     ])
     expect(app.replies).toEqual([['service:s1', 'Fixed.\n\nDraft pull request: https://github.com/rs/cors/pull/7']])
@@ -1321,7 +1327,7 @@ describe('requests from Linear and Slack', () => {
     const notice = must(worker).items.at(-1)
     expect(notice).toMatchObject({ kind: 'notice', tone: 'error' })
     expect(notice?.kind === 'notice' && notice.text).toContain(file)
-    expect(app.replies[0]?.[1]).toContain('could not open the draft')
+    expect(app.replies[0]?.[1]).toContain('My changes touch workflow files')
     expect(app.replies[0]?.[1]).not.toContain(file)
   })
 
@@ -1354,8 +1360,7 @@ describe('the owner’s draft pull requests', () => {
     const cors = { id: 'p1', name: 'cors', path: '/code/cors' }
     const trigger = aTrigger({ when, workIn: { type: 'worktree', projectId: 'p1' } })
     const bot = aBot({ projects: [cors], triggers: [trigger] })
-    const ref = 'refs/mood-code/taken-back/abc'
-    app.workEnd = { ...noWork, kept: [ref] }
+    app.workEnd = { ...noWork, leftOut: ['notes.txt'] }
     app.queued = [aRequest('r1', { triggerId: 't1', event: 'issueOpened', requester: null, asker: null })]
     if (when.type === 'schedule') app.queued = []
     useWorkspace.setState({ projects: [{ ...cors }] as unknown as Array<Project> })
@@ -1369,7 +1374,7 @@ describe('the owner’s draft pull requests', () => {
       { worktree: '/trees/1', endedAt: must(worker?.id ?? '').lastTurnEndedAt }
     ])
     const notice = must(worker?.id ?? '').items.at(-1)
-    expect(notice?.kind === 'notice' && notice.text).toContain(ref)
+    expect(notice?.kind === 'notice' && notice.text).toContain('notes.txt')
   })
 
   it('are never turned on by a tool, and end with a new event or place', async () => {

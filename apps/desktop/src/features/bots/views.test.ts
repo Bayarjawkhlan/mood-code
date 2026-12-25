@@ -16,8 +16,10 @@ import {
   promptRequestOf,
   repeatText,
   repliesDue,
+  replyWithWork,
   repoFromInput,
   runRequestOf,
+  splitReply,
   triggerAfter,
   triggerEntries,
   triggerPrompt,
@@ -322,5 +324,31 @@ describe('chat channels', () => {
     expect(repoFromInput('pallets/itsdangerous/')).toBe('pallets/itsdangerous')
     expect(repoFromInput('cors')).toBeNull()
     expect(repoFromInput('rs/cors/pulls')).toBeNull()
+  })
+
+  it('takes the last words for a pull request out of an answer', () => {
+    const block = (text: string) => `<pull-request>\n${text}\n</pull-request>`
+    expect(splitReply(`Fixed.\n\n${block('fix: login\n\nIt works.\n\n- one')}`)).toEqual({
+      reply: 'Fixed.',
+      words: { title: 'fix: login', text: 'It works.\n\n- one' }
+    })
+    expect(splitReply(`${block('one')} and ${block('two')}`)).toEqual({
+      reply: 'and',
+      words: { title: 'two', text: '' }
+    })
+    expect(splitReply(block(''))).toEqual({ reply: null, words: null })
+    expect(splitReply('No <pull-request> here')).toEqual({ reply: 'No <pull-request> here', words: null })
+    expect(splitReply(null)).toEqual({ reply: null, words: null })
+  })
+
+  it('says why there is no pull request, only when one was wanted and without names', () => {
+    const none = { pullRequest: null, leftOut: ['notes.txt'], hasCommits: false, hold: null, problem: null }
+    const held = { ...none, hold: { kind: 'secret' as const, file: 'plans/.env' } }
+    expect(replyWithWork('Done.', none, true)).toBe('Done.')
+    expect(replyWithWork('Done.', held, false)).toBe('Done.')
+    expect(replyWithWork('Done.', held, true)).toMatch(/^Done\.\n\nMy changes have .* looks private/)
+    expect(replyWithWork('Done.', held, true)).not.toContain('.env')
+    expect(replyWithWork(null, { ...none, hold: { kind: 'tooMany', limit: 1000 } }, true)).toContain('1000 files')
+    expect(replyWithWork(null, { ...none, hold: { kind: 'startNotPublished' } }, true)).toContain('not on GitHub yet')
   })
 })

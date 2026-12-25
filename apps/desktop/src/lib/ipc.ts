@@ -1444,10 +1444,17 @@ export type ServiceRequest = Pick<
   reference: string
 }
 export type ChannelRequest = GithubRequest | ServiceRequest
-// `branch` and `start` are the ones Mood Code made for the run.
 // `worktree` is the top of the checkout, also for a project in a folder of its repository.
 export type WorkPlace = { worktree: string; endedAt: number | null }
-export type WorkAbout = { title: string; reference: string | null; url: string | null; requester: string | null }
+export type PullWords = { title: string; text: string }
+// `words`: what the bot wrote for the pull request.
+export type WorkAbout = {
+  title: string
+  reference: string | null
+  url: string | null
+  requester: string | null
+  words: PullWords | null
+}
 // What became of an answer in Linear or Slack. `later` is tried again for a day; `unsure` is not, or it could be there
 // twice.
 export type SentAnswer =
@@ -1458,13 +1465,17 @@ export type SentAnswer =
 export type ServiceStatus = ChannelStatus & { isBehind: boolean; leftChannels: Array<string> }
 
 export type WorkHold =
-  | { kind: 'noRecord' | 'startNotPublished' | 'otherCommits' | 'secretInWords' }
-  | { kind: 'ownersBranch'; branch: string }
-  | { kind: 'runsOnGithub' | 'secret' | 'filter'; file: string }
-// `kept`: the refs that still have the commits that were taken back. `problem` can name folders.
+  | { kind: 'noRecord' | 'startNotPublished' | 'secretInWords' }
+  | { kind: 'otherBranch'; branch: string }
+  | { kind: 'runsOnGithub' | 'secret' | 'filter' | 'notPlain' | 'tooLarge'; file: string }
+  | { kind: 'nested'; folder: string }
+  | { kind: 'tooMany'; limit: number }
+// `leftOut`: files of the worktree that are not in the pull request. `hasCommits`: the bot committed although its owner
+// does not want it to. `problem` can name folders.
 export type WorkEnd = {
   pullRequest: string | null
-  kept: Array<string>
+  leftOut: Array<string>
+  hasCommits: boolean
   hold: WorkHold | null
   problem: string | null
 }

@@ -1090,8 +1090,8 @@ pub async fn worktree_create(
                 start: &made.start,
                 copied: &made.copied,
             };
-            // The bot can work without it; only nothing is committed or pushed for it then.
-            if let Err(error) = begin(&data, &begun, chrono::Utc::now().timestamp()) {
+            // The bot can work without it; only no pull request is opened for it then.
+            if let Err(error) = begin(&data, &begun) {
                 eprintln!("The start of a bot's run could not be noted: {error}");
             }
         }

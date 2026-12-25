@@ -1,5 +1,15 @@
 import type { ChatItem, PromptRequest, Thread, TurnStatus, UserItem } from '@/features/workspace/types'
-import type { Bot, BotNotify, ChannelRequest, Repeat, ScheduleEntry, Trigger, WorkEnd } from '@/lib/ipc'
+import type {
+  Bot,
+  BotNotify,
+  ChannelRequest,
+  PullWords,
+  Repeat,
+  ScheduleEntry,
+  Trigger,
+  WorkEnd,
+  WorkHold
+} from '@/lib/ipc'
 import { referenceOf } from './chats'
 import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
 
@@ -176,21 +186,68 @@ export const runRequestOf = (
   runId: run.id
 })
 
+const PULL_WORDS = /<pull-request>([\s\S]*?)<\/pull-request>/g
+
 // For the agent. Its Git refuses a push in these runs, so it has to know who pushes.
 export const pushNote = (trigger: Pick<Trigger, 'workIn' | 'pullRequestsIn'>, run: Pick<TriggerRun, 'request'>) => {
   if (trigger.workIn.type === 'chat') return ''
   if (trigger.pullRequestsIn !== null)
-    return '\n\nDo not push and do not open a pull request. Mood Code pushes your branch and opens a draft pull request once you have finished.'
+    return `
+
+Do not push, do not open a pull request, and stay on the branch you are on. Once you have finished, Mood Code puts the files you changed into one commit on a branch of its own and opens a draft pull request with it.
+When you changed files, end your last message with the words for that pull request. Mood Code takes them out of your answer:
+<pull-request>
+The title on the first line
+The text below it, in Markdown
+</pull-request>`
   return run.request?.source === undefined ? '' : '\n\nDo not push and do not open a pull request. Only the owner does.'
 }
 
-// Posted where the request came from, so in English and without what went wrong: that can name folders.
+// Takes the words for the pull request out of the bot's last message.
+export const splitReply = (reply: string | null): { reply: string | null; words: PullWords | null } => {
+  const written = [...(reply ?? '').matchAll(PULL_WORDS)].at(-1)?.[1]?.trim()
+  if (reply === null || written === undefined) return { reply, words: null }
+  const [title = '', ...text] = written.split('\n')
+  const rest = reply.replace(PULL_WORDS, '').trim()
+  return {
+    reply: rest === '' ? null : rest,
+    words: title.trim() === '' ? null : { title: title.trim(), text: text.join('\n').trim() }
+  }
+}
+
+const holdReply = (hold: WorkHold) => {
+  switch (hold.kind) {
+    case 'startNotPublished':
+      return 'I started from a commit that is not on GitHub yet, so there is no pull request.'
+    case 'runsOnGithub':
+      return 'My changes touch workflow files or something else GitHub runs by itself, so there is no pull request.'
+    case 'tooMany': {
+      const { limit } = hold
+      return `I changed more than ${limit} files, the most a pull request of mine can have, so there is none.`
+    }
+    case 'tooLarge':
+      return 'My changes are too large, so there is no pull request. A file can have 10 MB and all of them 50 MB.'
+    case 'secret':
+    case 'secretInWords':
+      return 'My changes have something in them that looks private, so there is no pull request.'
+    case 'noRecord':
+    case 'otherBranch':
+    case 'filter':
+    case 'notPlain':
+    case 'nested':
+      return 'I could not open the draft pull request. My owner sees the reason in Mood Code.'
+  }
+}
+
+// Posted where the request came from, so in English and without names of files or folders.
 export const replyWithWork = (reply: string | null, end: WorkEnd, wantsPullRequest: boolean) => {
-  if (end.pullRequest !== null) return [reply, `Draft pull request: ${end.pullRequest}`].filter(Boolean).join('\n\n')
-  if (!wantsPullRequest || (end.problem === null && end.hold === null)) return reply
-  return [reply, 'I could not open the draft pull request. My owner sees the reason in Mood Code.']
-    .filter(Boolean)
-    .join('\n\n')
+  const join = (more: string) => [reply, more].filter(Boolean).join('\n\n')
+  if (end.pullRequest !== null) return join(`Draft pull request: ${end.pullRequest}`)
+  if (!wantsPullRequest) return reply
+  if (end.hold !== null) return join(`${holdReply(end.hold)} The work is still on my owner’s computer.`)
+  if (end.problem !== null)
+    return join('I could not open the draft pull request. My owner sees the reason in Mood Code.')
+  return reply
 }
 
 // The channels of these triggers that Slack's app is not in any more, for a sentence.

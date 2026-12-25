@@ -14,8 +14,9 @@ owner's computer. Open were: how the events arrive, where the keys live, who may
 ## Decision
 
 - **Slack** uses Socket Mode: `apps.connections.open` and one outgoing websocket for the workspace. Every envelope is
-  acknowledged before anything is done with it. The app is made from a manifest that asks for the seven scopes in use
-  and the event `app_mention`. After a break the allowed channels are read back, at most 24 hours.
+  acknowledged before anything is done with it. The app is made from a manifest that asks for the eight scopes in use
+  and the event `app_mention` alone, so it never gets the other messages of a channel. A message has to start with
+  `@Mood Code`, also in a thread, and every answer says so. After a break the allowed channels are read back, at most 24 hours.
 - **Linear** is polled every 60 seconds with a personal API key, only while a trigger needs it, with a cursor for each
   trigger. For a label the issue's history says who added it. When it names nobody, nothing starts.
 - **The keys** are kept by Rust like the pairing keys, and no agent, log or export gets one. An agent also gets no tool
@@ -26,27 +27,35 @@ owner's computer. Open were: how the events arrive, where the keys live, who may
 - **Handled events** are written to `bot-services.json` before a run starts. A request has one answer, also after a
   failure, posted where the request came from. An answer that did not get through is tried again for a day. Linear takes
   an id for the comment, so that is safe. Slack does not, so there it is tried again only when the error proves that
-  nothing was posted, and otherwise the thread says that the answer may be missing.
-- **Mood Code pushes, the agent does not.** After a finished run it commits what is left when the bot commits its work,
-  and opens a draft pull request when the trigger says so. It never forces, merges or touches the default branch.
-- **Only what was noted before the run is believed.** The agent can write to the worktree and into the project's Git
-  folder. So when the worktree is made, Mood Code notes in its own data folder where the worktree and its Git folder
-  are, the start commit, every branch and tip there is, the ignored files it copied in, and a short list of settings
-  that cannot name a program (line endings, file modes, name and email).
-- **Git runs without the project's settings.** Files are read and commits are made in a fresh repository in a temp folder
-  that borrows the project's objects and knows only the settings from the note. So no hook, filter, `core.fsmonitor`,
-  diff or merge driver, signing program or `include` can take effect, and a new one in a later Git cannot either. The
-  project's own repository is used only to read and move branches, with hooks turned off, the one kind of program that
-  can run there. A file that needs a filter, such as Git LFS, is not committed, and the thread says so.
-- **A push holds only the run's own work.** Mood Code asks the GitHub address that was pinned when the owner turned the
-  switch on for its tips. Every commit beyond them has to be made between the start and the end of the run and be on no
-  other branch. When the start commit itself is not on GitHub, nothing is pushed. A branch that was there before the
-  run is refused. File names, added lines and commit messages are checked for passwords and keys.
-- **What GitHub acts on by itself is pushed by the owner.** A branch that changes `.github/workflows/`,
-  `.github/actions/`, any `action.yml` or anything else under `.github/` besides Markdown, `CODEOWNERS`, `FUNDING.yml`
-  and the templates for issues and pull requests stays in the worktree, and the thread asks the owner to push it.
-- **Commits that are taken back** when a bot does not commit its work are only those of the run, and they stay under
-  `refs/mood-code/taken-back/`. When Mood Code cannot tell, it leaves them and says so.
+  nothing was posted, and otherwise the thread says that the answer may be missing. In Slack the message gets an 👀
+  reaction as soon as its run is accepted, and a reaction that fails changes nothing else. Linear stays silent until the
+  answer, because every comment there sends mail to everybody on the issue.
+- **Mood Code pushes, the agent does not.** When the trigger's switch is on, Mood Code opens a draft pull request after
+  the run. The switch is off by default and never exported. Mood Code never merges.
+- **A pull request is made from files, not from commits.** Mood Code makes, moves and takes back no commit in a bot's
+  worktree. It reads what the files hold now and lays that on the start commit of the run. The result is one commit by
+  the owner's GitHub account on a new branch `bot/<bot>/<name>`. A branch that is there already is never moved, also when
+  somebody made it a moment ago. The bot writes the title and the text, and its commits stay on the computer.
+- **Git never runs in a folder the agent can write to.** The agent can write to the worktree and into the project's Git
+  folder. Mood Code reads the worktree with plain file reads that follow no link, and works out `.gitignore` itself.
+  Git runs only in a private repository in the app's data folder, made for one pull request and deleted after it. It
+  gets no settings of the project or the user, and no hook or filter. Every file is read once, and what was checked is
+  what goes out.
+- **Only what was noted before the run is believed.** When the worktree is made, Mood Code notes in its own data folder
+  where it is, the start commit, the content of every file by its hash, the ignore rules, and the ignored files it copied
+  in. What differs from that at the end is the bot's work.
+- **The start comes from GitHub.** The private repository gets the branches of the address that was pinned when the owner
+  turned the switch on. When the start is on none of them, there is no pull request. No note in the project counts, and
+  neither does a commit GitHub would hand out by its hash without having it on a branch.
+- **Some work stays here**, and the answer says why: a file that looks like a password or key, a link that leads out of
+  the repository, a second name (hard link) for a file, a Git repository inside the worktree, a file that needs a filter
+  such as Git LFS, more than 1,000 files, more than 10 MB in one file or 50 MB in all, a run that ended on another
+  branch or in the middle of a merge. Ignored files, and files that were there before the run without being on GitHub,
+  are left out, and the thread names those somebody could miss.
+- **What GitHub acts on by itself is pushed by the owner.** A run that adds, changes, renames or deletes something under
+  `.github/workflows/`, `.github/actions/`, any `action.yml` or anything else under `.github/` besides Markdown,
+  `CODEOWNERS`, `FUNDING.yml` and the templates for issues and pull requests opens no pull request. Names are compared
+  the way a Mac folds them.
 - **A bot's pull request starts nothing.** Events of a pull request or a branch that Mood Code pushed for a bot are
   ignored, for bots and automations. The text of the pull request has a mark, and because that can be edited away the
   branch and the number are kept in `bot-pull-requests.json` too. A comment somebody writes there still counts.
@@ -59,6 +68,8 @@ owner's computer. Open were: how the events arrive, where the keys live, who may
 - A workflow in a pushed branch runs with the repository's secrets before anybody has looked at it.
 - The path that pushes a job's branch trusts the project's own Git settings. That is right for the owner's jobs and
   wrong for work a stranger's message started.
+- Two earlier versions let Git work in the agent's folders with everything known turned off. Both reviews found more ways
+  in: settings, hooks, a changed `.git` file, commits of the owner that went along. Files have none of these.
 
 ## Cost
 
@@ -66,11 +77,16 @@ owner's computer. Open were: how the events arrive, where the keys live, who may
 - Nothing is heard while the computer sleeps, and what is older than 24 hours is lost. A mention from that time inside an
   old thread the bot never took part in is not found.
 - Linear comments are posted as the owner. They name the bot and carry a marker, and their ids are remembered.
-- The push reads no Git settings of the owner: only github.com works, commits made by Mood Code are not signed, and a
-  run that changes a Git LFS file is left to the owner.
-- A person who commits in the bot's worktree while it runs, with the owner's Git name, looks like the bot. Their commits
-  can be pushed or taken back with the rest. The kept reference brings them back.
-- A bot that cherry-picks an older commit is not pushed, because the commit was written before the run.
+- Every pull request downloads the history of the repository's branches (commits only) and the list of files at the
+  start. A large repository takes longer, and after five minutes Mood Code gives up.
+- The user's Git settings do not count: only github.com works, a proxy has to be set in the environment, and the commit is
+  not signed.
+- The bot's separate commits are not in the pull request.
+- Mood Code cannot tell where a file's content came from. When a bot copies something into the worktree, or merges a
+  branch the owner has not pushed, that is its work like everything else. An agent with Full access can also change Mood
+  Code's own notes, but it could push without them just as well.
+- Windows has no way to hold a folder open while its files are read. Mood Code checks the path before and after instead,
+  and does not see hard links there.
 - An older version keeps the bot when it saves `bots.json`, but drops what it does not know: Linear and Slack triggers,
   the people of Linear and Slack on Who can ask, and where a trigger opens pull requests. Those have to be set again,
   and until then the bot does less. That a bot does not commit its work is kept in `bots-without-commits.json`, because

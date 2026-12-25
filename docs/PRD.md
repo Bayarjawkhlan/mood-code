@@ -347,10 +347,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   beside the list: name, **When** (Schedule, GitHub, Slack or Linear; Webhook waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
   zone), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
   projects, or a project's main folder), **Open a draft pull request** (off; needs a new worktree and a bot that commits
-  its work: after the run Mood Code itself pushes the bot's own branch to the GitHub repository that was set when you
-  turned it on, and opens a draft; the agent cannot push; the branch stays in the worktree, and the thread says why, when
-  it has commits this run did not make, a file that looks like a password or key, or a file GitHub acts on by itself,
-  such as a workflow; the pull request starts no bot and no automation), **Access** (the lower of it and the bot's, also for runs in its chat),
+  its work: after a run that changed files Mood Code itself puts them into one commit on a new branch `bot/<bot>/<name>`
+  in the GitHub repository that was set when you turned it on, and opens a draft with the title and text the bot wrote;
+  the agent cannot push, and its own commits stay in the worktree; the work stays there too, and the thread and the
+  answer say why, when the run started from commits that are not on GitHub, changed a file GitHub acts on by itself, such
+  as a workflow, or a file that looks like a password or key, or more than 1,000 files, 10 MB in one or 50 MB in all;
+  the pull request starts no bot and no automation), **Access** (the lower of it and the bot's, also for runs in its chat),
   what to do **if the last run is still going** (skip, wait, or side by side in worktrees), **tries again** after a
   failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Discard, Delete
   and its last runs (a click opens the chat or the worker). Waiting events queue, up to 20, and survive a restart; turning
@@ -369,8 +371,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   @<handle> mentioned and more), its **Repositories** (`owner/name`) and conditions, the same as in Automations; its
   instructions get `{run.url}`, `{run.log}` (the `gh run view --log-failed` command), `{commit.sha}`, `{pr.url}`,
   `{issue.url}`, `{author}` and the like filled in, and titles and text from GitHub follow, wrapped as untrusted
-  outside content. A **Slack** trigger picks channels the app was invited to and starts when somebody writes
-  `@Mood Code moss …` there; the bot's name can be left out when it is the only one that listens in the channel, and
+  outside content. A **Slack** trigger picks channels the app was invited to and starts when somebody begins a message
+  there, also in a thread, with `@Mood Code moss …`; the message gets an 👀 reaction at once, and the answer says how to
+  write back; the bot's name can be left out when it is the only one that listens in the channel, and
   otherwise the reply lists the bots. A channel the app has left shows on the trigger and on the Slack row. A **Linear** trigger picks teams and starts when a label is added or `@moss` is
   written in a comment. Both start only for people on Who can ask, for a label the person who added it; when Linear does
   not say who that was, nothing starts and Activity says so. A run gets the lowest of the person's level, the trigger's

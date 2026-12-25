@@ -149,7 +149,10 @@ workers; another thread's helpers are sub-threads. Avoid: job, task.
 failing, a pull request opened, a label, and for bots a mention), and for bots a label or mention in Linear or a mention
 in Slack. An automation can also start once, from a **web call** or after
 another automation. A bot's trigger posts into its chat or starts a worker. A **starter trigger** came with a bot and
-is off until the owner turns it on. Avoid: cron job, hook.
+is off until the owner turns it on. Avoid: cron job, hook, webhook.
+
+**Draft pull request switch**: the switch **Open a draft pull request** on one trigger, off by default, that lets Mood Code
+put the files a run changed into one commit on a new branch on GitHub and open a draft. Avoid: auto-push.
 
 **Web call**: a request to an address on this Mac, with a token, that starts an **automation**. Avoid: webhook, which
 suggests an address on the internet.

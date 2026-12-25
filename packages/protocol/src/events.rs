@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::bots::BotView;
 use crate::commands::DesktopPending;
 use crate::composer::{QueuedPromptView, ThreadChoice};
 use crate::errors::ProtocolError;
@@ -27,10 +28,10 @@ pub enum TurnStatus {
 )]
 pub enum Event {
     ThreadCreated {
-        thread: ThreadSummary,
+        thread: Box<ThreadSummary>,
     },
     ThreadUpdated {
-        thread: ThreadSummary,
+        thread: Box<ThreadSummary>,
     },
     ThreadRemoved {
         thread_id: String,
@@ -155,6 +156,15 @@ pub enum Event {
     SchedulesChanged {
         schedules: Vec<ScheduleView>,
     },
+    // The whole list in the rail's order, sent when any row changes (`bots.v1`).
+    BotsChanged {
+        bots: Vec<BotView>,
+    },
+    // Sent once after a `getBotHome` when its answer is out of date. A client still showing it asks again, which arms
+    // the next one.
+    BotHomeChanged {
+        bot_id: String,
+    },
     // The next three go only to clients watching the thread, and carry the whole new value.
     QueueChanged {
         thread_id: String,
@@ -211,6 +221,8 @@ impl Event {
             | Self::ServerSettingsChanged { .. }
             | Self::InboxChanged { .. }
             | Self::SchedulesChanged { .. }
+            | Self::BotsChanged { .. }
+            | Self::BotHomeChanged { .. }
             | Self::QueueChanged { .. }
             | Self::ThreadChoiceChanged { .. }
             | Self::SuggestedPromptsChanged { .. }
@@ -249,6 +261,8 @@ impl Event {
             | Self::ServerSettingsChanged { .. }
             | Self::InboxChanged { .. }
             | Self::SchedulesChanged { .. }
+            | Self::BotsChanged { .. }
+            | Self::BotHomeChanged { .. }
             | Self::Unknown => None,
         }
     }

@@ -2,7 +2,6 @@ import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 import type {
-  ApprovalView,
   ChatItemView,
   Command,
   ComposerTarget,
@@ -10,14 +9,13 @@ import type {
   InboxView,
   Outcome,
   ProjectView,
-  QuestionView,
   ServerSettingsView,
   SubThreadView,
   ThreadStatus,
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
-import { isUnlisted } from '@/features/bots/chats'
+import { isOnBotPage, isUnlisted } from '@/features/bots/chats'
 import { computeBlocker } from '@/features/environments/compute'
 import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
 import { useEnvironments } from '@/features/environments/store'
@@ -90,14 +88,15 @@ import type {
   RemoteStatus
 } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
+import { botThreadRefusal, toPromptRequestView, toThreadBotView } from './bot-views'
+import { botEvents, handleBotCommand, onBotStores, owesHomeCheck, startBotEvents, stopBotEvents } from './bots'
 import { handleChangesCommand } from './changes'
 import { handleChoiceCommand, loadCatalogs } from './choice'
 import { toThreadChoice } from './choice-views'
 import { byteLength, clipBytes } from './clip'
 import { handleComposerCommand, newThreadPromptRefusal, threadPromptRefusal } from './composer'
-import { slashName, toQueueViews } from './composer-views'
+import { plainSlash, refusedSlash, slashName, toQueueViews } from './composer-views'
 import {
-  APPROVAL_DETAIL_MAX_BYTES,
   LIMITS_WAIT_MS,
   MAX_PHONE_TERMINALS,
   MAX_SNOOZE_MS,
@@ -124,7 +123,7 @@ import { currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
 import { handleThreadAction } from './thread-actions'
-import { turnSubThreads } from './thread-views'
+import { toApprovalView, toQuestionView, turnSubThreads } from './thread-views'
 import type {
   DesktopPublished,
   PublishInput,
@@ -196,6 +195,11 @@ const turnSubThreadsOf = (thread: Thread): Pick<ThreadSummary, 'turnSubThreads'>
   return counts ? { turnSubThreads: counts } : {}
 }
 
+const botOf = (thread: Thread): Pick<ThreadSummary, 'bot'> => {
+  const bot = toThreadBotView(thread)
+  return bot ? { bot } : {}
+}
+
 const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now: number): ThreadSummary => ({
   id: thread.id,
   projectId: thread.projectId,
@@ -219,7 +223,8 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   ...environmentNameOf(thread.environmentId),
   ...runsOnOf(thread),
   ...(thread.schedule?.role === 'run' && { scheduleId: thread.schedule.scheduleId }),
-  actions: actionsOf(thread)
+  actions: actionsOf(thread),
+  ...botOf(thread)
 })
 
 const toProjectView = (project: Project): ProjectView => ({
@@ -241,18 +246,6 @@ const toSubThreadView = (sub: SubThread): SubThreadView => ({
   status: sub.status,
   createdAt: sub.createdAt,
   endedAt: sub.endedAt ?? null
-})
-
-const toApprovalView = (approval: PendingApproval): ApprovalView => ({
-  requestId: approval.requestId,
-  kind: approval.kind,
-  tool: approval.tool,
-  detail: clipBytes(approval.detail, APPROVAL_DETAIL_MAX_BYTES).text
-})
-
-const toQuestionView = (question: PendingQuestion): QuestionView => ({
-  requestId: question.requestId,
-  questions: question.questions
 })
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
@@ -286,7 +279,8 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, fo
         ...(truncated && { textTruncated: true }),
         ...(workFold && { workFold }),
         ...turnChangesOf(item),
-        ...promptActionsOf(item)
+        ...promptActionsOf(item),
+        ...(item.request && { request: toPromptRequestView(item.request) })
       }
     }
     case 'assistant': {
@@ -538,6 +532,7 @@ const diffPublished = (
   const listEvents: Array<Event> = []
   const endedEvents: Array<Event> = []
   const next: Published = { ...emptyPublished(), kinds }
+  const unlisted = new Set<string>()
 
   // A sub-thread starting or ending changes its parent's phone pill, so the parent is sent again.
   const parentsOfChanged = new Set(
@@ -548,7 +543,12 @@ const diffPublished = (
     )
   )
   for (const thread of threads) {
-    if (thread.archivedAt !== null || isHiddenThread(thread) || isUnlisted(thread)) continue
+    if (thread.archivedAt !== null || isHiddenThread(thread)) continue
+    // An older phone would list a look or an empty chat, so these are published only to a phone that opened one.
+    if (isUnlisted(thread) && !watched.has(thread.id)) {
+      unlisted.add(thread.id)
+      continue
+    }
     const pending = approvals[thread.id] ?? NO_APPROVALS
     const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
@@ -622,7 +622,7 @@ const diffPublished = (
     }
   }
   for (const id of previous.threads.keys()) {
-    if (!next.threads.has(id)) listEvents.push({ type: 'threadRemoved', threadId: id })
+    if (!next.threads.has(id) && !unlisted.has(id)) listEvents.push({ type: 'threadRemoved', threadId: id })
   }
   return { events: [...events, ...listEvents, ...endedEvents], next }
 }
@@ -644,17 +644,11 @@ const nextEpoch = (key: TranscriptKey) => {
   return epochOf(key)
 }
 
-const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadStatus> | null) => {
+const listThreads = (keep: (thread: Thread) => boolean, statuses: ReadonlyArray<ThreadStatus> | null = null) => {
   const now = Date.now()
   return useWorkspace
     .getState()
-    .threads.filter(
-      (thread) =>
-        thread.archivedAt === null &&
-        !isHiddenThread(thread) &&
-        !isUnlisted(thread) &&
-        (projectId === null || thread.projectId === projectId)
-    )
+    .threads.filter((thread) => thread.archivedAt === null && !isHiddenThread(thread) && keep(thread))
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
     .map((thread) =>
       toThreadSummary(thread, { approvals: pendingOf(thread.id), questions: questionsOf(thread.id) }, now)
@@ -751,6 +745,31 @@ const relayTerminalOpen = async (deviceId: string, environmentId: string, comman
   return ok({ type: 'terminalOpen', terminalId: relayed })
 }
 
+const withPlainSlash = (command: Command): Command => {
+  switch (command.type) {
+    case 'sendPrompt':
+    case 'startThread':
+    case 'editQueued':
+      return { ...command, text: plainSlash(command.text) }
+    default:
+      return command
+  }
+}
+
+// An environment on an older version does not refuse these itself.
+const relayRefusal = (command: Command) => {
+  switch (command.type) {
+    case 'sendPrompt':
+    case 'startThread':
+    case 'editQueued': {
+      const message = refusedSlash(command.text)
+      return message === null ? null : failure('badRequest', message)
+    }
+    default:
+      return null
+  }
+}
+
 // A phone's command on another environment's thread or project goes there with that machine's own ids.
 const relayCommand = async (command: Command, deviceId: string): Promise<Outcome | null> => {
   switch (command.type) {
@@ -776,7 +795,8 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
     case 'pinThread':
     case 'rewindThread': {
       const key = remoteThreadKey(command.threadId)
-      return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
+      if (!key) return null
+      return relayRefusal(command) ?? relayToEnvironment(key.environmentId, { ...command, threadId: key.id })
     }
     case 'forkThread': {
       const key = remoteThreadKey(command.threadId)
@@ -803,6 +823,8 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
     case 'startThread': {
       const key = command.projectId === undefined ? null : remoteProjectKey(command.projectId)
       if (!key) return null
+      const refusal = relayRefusal(command)
+      if (refusal) return refusal
       const outcome = await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
       if (outcome.status !== 'ok' || outcome.result.type !== 'startThread') return outcome
       const threadId = remoteKey(key.environmentId, outcome.result.threadId)
@@ -839,17 +861,27 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
   }
 }
 
-const handleCommand = async (command: Command, deviceId: string): Promise<Outcome> => {
+const handleCommand = async (received: Command, deviceId: string): Promise<Outcome> => {
+  const command = withPlainSlash(received)
   const relayed = await relayCommand(command, deviceId)
   if (relayed) return relayed
+  const addressed = 'threadId' in command ? liveThread(command.threadId) : undefined
+  const botRefusal = addressed ? botThreadRefusal(command, addressed) : null
+  if (botRefusal !== null) return failure('invalidState', botRefusal)
   switch (command.type) {
     case 'listProjects':
       return ok({
         type: 'listProjects',
         projects: useWorkspace.getState().projects.map(toProjectView)
       })
-    case 'listThreads':
-      return ok({ type: 'listThreads', threads: listThreads(command.projectId ?? null, command.statuses ?? null) })
+    case 'listThreads': {
+      const projectId = command.projectId ?? null
+      const isListed = (thread: Thread) =>
+        !isOnBotPage(thread) && (projectId === null || thread.projectId === projectId)
+      return ok({ type: 'listThreads', threads: listThreads(isListed, command.statuses ?? null) })
+    }
+    case 'listBotThreads':
+      return ok({ type: 'listBotThreads', threads: listThreads(isOnBotPage) })
     case 'getThread': {
       const thread = liveThread(command.threadId)
       if (!thread) return noThread(command.threadId)
@@ -1087,6 +1119,21 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'forkThread':
     case 'rewindThread':
       return handleThreadAction(command)
+    case 'listBots':
+    case 'getBotHome':
+    case 'getBotPicture':
+    case 'openBotChat':
+    case 'setBotPaused':
+    case 'setBotMuted':
+    case 'markBotUnread':
+    case 'startBotSuggestion':
+    case 'dismissBotSuggestion':
+    case 'lookAroundNow':
+    case 'answerBotTrigger':
+    case 'setBotTriggerEnabled':
+    case 'setBotItemDone':
+    case 'handOverBotItem':
+      return handleBotCommand(command)
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
@@ -1243,6 +1290,8 @@ const tick = () => {
   const inbox = currentInbox(Date.now())
   if (publishedInbox !== null && !sameView(publishedInbox, inbox)) events.push({ type: 'inboxChanged', inbox })
   publishedInbox = inbox
+  events.push(...botEvents(Date.now()))
+  if (owesHomeCheck()) dirty = true
   publishSchedules()
   if (desktops > 0) {
     const desktop = diffDesktop(desktopPublished, desktopInput(watched))
@@ -1280,6 +1329,7 @@ const startPublisher = () => {
   published = diffPublished(emptyPublished(), publishInput(), nextEpoch).next
   publishedSettings = currentServerSettings()
   publishedInbox = currentInbox(Date.now())
+  startBotEvents()
   const markDirty = () => {
     dirty = true
   }
@@ -1289,7 +1339,8 @@ const startPublisher = () => {
     useQuestions.subscribe(markDirty),
     useProviders.subscribe(markDirty),
     useSettings.subscribe(markDirty),
-    useSchedules.subscribe(markDirty)
+    useSchedules.subscribe(markDirty),
+    ...onBotStores(markDirty)
   ]
   timer = setInterval(tick, PUBLISH_INTERVAL_MS)
   publishSchedules()
@@ -1304,6 +1355,7 @@ const stopPublisher = () => {
   publishedSettings = null
   publishedInbox = null
   publishedSchedules = null
+  stopBotEvents()
   desktopPublished = null
 }
 

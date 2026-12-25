@@ -34,7 +34,7 @@ export const FACE_COLORS = [
 
 export type DrawnFace = Extract<Face, { type: 'drawn' }>
 
-const hash = (text: string) => {
+export const hash = (text: string) => {
   let value = 2166136261
   for (const char of text) value = Math.imul(value ^ (char.codePointAt(0) ?? 0), 16777619)
   return value >>> 0

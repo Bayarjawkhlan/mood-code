@@ -22,7 +22,7 @@ const imagesThatFit = (images: ReadonlyArray<PromptImage>) => {
   })
 }
 
-export const toRewoundPrompt = ({ text, images }: Pick<UserItem, 'text' | 'images'>): RewoundPrompt => {
+const toRewoundPrompt = ({ text, images }: Pick<UserItem, 'text' | 'images'>): RewoundPrompt => {
   const clipped = clipBytes(text, REWOUND_TEXT_MAX_BYTES)
   const sent = imagesThatFit(images)
   return {

@@ -162,6 +162,33 @@ a prompt's turn) and `rewindThread` (back to before a prompt, with the files or 
 `actions` say what is possible, so a client shows only that. A rewind returns the prompt it removed, to be edited and
 sent again. `filesRestored: false` with a `filesProblem` means the chat went back and the files did not.
 
+A desktop that lists `bots.v1` lets a client use its bots; making one and editing its soul, skills, access and triggers
+stay on the desktop.
+
+- **List.** `listBots` answers with one `BotView` per bot in the order of the desktop's rail, and `botsChanged` replaces the
+  whole list. Texts such as `activity` are in the desktop's language.
+- **Threads.** `ThreadSummary.bot` says which bot a thread belongs to and its role. A `chat` or a `look` is missing from
+  `listThreads` and comes with `listBotThreads`; a `worker` is a thread of its project and stays in `listThreads`. All of
+  them take the `threads.v1` commands by id, and `threadCreated`, `threadUpdated` and `threadRemoved` carry them too, so a
+  client files a thread by its `bot`, not by the list it came from. A look and a chat nobody has written in send events only
+  while the client watches them. A new chat's `title` is empty until its first prompt names it. The Inbox lists chats by
+  id, so a client joins it with both lists.
+- **Home.** `getBotHome` is what the bot's page shows beside its threads. The desktop then sends `botHomeChanged` once,
+  within about a second of the answer going out of date; a client that still shows the page asks again. It asks again
+  after `desktopStatus` says ready too, because a reloaded page forgets who asked. Asking also marks the suggestions as
+  seen, as opening the page on the desktop does.
+- **Faces.** A `drawn` face is drawn from `@mood-code/protocol/faces`: `FACE_DRAWINGS[character]` lists shapes in drawing
+  order on a square of `FACE_SIZE`, each painted `skin`, `ink` or `paper`, and `faceColors(theme, color)` gives those three
+  for a theme's terminal colours. A `picture` face has a `pictureId`; `getBotPicture` returns the image, to be kept until
+  the id changes.
+- **Whose work it is.** A `sendPrompt` in a bot's thread is the owner's. `handOverBotItem` works for whoever asked for the
+  item, with their access, in a chat of its own; `answerBotTrigger` leaves the trigger at the access of the person who asked
+  for it. A user item with a `request` came from a person or a trigger: show `request.text` instead of `text` when it is there.
+- **Refusals.** `notFound` for a bot, item, suggestion or trigger that is gone. `invalidState` for `settle` on a home chat,
+  `snooze` and `archive` on any chat, everything but reading and `interrupt` on a look, handing over an item that is closed
+  or being worked on, turning a trigger on that waits for approval, answering one that does not, and looking around while
+  another bot does or over 85% of the usage window is used.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

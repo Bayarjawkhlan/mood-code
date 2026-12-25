@@ -65,11 +65,13 @@ clients that arrive through an SSH tunnel.
   (`src/features/remote/composer-views.ts`: `/model`, `/permissions` and the like) never pass, also when the CLI lists
   them: the model and access level change through `setThreadChoice`, so every screen shows what the thread runs with. The
   check is in the web view of the computer that runs the thread, because a relayed command arrives there from a
-  desktop. `editQueued` has the same check.
+  desktop. `editQueued` has the same check. The `REFUSED` names are also checked before a relay, because an environment
+  on an older version does not refuse them.
 - Turn changes (`src/features/remote/changes.ts`, `src-tauri/src/git/turn_changes.rs`) compare snapshots, HEAD and the
   folder through a temporary index and never move the index, HEAD or a branch. A file is only read when it is in the
   answer of the same comparison, so a phone cannot name a path outside the folder. Results between two snapshots are kept;
-  anything that ends at the folder as it is now is measured again.
+  anything that ends at the folder as it is now is measured again for each list, and a file's patch comes from the trees
+  its list was measured from.
 - Review notes from a phone are checked in `review-notes-views.ts` and worded by the desktop's `buildReviewPrompt`. A
   quote has one entry per line and no line breaks, so it cannot leave its code block.
 - What a thread or a prompt allows (rename, pin, fork, rewind) is decided in `src/features/threads/actions.ts` for the
@@ -81,6 +83,17 @@ clients that arrive through an SSH tunnel.
   refused while any agent works in that folder or the Git tab is busy there; push is never forced, discard sends an
   untracked file to the Trash, and switching branch is refused on a worktree thread. `gitGenerateMessage`,
   `gitCommit` and `gitPush` get a 7-minute dispatch timeout instead of 10 s (`bridge.rs`).
+- Bot commands (`src/features/remote/bots.ts`, views in `bot-views.ts`) call what the bot's page calls. Handing over an
+  item goes through `handToBot`, which keeps the access of whoever asked for it
+  ([ADR 0026](../../../../../docs/adr/0026-a-prompt-says-who-it-is-for.md)); a phone command never builds a prompt for a bot
+  itself. `answerBotTrigger` takes only a trigger with a proposal, because turning one down deletes it.
+- A bot's chats and looks stay out of `listThreads`. What a phone may not do to one by thread id is decided in
+  `botThreadRefusal`, before the command runs: for a look that is a list of what is allowed, so a new thread command is
+  refused there until someone adds it.
+- `botsChanged` is worked out only when a bot, one of its threads or a request changed, and a home only for a bot whose home
+  a phone was given, at most once a second, until it changed once.
+- The faces are drawn from `packages/protocol/ts/faces.ts` on the desktop and the phone. The desktop mixes the colours in CSS
+  and the phone with `faceColors`, both from `FACE_HUES` and `faceTone`.
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
 - A phone changes a desktop setting only through `setServerSetting`, which `settingsPatch` in
   `src/features/remote/settings.ts` checks against `PHONE_TOGGLES` and the known access levels and accounts. Add a
@@ -126,6 +139,10 @@ clients that arrive through an SSH tunnel.
   | One file's patch                                 | 512 KiB, `truncated`   | `git/turn_changes.rs`      |
   | A rewound prompt's text, images                  | 512 KiB, 2.5 MiB       | `features/remote/`         |
   | Dispatch of a choice, changes, fork or rewind    | 60 s instead of 10 s   | `bridge.rs`                |
+  | A bot item's note, a trigger's instructions      | 4 KiB, `…Truncated`    | `features/remote/`         |
+  | A bot item's comments                            | the last 10, 1 KiB each | `features/remote/`        |
+  | Closed items in a bot's home                     | 20, then `doneOmitted` | `features/remote/`         |
+  | A bot's picture                                  | 128 px a side          | `features/bots/setup.ts`   |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 
 ## Checking without a phone

@@ -26,6 +26,13 @@ export const FILE_LIST_KEPT_MS = 5_000
 // Under the same 10 s timeout; an account that answers later shows its last read.
 export const LIMITS_WAIT_MS = 5_000
 
+// A board holds up to 100 open items; with these a full one stays under the 4 MB frame.
+export const BOT_TEXT_MAX_BYTES = 4 * 1024
+export const BOT_COMMENT_MAX_BYTES = 1024
+export const BOT_COMMENTS_SHOWN = 10
+export const BOT_DONE_ITEMS_SHOWN = 20
+export const BOT_HOME_CHECK_MS = 1_000
+
 export const ADDRESS_REFRESH_MS = 30_000
 
 export const MAX_PHONE_TERMINALS = 8

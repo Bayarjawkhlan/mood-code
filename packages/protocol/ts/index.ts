@@ -27,6 +27,7 @@ export const CAPABILITY_THREAD_CHOICE = 'threadChoice.v1'
 export const CAPABILITY_TURN_CHANGES = 'turnChanges.v1'
 export const CAPABILITY_REVIEW_NOTES = 'reviewNotes.v1'
 export const CAPABILITY_THREAD_ACTIONS = 'threadActions.v1'
+export const CAPABILITY_BOTS = 'bots.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024

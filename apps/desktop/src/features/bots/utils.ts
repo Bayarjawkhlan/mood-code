@@ -111,16 +111,11 @@ export const createBot = async (settings: BotSettings, contents: BotContents) =>
   }
 }
 
-export const saveBot = async (botId: string, settings: BotSettings) => {
-  try {
-    const bot = await ipc.botsUpdate(botId, settings)
-    putBot(bot)
-    syncChats(bot)
-    return bot
-  } catch (error) {
-    toast.error(t`Could not save the bot`, { description: errorText(error) })
-    return null
-  }
+export const applyBotSettings = async (botId: string, settings: BotSettings) => {
+  const bot = await ipc.botsUpdate(botId, settings)
+  putBot(bot)
+  syncChats(bot)
+  return bot
 }
 
 export const setBotPaused = (bot: Bot, paused: boolean) =>
@@ -169,11 +164,22 @@ const waitingItems = (items: ReadonlyArray<BoardItem>, botId: string, approvals:
       (item.threadId === null || needsYouCount([item.threadId], approvals, questions) === 0)
   ).length
 
-const isBotWorking = (threads: ReadonlyArray<Thread>, botId: string) =>
+export const isBotWorking = (threads: ReadonlyArray<Thread>, botId: string) =>
   threads.some((thread) => thread.bot?.botId === botId && !isLook(thread) && isRunning(thread))
 
 // Requests, triggers someone else asked for, and board items only the owner can move on. An item whose worker asks
 // counts through its request.
+export const botNeedsYou = (
+  bot: Bot,
+  threads: ReadonlyArray<Thread>,
+  items: ReadonlyArray<BoardItem>,
+  approvals: Pending,
+  questions: Pending
+) =>
+  needsYouCount(botThreadIds(threads, bot.id), approvals, questions) +
+  proposalsOf(bot) +
+  waitingItems(items, bot.id, approvals, questions)
+
 export const useBotNeedsYou = (botId: string) => {
   const ids = useWorkspace((state) => botThreadIds(state.threads, botId).join('\n'))
   const approvals = useApprovals((state) => state.byThread)
@@ -199,7 +205,7 @@ export const useUnsavedSections = (bot: Bot): Array<BotSection> => {
 
 export const useBotWorking = (botId: string) => useWorkspace((state) => isBotWorking(state.threads, botId))
 
-export const botRing = (needsYou: number, working: boolean, paused: boolean): RingState => {
+export const botRing = (needsYou: number, working: boolean, paused: boolean) => {
   if (needsYou > 0) return 'needsYou'
   if (working) return 'working'
   return paused ? 'snoozed' : 'idle'
@@ -217,8 +223,7 @@ export const useBotRings = (): ReadonlyMap<string, RingState> => {
     () =>
       new Map(
         bots.map((bot) => {
-          const asked = needsYouCount(botThreadIds(threads, bot.id), approvals, questions)
-          const needsYou = asked + proposalsOf(bot) + waitingItems(items, bot.id, approvals, questions)
+          const needsYou = botNeedsYou(bot, threads, items, approvals, questions)
           return [bot.id, botRing(needsYou, isBotWorking(threads, bot.id), bot.paused)]
         })
       ),
@@ -313,9 +318,12 @@ export const updateTrigger = async (botId: string, triggerId: string, draft: Tri
 }
 
 // The owner's yes to a trigger someone else asked for.
+export const applyTriggerApproval = async (botId: string, triggerId: string) =>
+  putTrigger(botId, await ipc.botsTriggerApprove(botId, triggerId))
+
 export const approveTrigger = async (botId: string, triggerId: string) => {
   try {
-    putTrigger(botId, await ipc.botsTriggerApprove(botId, triggerId))
+    await applyTriggerApproval(botId, triggerId)
   } catch (error) {
     toast.error(t`Could not approve the trigger`, { description: errorText(error) })
   }
@@ -329,9 +337,12 @@ export const dropStarter = async (botId: string, starter: StarterTrigger) => {
   }
 }
 
+export const applyTriggerEnabled = async (botId: string, triggerId: string, enabled: boolean) =>
+  putTrigger(botId, await ipc.botsTriggerSetEnabled(botId, triggerId, enabled))
+
 export const setTriggerEnabled = async (botId: string, triggerId: string, enabled: boolean) => {
   try {
-    putTrigger(botId, await ipc.botsTriggerSetEnabled(botId, triggerId, enabled))
+    await applyTriggerEnabled(botId, triggerId, enabled)
   } catch (error) {
     toast.error(enabled ? t`Could not turn the trigger on` : t`Could not turn the trigger off`, {
       description: errorText(error)
@@ -339,13 +350,8 @@ export const setTriggerEnabled = async (botId: string, triggerId: string, enable
   }
 }
 
-export const deleteTrigger = async (botId: string, triggerId: string) => {
-  try {
-    await ipc.botsTriggerDelete(botId, triggerId)
-  } catch (error) {
-    toast.error(t`Could not delete the trigger`, { description: errorText(error) })
-    return false
-  }
+export const removeTrigger = async (botId: string, triggerId: string) => {
+  await ipc.botsTriggerDelete(botId, triggerId)
   useBots
     .getState()
     .setBots(
@@ -357,7 +363,16 @@ export const deleteTrigger = async (botId: string, triggerId: string) => {
     )
   dropTriggerRuns(triggerId)
   useBots.getState().setTriggerDraft(botId, triggerId, null)
-  return true
+}
+
+export const deleteTrigger = async (botId: string, triggerId: string) => {
+  try {
+    await removeTrigger(botId, triggerId)
+    return true
+  } catch (error) {
+    toast.error(t`Could not delete the trigger`, { description: errorText(error) })
+    return false
+  }
 }
 
 const loadGithub = () =>
@@ -372,7 +387,7 @@ export const watchChannels = () => {
   return () => void stop.then((unlisten) => unlisten())
 }
 
-const settleSuggestion = (botId: string, id: string, state: 'started' | 'dismissed') =>
+export const settleSuggestion = (botId: string, id: string, state: 'started' | 'dismissed') =>
   useBots
     .getState()
     .setSuggestions(botId, (known) =>
@@ -402,30 +417,36 @@ export const saveAccess = async (botId: string, draft: AccessDraft) => {
 export const checkGithubNow = () =>
   ipc.botsGithubCheckNow().catch((error: unknown) => console.error('Could not check GitHub', error))
 
-// When each of the bot's schedule triggers fires next, by trigger id; a trigger that is off or paused has none.
-export const useNextRuns = (bot: Bot) => {
-  const key = JSON.stringify(
-    bot.triggers.flatMap((trigger) =>
-      trigger.when.type === 'schedule' && isTriggerLive(bot, trigger) ? [[trigger.id, trigger.when.repeat]] : []
-    )
+const liveRepeats = (bot: Bot) =>
+  bot.triggers.flatMap((trigger): Array<[string, Repeat]> =>
+    trigger.when.type === 'schedule' && isTriggerLive(bot, trigger) ? [[trigger.id, trigger.when.repeat]] : []
   )
+
+const nextTimesOf = async (repeats: ReadonlyArray<[string, Repeat]>) => {
+  const pairs = await Promise.all(
+    repeats.map(async ([id, repeat]) => {
+      const [at] = await ipc.schedulePreview(repeat, 1).catch(() => [])
+      return [id, at] as const
+    })
+  )
+  const found: Record<string, number> = {}
+  for (const [id, at] of pairs) if (at !== undefined) found[id] = at
+  return found
+}
+
+// When each of the bot's schedule triggers fires next, by trigger id; a trigger that is off or paused has none.
+export const nextRunsOf = (bot: Bot) => nextTimesOf(liveRepeats(bot))
+
+export const useNextRuns = (bot: Bot) => {
+  const key = JSON.stringify(liveRepeats(bot))
   const now = useNow(PREVIEW_REFRESH_MS)
 
   const [next, setNext] = useState<Record<string, number>>({})
 
   useEffect(() => {
     let cancelled = false
-    const live = JSON.parse(key) as Array<[string, Repeat]>
-    void Promise.all(
-      live.map(async ([id, repeat]) => {
-        const [at] = await ipc.schedulePreview(repeat, 1).catch(() => [])
-        return [id, at] as const
-      })
-    ).then((pairs) => {
-      if (cancelled) return
-      const found: Record<string, number> = {}
-      for (const [id, at] of pairs) if (at !== undefined) found[id] = at
-      setNext(found)
+    void nextTimesOf(JSON.parse(key) as Array<[string, Repeat]>).then((found) => {
+      if (!cancelled) setNext(found)
     })
     return () => {
       cancelled = true

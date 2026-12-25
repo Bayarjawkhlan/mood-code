@@ -24,7 +24,7 @@ export type RunContext = {
 }
 
 // The phone knows five outcomes, so the newer ones are sent as the nearest of them with the reason in words.
-const phoneStatus = (status: RunStatus): ScheduleRunView['status'] => {
+export const phoneStatus = (status: RunStatus): ScheduleRunView['status'] => {
   switch (status) {
     case 'queued':
       return 'running'

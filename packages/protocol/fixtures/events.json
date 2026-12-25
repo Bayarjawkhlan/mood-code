@@ -173,5 +173,42 @@
     "choice": { "providerId": "claude:default", "model": "opus", "effort": null, "access": "supervised" }
   },
   { "type": "suggestedPromptsChanged", "threadId": "thr-1", "prompts": ["Run the tests"] },
-  { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] }
+  { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] },
+  { "type": "botsChanged", "bots": [
+      {
+        "id": "bot-1",
+        "handle": "moss",
+        "name": "Moss",
+        "face": { "type": "drawn", "character": "curious", "color": "green" },
+        "paused": false,
+        "muted": false,
+        "unread": true,
+        "ring": "needsYou",
+        "activity": "Answering",
+        "activityAt": 1766600000000,
+        "needsYou": 2,
+        "workersRunning": 1,
+        "newSuggestions": 3,
+        "folderGone": false,
+        "agentMissing": false
+      },
+      {
+        "id": "bot-2",
+        "handle": "fern",
+        "name": "Fern",
+        "face": { "type": "picture", "pictureId": "1k2j3h" },
+        "paused": true,
+        "muted": true,
+        "unread": false,
+        "ring": "snoozed",
+        "activity": "Watches the release notes.",
+        "activityAt": null,
+        "needsYou": 0,
+        "workersRunning": 0,
+        "newSuggestions": 0,
+        "folderGone": true,
+        "agentMissing": true
+      }
+    ] },
+  { "type": "botHomeChanged", "botId": "bot-1" }
 ]

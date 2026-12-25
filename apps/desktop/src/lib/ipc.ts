@@ -2461,7 +2461,7 @@ export type SnapshotPoint =
 export type TurnTotals = { files: number; added: number; removed: number }
 
 // `added` and `removed` are null for a binary file.
-export type FileDelta = {
+type FileDelta = {
   path: string
   oldPath: string | null
   change: 'added' | 'modified' | 'deleted' | 'renamed'

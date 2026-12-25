@@ -73,6 +73,20 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   pin <threadId> [--undo]
   fork <threadId> [itemId]           a copy of the thread, or up to the end of a prompt's turn
   rewind <threadId> <itemId> [--files]  back to before a prompt, with the files too
+  bots                               the bots in the rail's order
+  bot-threads                        every bot's chats and looks
+  bot <botId>                        a bot's home: requests, suggestions, board, channels and triggers
+  bot-picture <botId>
+  bot-chat <botId> [--new]           the thread id of its home chat, or of a new chat
+  bot-pause <botId> [--undo]
+  bot-mute <botId> [--undo]
+  bot-unread <botId> [--undo]        mark a bot unread, or all its threads read with --undo
+  bot-suggestion <botId> <suggestionId> <start | dismiss>
+  bot-look <botId>                   look around now
+  bot-trigger <botId> <triggerId> <on | off | approve | decline>
+  bot-done <botId> <itemId> [--undo]   close a board item, or open it again
+  bot-hand <botId> <itemId>          hand a board item to the bot
+  bot-watch <botId> [--seconds n]    print its home and the events of the bots
   inbox                              the desktop's Inbox groups and count
   schedules                          list schedules
   history <scheduleId>               a schedule's runs, newest first
@@ -96,7 +110,11 @@ const parseArgs = (argv: Array<string>) => {
     }
     const next = argv[index + 1]
     const name = arg.slice(2)
-    if (next !== undefined && !next.startsWith('--') && !['tamper', 'replay', 'undo', 'list', 'files'].includes(name)) {
+    if (
+      next !== undefined &&
+      !next.startsWith('--') &&
+      !['tamper', 'replay', 'undo', 'list', 'files', 'new'].includes(name)
+    ) {
       flags[name] = next
       index++
     } else {
@@ -311,8 +329,50 @@ const eventLine = (event: Event) => {
       return `${event.type} ${event.thread.id} ${event.thread.status} "${event.thread.title}"`
     case 'terminalOutput':
       return null
+    case 'botsChanged':
+      return `botsChanged ${event.bots.map((bot) => `${bot.name}: ${bot.ring}, needs you ${bot.needsYou}, "${bot.activity}"`).join('; ')}`
     default:
       return JSON.stringify(event)
+  }
+}
+
+const botAction = (
+  command: string,
+  botId: string,
+  target: string | undefined,
+  choice: string | undefined,
+  undo: boolean
+) => {
+  const id = () => target ?? fail(`${command} needs a second id`)
+  switch (command) {
+    case 'bot-picture':
+      return { type: 'getBotPicture', botId } satisfies Command
+    case 'bot-pause':
+      return { type: 'setBotPaused', botId, paused: !undo } satisfies Command
+    case 'bot-mute':
+      return { type: 'setBotMuted', botId, muted: !undo } satisfies Command
+    case 'bot-unread':
+      return { type: 'markBotUnread', botId, unread: !undo } satisfies Command
+    case 'bot-look':
+      return { type: 'lookAroundNow', botId } satisfies Command
+    case 'bot-done':
+      return { type: 'setBotItemDone', botId, itemId: id(), done: !undo } satisfies Command
+    case 'bot-hand':
+      return { type: 'handOverBotItem', botId, itemId: id() } satisfies Command
+    case 'bot-suggestion':
+      if (choice === 'start') return { type: 'startBotSuggestion', botId, suggestionId: id() } satisfies Command
+      if (choice === 'dismiss') return { type: 'dismissBotSuggestion', botId, suggestionId: id() } satisfies Command
+      return fail('bot-suggestion ends with start or dismiss')
+    case 'bot-trigger':
+      if (choice === 'on' || choice === 'off') {
+        return { type: 'setBotTriggerEnabled', botId, triggerId: id(), enabled: choice === 'on' } satisfies Command
+      }
+      if (choice === 'approve' || choice === 'decline') {
+        return { type: 'answerBotTrigger', botId, triggerId: id(), approve: choice === 'approve' } satisfies Command
+      }
+      return fail('bot-trigger ends with on, off, approve or decline')
+    default:
+      return fail(`No command ${command}`)
   }
 }
 
@@ -619,6 +679,61 @@ const main = async () => {
         })
       )
       return done()
+    case 'bots':
+      print((await run(client, { type: 'listBots' })).bots)
+      return done()
+    case 'bot-threads':
+      print((await run(client, { type: 'listBotThreads' })).threads)
+      return done()
+    case 'bot':
+      print((await run(client, { type: 'getBotHome', botId: args[0] ?? fail('bot needs a bot id') })).home)
+      return done()
+    case 'bot-chat':
+      print(
+        await run(client, {
+          type: 'openBotChat',
+          botId: args[0] ?? fail('bot-chat needs a bot id'),
+          kind: flags.new ? 'new' : 'home'
+        })
+      )
+      return done()
+    case 'bot-picture':
+    case 'bot-pause':
+    case 'bot-mute':
+    case 'bot-unread':
+    case 'bot-look':
+    case 'bot-done':
+    case 'bot-hand':
+    case 'bot-suggestion':
+    case 'bot-trigger':
+      print(
+        await run(
+          client,
+          botAction(command, args[0] ?? fail(`${command} needs a bot id`), args[1], args[2], flags.undo === true)
+        )
+      )
+      return done()
+    case 'bot-watch': {
+      const botId = args[0] ?? fail('bot-watch needs a bot id')
+      const seconds = Number(text(flags, 'seconds') ?? 30)
+      const started = Date.now()
+      const showHome = async () => {
+        const { home } = await run(client, { type: 'getBotHome', botId })
+        const items = home.board.map((item) => `${item.column}: ${item.title}`)
+        console.log(
+          `home: waiting ${home.waiting.length}, suggestions ${home.suggestions.length}, [${items.join('; ')}]`
+        )
+      }
+      client.onEvent((event) => {
+        const line = eventLine(event)
+        if (line) console.log(`${((Date.now() - started) / 1000).toFixed(2).padStart(6)}s ${line}`)
+        const isChanged = event.type === 'botHomeChanged' && event.botId === botId
+        if (isChanged || (event.type === 'desktopStatus' && event.ready)) void showHome()
+      })
+      await showHome()
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+      return done()
+    }
     case 'inbox':
       print((await run(client, { type: 'getInbox' })).inbox)
       return done()

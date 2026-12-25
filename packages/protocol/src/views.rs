@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::actions::{PromptActions, ThreadActions};
+use crate::bots::{PromptRequestView, ThreadBotView};
 use crate::changes::TurnChanges;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +95,10 @@ pub struct ThreadSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub actions: Option<ThreadActions>,
+    // Set on every thread of a bot (`bots.v1`): a client keeps `chat` and `look` out of its thread list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub bot: Option<ThreadBotView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,6 +197,11 @@ pub enum ChatItemView {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         actions: Option<PromptActions>,
+        // In a bot's thread, a prompt that works for someone or something other than the owner's own message
+        // (`bots.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request: Option<PromptRequestView>,
     },
     Assistant {
         id: String,

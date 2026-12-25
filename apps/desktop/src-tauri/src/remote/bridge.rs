@@ -473,6 +473,7 @@ pub fn capabilities() -> Vec<String> {
         capability::TURN_CHANGES,
         capability::REVIEW_NOTES,
         capability::THREAD_ACTIONS,
+        capability::BOTS,
     ]
     .into_iter()
     .map(String::from)

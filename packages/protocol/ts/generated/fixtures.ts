@@ -729,6 +729,82 @@ export const commands = [
   },
   {
     "type": "desktopUnpair"
+  },
+  {
+    "type": "listBots"
+  },
+  {
+    "type": "listBotThreads"
+  },
+  {
+    "type": "getBotHome",
+    "botId": "bot-1"
+  },
+  {
+    "type": "getBotPicture",
+    "botId": "bot-2"
+  },
+  {
+    "type": "openBotChat",
+    "botId": "bot-1",
+    "kind": "home"
+  },
+  {
+    "type": "openBotChat",
+    "botId": "bot-1",
+    "kind": "new"
+  },
+  {
+    "type": "setBotPaused",
+    "botId": "bot-1",
+    "paused": true
+  },
+  {
+    "type": "setBotMuted",
+    "botId": "bot-1",
+    "muted": true
+  },
+  {
+    "type": "markBotUnread",
+    "botId": "bot-1",
+    "unread": false
+  },
+  {
+    "type": "startBotSuggestion",
+    "botId": "bot-1",
+    "suggestionId": "sug-1"
+  },
+  {
+    "type": "dismissBotSuggestion",
+    "botId": "bot-1",
+    "suggestionId": "sug-1"
+  },
+  {
+    "type": "lookAroundNow",
+    "botId": "bot-1"
+  },
+  {
+    "type": "answerBotTrigger",
+    "botId": "bot-1",
+    "triggerId": "trg-2",
+    "approve": true
+  },
+  {
+    "type": "setBotTriggerEnabled",
+    "botId": "bot-1",
+    "triggerId": "trg-1",
+    "enabled": false
+  },
+  {
+    "type": "setBotItemDone",
+    "botId": "bot-1",
+    "itemId": "item-1",
+    "done": true
+  },
+  {
+    "type": "handOverBotItem",
+    "botId": "bot-1",
+    "itemId": "item-1"
   }
 ] satisfies Array<Command>
 
@@ -2179,6 +2255,352 @@ export const results = [
   },
   {
     "type": "desktopUnpair"
+  },
+  {
+    "type": "listBots",
+    "bots": [
+      {
+        "id": "bot-1",
+        "handle": "moss",
+        "name": "Moss",
+        "face": {
+          "type": "drawn",
+          "character": "curious",
+          "color": "green"
+        },
+        "paused": false,
+        "muted": false,
+        "unread": true,
+        "ring": "needsYou",
+        "activity": "Answering",
+        "activityAt": 1766600000000,
+        "needsYou": 2,
+        "workersRunning": 1,
+        "newSuggestions": 3,
+        "folderGone": false,
+        "agentMissing": false
+      },
+      {
+        "id": "bot-2",
+        "handle": "fern",
+        "name": "Fern",
+        "face": {
+          "type": "picture",
+          "pictureId": "1k2j3h"
+        },
+        "paused": true,
+        "muted": true,
+        "unread": false,
+        "ring": "snoozed",
+        "activity": "Watches the release notes.",
+        "activityAt": null,
+        "needsYou": 0,
+        "workersRunning": 0,
+        "newSuggestions": 0,
+        "folderGone": true,
+        "agentMissing": true
+      }
+    ]
+  },
+  {
+    "type": "listBotThreads",
+    "threads": [
+      {
+        "id": "thr-b1",
+        "projectId": null,
+        "title": "Moss",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "chat",
+          "botId": "bot-1",
+          "isHome": true
+        }
+      },
+      {
+        "id": "thr-b2",
+        "projectId": null,
+        "title": "cors#12 Preflight",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "chat",
+          "botId": "bot-1",
+          "isHome": false,
+          "link": "https://github.com/rs/cors/issues/12"
+        }
+      },
+      {
+        "id": "thr-b3",
+        "projectId": null,
+        "title": "Moss",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "look",
+          "botId": "bot-1"
+        }
+      }
+    ]
+  },
+  {
+    "type": "listThreads",
+    "threads": [
+      {
+        "id": "thr-b4",
+        "projectId": "prj-1",
+        "title": "Fix the preflight",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "worker",
+          "botId": "bot-1",
+          "source": "github",
+          "requester": "octocat"
+        }
+      }
+    ]
+  },
+  {
+    "type": "getTranscript",
+    "items": [
+      {
+        "kind": "user",
+        "id": "it-b1",
+        "text": "[GitHub] octocat mentioned you in rs/cors#12",
+        "imageCount": 0,
+        "request": {
+          "source": "github",
+          "requester": "octocat",
+          "trigger": null,
+          "reference": "rs/cors#12",
+          "url": "https://github.com/rs/cors/issues/12",
+          "text": "Why does the preflight fail?",
+          "asker": "asker",
+          "access": "supervised"
+        }
+      }
+    ],
+    "hasMore": false,
+    "epoch": "boot:0"
+  },
+  {
+    "type": "getBotHome",
+    "home": {
+      "botId": "bot-1",
+      "purpose": "Looks after the cors library.",
+      "agent": "Claude Code · Work",
+      "model": null,
+      "accessOwner": "auto",
+      "accessOthers": "supervised",
+      "projects": [
+        "cors"
+      ],
+      "waiting": [
+        {
+          "threadId": "thr-b4",
+          "title": "Fix the preflight",
+          "approvals": [
+            {
+              "requestId": "req-1",
+              "kind": "command",
+              "tool": "Bash",
+              "detail": "go test ./..."
+            }
+          ],
+          "questions": []
+        }
+      ],
+      "suggestions": [
+        {
+          "id": "sug-1",
+          "title": "Answer issue 12",
+          "why": "It has been open for a week.",
+          "link": "https://github.com/rs/cors/issues/12",
+          "at": 1766600000000
+        }
+      ],
+      "looksEveryHours": 4,
+      "lastLook": {
+        "at": 1766600000000,
+        "status": "done",
+        "outcome": "1 suggestion · $0.04",
+        "threadId": "thr-b3"
+      },
+      "board": [
+        {
+          "id": "item-1",
+          "column": "needsYou",
+          "title": "Fix the preflight",
+          "note": "Only for wildcard origins.",
+          "link": null,
+          "askedBy": "octocat",
+          "threadId": "thr-b4",
+          "stale": false,
+          "canHandOver": true,
+          "comments": [
+            {
+              "byOwner": true,
+              "text": "Keep the API as it is.",
+              "at": 1766600000000
+            }
+          ],
+          "commentCount": 1,
+          "updatedAt": 1766600000000
+        },
+        {
+          "id": "item-2",
+          "column": "done",
+          "title": "Write the notes",
+          "note": "Long",
+          "noteTruncated": true,
+          "link": "https://example.com/",
+          "askedBy": null,
+          "threadId": null,
+          "stale": false,
+          "canHandOver": false,
+          "comments": [],
+          "commentCount": 0,
+          "updatedAt": 1766500000000
+        }
+      ],
+      "doneOmitted": 0,
+      "channels": [
+        {
+          "source": "github",
+          "state": "listening",
+          "repos": [
+            "rs/cors"
+          ],
+          "message": null
+        }
+      ],
+      "triggers": [
+        {
+          "id": "trg-1",
+          "name": "Weekday triage",
+          "kind": "schedule",
+          "when": "Every weekday at 09:00",
+          "prompt": "Triage the issues opened since yesterday.",
+          "worksIn": {
+            "type": "chat"
+          },
+          "access": "auto",
+          "enabled": true,
+          "proposedBy": null,
+          "nextRunAt": 1766700000000,
+          "lastRun": {
+            "at": 1766600000000,
+            "status": "done",
+            "threadId": "thr-b1"
+          }
+        },
+        {
+          "id": "trg-2",
+          "name": "CI fixer",
+          "kind": "github",
+          "when": "GitHub · CI failed · rs/cors",
+          "prompt": "Find out why",
+          "promptTruncated": true,
+          "worksIn": {
+            "type": "worktree",
+            "projectName": "cors"
+          },
+          "access": "supervised",
+          "enabled": true,
+          "proposedBy": "octocat",
+          "nextRunAt": null,
+          "lastRun": null
+        }
+      ]
+    }
+  },
+  {
+    "type": "getBotPicture",
+    "pictureId": "1k2j3h",
+    "mediaType": "image/png",
+    "dataBase64": "iVBORw0KGgo="
+  },
+  {
+    "type": "openBotChat",
+    "threadId": "thr-b1"
+  },
+  {
+    "type": "setBotPaused"
+  },
+  {
+    "type": "setBotMuted"
+  },
+  {
+    "type": "markBotUnread"
+  },
+  {
+    "type": "startBotSuggestion",
+    "threadId": "thr-b5",
+    "text": "Answer issue 12 in rs/cors."
+  },
+  {
+    "type": "dismissBotSuggestion"
+  },
+  {
+    "type": "lookAroundNow"
+  },
+  {
+    "type": "answerBotTrigger"
+  },
+  {
+    "type": "setBotTriggerEnabled"
+  },
+  {
+    "type": "setBotItemDone"
+  },
+  {
+    "type": "handOverBotItem",
+    "threadId": "thr-b1"
   }
 ] satisfies Array<CommandResult>
 
@@ -2577,6 +2999,56 @@ export const events = [
       "src/main.rs",
       "src/new"
     ]
+  },
+  {
+    "type": "botsChanged",
+    "bots": [
+      {
+        "id": "bot-1",
+        "handle": "moss",
+        "name": "Moss",
+        "face": {
+          "type": "drawn",
+          "character": "curious",
+          "color": "green"
+        },
+        "paused": false,
+        "muted": false,
+        "unread": true,
+        "ring": "needsYou",
+        "activity": "Answering",
+        "activityAt": 1766600000000,
+        "needsYou": 2,
+        "workersRunning": 1,
+        "newSuggestions": 3,
+        "folderGone": false,
+        "agentMissing": false
+      },
+      {
+        "id": "bot-2",
+        "handle": "fern",
+        "name": "Fern",
+        "face": {
+          "type": "picture",
+          "pictureId": "1k2j3h"
+        },
+        "paused": true,
+        "muted": true,
+        "unread": false,
+        "ring": "snoozed",
+        "activity": "Watches the release notes.",
+        "activityAt": null,
+        "needsYou": 0,
+        "workersRunning": 0,
+        "newSuggestions": 0,
+        "folderGone": true,
+        "agentMissing": true
+      }
+    ]
+  },
+  {
+    "type": "botHomeChanged",
+    "botId": "bot-1"
   }
 ] satisfies Array<Event>
 

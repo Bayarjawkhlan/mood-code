@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod bots;
 pub mod changes;
 pub mod commands;
 pub mod composer;
@@ -56,4 +57,5 @@ pub mod capability {
     pub const TURN_CHANGES: &str = "turnChanges.v1";
     pub const REVIEW_NOTES: &str = "reviewNotes.v1";
     pub const THREAD_ACTIONS: &str = "threadActions.v1";
+    pub const BOTS: &str = "bots.v1";
 }

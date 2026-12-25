@@ -11,7 +11,7 @@ pub enum InboxReason {
     Done,
 }
 
-// The thread itself comes through the thread list and its events; a client joins the two by id.
+// The thread itself comes through `listThreads`, `listBotThreads` and their events; a client joins them by id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]

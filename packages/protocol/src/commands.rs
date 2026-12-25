@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::actions::RewoundPrompt;
+use crate::bots::{BotChatKind, BotHomeView, BotView};
 use crate::changes::{ChangeScope, ChangesView, ReviewNoteInput};
 use crate::composer::{
     ComposerCommandView, ComposerTarget, FileMatch, QueuedPromptView, ThreadChoice,
@@ -374,6 +375,69 @@ pub enum Command {
         item_id: String,
         restore_files: bool,
     },
+    // Behind `bots.v1`. Creating a bot and editing its soul, skills, access and triggers stay on the desktop.
+    ListBots,
+    // Every bot's chats and looks, which `listThreads` leaves out; workers are in `listThreads`.
+    ListBotThreads,
+    GetBotHome {
+        bot_id: String,
+    },
+    GetBotPicture {
+        bot_id: String,
+    },
+    // The home chat, made when the bot has none, or a chat nobody has written in yet. `sendPrompt` writes in it.
+    OpenBotChat {
+        bot_id: String,
+        kind: BotChatKind,
+    },
+    SetBotPaused {
+        bot_id: String,
+        paused: bool,
+    },
+    SetBotMuted {
+        bot_id: String,
+        muted: bool,
+    },
+    // `unread: false` marks every thread of the bot as read.
+    MarkBotUnread {
+        bot_id: String,
+        unread: bool,
+    },
+    // Sends nothing: the result is a new chat and the text to put in its message box.
+    StartBotSuggestion {
+        bot_id: String,
+        suggestion_id: String,
+    },
+    DismissBotSuggestion {
+        bot_id: String,
+        suggestion_id: String,
+    },
+    // `interrupt` on the look's thread stops it.
+    LookAroundNow {
+        bot_id: String,
+    },
+    // Only for a trigger with `proposedBy`. Turning it down deletes it.
+    AnswerBotTrigger {
+        bot_id: String,
+        trigger_id: String,
+        approve: bool,
+    },
+    SetBotTriggerEnabled {
+        bot_id: String,
+        trigger_id: String,
+        enabled: bool,
+    },
+    // `done: false` puts a closed item back under Planned.
+    SetBotItemDone {
+        bot_id: String,
+        item_id: String,
+        done: bool,
+    },
+    // Work goes on for whoever asked for the item, with their access.
+    HandOverBotItem {
+        bot_id: String,
+        item_id: String,
+    },
     TerminalList {
         project_id: String,
     },
@@ -726,6 +790,39 @@ pub enum CommandResult {
         #[serde(default)]
         files_problem: Option<String>,
     },
+    ListBots {
+        bots: Vec<BotView>,
+    },
+    ListBotThreads {
+        threads: Vec<ThreadSummary>,
+    },
+    GetBotHome {
+        home: BotHomeView,
+    },
+    // A square image of at most 128 px a side.
+    GetBotPicture {
+        picture_id: String,
+        media_type: String,
+        data_base64: String,
+    },
+    OpenBotChat {
+        thread_id: String,
+    },
+    SetBotPaused,
+    SetBotMuted,
+    MarkBotUnread,
+    StartBotSuggestion {
+        thread_id: String,
+        text: String,
+    },
+    DismissBotSuggestion,
+    LookAroundNow,
+    AnswerBotTrigger,
+    SetBotTriggerEnabled,
+    SetBotItemDone,
+    HandOverBotItem {
+        thread_id: String,
+    },
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -934,6 +1031,21 @@ impl Command {
             | Self::PinThread { .. }
             | Self::ForkThread { .. }
             | Self::RewindThread { .. }
+            | Self::ListBots
+            | Self::ListBotThreads
+            | Self::GetBotHome { .. }
+            | Self::GetBotPicture { .. }
+            | Self::OpenBotChat { .. }
+            | Self::SetBotPaused { .. }
+            | Self::SetBotMuted { .. }
+            | Self::MarkBotUnread { .. }
+            | Self::StartBotSuggestion { .. }
+            | Self::DismissBotSuggestion { .. }
+            | Self::LookAroundNow { .. }
+            | Self::AnswerBotTrigger { .. }
+            | Self::SetBotTriggerEnabled { .. }
+            | Self::SetBotItemDone { .. }
+            | Self::HandOverBotItem { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

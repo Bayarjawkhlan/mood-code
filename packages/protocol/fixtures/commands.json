@@ -159,5 +159,21 @@
   { "type": "forkThread", "threadId": "thr-1", "itemId": "it-3" },
   { "type": "rewindThread", "threadId": "thr-1", "itemId": "it-1", "restoreFiles": true },
   { "type": "appUpdate" },
-  { "type": "desktopUnpair" }
+  { "type": "desktopUnpair" },
+  { "type": "listBots" },
+  { "type": "listBotThreads" },
+  { "type": "getBotHome", "botId": "bot-1" },
+  { "type": "getBotPicture", "botId": "bot-2" },
+  { "type": "openBotChat", "botId": "bot-1", "kind": "home" },
+  { "type": "openBotChat", "botId": "bot-1", "kind": "new" },
+  { "type": "setBotPaused", "botId": "bot-1", "paused": true },
+  { "type": "setBotMuted", "botId": "bot-1", "muted": true },
+  { "type": "markBotUnread", "botId": "bot-1", "unread": false },
+  { "type": "startBotSuggestion", "botId": "bot-1", "suggestionId": "sug-1" },
+  { "type": "dismissBotSuggestion", "botId": "bot-1", "suggestionId": "sug-1" },
+  { "type": "lookAroundNow", "botId": "bot-1" },
+  { "type": "answerBotTrigger", "botId": "bot-1", "triggerId": "trg-2", "approve": true },
+  { "type": "setBotTriggerEnabled", "botId": "bot-1", "triggerId": "trg-1", "enabled": false },
+  { "type": "setBotItemDone", "botId": "bot-1", "itemId": "item-1", "done": true },
+  { "type": "handOverBotItem", "botId": "bot-1", "itemId": "item-1" }
 ]

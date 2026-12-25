@@ -56,9 +56,13 @@ export const ensureBotChat = (bot: Bot) =>
   homeChatOf(threadsNow(), bot.id)?.id ?? addBotThread(bot, bot.name, { botId: bot.id, role: 'chat' })
 
 // An empty title: the first prompt names it.
-export const newBotChat = (bot: Bot) => {
+export const emptyBotChat = (bot: Bot) => {
   const unused = liveChatsOf(threadsNow(), bot.id).find((chat) => chat.title === '' && chat.items.length === 0)
-  const id = unused?.id ?? addBotThread(bot, '', { botId: bot.id, role: 'chat', side: true })
+  return unused?.id ?? addBotThread(bot, '', { botId: bot.id, role: 'chat', side: true })
+}
+
+export const newBotChat = (bot: Bot) => {
+  const id = emptyBotChat(bot)
   useBots.getState().openChat(bot.id, id)
   return id
 }

@@ -116,6 +116,7 @@ impl About {
             .filter(|title| !title.is_empty());
         let subject = self.subject().filter(|_| !is_public);
         let nothing_said = || format!("Changes by {name}");
+        let reference = self.reference.as_deref().filter(|_| !is_public);
         let about = subject
             .clone()
             .or_else(|| title.clone())
@@ -139,8 +140,8 @@ impl About {
         }
         lines.retain(|line| !line.is_empty());
         Told {
-            title: words::plain(&clip(&title, TITLE_MAX_CHARS)),
-            about,
+            title: words::plain_title(&clip(&title, TITLE_MAX_CHARS), reference),
+            about: words::without_ids(&about, reference),
             body: lines.join("\n\n"),
         }
     }

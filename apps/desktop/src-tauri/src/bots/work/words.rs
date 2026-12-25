@@ -16,11 +16,13 @@ macro_rules! pattern {
     };
 }
 
+// Inside a block of HTML a number counts without the `;` too.
 pattern!(
     ENTITY,
-    r"&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);?"
+    r"&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*;)"
 );
-pattern!(MENTION, r"(^|[^A-Za-z0-9_])@([A-Za-z0-9_\[])");
+// Not after a letter or digit, as in an address for mail. After `_` it counts, which can end words in italics.
+pattern!(MENTION, r"(^|[^A-Za-z0-9])@([A-Za-z0-9_\[])");
 pattern!(NUMBER, r"#([0-9])");
 pattern!(GH_NUMBER, r"(?i)\b(gh-)([0-9])");
 pattern!(
@@ -28,8 +30,12 @@ pattern!(
     r"(?i)(^|[^\w.-])(?:www\.)?github\.com([/:])"
 );
 pattern!(
+    LINEAR_ADDRESS,
+    r"(?i)(?:https?://)?(?:www\.)?linear\.app/[^\s/]+/issue/([A-Z][A-Z0-9]*-[0-9]+)[^\s)>\]]*"
+);
+pattern!(
     LINEAR_ISSUE,
-    r"(?i)\b(?:clos(?:e[sd]?|ing)|fix(?:e[sd]|ing)?|resolv(?:e[sd]?|ing)|complet(?:e[sd]?|ing)|implement(?:s|ed|ing)?|refs?|references|part of|related to|contributes to|towards)\b[^A-Za-z0-9\n]*(?:issues?\s+)?[A-Z][A-Z0-9]*-[0-9]+(?:(?:[\s,&]|and)+[A-Z][A-Z0-9]*-[0-9]+)*"
+    r"(?i)\b(?:clos(?:e[sd]?|ing)|fix(?:e[sd]|ing)?|resolv(?:e[sd]?|ing)|complet(?:e[sd]?|ing)|implement(?:s|ed|ing)?|refs?|references|part of|related to|contributes to|towards?)\b[^A-Za-z0-9]*(?:issues?[^A-Za-z0-9]+)?[A-Z][A-Z0-9]*-[0-9]+(?:(?:[^A-Za-z0-9]|\band\b)+[A-Z][A-Z0-9]*-[0-9]+)*"
 );
 pattern!(ISSUE_ID, r"(?i)\b([A-Z][A-Z0-9]*)-([0-9]+)");
 pattern!(
@@ -41,28 +47,56 @@ pattern!(
     r"(?i)(?:https?://)?[\w.-]*(?:slack\.com|linear\.app)(?:[/:?#][^\s)>\]]*)?"
 );
 
-// The words of a bot go out in its owner's name. In here they mention nobody, close nothing and hide nothing.
-pub fn plain(text: &str) -> String {
-    let text = ENTITY.replace_all(text, "&amp;$1;");
-    let text = text.replace("<!", "&lt;!").replace("<?", "&lt;?");
+fn broken_ids(text: &str, own: Option<&str>) -> String {
+    let broken = |id: &Captures| {
+        if STANDARD.is_match(&id[1]) || own.is_some_and(|own| own.eq_ignore_ascii_case(&id[0])) {
+            id[0].to_string()
+        } else {
+            format!("{}-{BREAK}{}", &id[1], &id[2])
+        }
+    };
+    ISSUE_ID.replace_all(text, broken).into_owned()
+}
+
+fn broken_marks(text: &str) -> String {
+    let text = LINEAR_ADDRESS.replace_all(text, "$1");
     let text = MENTION.replace_all(&text, format!("${{1}}@{BREAK}$2"));
     let text = NUMBER.replace_all(&text, format!("#{BREAK}$1"));
     let text = GH_NUMBER.replace_all(&text, format!("$1{BREAK}$2"));
     // GitHub's own address for links that should not count as naming the issue.
-    let text = GITHUB_ADDRESS.replace_all(&text, "${1}redirect.github.com$2");
+    GITHUB_ADDRESS
+        .replace_all(&text, "${1}redirect.github.com$2")
+        .into_owned()
+}
+
+// The words of a bot go out in its owner's name. In here they mention nobody, close nothing and hide nothing.
+pub fn plain(text: &str) -> String {
+    let text = ENTITY.replace_all(text, "&amp;$1");
+    let text = text.replace("<!", "&lt;!").replace("<?", "&lt;?");
     LINEAR_ISSUE
-        .replace_all(&text, |found: &Captures| {
-            ISSUE_ID
-                .replace_all(&found[0], |id: &Captures| {
-                    if STANDARD.is_match(&id[1]) {
-                        id[0].to_string()
-                    } else {
-                        format!("{}-{BREAK}{}", &id[1], &id[2])
-                    }
-                })
-                .into_owned()
+        .replace_all(&broken_marks(&text), |found: &Captures| {
+            broken_ids(&found[0], None)
         })
         .into_owned()
+}
+
+// The same for a title, which is no Markdown. Linear ties a pull request to every issue its title names.
+pub fn plain_title(text: &str, own: Option<&str>) -> String {
+    broken_ids(&broken_marks(text), own)
+}
+
+// For the name of a branch, where nothing can be broken up and Linear reads the ids as well.
+pub fn without_ids(text: &str, own: Option<&str>) -> String {
+    let text = LINEAR_ADDRESS.replace_all(text, "$1");
+    let kept = |id: &Captures| {
+        let is_own = own.is_some_and(|own| own.eq_ignore_ascii_case(&id[0]));
+        if is_own || STANDARD.is_match(&id[1]) {
+            id[0].to_string()
+        } else {
+            " ".to_string()
+        }
+    };
+    ISSUE_ID.replace_all(&text, kept).into_owned()
 }
 
 // What only the people of the workspace know about the request.
@@ -124,13 +158,14 @@ mod tests {
     #[test]
     fn nothing_is_mentioned_closed_or_hidden() {
         for (text, broken) in [
-            ("@ana, (@org/team) _@bo", "@|ana, (@|org/team) _@bo"),
+            ("@ana, (@org/team) _x_@bo", "@|ana, (@|org/team) _x_@|bo"),
+            ("&#64ana", "&amp;#|64ana"),
             (
                 "&#64;ana &#x40;ana &commat;ana",
                 "&amp;#|64;ana &amp;#x40;ana &amp;commat;ana",
             ),
             ("Fixes #12 and o/r#3, GH-4", "Fixes #|12 and o/r#|3, GH-|4"),
-            ("Fixes &num;12 &#3512", "Fixes &amp;num;12 &amp;#|3512;"),
+            ("Fixes &num;12 &#3512", "Fixes &amp;num;12 &amp;#|3512"),
             (
                 "Fixes https://github.com/o/r/issues/1 http://WWW.GitHub.com/o/r/pull/2",
                 "Fixes https://redirect.github.com/o/r/issues/1 http://redirect.github.com/o/r/pull/2",
@@ -140,6 +175,10 @@ mod tests {
                 "closes ENG-|1, ENG-|2 and OPS-|3",
             ),
             ("Part of: issue eng-1", "Part of: issue eng-|1"),
+            (
+                "Fixes https://linear.app/acme/issue/OPS-9/pay and\n(ENG-2)",
+                "Fixes OPS-|9 and\n(ENG-|2)",
+            ),
             (
                 "<!<!---- <!--<!-- <?x",
                 "&lt;!&lt;!---- &lt;!--&lt;!-- &lt;?x",
@@ -153,11 +192,25 @@ mod tests {
     fn ordinary_words_stay_as_they_are() {
         for text in [
             "fix: UTF-8 names, see ana@example.com",
-            "a && b, x & y; #hash, C# 12, `Vec<u8>` <!",
+            "a && b, x & y; AT&T #hash, C# 12, `Vec<u8>` <!",
             "Uses mygithub.com/x and ENG-1",
         ] {
             assert_eq!(plain(text), text.replace("<!", "&lt;!"));
         }
+    }
+
+    #[test]
+    fn a_title_and_a_branch_name_no_other_issue() {
+        let text = "ENG-1: pay AT&T like OPS-9, UTF-8 @ana";
+        assert_eq!(
+            plain_title(text, Some("ENG-1")),
+            "ENG-1: pay AT&T like OPS-\u{200b}9, UTF-8 @\u{200b}ana"
+        );
+        assert_eq!(
+            without_ids(text, Some("ENG-1")),
+            "ENG-1: pay AT&T like  , UTF-8 @ana"
+        );
+        assert!(!without_ids(text, None).contains("ENG"));
     }
 
     #[test]

@@ -100,11 +100,13 @@ pattern!(
 pattern!(
     OTHER_CI,
     r"(?x)^(?:
-        \.(?:circleci|buildkite|semaphore|teamcity|woodpecker|azure-pipelines|gitlab|harness)(?:/.*)?
+        \.(?:circleci|buildkite|semaphore|teamcity|woodpecker|azure-pipelines|gitlab|harness|tekton|builds)(?:/.*)?
         | \.(?:gitea|forgejo)/workflows(?:/.*)?
         | (?:.*/)?(?:\.gitlab-ci | \.?azure-pipelines[^/]* | \.travis | \.?appveyor | \.cirrus | \.drone | \.woodpecker
             | bitbucket-pipelines | codefresh | buildspec | cloudbuild | bitrise | codemagic | wercker | \.shippable
-            | \.vela )\.(?:ya?ml|star|jsonnet|json)
+            | \.vela | \.zuul | \.evergreen | \.build | \.readthedocs | \.pre-commit-config | amplify | render | vercel
+            )\.(?:ya?ml|star|jsonnet|json)
+        | (?:.*/)?netlify\.toml
         | (?:.*/)?jenkinsfile(?:\.[^/]*)?
     )$"
 );
@@ -223,6 +225,8 @@ mod tests {
             ".travis.yml",
             ".buildkite/pipeline.yml",
             ".Drone.yml",
+            "site/netlify.toml",
+            ".tekton/push.yaml",
         ] {
             assert!(runs_on_github(path), "{path}");
         }

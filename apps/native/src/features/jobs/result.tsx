@@ -19,7 +19,6 @@ import { openJob, openThread } from '@/lib/open-thread'
 import { duration, timeAgo } from '@/lib/time'
 import { useBusy } from '@/lib/use-busy'
 import { useConnection } from '@/stores/connection'
-import { useAddedFollowUps } from '@/stores/jobs'
 import { useTheme } from '@/theme/use-theme'
 
 const PADDING = 17
@@ -197,7 +196,7 @@ function FollowUps({ detail }: { detail: JobDetail }) {
   const { t } = useLingui()
   const { card, handIn } = detail
   const connected = useConnection((state) => state.status.kind === 'connected')
-  const added = useAddedFollowUps(card.id, handIn?.at ?? 0)
+  const added = handIn?.addedFollowUps ?? []
   const [picks, setPicks] = useState<readonly number[]>([])
   const [busy, run] = useBusy()
   if (!handIn || handIn.followUps.length === 0) return null

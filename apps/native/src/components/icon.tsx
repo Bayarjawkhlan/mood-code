@@ -120,7 +120,18 @@ const ICONS = {
   issue: ['smallcircle.filled.circle', 'adjust'],
   minus: ['minus', 'remove'],
   overlap: ['square.on.square', 'filter_none'],
-  report: ['doc.text.magnifyingglass', 'summarize']
+  report: ['doc.text.magnifyingglass', 'summarize'],
+  database: ['cylinder.split.1x2', 'database'],
+  bot: ['cpu', 'smart_toy'],
+  package: ['shippingbox', 'package_2'],
+  rocket: ['paperplane', 'rocket_launch'],
+  game: ['gamecontroller', 'sports_esports'],
+  shop: ['cart', 'shopping_cart'],
+  lab: ['flask', 'science'],
+  eyeOff: ['eye.slash', 'visibility_off'],
+  history: ['clock.arrow.trianglehead.counterclockwise.rotate.90', 'history'],
+  worktree: ['arrow.triangle.branch', 'account_tree'],
+  calendar: ['calendar', 'event']
 } as const satisfies Record<string, readonly [SfName, MaterialName]>
 
 export type IconName = keyof typeof ICONS

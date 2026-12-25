@@ -25,7 +25,8 @@ export const MOCK_PROJECTS: ProjectView[] = [
     shortName: 'MC',
     color: 'blue',
     pinned: true,
-    archived: false
+    archived: false,
+    pictureId: 'pic-mood'
   },
   {
     id: 'p-ledger',
@@ -43,7 +44,8 @@ export const MOCK_PROJECTS: ProjectView[] = [
     shortName: 'WA',
     color: 'sky',
     pinned: false,
-    archived: false
+    archived: false,
+    icon: 'globe'
   },
   {
     id: 'p-notes',
@@ -79,7 +81,28 @@ export const MOCK_PROJECTS: ProjectView[] = [
     shortName: 'CT',
     color: 'slate',
     pinned: false,
-    archived: false
+    archived: false,
+    icon: 'terminal'
+  },
+  {
+    id: 'p-old',
+    name: 'old-website',
+    path: '/Users/me/Documents/projects/old-website',
+    shortName: 'OW',
+    color: 'yellow',
+    pinned: false,
+    archived: false,
+    hidden: true
+  },
+  {
+    id: 'p-gateway',
+    name: 'gateway',
+    path: '/home/me/services/gateway',
+    shortName: 'GA',
+    color: 'teal',
+    pinned: false,
+    archived: false,
+    environmentName: 'Linux box'
   }
 ]
 
@@ -168,7 +191,8 @@ export function mockThreads(now: number): ThreadSummary[] {
         pendingApprovals: 1,
         lastActivityAt: now - 3 * MINUTE,
         unread: true,
-        preview: 'Wants to run: pnpm tauri signer generate'
+        preview: 'Wants to run: pnpm tauri signer generate',
+        worktree: { branch: 'mood/rotate-key', base: 'mood/release', state: 'here', intoParent: true, unmergedFiles: 4 }
       },
       now
     ),
@@ -179,7 +203,8 @@ export function mockThreads(now: number): ThreadSummary[] {
         pinned: true,
         lastActivityAt: now - 2 * DAY,
         pullRequest: { repo: 'Bayarjawkhlan/mood-code', number: 3, state: 'merged' },
-        preview: 'The branch label now follows HEAD after a checkout.'
+        preview: 'The branch label now follows HEAD after a checkout.',
+        worktree: { branch: 'mood/working-branch-not-showing-updates', base: 'main', state: 'here' }
       },
       now
     ),
@@ -190,7 +215,8 @@ export function mockThreads(now: number): ThreadSummary[] {
         projectId: 'p-ledger',
         limit: { resetsAt: now + 2 * HOUR + 14 * MINUTE },
         lastActivityAt: now - 52 * MINUTE,
-        preview: 'Stopped at the usage limit.'
+        preview: 'Stopped at the usage limit.',
+        worktree: { branch: 'mood/ledger-export', base: 'main', state: 'here' }
       },
       now
     ),
@@ -203,7 +229,8 @@ export function mockThreads(now: number): ThreadSummary[] {
         status: 'snoozed',
         snoozedUntil: now + 16 * HOUR,
         lastActivityAt: now - 5 * HOUR,
-        preview: 'Tightened the About page; the case studies are next.'
+        preview: 'Tightened the About page; the case studies are next.',
+        worktree: { branch: 'mood/portfolio-copy-pass', base: 'main', state: 'removed' }
       },
       now
     ),

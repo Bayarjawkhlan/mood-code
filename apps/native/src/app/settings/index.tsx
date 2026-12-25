@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
+import { CAPABILITY_WORKTREES } from '@mood-code/protocol'
 import { THEME_FAMILIES } from '@mood-code/themes'
 import { router } from 'expo-router'
 
@@ -19,7 +20,7 @@ import { type SettingsPart, searchSettings } from '@/features/settings/search'
 import { useServerSettingsScreen } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { type TogglePage, countOn } from '@/features/settings/toggles'
-import { useActiveDesktop, useConnection } from '@/stores/connection'
+import { useActiveDesktop, useCapability, useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
 function Part({
@@ -56,6 +57,8 @@ export default function SettingsScreen() {
   const { t } = useLingui()
   const desktop = useActiveDesktop()
   const settings = useConnection((state) => state.settings)
+  const hello = useConnection((state) => state.hello)
+  const hasWorktrees = useCapability(CAPABILITY_WORKTREES)
   const { connected, settings: server } = useServerSettingsScreen({ quiet: true })
   const locked = useHasLock()
   const [query, setQuery] = useState('')
@@ -76,7 +79,10 @@ export default function SettingsScreen() {
     return total === 0 ? undefined : ofTotal(on, total)
   }
 
-  const matches = searchSettings(t, query, (toggle) => server !== null && !values.has(toggle))
+  const matches = searchSettings(t, query, {
+    toggle: (toggle) => server !== null && !values.has(toggle),
+    capability: (capability) => !(hello?.capabilities.includes(capability) ?? false)
+  })
 
   const results =
     matches.length === 0 ? (
@@ -228,6 +234,9 @@ export default function SettingsScreen() {
             chevron
             onPress={() => router.push('/settings/archived')}
           />
+          {hasWorktrees ? (
+            <GroupRow icon='worktree' label={t`Worktrees`} chevron onPress={() => router.push('/settings/worktrees')} />
+          ) : null}
           <GroupRow icon='chart' label={t`Usage`} chevron onPress={() => router.push('/settings/usage')} />
           <GroupRow
             icon='wrench'

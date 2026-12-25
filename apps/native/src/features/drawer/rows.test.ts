@@ -64,6 +64,8 @@ const build = (threads: ThreadSummary[], patch: Partial<Parameters<typeof drawer
     foldedProjects: [],
     settledOpen: false,
     hideSettled: false,
+    hiddenOpen: false,
+    canSearchMessages: false,
     ...patch
   })
 
@@ -109,7 +111,14 @@ describe('drawerRows', () => {
       projects: [project('app'), project('site', { pinned: true }), project('secret', { archived: true })],
       pages: []
     })
-    expect(keys(rows)).toEqual(['heading:projects', 'project:site', 'project:app', 'heading:loose', 'stray'])
+    expect(keys(rows)).toEqual([
+      'heading:projects',
+      'project:site',
+      'project:app',
+      'heading:loose',
+      'stray',
+      'hiddenHeading'
+    ])
   })
 
   it('lists pinned threads first, once, and leaves them out of their project', () => {
@@ -214,5 +223,22 @@ describe('the Bots group', () => {
   it('is left out without bots, and a bot’s chats never show among the threads', () => {
     const chat = thread('chat', { bot: { role: 'chat', botId: 'moss', isHome: false } })
     expect(build([chat], { pages: [], projects: [] })).toEqual([])
+  })
+
+  it('keeps hidden projects behind a heading of their own', () => {
+    const projects = [project('app'), project('old', { archived: true }), project('away', { hidden: true })]
+    expect(keys(build([], { projects, pages: [] }))).toEqual(['heading:projects', 'project:app', 'hiddenHeading'])
+    expect(keys(build([], { projects, pages: [], hiddenOpen: true })).slice(2)).toEqual([
+      'hiddenHeading',
+      'hiddenProject:old',
+      'hiddenProject:away'
+    ])
+  })
+
+  it('offers all messages under what a search finds, and when it finds nothing', () => {
+    const threads = [thread('login')]
+    expect(keys(build(threads, { query: 'login', canSearchMessages: true })).at(-1)).toBe('messages')
+    expect(keys(build(threads, { query: 'zzz', canSearchMessages: true }))).toEqual(['noMatch', 'messages'])
+    expect(keys(build(threads, { canSearchMessages: true }))).not.toContain('messages')
   })
 })

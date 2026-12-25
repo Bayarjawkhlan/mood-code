@@ -20,7 +20,6 @@ type JobsState = {
   // The job this phone deleted last: its screen closes instead of saying that the job is gone.
   deletedHere: string | null
   // By job and hand-in: the desktop would add a follow-up a second time.
-  addedFollowUps: Record<string, readonly number[]>
 }
 
 export const ALL_PROJECTS = ''
@@ -35,8 +34,7 @@ const EMPTY: JobsState = {
   detailErrors: {},
   gone: {},
   pendingLook: null,
-  deletedHere: null,
-  addedFollowUps: {}
+  deletedHere: null
 }
 
 export const useJobs = create<JobsState>(() => EMPTY)
@@ -142,19 +140,6 @@ export function setPendingLook(look: JobLook | null) {
 
 export function setDeletedHere(jobId: string) {
   useJobs.setState({ deletedHere: jobId })
-}
-
-const NONE: readonly number[] = []
-
-export function useAddedFollowUps(jobId: string, at: number) {
-  return useJobs((state) => state.addedFollowUps[`${jobId}:${at}`] ?? NONE)
-}
-
-export function keepAddedFollowUps(jobId: string, at: number, picks: readonly number[]) {
-  const key = `${jobId}:${at}`
-  useJobs.setState((state) => ({
-    addedFollowUps: { ...state.addedFollowUps, [key]: [...(state.addedFollowUps[key] ?? NONE), ...picks] }
-  }))
 }
 
 export function resetJobs() {

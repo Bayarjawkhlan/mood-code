@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/components/icon'
 import { ProjectIcon } from '@/components/project-icon'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import { accessLabel } from '@/features/bots/labels'
 import { LineCounts } from '@/features/git/line-counts'
 import { hasBegun, stageNow } from '@/features/jobs/board'
 import { JobMenu } from '@/features/jobs/job-menu'
@@ -61,11 +62,19 @@ export const JobRow = memo(function JobRow({ card, project }: Props) {
   const text = reason?.text ?? note
   const place = `${project?.name ?? t`No project`} · ${card.kindLabel}`
 
+  const access = card.askedBy ? accessLabel(t, card.askedBy.access) : null
+  // Who asked decides what the agent may do, so the row says both.
+  const tags = rowTags(card.tags).map((tag) =>
+    tag.kind === 'askedBy' && access !== null
+      ? { ...tag, text: `${tag.text} · ${access}`, warn: tag.warn || card.askedBy?.access === 'full' }
+      : tag
+  )
+
   const spoken = [
     card.title,
     place,
     text,
-    ...rowTags(card.tags).map((tag) => tag.text),
+    ...tags.map((tag) => tag.text),
     showStages ? stageNow(stages)?.label : null,
     spent
   ]
@@ -115,7 +124,7 @@ export const JobRow = memo(function JobRow({ card, project }: Props) {
               </Txt>
             </View>
           ) : null}
-          {rowTags(card.tags).map(({ kind, icon, text: tagText, warn }) => (
+          {tags.map(({ kind, icon, text: tagText, warn }) => (
             <TagLine key={`${kind}:${tagText}`} icon={icon} text={tagText} warn={warn} />
           ))}
           {showStages || spent || added + removed > 0 ? (

@@ -19,13 +19,15 @@ export function Field({ label, tall = false, plain = false, ...input }: FieldPro
     <TextInput
       {...input}
       multiline
+      // A scrolling input that opens with long text cuts off its first line on iOS, so a tall one grows instead.
+      scrollEnabled={!tall}
       accessibilityLabel={label}
       placeholderTextColor={theme.textTertiary}
       selectionColor={theme.tint}
       textAlignVertical='top'
       style={{
         minHeight: tall ? 108 : 46,
-        maxHeight: tall ? 260 : 110,
+        maxHeight: tall ? undefined : 110,
         paddingHorizontal: 14,
         paddingTop: 11,
         paddingBottom: 11,
@@ -63,7 +65,7 @@ export function Setting({ label, hint, trailing, separator, wrap = true }: Setti
           }}
         >
           <Txt style={{ flexShrink: 1 }}>{label}</Txt>
-          {trailing}
+          <View style={{ marginLeft: 'auto' }}>{trailing}</View>
         </View>
         {hint ? (
           <Txt variant='caption' tone='secondary' style={{ marginTop: -4, paddingBottom: 9, paddingRight: 8 }}>
@@ -116,7 +118,7 @@ export function MenuValue({ label, value, leading, options, selected, onChoose }
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 8 }}
       >
         {leading}
-        <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ maxWidth: 210 }}>
+        <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ maxWidth: 270 }}>
           {value}
         </Txt>
         <Icon name='chevronUpDown' size={10} color={theme.textSecondary} weight='semibold' />

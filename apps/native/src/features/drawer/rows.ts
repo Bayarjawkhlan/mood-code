@@ -1,6 +1,7 @@
 import type { BotRing, BotView, ProjectView, ThreadSummary } from '@mood-code/protocol'
 
 import type { ThreadSorting } from '@/connection/storage'
+import { isHidden } from '@/features/projects/utils'
 import { type ThreadRing, mostUrgentRing, splitThreads } from '@/features/threads/utils'
 
 export type DrawerPage = 'inbox' | 'threads' | 'jobs' | 'schedules' | 'pulls' | 'issues'
@@ -17,7 +18,10 @@ export type DrawerRow =
   | { type: 'pinned'; thread: ThreadSummary; project: ProjectView | undefined }
   | { type: 'settledHeading'; count: number; open: boolean }
   | { type: 'settled'; thread: ThreadSummary }
+  | { type: 'hiddenHeading'; count: number; open: boolean }
+  | { type: 'hiddenProject'; project: ProjectView }
   | { type: 'noMatch' }
+  | { type: 'messages' }
 
 type Input = {
   pages: readonly DrawerPage[]
@@ -30,6 +34,8 @@ type Input = {
   foldedProjects: readonly string[]
   settledOpen: boolean
   hideSettled: boolean
+  hiddenOpen: boolean
+  canSearchMessages: boolean
 }
 
 const threadRow =
@@ -52,7 +58,7 @@ function botRows({ bots, botsFolded }: Input, query: string): DrawerRow[] {
 
 // A search opens every group it finds something in, hidden projects included, and leaves the saved folds alone.
 export function drawerRows(input: Input): DrawerRow[] {
-  const { pages, projects, threads, sorting, foldedProjects, settledOpen, hideSettled } = input
+  const { pages, projects, threads, sorting, foldedProjects, settledOpen, hideSettled, hiddenOpen } = input
   const query = input.query.trim().toLowerCase()
   const searching = query !== ''
   const { active, settled } = splitThreads(threads, { projectId: null, environment: null, query: '' }, sorting)
@@ -79,7 +85,7 @@ export function drawerRows(input: Input): DrawerRow[] {
 
   const folded = new Set(foldedProjects)
   const projectRows = projects
-    .filter((project) => searching || !project.archived)
+    .filter((project) => searching || !isHidden(project))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned))
     .flatMap((project): DrawerRow[] => {
       const all = byProject.get(project.id) ?? []
@@ -97,6 +103,15 @@ export function drawerRows(input: Input): DrawerRow[] {
   const showSettled = settledFound.length > 0 && (searching || !hideSettled)
   const settledShown = searching || settledOpen
 
+  const hidden = searching ? [] : projects.filter(isHidden)
+  const hiddenRows: DrawerRow[] =
+    hidden.length === 0
+      ? []
+      : [
+          { type: 'hiddenHeading', count: hidden.length, open: hiddenOpen },
+          ...(hiddenOpen ? hidden.map((project): DrawerRow => ({ type: 'hiddenProject', project })) : [])
+        ]
+
   const pageRows = searching ? [] : pages.map((page): DrawerRow => ({ type: 'page', page }))
   const rows: DrawerRow[] = [
     ...pageRows,
@@ -109,9 +124,12 @@ export function drawerRows(input: Input): DrawerRow[] {
           { type: 'settledHeading', count: settledFound.length, open: settledShown } as const,
           ...(settledShown ? settledFound.map((thread): DrawerRow => ({ type: 'settled', thread })) : [])
         ]
-      : [])
+      : []),
+    ...hiddenRows
   ]
-  return searching && rows.length === 0 ? [{ type: 'noMatch' }] : rows
+  if (!searching) return rows
+  const found: DrawerRow[] = rows.length === 0 ? [{ type: 'noMatch' }] : rows
+  return input.canSearchMessages ? [...found, { type: 'messages' }] : found
 }
 
 function withHeading(heading: Heading, rows: DrawerRow[]): DrawerRow[] {
@@ -127,13 +145,16 @@ export function drawerRowKey(row: DrawerRow) {
     case 'bot':
       return `bot:${row.bot.id}`
     case 'project':
-      return `project:${row.project.id}`
+    case 'hiddenProject':
+      return `${row.type}:${row.project.id}`
     case 'thread':
     case 'pinned':
     case 'settled':
       return row.thread.id
     case 'botsHeading':
     case 'settledHeading':
+    case 'hiddenHeading':
+    case 'messages':
     case 'noMatch':
       return row.type
   }

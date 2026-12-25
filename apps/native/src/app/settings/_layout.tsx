@@ -23,6 +23,7 @@ export default function SettingsLayout() {
       <Stack.Screen name='provider-accounts' />
       <Stack.Screen name='new-threads' />
       <Stack.Screen name='default-model' />
+      <Stack.Screen name='worktrees' />
       <Stack.Screen name='source-control' />
       <Stack.Screen name='agent-behavior' />
       <Stack.Screen name='maintenance' />

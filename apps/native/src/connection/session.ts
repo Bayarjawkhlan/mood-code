@@ -46,10 +46,12 @@ import { resetGit } from '@/stores/git'
 import { resetInbox } from '@/stores/inbox'
 import { resetIssues } from '@/stores/issues'
 import { resetJobs } from '@/stores/jobs'
+import { resetProjectPictures } from '@/stores/project-pictures'
 import { resetPullRequests } from '@/stores/pull-requests'
 import { resetSchedules } from '@/stores/schedules'
 import { resetThreads } from '@/stores/threads'
 import { resetTranscripts } from '@/stores/transcripts'
+import { resetWorktrees } from '@/stores/worktrees'
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.1.0'
 const PLATFORM = process.env.EXPO_OS ?? 'ios'
@@ -180,6 +182,8 @@ function resetDesktopData() {
   resetInbox()
   resetBots()
   resetSchedules()
+  resetProjectPictures()
+  resetWorktrees()
   resetJobs()
   resetIssues()
   resetGit()

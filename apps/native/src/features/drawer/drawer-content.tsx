@@ -13,6 +13,7 @@ import {
   CAPABILITY_JOBS,
   CAPABILITY_PULL_REQUESTS,
   CAPABILITY_SCHEDULES,
+  CAPABILITY_SEARCH,
   type ProjectView
 } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
@@ -30,9 +31,12 @@ import {
   DrawerBotRow,
   DrawerProjectRow,
   DrawerThreadRow,
-  PageRow,
-  SettledHeadingRow
+  FoldHeadingRow,
+  HiddenProjectRow,
+  MessagesRow,
+  PageRow
 } from '@/features/drawer/drawer-row'
+import { NewMenu } from '@/features/drawer/new-menu'
 import { type DrawerPage, type DrawerRow, drawerRowKey, drawerRows, toggleFolded } from '@/features/drawer/rows'
 import { badgeText } from '@/features/inbox/utils'
 import { environmentNames } from '@/features/threads/utils'
@@ -104,6 +108,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const hasPulls = useKnownCapability(CAPABILITY_PULL_REQUESTS)
   const hasJobs = useKnownCapability(CAPABILITY_JOBS)
   const hasIssues = useKnownCapability(CAPABILITY_ISSUES)
+  const canSearchMessages = useKnownCapability(CAPABILITY_SEARCH)
   const desktopName = useActiveDesktop()?.machineName
   const connection = useConnectionLabel()
   const sorting = useConnection((store) => store.settings.threadSorting)
@@ -118,6 +123,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const loaded = useThreads((store) => store.loaded)
   const [query, setQuery] = useState('')
   const [settledOpen, setSettledOpen] = useState(settledSection === 'expanded')
+  const [hiddenOpen, setHiddenOpen] = useState(false)
 
   const route = state.routes[state.index]
   const params: { threadId?: string; botId?: string } = route?.params ?? {}
@@ -151,7 +157,9 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
       sorting,
       foldedProjects,
       settledOpen,
-      hideSettled
+      hideSettled,
+      hiddenOpen,
+      canSearchMessages
     })
   }, [
     hasBots,
@@ -168,7 +176,9 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
     sorting,
     foldedProjects,
     settledOpen,
-    settledSection
+    settledSection,
+    hiddenOpen,
+    canSearchMessages
   ])
   const showEnvironments = useMemo(() => environmentNames(projects).length > 1, [projects])
   const projectTitle = (project: ProjectView) =>
@@ -185,6 +195,8 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
   const choosePage = (page: DrawerPage) => leave(() => router.navigate(PAGES[page].href))
   const chooseThread = useCallback((threadId: string) => leave(() => openThread(threadId)), [leave])
   const chooseBot = useCallback((botId: string) => leave(() => openBot(botId)), [leave])
+  const openProject = (projectId: string) =>
+    leave(() => router.push({ pathname: '/project/[projectId]', params: { projectId } }))
   const toggleBots = () => {
     void Haptics.selectionAsync()
     setSettings({ botsFolded: !botsFolded })
@@ -232,6 +244,7 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
             ring={item.ring}
             open={item.open}
             onToggle={toggleProject}
+            onLeave={leave}
           />
         )
       case 'thread':
@@ -250,7 +263,30 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
         )
       case 'settledHeading':
         return (
-          <SettledHeadingRow count={item.count} open={item.open} onToggle={() => setSettledOpen((open) => !open)} />
+          <FoldHeadingRow
+            kind='settled'
+            count={item.count}
+            open={item.open}
+            onToggle={() => setSettledOpen((open) => !open)}
+          />
+        )
+      case 'hiddenHeading':
+        return (
+          <FoldHeadingRow
+            kind='hidden'
+            count={item.count}
+            open={item.open}
+            onToggle={() => setHiddenOpen((open) => !open)}
+          />
+        )
+      case 'hiddenProject':
+        return <HiddenProjectRow project={item.project} title={projectTitle(item.project)} onOpen={openProject} />
+      case 'messages':
+        return (
+          <MessagesRow
+            query={query.trim()}
+            onPress={() => leave(() => router.push({ pathname: '/search', params: { query: query.trim() } }))}
+          />
         )
       case 'noMatch':
         return (
@@ -276,26 +312,30 @@ export function DrawerContent({ state, navigation }: DrawerContentComponentProps
           placeholder={hasBots ? t`Search bots, projects, threads` : t`Search projects and threads`}
           style={{ height: 44 }}
         />
-        <Pressable
-          onPress={() => leave(() => router.push('/new-thread'))}
-          accessibilityRole='button'
-          accessibilityLabel={t`New thread`}
-          style={({ pressed }) => ({
-            height: 44,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            borderRadius: RADIUS,
-            backgroundColor: theme.text,
-            opacity: pressed ? 0.75 : 1
-          })}
-        >
-          <Icon name='compose' size={17} color={theme.background} />
-          <Txt variant='meta' weight='medium' color={theme.background}>
-            {t`New thread`}
-          </Txt>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            onPress={() => leave(() => router.push('/new-thread'))}
+            accessibilityRole='button'
+            accessibilityLabel={t`New thread`}
+            style={({ pressed }) => ({
+              flex: 1,
+              height: 44,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              borderRadius: RADIUS,
+              backgroundColor: theme.text,
+              opacity: pressed ? 0.75 : 1
+            })}
+          >
+            <Icon name='compose' size={17} color={theme.background} />
+            <Txt variant='meta' weight='medium' color={theme.background}>
+              {t`New thread`}
+            </Txt>
+          </Pressable>
+          <NewMenu onLeave={leave} />
+        </View>
       </View>
       <FlatList
         data={rows}

@@ -1055,25 +1055,27 @@ Chromium runtimes. One Tauri app cuts that memory.
   **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
-  workspace: the main folder, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
+  workspace: the main folder, while a project's own default is on its page; default model per account with its CLI default; default access
   level, Full access after a warning), **Source control** (the desktop's commit, worktree and pull request switches,
-  and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
+  and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits), and **Worktrees** lists them all. The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
   **Usage**, also in the drawer, shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
   left, pace and time to reset).
   The phone app has a **drawer** like the desktop's rail (spec `_root/0096`). It opens with a right swipe or the button at
   the left of the header, which carries the Inbox count as a badge, on every page and on an open thread, which has the
-  whole screen. It holds a search (bots and projects by name, threads by title, hidden projects included), **New thread**, the
+  whole screen. It holds a search (bots and projects by name, threads by title, hidden projects included; one more row looks for the
+  words in all messages), **New thread**, a **+** for a project, an automation or a session, the
   pages **Inbox** with its count, **Threads**, **Jobs** with how many need you, **Automations**, **Pull requests** and
   **Issues**, a foldable **Bots** group in the
   desktop's order (face with a status ring, name, what it does or did last, age, how many answers it needs, a mark for
   new suggestions; bold when unread, dimmed when paused), a **Pinned** group with the pinned
   threads, which are then left out of their project, the projects with their threads
   (status ring, title, age), threads without a project and a folded **Settled** group. A project folds with a tap, which
-  is remembered; folded, it shows its thread count and most urgent ring. The footer has the paired desktop with its
+  is remembered; folded, it shows its thread count and most urgent ring. Its menu starts a thread, opens the project's
+  page, its files and the search in them, and pins or hides it; hidden projects stand folded at the end. The footer has the paired desktop with its
   connection status (opens Environments), Usage and Settings. Files, changes, a diff, a sub-thread, a pull request, a
-  terminal and an automation's History open over the drawer with a Back button and the back swipe. The app opens on
+  terminal, a project, a search and an automation's page open over the drawer with a Back button and the back swipe. The app opens on
   Inbox, or on Threads when the desktop has no Inbox, or in the last thread with that setting on.
   **Bots** (`bots.v1`): a bot has a page beside the others, with its face, name and state in the header and a native menu
   (Message, New chat, Look around now, Pause or Resume, Mute, Mark as unread or read). It shows, each part only when it has
@@ -1105,15 +1107,44 @@ Chromium runtimes. One Tauri app cuts that memory.
   with its text and comments, and makes a job, opens the job it has, or starts a thread whose first message is prepared
   and marked as written by the issue's author.
   **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, giving new threads,
-  one thread or a bot's trigger Full access, merging a pull request or jobs, running a job's check that waits for a yes, taking a job as it is, starting somebody else's job as one's own, deleting a job's work, discarding a file and restoring files. One check counts for five minutes, also while the app is in
+  one thread, a project, an automation or a bot's trigger Full access, adding a folder as a project, deleting a worktree
+  whose work would be lost, merging a pull request or jobs, running a job's check that waits for a yes, taking a job as it is, starting somebody else's job as one's own, deleting a job's work, discarding a file and restoring files. One check counts for five minutes, also while the app is in
   the background, and a phone without a lock is let through.
   **Inbox** (`inbox.v1`) lists the desktop Inbox's
   Needs you, Working and Unread groups live; a swipe or a long press marks a
-  row read or unread. A job that needs you shows there in place of its thread, and raises an in-app alert. A bot's chat shows there, and in in-app alerts, with the bot's face and name; a muted bot's chats
+  row read or unread. A job that needs you shows there in place of its thread, also when it has no thread, counts in the Inbox number, and raises an in-app alert. A bot's chat shows there, and in in-app alerts, with the bot's face and name; a muted bot's chats
   raise no alert. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
   for an unseen run; an automation opens its History (date, status, duration), a run opens in the thread chat with its
-  composer, and a native menu runs it now, pauses or resumes it. Automations are created and edited on the desktop only,
-  and automation runs stay out of the phone's Threads page. A page whose capability the desktop doesn't list is hidden.
+  composer, and a native menu runs it now, pauses or resumes it. Automation runs stay out of the phone's Threads page.
+  With `automations.v1` the phone also makes and changes them. The **editor** starts with what the agent should do, a name
+  that may stay empty, when it runs (a schedule, GitHub, after another one, a web call, more than one of them) and where,
+  on which computer, with which agent and access; the rest is folded under **More options**. It says in one sentence what
+  it will do and when it runs next. What was typed stays when the sheet closes, and when the automation changed on the
+  desktop meanwhile both changes are kept and shown before the next save. A **test run** tries it at once. **Templates**
+  show their command that runs first whole, before anything is made. An automation's page says what it is and has its
+  runs, **Edit**, Test run, Duplicate, Delete and the switch for suggested improvements, which are read beside the old
+  instructions and taken or refused. One switch pauses all automations. The desktop keeps the command that runs first,
+  the rules for what is always allowed and the token of a web call: the phone only says that they are there. When an agent
+  proposes an automation, a card in its thread opens the whole proposal, with commands letter by letter and the risky
+  parts marked; it is approved only as it was read.
+  **Projects** (`projects.v1`): a project has a page with its threads' count, **Files**, **Search in files**,
+  **Worktrees**, its name, short name, colour and icon, pinned, hidden, and what new threads start with (agent, access, a
+  new worktree). Removing it from the list first shows what goes and leaves the folder alone. **Add a project** browses the
+  folders of the computer, or of an environment, with a filter, marks Git repositories and says which ones are added. A
+  project of an environment can only be shown or hidden. Its file list marks changed files when a thread of the project
+  works in that folder.
+  **Worktrees** (`worktrees.v1`): a list per project and one in Settings with branch, size, threads and what is not merged
+  or committed; the ones removed lately can be brought back. A worktree, also from its thread's menu, is merged into its
+  base (as one commit or not, with or without deleting worktree and branch), merged into the parent thread, kept from being
+  cleaned up, or deleted. Deleting and merging show the desktop's own look at it first, name the commits on no branch, and
+  when anything changed since, nothing is done and the new look is shown.
+  **Search** (`search.v1`): words in all messages of all threads, archived ones and environments too. A match opens its
+  thread at that message, marked, with older and newer ones on scroll and a way to the newest. **Search in files** looks
+  through a project's text with match case, whole word and regular expression, says when it stopped early or left files
+  out, and a match opens the file at its line.
+  **Import a session** (`sessions.v1`) lists the sessions made in a terminal, by agent and with a search, shows one to
+  read, and imports it as a thread into its project, a new or another project, or none, to go on in the same session when
+  the agent can. A page whose capability the desktop doesn't list is hidden.
   **Pull requests** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
   environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
   updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),

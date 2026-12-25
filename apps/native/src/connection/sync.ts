@@ -1,13 +1,16 @@
 import {
   type BotView,
+  CAPABILITY_AUTOMATIONS,
   CAPABILITY_BOTS,
   CAPABILITY_COMPOSER,
   CAPABILITY_INBOX,
   CAPABILITY_JOBS,
+  CAPABILITY_PROJECTS,
   CAPABILITY_SCHEDULES,
   CAPABILITY_THREAD_CHOICE,
   type Event,
   type JobCard,
+  type ProjectView,
   type ThreadSummary
 } from '@mood-code/protocol'
 import { type ProtocolClient, RequestError } from '@mood-code/protocol/client'
@@ -28,7 +31,8 @@ import {
   setJobsError,
   useJobs
 } from '@/stores/jobs'
-import { setSchedules } from '@/stores/schedules'
+import { keepPicturesOf, setProjectPicture, useProjectPictures } from '@/stores/project-pictures'
+import { setSchedules, useSchedules } from '@/stores/schedules'
 import { setServerSettings } from '@/stores/server-settings'
 import { patchThread, removeThread, setBotThreads, setThreads, upsertThread, useThreads } from '@/stores/threads'
 import {
@@ -59,6 +63,7 @@ const shownJobs = new Map<string, number>()
 const jobAsks = new Map<string, number>()
 let boardAsk = 0
 const pictureAsks = new Set<string>()
+const projectPictureAsks = new Set<string>()
 const detailRefreshes = new Map<string, ReturnType<typeof setTimeout>>()
 const terminalListeners = new Map<string, Set<TerminalListener>>()
 let active: ProtocolClient | null = null
@@ -144,6 +149,7 @@ function handleEvent(event: Event) {
       if (event.ready) {
         void refreshBots()
         void refreshJobs()
+        void refreshSchedules().catch(() => undefined)
       }
       return
     case 'error':
@@ -164,7 +170,11 @@ function handleEvent(event: Event) {
       return
     case 'schedulesChanged':
       assertShape(Array.isArray(event.schedules), event.type)
-      setSchedules(event.schedules)
+      setSchedules(event.schedules, event.allPaused ?? false)
+      return
+    case 'projectsChanged':
+      assertShape(Array.isArray(event.projects), event.type)
+      takeProjects(event.projects)
       return
     case 'botsChanged':
       assertShape(Array.isArray(event.bots), event.type)
@@ -215,8 +225,7 @@ async function loadInitial(client: ProtocolClient) {
   ])
   if (client !== active) return
   if (botThreads.status === 'fulfilled' && botThreads.value) setBotThreads(botThreads.value.threads)
-  if (projects.status === 'fulfilled' && Array.isArray(projects.value.projects))
-    useThreads.setState({ projects: projects.value.projects })
+  if (projects.status === 'fulfilled' && Array.isArray(projects.value.projects)) takeProjects(projects.value.projects)
   if (threads.status === 'fulfilled' && Array.isArray(threads.value.threads)) setThreads(threads.value.threads)
   else if (threads.status === 'rejected') useThreads.setState({ error: String(threads.reason), loaded: true })
   if (snooze.status === 'fulfilled' && Array.isArray(snooze.value.options))
@@ -239,12 +248,42 @@ async function loadInbox(client: ProtocolClient) {
 
 async function loadSchedules(client: ProtocolClient) {
   if (!supports(CAPABILITY_SCHEDULES)) return
-  const { schedules } = await client.request({ type: 'listSchedules' })
-  if (client === active) setSchedules(schedules)
+  const { schedules, allPaused } = await client.request({ type: 'listSchedules' })
+  if (client === active) setSchedules(schedules, allPaused ?? false)
+}
+
+async function loadBotTriggers(client: ProtocolClient) {
+  if (!supports(CAPABILITY_AUTOMATIONS)) return
+  const { triggers } = await client.request({ type: 'listBotTriggers' })
+  if (client === active) useSchedules.setState({ botTriggers: triggers })
 }
 
 export async function refreshSchedules() {
-  if (active) await loadSchedules(active)
+  if (active) await Promise.all([loadSchedules(active), loadBotTriggers(active)])
+}
+
+function takeProjects(projects: ProjectView[]) {
+  useThreads.setState({ projects })
+  keepPicturesOf(projects)
+  if (!supports(CAPABILITY_PROJECTS)) return
+  for (const { id, pictureId } of projects) {
+    if (pictureId !== undefined && !useProjectPictures.getState()[pictureId]) void loadProjectPicture(id, pictureId)
+  }
+}
+
+async function loadProjectPicture(projectId: string, wanted: string) {
+  const client = active
+  if (!client || projectPictureAsks.has(wanted)) return
+  projectPictureAsks.add(wanted)
+  try {
+    const { pictureId, picture } = await client.request({ type: 'getProjectPicture', projectId })
+    if (client === active && picture.mediaType.startsWith('image/'))
+      setProjectPicture(pictureId, `data:${picture.mediaType};base64,${picture.dataBase64}`)
+  } catch {
+    // The project keeps its letters until the list comes again.
+  } finally {
+    projectPictureAsks.delete(wanted)
+  }
 }
 
 // The list names each bot's picture; the picture itself is asked for once per id.

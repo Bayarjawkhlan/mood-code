@@ -10,18 +10,20 @@ type Props = {
   title?: string
   message?: string
   loading?: boolean
+  nearTop?: boolean
   action?: { label: string; onPress: () => void }
   children?: ReactNode
 }
 
-export function StateView({ title, message, loading, action, children }: Props) {
+export function StateView({ title, message, loading, nearTop = false, action, children }: Props) {
   const theme = useTheme()
   return (
     <View
       style={{
         flex: 1,
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: nearTop ? 'flex-start' : 'center',
+        paddingTop: nearTop ? 72 : 0,
         paddingHorizontal: 44,
         paddingBottom: 60,
         gap: 8

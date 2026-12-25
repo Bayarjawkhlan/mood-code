@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { searchSettings } from './search'
 
 const t = (descriptor: MessageDescriptor) => descriptor.message ?? ''
-const none = () => false
+const none = { toggle: () => false, capability: () => false }
 
-const labels = (query: string, missing = none as (toggle: string) => boolean) =>
+const labels = (query: string, missing: Parameters<typeof searchSettings>[2] = none) =>
   searchSettings(t, query, missing).map((match) => match.label)
 
 describe('searchSettings', () => {
@@ -28,7 +28,12 @@ describe('searchSettings', () => {
 
   it('finds a desktop switch, and leaves it out when the desktop does not have it', () => {
     expect(labels('simulators')).toEqual(['Agents can use simulators'])
-    expect(labels('simulators', (toggle) => toggle === 'agentsUseSimulators')).toEqual([])
+    expect(labels('simulators', { ...none, toggle: (toggle) => toggle === 'agentsUseSimulators' })).toEqual([])
+  })
+
+  it('leaves out a screen the desktop has nothing for', () => {
+    expect(labels('worktrees')).toContain('Worktrees')
+    expect(labels('worktrees', { ...none, capability: () => true })).not.toContain('Worktrees')
   })
 
   it('takes words in any order and ignores case', () => {

@@ -1,8 +1,10 @@
 import { View } from 'react-native'
 
 import { type MenuAction, MenuView } from '@expo/ui/community/menu'
+import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { CAPABILITY_JOBS, type ThreadSummary } from '@mood-code/protocol'
+import { CAPABILITY_JOBS, CAPABILITY_WORKTREES, type ThreadSummary, type ThreadWorktreeView } from '@mood-code/protocol'
+import { router } from 'expo-router'
 
 import { GlassCircleFace } from '@/components/glass'
 import { chatTitle } from '@/features/bots/labels'
@@ -11,7 +13,7 @@ import { canMakeJob } from '@/features/jobs/board'
 import { fork, openRename, pin, settle } from '@/features/threads/thread-actions'
 import { rowAllows } from '@/features/threads/utils'
 import { openJob, openThread } from '@/lib/open-thread'
-import { useConnection, useKnownCapability } from '@/stores/connection'
+import { useCapability, useConnection, useKnownCapability } from '@/stores/connection'
 import { useJobOfThread } from '@/stores/jobs'
 import { isOnBotPage } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
@@ -28,9 +30,21 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
   const canSettle = isOnBotPage(thread) && rowAllows(thread).settle
   const hasJobs = useKnownCapability(CAPABILITY_JOBS)
   const job = useJobOfThread(thread.id)
+  const hasWorktrees = useCapability(CAPABILITY_WORKTREES)
+  const { worktree } = thread
   const attributes = { disabled: !connected }
 
+  const worktreeLine = ({ branch, state, unmergedFiles = 0 }: ThreadWorktreeView) => {
+    if (state === 'planned') return t`Worktree, made with the first message`
+    if (state === 'removed') return t`Worktree ${branch}, removed`
+    if (unmergedFiles === 0) return t`Worktree ${branch}`
+    return t`Worktree ${branch}, ${plural(unmergedFiles, { one: '# file not merged', other: '# files not merged' })}`
+  }
+
   const actions: MenuAction[] = [
+    ...(hasWorktrees && worktree
+      ? [{ id: 'worktree', title: worktreeLine(worktree), image: 'arrow.triangle.branch' as const }]
+      : []),
     ...(onTerminals ? [{ id: 'terminals', title: t`Terminals`, image: 'apple.terminal' as const }] : []),
     ...(allowed?.rename ? [{ id: 'rename', title: t`Rename`, image: 'pencil' as const, attributes }] : []),
     ...(allowed?.pin
@@ -64,6 +78,7 @@ export function ThreadMenu({ thread, onTerminals }: Props) {
 
   const run = (id: string) => {
     if (id === 'terminals') onTerminals?.()
+    if (id === 'worktree') router.push({ pathname: '/worktree', params: { threadId: thread.id } })
     if (id === 'rename') openRename(thread.id)
     if (id === 'pin') void pin(thread, !thread.pinned)
     if (id === 'fork') void fork(thread, null, openThread)

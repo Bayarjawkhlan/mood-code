@@ -9,12 +9,12 @@ import { router } from 'expo-router'
 
 import { Button } from '@/components/button'
 import { Txt } from '@/components/text'
+import { SLOW_TIMEOUT_MS } from '@/connection/once'
 import { errorMessage, request } from '@/connection/session'
 import { MoreRow, SectionTitle } from '@/features/bots/parts'
 import { ChangeRow } from '@/features/git/change-row'
 import { LineCounts } from '@/features/git/line-counts'
 import { CommitLines } from '@/features/jobs/look-parts'
-import { SLOW_TIMEOUT_MS } from '@/features/jobs/request'
 import { useTheme } from '@/theme/use-theme'
 
 const FILES_SHOWN = 8

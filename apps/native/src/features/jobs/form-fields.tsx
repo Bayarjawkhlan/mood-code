@@ -36,7 +36,9 @@ const newPoint = (text = ''): FormPoint => ({ key: `new-${++pointCount}`, text }
 
 type Change = (patch: Partial<JobForm>) => void
 
-export function ProjectChoice({ projectId, onChoose }: { projectId: string | null; onChoose: (id: string) => void }) {
+type ProjectChoiceProps = { projectId: string | null; localOnly?: boolean; onChoose: (id: string) => void }
+
+export function ProjectChoice({ projectId, localOnly = false, onChoose }: ProjectChoiceProps) {
   const { t } = useLingui()
   const projects = useThreads((state) => state.projects)
   const project = projects.find((one) => one.id === projectId)
@@ -46,7 +48,7 @@ export function ProjectChoice({ projectId, onChoose }: { projectId: string | nul
       value={project?.name ?? t`Pick a project`}
       leading={project ? <ProjectIcon project={project} size={14} /> : null}
       options={projects
-        .filter((one) => !one.archived || one.id === projectId)
+        .filter((one) => (!one.archived && !one.hidden && !(localOnly && one.environmentName)) || one.id === projectId)
         .map((one) => ({ id: one.id, label: one.name }))}
       selected={projectId}
       onChoose={onChoose}

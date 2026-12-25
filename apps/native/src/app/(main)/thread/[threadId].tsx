@@ -199,8 +199,8 @@ function ThreadScreen({ threadId }: { threadId: string }) {
     .join(' · ')
   const asked = thread?.bot ? (
     <ThreadAsked threadId={threadId} />
-  ) : jobDetail ? (
-    <JobAsked askedBy={jobDetail.askedBy} textBy={jobDetail.textBy} />
+  ) : jobDetail || job?.askedBy ? (
+    <JobAsked askedBy={jobDetail?.askedBy ?? job?.askedBy ?? null} textBy={jobDetail?.textBy ?? null} />
   ) : undefined
   const projectId = isRun ? null : (thread?.projectId ?? null)
   const showGit = projectId !== null && canGit && thread !== undefined && !thread.environmentName

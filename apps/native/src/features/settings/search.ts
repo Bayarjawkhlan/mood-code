@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import { CAPABILITY_WORKTREES } from '@mood-code/protocol'
 import type { Href } from 'expo-router'
 
 import { TOGGLES, TOGGLE_PAGES, type TogglePage } from '@/features/settings/toggles'
@@ -13,6 +14,7 @@ type SettingsScreen = {
   title: MessageDescriptor
   rows: readonly MessageDescriptor[]
   toggles?: TogglePage
+  capability?: string
 }
 
 // A new row on a settings screen needs its label here too, or the search misses it.
@@ -78,6 +80,13 @@ const SCREENS: readonly SettingsScreen[] = [
     title: msg`Provider accounts`,
     rows: [msg`Sign in`, msg`Sign out`]
   },
+  {
+    part: 'desktop',
+    href: '/settings/worktrees',
+    title: msg`Worktrees`,
+    rows: [msg`Removed lately`],
+    capability: CAPABILITY_WORKTREES
+  },
   { part: 'desktop', href: '/settings/archived', title: msg`Archived threads`, rows: [msg`Unarchive`] },
   { part: 'desktop', href: '/settings/usage', title: msg`Usage`, rows: [msg`Limits`, msg`Providers`] },
   { part: 'desktop', href: '/settings/maintenance', title: msg`Maintenance`, rows: [], toggles: 'maintenance' }
@@ -85,18 +94,21 @@ const SCREENS: readonly SettingsScreen[] = [
 
 export type SettingsMatch = { id: string; part: SettingsPart; href: Href; label: string; screen: string | null }
 
-// `missing` names the switches this desktop does not have, so a result never opens a screen without its row.
-export function searchSettings(t: Translate, query: string, missing: (toggle: string) => boolean): SettingsMatch[] {
+type Missing = { toggle: (toggle: string) => boolean; capability: (capability: string) => boolean }
+
+// `missing` names what this desktop does not have, so a result never opens a screen without its row.
+export function searchSettings(t: Translate, query: string, missing: Missing): SettingsMatch[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
   const inLabel: SettingsMatch[] = []
   const inScreen: SettingsMatch[] = []
-  for (const { part, href, title, rows, toggles } of SCREENS) {
+  for (const { part, href, title, rows, toggles, capability } of SCREENS) {
+    if (capability !== undefined && missing.capability(capability)) continue
     const screen = t(title)
     const switches = (toggles ? TOGGLE_PAGES[toggles] : []).flatMap((section) => section.keys)
     const labels = [
       ...rows.map((row) => t(row)),
-      ...switches.flatMap((key) => (TOGGLES[key] && !missing(key) ? [t(TOGGLES[key].label)] : []))
+      ...switches.flatMap((key) => (TOGGLES[key] && !missing.toggle(key) ? [t(TOGGLES[key].label)] : []))
     ]
     const add = (label: string, parent: string | null) => {
       const text = label.toLowerCase()

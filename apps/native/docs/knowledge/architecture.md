@@ -21,14 +21,27 @@ All in `src/app/`.
 | `(main)/inbox.tsx`            | The desktop's Inbox: Needs you, Working, Unread              |
 | `(main)/threads.tsx`          | The thread list, with filters and search                     |
 | `(main)/jobs.tsx`             | The job board: a page per column, the factory, the away card, merges |
-| `(main)/schedules.tsx`        | The desktop's schedules; Run now, Pause, Resume in a menu    |
+| `(main)/schedules.tsx`        | The desktop's automations; Pause all, New, and a menu each   |
 | `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
 | `(main)/issues.tsx`           | GitHub and Linear issues, with filters; picked ones become jobs |
 | `(main)/thread/[threadId].tsx` | A thread: chat, approvals, queue, composer                  |
 | `(main)/bot/[botId].tsx`      | A bot: what waits for an answer, suggestions, chats, board, triggers, channels |
 | `bot/[botId]/item.tsx`        | Sheet: a board item with its note and comments, Mark done, Hand to the bot |
 | `bot/[botId]/trigger.tsx`     | Sheet: a trigger with its whole prompt; Approve and Turn down for a proposal |
-| `schedule/[scheduleId].tsx`   | A schedule's History; a run opens as a thread             |
+| `schedule/[scheduleId].tsx`   | An automation: what it is and its runs; only the runs without `automations.v1` |
+| `automation-editor.tsx`       | Sheet: make or change an automation                          |
+| `automation-templates.tsx`    | Sheet: the templates, and one with its whole command         |
+| `automation-improvement.tsx`  | Sheet: suggested instructions beside the old ones            |
+| `thread/[threadId]/proposal.tsx` | Sheet: an automation an agent proposes, to approve or turn down |
+| `add-project.tsx`             | Sheet: browse the computer's folders and add one             |
+| `project/[projectId]/index.tsx` | A project: files, worktrees, name, look, what new threads start with |
+| `project/[projectId]/{name,remove}.tsx` | Sheets: its name or short name; taking it off the list |
+| `project/[projectId]/{files,file,search,worktrees}.tsx` | Its file tree, one file, search in files, worktrees |
+| `worktree.tsx`                | Sheet: one worktree, by thread or by id; merge, keep, delete |
+| `search.tsx`                  | Words in all messages                                        |
+| `found/[threadId].tsx`        | A thread around a match, paged both ways; archived ones too  |
+| `sessions.tsx`, `session/index.tsx` | Sessions from the terminal; one to read                |
+| `session/import.tsx`          | Sheet: where an imported session goes                        |
 | `pull/index.tsx`              | One pull request: checks, files, activity, actions menu      |
 | `pull/file.tsx`               | One changed file's diff, from GitHub's patch                 |
 | `pull/reply.tsx`              | Sheet: comment, or request changes, on a pull request        |
@@ -81,8 +94,28 @@ All in `src/app/`.
 `confirmIdentity(reason)` in `src/features/security/confirm-identity.ts` asks for Face ID, a fingerprint or the passcode
 and resolves to whether the action may go on. Call it after the confirmation and before the request. A pass counts for
 five minutes unless Settings → Security says otherwise, and a phone without a lock is let through. Full access goes
-through `confirmFullAccess()` beside it, which also asks the question, for new threads, for one thread and for a bot's
-trigger that is approved or turned on.
+through `confirmFullAccess()` beside it, which also asks the question, for new threads, for one thread, for a project or
+an automation, and for a bot's trigger that is approved or turned on.
+
+A **look** is the desktop's own description of what an act will do (`WorktreeLook`, `WorktreeMergeLook`,
+`ProjectRemovalLook`). `useLook()` in `src/features/looks/` loads it, sends its `id` back once and, on `done: false`,
+shows the new look and waits for a new yes. Never send the id of a look that is no longer on screen.
+
+### Automations
+
+- The editor works on a form (`src/features/automations/draft.ts`), which keeps the settings of a trigger kind while
+  another is chosen. `draftOf()` makes the protocol's draft from it.
+- Unsaved edits are kept in memory per automation (`kept.ts`), so a closed sheet opens as it was. A save refused as stale
+  is merged by `rebase()`: what was changed here wins, the rest is the desktop's new version.
+- `reviewAutomation` answers with the sentence, the next times and the problem; the phone writes none of them itself.
+
+### Projects, worktrees, search and sessions
+
+- A project's file list has no Git status of its own. `gitStatus` takes a thread, so the marks come from a thread of the
+  project that works in its folder, and there are none without one.
+- "Hidden" on the phone is the desktop's `hidden` or `archived`; showing a project again clears both.
+- `found/[threadId].tsx` keeps its own items and never writes to the `transcripts` store, so live updates and a passage
+  from the middle don't mix. It is a plain `ScrollView`: a virtualized list goes blank when a page joins above it.
 
 ### Bots
 
@@ -102,10 +135,9 @@ trigger that is approved or turned on.
   language. The phone never derives an action from a job's state. `screenActions()` only picks which of them are buttons.
 - An action that ends, merges or deletes something first opens `look.tsx` with the desktop's `lookAtJob` answer. The
   sheet sends back what was on screen (`at`, `tree`, commit), so a job that changed meanwhile is refused and shown again.
-- Whatever adds or moves a job goes through `requestOnce()` (`src/features/jobs/request.ts`): one `requestId` per tap, so
-  asking again after a lost connection does nothing twice. `addJobFromThread` takes no id, so it is not asked again.
+- Whatever adds or moves a job goes through `requestOnce()` ([connection](connection.md#sync)).
 - A job that needs you stands in the Inbox for its thread, unless the thread itself asks (`isAskedInThread`). The Inbox
-  count is the desktop's and counts threads only.
+  count is the desktop's and has the jobs in it; `inbox.jobs` lists the ones that count without a thread.
 - Text from an issue or from somebody else is marked with its author on the job, the thread bar and the new thread sheet.
 
 ### Changes and notes
@@ -132,9 +164,11 @@ In `src/stores/`, in memory only:
 | `pull-requests` | The last pull request list and each opened pull request, kept for offline reading     |
 | `git`         | The last git status per thread, read by the header menu and the git screens             |
 | `inbox`       | The desktop's Inbox groups and count, replaced by each `inboxChanged` event             |
-| `jobs`        | The board, job cards by id, opened jobs, how far the finished ones were read, follow-ups added here |
+| `jobs`        | The board, job cards by id, opened jobs, how far the finished ones were read        |
 | `issues`      | The places issues come from and the last list, kept for offline reading                 |
-| `schedules`   | The desktop's schedules, replaced by `schedulesChanged`, and each opened History's runs |
+| `schedules`   | The desktop's schedules, replaced by `schedulesChanged`, each opened one's runs and details |
+| `worktrees`   | The worktree lists by project, and their sizes, which come later                        |
+| `project-pictures` | Project pictures by id                                                             |
 | `composer`    | Per thread: the queue, the model, effort and access with their options, suggested prompts |
 | `drafts`      | The unsent message of each thread, so a rewound prompt or a bot's suggestion has a place while its screen is closed |
 | `changes`     | The last answer per thread and scope, shown while a new one loads                       |
@@ -145,12 +179,14 @@ What fills them is in [connection](connection.md). The terminal and file screens
 the desktop has `inbox.v1`, `jobs.v1`, `schedules.v1`, `pullRequests.v1` and `issues.v1`, and Bots when it has `bots.v1` and at least one bot, read from the last hello it sent (kept on its record), so
 they stay while it is offline. The parts of a thread follow the data too: the queue, the controls, the changes card and
 each thread action are shown only when the desktop sent them, so threads from another environment have fewer.
+`automations.v1`, `projects.v1`, `worktrees.v1`, `search.v1` and `sessions.v1` show what their name says, each on its own.
 
 ## Mock desktop
 
 Start Metro with `EXPO_PUBLIC_MOCK_DESKTOP=1` to work without a computer. `src/dev/mock-desktop.ts` replaces the socket
 with an in-memory one and speaks the real protocol, with sample threads, files and a shell. Jobs and issues are in
-`mock-jobs.ts`, `mock-job-data.ts` and `mock-issues.ts`. The welcome screen then shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
+`mock-jobs.ts`, `mock-job-data.ts` and `mock-issues.ts`, automations in `mock-automations.ts`, projects and worktrees in
+`mock-projects.ts`, searches and sessions in `mock-search.ts`. Some looks there change once on purpose. The welcome screen then shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
 
 Release bundles leave the mock out only because every load of it is a dynamic `import()` behind an inline
 `process.env.EXPO_PUBLIC_MOCK_DESKTOP` check. Keep that shape.

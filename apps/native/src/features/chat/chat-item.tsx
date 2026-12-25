@@ -12,6 +12,7 @@ import { router } from 'expo-router'
 import { Icon, type IconName } from '@/components/icon'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import { ProposalCard } from '@/features/automations/proposal-card'
 import { RequestPrompt } from '@/features/bots/request-prompt'
 import { Markdown } from '@/features/chat/markdown'
 import { ThoughtRow, ToolCallRow } from '@/features/chat/tool-run'
@@ -158,6 +159,7 @@ export const ChatItem = memo(function ChatItem({ item, threadId, footer, onHoldP
     case 'subThread':
       return <SubThreadRow item={item} threadId={threadId} />
     case 'notice':
+      if (item.proposal) return <ProposalCard threadId={threadId} proposal={item.proposal} text={item.text} />
       return (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 2 }}>
           <Icon

@@ -1,6 +1,8 @@
 import {
   type ApprovalView,
+  type AutomationBotTrigger,
   CAPABILITY_ARCHIVE,
+  CAPABILITY_AUTOMATIONS,
   CAPABILITY_BOTS,
   CAPABILITY_COMPOSER,
   CAPABILITY_FILES,
@@ -9,12 +11,15 @@ import {
   CAPABILITY_ISSUES,
   CAPABILITY_JOBS,
   CAPABILITY_NEW_THREAD,
+  CAPABILITY_PROJECTS,
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_PULL_REQUESTS,
   CAPABILITY_REVIEW_NOTES,
   CAPABILITY_RUNS_ON,
   CAPABILITY_SCHEDULES,
+  CAPABILITY_SEARCH,
   CAPABILITY_SERVER_SETTINGS,
+  CAPABILITY_SESSIONS,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
   CAPABILITY_THREAD_ACTIONS,
@@ -23,6 +28,7 @@ import {
   CAPABILITY_UNREAD,
   CAPABILITY_USAGE,
   CAPABILITY_WORKTREE,
+  CAPABILITY_WORKTREES,
   CLOSE_CODES,
   type ChatItemView,
   type Command,
@@ -70,6 +76,7 @@ import {
 
 import { setSocketFactory } from '@/connection/socket'
 import { type DesktopEnd, memorySocketPair, unreachableSocket } from '@/dev/memory-socket'
+import { PROPOSAL_NOTICES, createMockAutomations, moreSchedules } from '@/dev/mock-automations'
 import { botThreadRefusal, createMockBots } from '@/dev/mock-bots'
 import { answerChanges, nextTurn, turnTotals } from '@/dev/mock-changes'
 import {
@@ -96,8 +103,10 @@ import { mockList, mockRead } from '@/dev/mock-files'
 import { answerGit } from '@/dev/mock-git'
 import { createMockIssues } from '@/dev/mock-issues'
 import { createMockJobs } from '@/dev/mock-jobs'
+import { createMockProjects } from '@/dev/mock-projects'
 import { answerPullRequests } from '@/dev/mock-pull-requests'
 import { type MockSchedule, mockInbox, mockRunThread, mockSchedules, scheduleView } from '@/dev/mock-schedules'
+import { createMockSearch } from '@/dev/mock-search'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
 import { randomBytes } from '@/lib/random'
 import { isOnBotPage } from '@/stores/threads'
@@ -136,7 +145,12 @@ const NO_REPO_PROJECT = 'p-ledger'
 let bots: ReturnType<typeof createMockBots> | null = null
 let jobs: ReturnType<typeof createMockJobs> | null = null
 let issues: ReturnType<typeof createMockIssues> | null = null
+let automations: ReturnType<typeof createMockAutomations> | null = null
+let projectDesk: ReturnType<typeof createMockProjects> | null = null
+let search: ReturnType<typeof createMockSearch> | null = null
+let projects = MOCK_PROJECTS
 let schedules: MockSchedule[] = []
+let schedulesPaused = false
 let inbox: InboxView | null = null
 let counter = 0
 let seeded = false
@@ -153,7 +167,7 @@ function seed() {
     { kind: 'user', id: 'audit-u1', text: 'Run the schedule "Weekday repo audit".', imageCount: 0 },
     { kind: 'assistant', id: 'audit-a1', text: 'Checking for dependencies with known advisories first.' }
   ])
-  schedules = mockSchedules(now)
+  schedules = [...mockSchedules(now), ...moreSchedules(now)]
   const sample = threads.values().next().value
   if (sample) {
     const old = now - 9 * 24 * 60 * 60 * 1000
@@ -168,6 +182,15 @@ function seed() {
       lastActivityAt: old,
       settledAt: old
     })
+    transcripts.set('thr-archived', [
+      { kind: 'user', id: 'arch-u1', text: 'Try to sync two databases over a file on a shared disk.', imageCount: 0 },
+      {
+        kind: 'assistant',
+        id: 'arch-a1',
+        text: 'It works for one writer. With two, the lock file is lost on some disks.'
+      },
+      { kind: 'user', id: 'arch-u2', text: 'Then we drop the spike and go over the relay.', imageCount: 0 }
+    ])
   }
   for (const [id, items] of Object.entries(mockTranscripts())) transcripts.set(id, items)
   for (const [id, list] of Object.entries(MOCK_APPROVALS)) approvals.set(id, list)
@@ -185,6 +208,71 @@ function seed() {
   })
   jobs = createMockJobs({ threads, broadcast, transcript: (threadId) => transcripts.get(threadId) ?? [] })
   issues = createMockIssues(jobs)
+  for (const { threadId, proposalId, text } of PROPOSAL_NOTICES)
+    transcripts.set(threadId, [
+      ...(transcripts.get(threadId) ?? []),
+      { kind: 'notice', id: `notice-${proposalId}`, tone: 'info', text, proposal: { id: proposalId, status: 'asking' } }
+    ])
+  automations = createMockAutomations({
+    all: () => schedules,
+    put: putSchedules,
+    run: runSchedule,
+    isPaused: () => schedulesPaused,
+    setPaused: (paused) => {
+      schedulesPaused = paused
+      putSchedules(schedules)
+    },
+    environments: MOCK_ENVIRONMENTS,
+    nextId,
+    botTriggers,
+    proposalChanged: (threadId, proposalId, status) => {
+      const item = transcripts.get(threadId)?.find(({ id }) => id === `notice-${proposalId}`)
+      if (item?.kind === 'notice') replace(threadId, { ...item, proposal: { id: proposalId, status } })
+    }
+  })
+  projectDesk = createMockProjects({
+    projects: () => projects,
+    put: (next) => {
+      projects = next
+      broadcast({ type: 'projectsChanged', projects })
+    },
+    threads,
+    updateThread,
+    broadcast,
+    environments: MOCK_ENVIRONMENTS,
+    nextId
+  })
+  search = createMockSearch({
+    threads,
+    archived,
+    transcripts,
+    subThreads,
+    addThread: (seed, items) => {
+      const id = nextId('t')
+      const thread: ThreadSummary = {
+        projectId: null,
+        status: 'idle',
+        turnStartedAt: null,
+        lastActivityAt: Date.now(),
+        unread: false,
+        pinned: false,
+        snoozedUntil: null,
+        settledAt: null,
+        pendingApprovals: 0,
+        queued: 0,
+        subThreadsRunning: 0,
+        limit: null,
+        preview: 'Imported.',
+        actions: threadActionsOf(seed.agent, false),
+        ...seed,
+        id
+      }
+      threads.set(id, thread)
+      transcripts.set(id, items)
+      broadcast({ type: 'threadCreated', thread })
+      return id
+    }
+  })
   const shell = createMockShell('mood-code')
   terminals.set('term-1', { terminalId: 'term-1', title: 'Terminal 1', cols: 80, rows: 24, projectId: 'p-mood', shell })
 }
@@ -195,6 +283,7 @@ function broadcast(event: Event, threadId?: string) {
   for (const connection of connections) {
     if (!threadId || connection.watching.has(threadId)) connection.send(event)
   }
+  if (event.type === 'jobsChanged') syncInbox()
   if (event.type === 'threadCreated' || event.type === 'threadUpdated' || event.type === 'threadRemoved') {
     syncInbox()
     bots?.sync()
@@ -202,15 +291,33 @@ function broadcast(event: Event, threadId?: string) {
 }
 
 function syncInbox() {
-  const next = mockInbox(threads.values())
+  const next = mockInbox(threads.values(), jobs?.needsYou())
   if (inbox !== null && JSON.stringify(inbox) === JSON.stringify(next)) return
   inbox = next
   broadcast({ type: 'inboxChanged', inbox: next })
 }
 
+function putSchedules(next: MockSchedule[]) {
+  schedules = next
+  broadcast({
+    type: 'schedulesChanged',
+    schedules: schedules.map(scheduleView),
+    ...(schedulesPaused && { allPaused: true })
+  })
+}
+
 function changeSchedule(id: string, change: (schedule: MockSchedule) => MockSchedule) {
-  schedules = schedules.map((schedule) => (schedule.id === id ? change(schedule) : schedule))
-  broadcast({ type: 'schedulesChanged', schedules: schedules.map(scheduleView) })
+  putSchedules(schedules.map((schedule) => (schedule.id === id ? change(schedule) : schedule)))
+}
+
+function botTriggers(): AutomationBotTrigger[] {
+  const listed = bots?.answer({ type: 'listBots' })
+  if (!listed || !('result' in listed) || listed.result.type !== 'listBots') return []
+  return listed.result.bots.flatMap(({ id, name }) => {
+    const home = bots?.answer({ type: 'getBotHome', botId: id })
+    if (!home || !('result' in home) || home.result.type !== 'getBotHome') return []
+    return home.result.home.triggers.map((trigger) => ({ botId: id, botName: name, trigger }))
+  })
 }
 
 function runSchedule(schedule: MockSchedule) {
@@ -599,6 +706,8 @@ function changeSetting(change: SettingChange): ServerSettingsView | null {
           toggle.key === change.key ? { ...toggle, value: change.value } : toggle
         )
       }
+    default:
+      return null
   }
 }
 
@@ -663,7 +772,7 @@ function answer(command: Command, connection: Connection): Answer {
     case 'ping':
       return { result: { type: 'ping', serverTime: Date.now() } }
     case 'listProjects':
-      return { result: { type: 'listProjects', projects: MOCK_PROJECTS } }
+      return { result: { type: 'listProjects', projects } }
     case 'listThreads': {
       const list = [...threads.values()].filter(
         (thread) =>
@@ -707,14 +816,25 @@ function answer(command: Command, connection: Connection): Answer {
       const items = transcripts.get(key)
       if (!items) return notFound(`transcript ${key}`)
       const limit = Math.min(command.limit ?? 50, 200)
-      const end = command.before ? items.findIndex((item) => item.id === command.before) : items.length
-      if (end === -1) return { error: { code: 'staleCursor', message: 'cursor not found', retryable: false } }
-      const start = Math.max(0, end - limit)
+      const from = command.around ?? command.after ?? command.before
+      const at = items.findIndex((item) => item.id === from)
+      if (from !== undefined && at === -1)
+        return { error: { code: 'staleCursor', message: 'cursor not found', retryable: false } }
+      const start =
+        from === undefined
+          ? Math.max(0, items.length - limit)
+          : command.around !== undefined
+            ? Math.max(0, at - Math.floor(limit / 2))
+            : command.after !== undefined
+              ? at + 1
+              : Math.max(0, at - limit)
+      const end = command.before !== undefined ? at : Math.min(items.length, start + limit)
       return {
         result: {
           type: 'getTranscript',
           items: items.slice(start, end),
           hasMore: start > 0,
+          ...(end < items.length && command.before === undefined && { hasNewer: true }),
           epoch: epochs.get(key) ?? 'mock-1'
         }
       }
@@ -736,7 +856,7 @@ function answer(command: Command, connection: Connection): Answer {
       }
     }
     case 'newThreadOptions': {
-      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      const project = projects.find((candidate) => candidate.id === command.projectId)
       if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
       return {
         result: {
@@ -748,7 +868,7 @@ function answer(command: Command, connection: Connection): Answer {
       }
     }
     case 'startThread': {
-      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      const project = projects.find((candidate) => candidate.id === command.projectId)
       if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
       const refused = refusedSlash(command.text)
       if (refused !== null) return { error: { code: 'badRequest', message: refused, retryable: false } }
@@ -916,9 +1036,15 @@ function answer(command: Command, connection: Connection): Answer {
     case 'actOnPullRequest':
       return answerPullRequests(command)
     case 'getInbox':
-      return { result: { type: 'getInbox', inbox: inbox ?? mockInbox(threads.values()) } }
+      return { result: { type: 'getInbox', inbox: inbox ?? mockInbox(threads.values(), jobs?.needsYou()) } }
     case 'listSchedules':
-      return { result: { type: 'listSchedules', schedules: schedules.map(scheduleView) } }
+      return {
+        result: {
+          type: 'listSchedules',
+          schedules: schedules.map(scheduleView),
+          ...(schedulesPaused && { allPaused: true })
+        }
+      }
     case 'getScheduleHistory': {
       const schedule = schedules.find((candidate) => candidate.id === command.scheduleId)
       if (!schedule) return notFound(`schedule ${command.scheduleId}`)
@@ -967,7 +1093,7 @@ function answer(command: Command, connection: Connection): Answer {
         }
       }
     case 'terminalOpen': {
-      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      const project = projects.find((candidate) => candidate.id === command.projectId)
       if (!project) return notFound(`project ${command.projectId}`)
       const terminalId = nextId('term')
       const count = [...terminals.values()].filter((terminal) => terminal.projectId === project.id).length
@@ -1249,6 +1375,45 @@ function answer(command: Command, connection: Connection): Answer {
     case 'getIssue':
     case 'addJobsFromIssues':
       return issues?.answer(command) ?? notFound('issues')
+    case 'listAutomationTemplates':
+    case 'newAutomationDraft':
+    case 'createAutomation':
+    case 'testAutomation':
+    case 'reviewAutomation':
+    case 'getAutomation':
+    case 'saveAutomation':
+    case 'duplicateAutomation':
+    case 'deleteAutomation':
+    case 'setSchedulesPaused':
+    case 'listBotTriggers':
+    case 'answerAutomationImprovement':
+    case 'setAutomationSuggests':
+    case 'getAutomationProposal':
+    case 'answerAutomationProposal':
+      return automations?.answer(command) ?? notFound('automations')
+    case 'getProject':
+    case 'getProjectPicture':
+    case 'listFolders':
+    case 'addProject':
+    case 'changeProject':
+    case 'previewProjectRemoval':
+    case 'removeProject':
+    case 'listWorktrees':
+    case 'previewWorktreeRemoval':
+    case 'removeWorktree':
+    case 'keepWorktree':
+    case 'previewWorktreeMerge':
+    case 'mergeWorktree':
+    case 'mergeIntoParent':
+    case 'bringBackWorktree':
+      return projectDesk?.answer(command) ?? notFound('projects')
+    case 'searchThreads':
+    case 'searchInFiles':
+    case 'cancelSearchInFiles':
+    case 'searchSessions':
+    case 'getSession':
+    case 'importSession':
+      return search?.answer(command) ?? notFound('search')
     default:
       return { error: { code: 'unknownCommand', message: 'The demo desktop does not do that yet.', retryable: false } }
   }
@@ -1353,7 +1518,12 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_THREAD_ACTIONS,
                 CAPABILITY_BOTS,
                 CAPABILITY_JOBS,
-                CAPABILITY_ISSUES
+                CAPABILITY_ISSUES,
+                CAPABILITY_AUTOMATIONS,
+                CAPABILITY_PROJECTS,
+                CAPABILITY_WORKTREES,
+                CAPABILITY_SEARCH,
+                CAPABILITY_SESSIONS
               ],
               desktopReady: true,
               serverTime: Date.now()

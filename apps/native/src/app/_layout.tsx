@@ -93,6 +93,24 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='job-factory' options={sheet} />
       <Stack.Screen name='jobs-merge' options={sheet} />
       <Stack.Screen name='issue/index' options={{ headerShown: false }} />
+      <Stack.Screen name='automation-editor' options={{ ...sheet, sheetAllowedDetents: [1] }} />
+      <Stack.Screen name='automation-templates' options={sheet} />
+      <Stack.Screen name='automation-improvement' options={sheet} />
+      <Stack.Screen name='thread/[threadId]/proposal' options={sheet} />
+      <Stack.Screen name='add-project' options={sheet} />
+      <Stack.Screen name='project/[projectId]/index' options={{ headerShown: false }} />
+      <Stack.Screen name='project/[projectId]/name' options={sheet} />
+      <Stack.Screen name='project/[projectId]/remove' options={sheet} />
+      <Stack.Screen name='project/[projectId]/files' options={{ headerShown: false }} />
+      <Stack.Screen name='project/[projectId]/file' options={{ headerShown: false }} />
+      <Stack.Screen name='project/[projectId]/search' options={{ headerShown: false }} />
+      <Stack.Screen name='project/[projectId]/worktrees' options={{ headerShown: false }} />
+      <Stack.Screen name='worktree' options={sheet} />
+      <Stack.Screen name='search' options={{ headerShown: false }} />
+      <Stack.Screen name='found/[threadId]' options={{ headerShown: false }} />
+      <Stack.Screen name='sessions' options={{ headerShown: false }} />
+      <Stack.Screen name='session/index' options={{ headerShown: false }} />
+      <Stack.Screen name='session/import' options={sheet} />
     </Stack>
   )
 }

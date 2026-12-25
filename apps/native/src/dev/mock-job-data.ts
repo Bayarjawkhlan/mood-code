@@ -404,6 +404,7 @@ export function seedJobs(now: number): MockJob[] {
         costUsd: 3.1,
         added: 412,
         removed: 38,
+        askedBy: MOSS,
         tags: [
           { kind: 'askedBy', text: 'Asked for by ana-k', warn: false },
           { kind: 'checkInputs', text: 'Changed what the check depends on', warn: true }
@@ -605,6 +606,7 @@ export function seedJobs(now: number): MockJob[] {
         costUsd: 2.31,
         added: 143,
         removed: 12,
+        askedBy: MOSS,
         tags: [{ kind: 'askedBy', text: 'Asked for by ana-k', warn: false }]
       },
       detail: {

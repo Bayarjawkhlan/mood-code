@@ -126,7 +126,12 @@ const TREE: Node = {
   'README.md': '# Mood Code\n'
 }
 
+const GENERATED = Array.from({ length: 160 }, (_, index) =>
+  index % 4 === 2 ? `const row = columns.map((column) => format(column, ${(index - 2) / 4}))` : `  table.push(${index})`
+).join('\n')
+
 function resolve(path: string): Node | string | number | undefined {
+  if (path.startsWith('packages/generated/')) return GENERATED
   let node: Node | string | number | undefined = TREE
   for (const part of path.split('/').filter(Boolean)) {
     if (typeof node !== 'object') return undefined

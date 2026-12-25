@@ -16,7 +16,6 @@ import { reconnectNow } from '@/connection/session'
 import { refreshInbox } from '@/connection/sync'
 import { PageHeader } from '@/features/drawer/page-header'
 import { type InboxItem, type InboxSection, inboxItems } from '@/features/inbox/utils'
-import { needsYou } from '@/features/jobs/board'
 import { JobRow } from '@/features/jobs/job-row'
 import { OfflineBanner } from '@/features/pairing/offline-banner'
 import { ThreadRow } from '@/features/threads/thread-row'
@@ -47,14 +46,10 @@ export default function InboxScreen() {
   const [refreshing, setRefreshing] = useState(false)
 
   const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects])
-  const items = useMemo(() => {
-    if (!inbox) return []
-    return inboxItems(
-      inbox,
-      threads,
-      needsYou(cards).filter((card) => !isAskedInThread(card))
-    )
-  }, [inbox, threads, cards])
+  const items = useMemo(
+    () => (inbox ? inboxItems(inbox, threads, cards, isAskedInThread) : []),
+    [inbox, threads, cards]
+  )
 
   const refresh = useCallback(async () => {
     setRefreshing(true)

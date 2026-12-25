@@ -469,7 +469,7 @@ export function createMockJobs(host: Host) {
         run(
           {
             ...job,
-            card: { ...card, tags: card.tags.filter((tag) => tag.kind !== 'askedBy') },
+            card: { ...card, askedBy: undefined, tags: card.tags.filter((tag) => tag.kind !== 'askedBy') },
             detail: { ...detail, askedBy: null }
           },
           'Reading the project'
@@ -775,6 +775,9 @@ export function createMockJobs(host: Host) {
         const job = jobs.get(command.jobId)
         if (!job) return GONE
         if (job.detail.handIn?.at !== command.at) return refuse('It handed in again. Look at its new follow-ups.')
+        const { handIn } = job.detail
+        const addedFollowUps = [...(handIn.addedFollowUps ?? []), ...command.picks]
+        jobs.set(job.card.id, { ...job, detail: { ...job.detail, handIn: { ...handIn, addedFollowUps } } })
         const jobIds = command.picks.flatMap((pick) => {
           const title = job.detail.handIn?.followUps[pick]
           const origin = { type: 'job' as const, jobId: job.card.id, title: job.card.title }
@@ -951,6 +954,7 @@ export function createMockJobs(host: Host) {
       return answer
     },
     add,
+    needsYou: () => inGroup('needsYou'),
     ofIssue: (key: string) =>
       [...jobs.values()].find(({ detail }) => detail.origin?.type === 'issue' && detail.origin.key === key)?.card.id ??
       null

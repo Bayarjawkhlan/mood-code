@@ -8,6 +8,7 @@ How the phone pairs with a desktop and stays in step with it. The protocol itsel
 | `src/connection/session.ts`         | The one live client: connect, reconnect, pairing, switch and forget    |
 | `src/connection/socket.ts`          | Opening a WebSocket among several addresses; catching bad frames       |
 | `src/connection/sync.ts`            | Events and fetches into the stores; watched threads; terminal output   |
+| `src/connection/once.ts`            | Commands that must not run twice: one `requestId` per tap              |
 | `src/connection/storage.ts`         | Secure storage                                                         |
 | `src/lib/pair-link.ts`              | Parsing and checking a pairing link                                    |
 | `src/features/pairing/pending-link.ts` | Handing a parsed link to the pair screen                            |
@@ -53,7 +54,14 @@ Only the encrypted `deviceRevoked` event removes a desktop automatically.
   date, so it is fetched again while it shows, and also when `desktopStatus` says ready. The answer asked for last wins.
 - With `jobs.v1`, the board is fetched too, without the finished jobs past the first ones: those come in pages of 50 as
   the Done column is scrolled. `jobsChanged` updates cards; `jobChanged` says that an opened job went out of date.
-- Job and issue requests may wait on git or GitHub, so they get 65 s instead of the usual timeout.
+- Requests that may wait on git, GitHub or the disk get `SLOW_TIMEOUT_MS` (65 s) instead of the usual timeout.
+- `requestOnce()` (`src/connection/once.ts`) sends a command that carries a `requestId`: one id per tap, kept for the
+  retry after a lost answer, so nothing is done twice. For a command without one, `tellFailure()` reads the data again
+  and says that it may be done already.
+- `projectsChanged` replaces the projects. Worktrees have no event: they are read when a list opens, after an act and on
+  pull to refresh, first without sizes and then with them.
+- A newer `searchThreads` ends the older one with `invalidState`, which is ignored. A page can be empty and still have a
+  `nextCursor`, so pages are read until something shows. `searchInFiles` is cancelled by its `searchId`.
 - A thread screen calls `watchThread` and `unwatchThread`; the calls are counted, so two screens can share a thread.
 - A watched thread also loads its queue and its model, effort and access when the desktop lists `composer.v1` and
   `threadChoice.v1`; `queueChanged`, `threadChoiceChanged` and `suggestedPromptsChanged` replace them. Suggested prompts

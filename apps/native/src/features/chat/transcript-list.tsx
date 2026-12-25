@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, type Ref, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { Fragment, type ReactNode, type Ref, useCallback, useImperativeHandle, useMemo, useRef } from 'react'
 
 import { ActivityIndicator, FlatList, View } from 'react-native'
 
@@ -9,11 +9,9 @@ import { StateView } from '@/components/state-view'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { loadOlder, loadTail } from '@/connection/sync'
-import { ChatItem } from '@/features/chat/chat-item'
-import { SubagentGroup } from '@/features/chat/subagent-group'
-import { ToolRun, WorkFold } from '@/features/chat/tool-run'
+import { WorkFold } from '@/features/chat/tool-run'
+import { useChatRow } from '@/features/chat/use-chat-row'
 import { type ChatRow, type UserItem, chatRows, firstTurnSubagentIndex } from '@/features/chat/utils'
-import { ChangesCard } from '@/features/git/changes-card'
 import { elapsed } from '@/lib/time'
 import { useNow } from '@/lib/use-now'
 import { useConnection } from '@/stores/connection'
@@ -63,7 +61,6 @@ export function TranscriptList(props: Props) {
   const transcript = useTranscript(transcriptKey(threadId, subThreadId))
   const { subThreads } = useDetail(threadId)
   const listRef = useRef<FlatList<ChatRow>>(null)
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set())
 
   const data = useMemo(() => chatRows(transcript.items.slice().reverse()), [transcript.items])
   const subViews = useMemo(() => new Map(subThreads.map((sub) => [sub.id, sub])), [subThreads])
@@ -76,42 +73,7 @@ export function TranscriptList(props: Props) {
     showLatest: () => listRef.current?.scrollToOffset({ offset: 0 })
   }))
 
-  const toggleGroup = useCallback((id: string) => {
-    setOpenGroups((current) => {
-      const next = new Set(current)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
-  }, [])
-
-  // A work fold holds only the other kinds, so this never has to render one.
-  const renderRow = useCallback(
-    (row: ChatRow, footer: boolean): ReactNode => {
-      switch (row.kind) {
-        case 'subagents':
-          return (
-            <SubagentGroup
-              id={row.id}
-              threadId={threadId}
-              agent={agent}
-              members={row.members}
-              views={subViews}
-              open={openGroups.has(row.id)}
-              onToggle={toggleGroup}
-            />
-          )
-        case 'run':
-          return <ToolRun items={row.items} />
-        case 'work':
-          return null
-        case 'changes':
-          return <ChangesCard threadId={threadId} changes={row.changes} />
-        case 'item':
-          return <ChatItem item={row.item} threadId={threadId} footer={footer} onHoldPrompt={onHoldPrompt} />
-      }
-    },
-    [agent, onHoldPrompt, openGroups, subViews, threadId, toggleGroup]
-  )
+  const { renderRow, openGroups } = useChatRow({ threadId, agent, subViews, onHoldPrompt })
 
   const renderItem = useCallback(
     ({ item: row, index }: { item: ChatRow; index: number }) => {

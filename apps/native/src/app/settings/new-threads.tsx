@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import type { AccessLevel } from '@mood-code/protocol'
+import { type AccessLevel, CAPABILITY_PROJECTS } from '@mood-code/protocol'
 import { router } from 'expo-router'
 
 import { GroupCard, GroupRow, SectionHeader } from '@/components/grouped'
@@ -13,6 +13,7 @@ import {
   useServerSettingsScreen
 } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { useCapability } from '@/stores/connection'
 import { setServerSettings, useServerSettings } from '@/stores/server-settings'
 
 function setAccess(access: AccessLevel) {
@@ -25,6 +26,7 @@ export default function NewThreadsScreen() {
   const { t } = useLingui()
   const { connected, supported, settings } = useServerSettingsScreen()
   const providers = useModelOptions()
+  const canProjects = useCapability(CAPABILITY_PROJECTS)
 
   const chooseAccess = async (access: AccessLevel) => {
     const isAllowed =
@@ -64,7 +66,9 @@ export default function NewThreadsScreen() {
             />
           </GroupCard>
           <Footnote>
-            {t`A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it.`}
+            {canProjects
+              ? t`A project can start its threads in a new worktree instead, and with its own agent and access: open the menu of the project in the drawer, choose “Open project” and look under “New threads start with”.`
+              : t`A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it.`}
           </Footnote>
 
           <SectionHeader title={t`Default model`} />

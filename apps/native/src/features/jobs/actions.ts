@@ -15,18 +15,19 @@ import type {
 import * as Haptics from 'expo-haptics'
 import { type Href, router } from 'expo-router'
 
+import { SLOW_TIMEOUT_MS, requestOnce } from '@/connection/once'
 import { request } from '@/connection/session'
 import { loadJob, loadJobBoard } from '@/connection/sync'
 import { confirmPush, loadGitStatus } from '@/features/git/actions'
 import { hasChanges } from '@/features/git/utils'
 import type { PlainAction } from '@/features/jobs/answers'
 import { asksNothing } from '@/features/jobs/look'
-import { SLOW_TIMEOUT_MS, requestOnce, tellFailure } from '@/features/jobs/request'
+import { tellFailure } from '@/features/jobs/request'
 import { confirmIdentity } from '@/features/security/confirm-identity'
 import { openJob, openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
-import { jobTitle, keepAddedFollowUps, setDeletedHere, setPendingLook } from '@/stores/jobs'
+import { jobTitle, setDeletedHere, setPendingLook } from '@/stores/jobs'
 
 function confirmed(title: string, message: string, yes: string, destructive = false) {
   return new Promise<boolean>((resolve) => {
@@ -278,7 +279,7 @@ export async function addJobs(jobs: JobInput[], after: AfterAdd): Promise<string
 export async function addFollowUps(jobId: string, at: number, picks: number[]) {
   try {
     const { jobIds } = await requestOnce({ type: 'addJobFollowUps', jobId, at, picks })
-    keepAddedFollowUps(jobId, at, picks)
+    await loadJob(jobId)
     const count = jobIds.length
     tellDone(
       i18n._(msg`${plural(count, { one: '# job added', other: '# jobs added' })}`),
@@ -305,7 +306,7 @@ export async function copyJob(card: JobCard) {
 // The desktop answers with the thread's own job when it has one already.
 export async function makeJobOfThread(threadId: string) {
   try {
-    const { jobId } = await request({ type: 'addJobFromThread', threadId }, SLOW_TIMEOUT_MS)
+    const { jobId } = await requestOnce({ type: 'addJobFromThread', threadId })
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     openJob(jobId)
   } catch (error) {

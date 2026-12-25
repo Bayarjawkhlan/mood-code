@@ -59,6 +59,7 @@ fn open_store(app: &AppHandle, memory: &Memory) -> AppResult<BotStore> {
         crate::app::store::data_dir(app)?.join("bots.json"),
         memory::vault_dir(app, memory)?,
         app.path().home_dir()?,
+        crate::app::store::user_dir(app)?.join(store::BOTS_FOLDER),
     ))
 }
 

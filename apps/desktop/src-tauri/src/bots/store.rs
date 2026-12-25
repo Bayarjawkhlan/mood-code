@@ -225,6 +225,7 @@ pub struct BotStore {
     manifest: PathBuf,
     vault: PathBuf,
     home: PathBuf,
+    scratch: PathBuf,
 }
 
 fn one_line_name(raw: &str) -> AppResult<String> {
@@ -349,11 +350,12 @@ fn read_capped(path: &Path) -> AppResult<Option<String>> {
 }
 
 impl BotStore {
-    pub fn new(manifest: PathBuf, vault: PathBuf, home: PathBuf) -> Self {
+    pub fn new(manifest: PathBuf, vault: PathBuf, home: PathBuf, scratch: PathBuf) -> Self {
         Self {
             manifest,
             vault,
             home,
+            scratch,
         }
     }
 
@@ -466,7 +468,7 @@ impl BotStore {
         Ok(path)
     }
 
-    fn check(&self, settings: &BotSettings) -> AppResult<(String, PathBuf)> {
+    fn check(settings: &BotSettings) -> AppResult<String> {
         let name = one_line_name(&settings.name)?;
         if settings.instance_id.trim().is_empty() {
             return Err(AppError::msg("Pick the agent the bot runs on"));
@@ -480,7 +482,7 @@ impl BotStore {
                 "A bot's projects must be folders on this Mac",
             ));
         }
-        Ok((name, self.home_path(&settings.home_folder)?))
+        Ok(name)
     }
 
     pub fn create(
@@ -490,7 +492,11 @@ impl BotStore {
         id: String,
         now: i64,
     ) -> AppResult<Bot> {
-        let (name, home) = self.check(&settings)?;
+        let name = Self::check(&settings)?;
+        let picked_home = match settings.home_folder.trim() {
+            "" => None,
+            raw => Some(self.home_path(raw)?),
+        };
         let contents = contents::checked(contents)?;
         let face = face::checked(settings.face)?;
         let look_around = look_around(settings.look_around)?;
@@ -500,6 +506,7 @@ impl BotStore {
             &wanted_handle(settings.handle.as_deref(), &name)?,
             None,
         );
+        let home = picked_home.unwrap_or_else(|| self.scratch.join(&handle));
         let bot = Bot {
             id,
             handle,
@@ -540,7 +547,8 @@ impl BotStore {
 
     // A new name brings a new handle, and the bot's folder moves with it.
     pub fn update(&self, id: &str, settings: BotSettings) -> AppResult<Bot> {
-        let (name, home) = self.check(&settings)?;
+        let name = Self::check(&settings)?;
+        let home = self.home_path(&settings.home_folder)?;
         let face = face::checked(settings.face)?;
         let look_around = look_around(settings.look_around)?;
         let mut manifest = self.load()?;
@@ -1050,6 +1058,7 @@ mod tests {
             root.join("data/bots.json"),
             root.join("vault"),
             root.join("home"),
+            root.join("own/bots"),
         );
         Fixture {
             _dir: dir,
@@ -1145,6 +1154,23 @@ mod tests {
             purpose(&std::fs::read_to_string(f.root.join("vault/bots/moss-2/SOUL.md")).unwrap()),
             None
         );
+    }
+
+    #[test]
+    fn a_bot_without_a_home_folder_gets_one_in_this_apps_own_folder() {
+        let f = fixture();
+        let unset = || BotSettings {
+            home_folder: String::new(),
+            ..settings("Moss")
+        };
+        for (id, handle) in [("b1", "moss"), ("b2", "moss-2")] {
+            let bot = f.store.create(unset(), blank(), id.into(), 1).unwrap();
+            let home = f.root.join("own/bots").join(handle);
+            assert_eq!(bot.home_folder, home.to_string_lossy());
+            assert!(home.is_dir());
+        }
+        assert!(f.store.update("b1", unset()).is_err());
+        assert!(!f.root.join("home").exists());
     }
 
     #[test]
@@ -1547,6 +1573,7 @@ mod tests {
             f.root.join("data"),
             f.root.join("vault"),
             f.root.join("home"),
+            f.root.join("own/bots"),
         );
         assert!(
             store

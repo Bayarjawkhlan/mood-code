@@ -642,7 +642,7 @@ msgstr "{agent} hat auf diesem Mac keinen MCP-Server für {label}. <0>Im Agent H
 msgid "{agent} needs approval"
 msgstr "{agent} braucht eine Freigabe"
 
-#: src/features/bots/components/create-bot-dialog.tsx:323
+#: src/features/bots/components/create-bot-dialog.tsx:322
 msgid "{agentName} on this Mac has no connection to {missing} yet. You can create the bot and add it later."
 msgstr "{agentName} hat auf diesem Mac noch keine Verbindung zu {missing}. Du kannst den Bot erstellen und sie später hinzufügen."
 
@@ -1479,7 +1479,7 @@ msgstr "{groups, plural, =0 {sie hat keine Gruppen} one {sie hat # Gruppe} other
 msgid "{groups} editors"
 msgstr "{groups} Editoren"
 
-#: src/features/bots/components/create-bot-dialog.tsx:122
+#: src/features/bots/components/create-bot-dialog.tsx:121
 msgid "{handleOwner} has it already."
 msgstr "{handleOwner} hat ihn schon."
 
@@ -4467,7 +4467,7 @@ msgid "Again after 1, 5 and 15 minutes, in the same run."
 msgstr "Erneut nach 1, 5 und 15 Minuten, im selben Durchlauf."
 
 #: src/features/bots/components/bot-settings.tsx:75
-#: src/features/bots/components/create-bot-dialog.tsx:319
+#: src/features/bots/components/create-bot-dialog.tsx:318
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:222
 #: src/features/jobs/components/breakdown-dialog.tsx:128
 #: src/features/jobs/components/insight-dialog.tsx:91
@@ -5160,7 +5160,7 @@ msgstr "Wie in VS Code: <0>{stop}</0> ist eine Stelle, zu der Tab springt, <1>{p
 msgid "As soon as there is room"
 msgstr "Sobald Platz ist"
 
-#: src/features/bots/components/create-bot-dialog.tsx:222
+#: src/features/bots/components/create-bot-dialog.tsx:221
 msgid "As you reviewed it. You can edit it after creating the bot."
 msgstr "So, wie du ihn geprüft hast. Nach dem Erstellen kannst du ihn bearbeiten."
 
@@ -6067,7 +6067,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/agent-hub/components/review-dialog.tsx:133
 #: src/features/bots/components/board-row.tsx:399
 #: src/features/bots/components/bot-soul.tsx:386
-#: src/features/bots/components/create-bot-dialog.tsx:368
+#: src/features/bots/components/create-bot-dialog.tsx:367
 #: src/features/bots/components/delete-bot-dialog.tsx:33
 #: src/features/bots/components/export-bot-dialog.tsx:227
 #: src/features/bots/components/new-bot-skill-dialog.tsx:94
@@ -8853,7 +8853,7 @@ msgstr "Noch eins erstellen"
 msgid "Create as draft"
 msgstr "Als Entwurf erstellen"
 
-#: src/features/bots/components/create-bot-dialog.tsx:371
+#: src/features/bots/components/create-bot-dialog.tsx:370
 msgid "Create bot"
 msgstr "Bot erstellen"
 
@@ -9851,7 +9851,7 @@ msgstr "Doku-Prüfer"
 msgid "Document"
 msgstr "Dokument"
 
-#: src/features/bots/components/create-bot-dialog.tsx:246
+#: src/features/bots/components/create-bot-dialog.tsx:245
 msgid "Does"
 msgstr "Tut"
 
@@ -15167,8 +15167,8 @@ msgstr "Noch einmal ansehen …"
 
 #: src/features/bots/components/bot-settings.tsx:129
 #: src/features/bots/components/bot-settings.tsx:136
-#: src/features/bots/components/create-bot-dialog.tsx:354
-#: src/features/bots/components/create-bot-dialog.tsx:362
+#: src/features/bots/components/create-bot-dialog.tsx:353
+#: src/features/bots/components/create-bot-dialog.tsx:361
 msgid "Look around"
 msgstr "Umsehen"
 
@@ -15241,7 +15241,7 @@ msgstr "Worktrees werden gesucht…"
 msgid "Looking through the project…"
 msgstr "Projekt wird durchsucht…"
 
-#: src/features/bots/components/create-bot-dialog.tsx:233
+#: src/features/bots/components/create-bot-dialog.tsx:232
 msgid "Looks after the release of our desktop app and tells me what is still missing."
 msgstr "Kümmert sich um das Release unserer Desktop-App und sagt mir, was noch fehlt."
 
@@ -15512,8 +15512,8 @@ msgstr "Mittel"
 msgid "Meeting briefer"
 msgstr "Termin-Vorbereiter"
 
-#: src/features/bots/components/create-bot-dialog.tsx:312
-#: src/features/bots/components/create-bot-dialog.tsx:314
+#: src/features/bots/components/create-bot-dialog.tsx:311
+#: src/features/bots/components/create-bot-dialog.tsx:313
 #: src/features/bots/components/export-bot-dialog.tsx:196
 #: src/features/bots/components/export-bot-dialog.tsx:210
 #: src/features/bots/components/review-bot-dialog.tsx:83
@@ -16389,7 +16389,7 @@ msgid "My week in review"
 msgstr "Meine Woche im Rückblick"
 
 #: src/features/bots/components/bot-settings.tsx:59
-#: src/features/bots/components/create-bot-dialog.tsx:185
+#: src/features/bots/components/create-bot-dialog.tsx:184
 #: src/features/bots/components/new-bot-skill-dialog.tsx:61
 #: src/features/bots/components/rename-dialog.tsx:48
 #: src/features/bots/components/trigger-editor.tsx:263
@@ -16564,11 +16564,11 @@ msgstr "Neue Automatisierung „{name}“"
 msgid "New Automation…"
 msgstr "Neue Automatisierung…"
 
-#: src/features/bots/components/create-bot-dialog.tsx:174
+#: src/features/bots/components/create-bot-dialog.tsx:173
 msgid "New bot"
 msgstr "Neuer Bot"
 
-#: src/features/bots/components/create-bot-dialog.tsx:174
+#: src/features/bots/components/create-bot-dialog.tsx:173
 msgid "New bot from {templateName}"
 msgstr "Neuer Bot aus {templateName}"
 
@@ -18141,7 +18141,7 @@ msgstr "Nichts kommt aufs Board, bevor du es hinzufügst."
 msgid "Nothing is ready to look at"
 msgstr "Nichts ist fertig zum Ansehen"
 
-#: src/features/bots/components/create-bot-dialog.tsx:175
+#: src/features/bots/components/create-bot-dialog.tsx:174
 msgid "Nothing is saved until you create it."
 msgstr "Gespeichert wird erst, wenn du ihn erstellst."
 
@@ -18312,7 +18312,7 @@ msgstr "Jetzt"
 msgid "Now and then the bot checks on its own what is worth telling you. It only reads."
 msgstr "Ab und zu prüft der Bot von sich aus, was du wissen solltest. Er liest dabei nur."
 
-#: src/features/bots/components/create-bot-dialog.tsx:356
+#: src/features/bots/components/create-bot-dialog.tsx:355
 msgid "Now and then the bot checks on its own what is worth telling you. When and what is in its settings."
 msgstr "Ab und zu prüft der Bot von sich aus, was du wissen solltest. Wann und was, steht in seinen Einstellungen."
 
@@ -19289,7 +19289,7 @@ msgid "Others"
 msgstr "Weitere"
 
 #: src/features/bots/components/bot-settings.tsx:121
-#: src/features/bots/components/create-bot-dialog.tsx:346
+#: src/features/bots/components/create-bot-dialog.tsx:345
 msgid "Others’ access"
 msgstr "Zugriff für andere"
 
@@ -19595,7 +19595,7 @@ msgstr "Offen"
 msgid "Pending review"
 msgstr "Offenes Review"
 
-#: src/features/bots/components/create-bot-dialog.tsx:199
+#: src/features/bots/components/create-bot-dialog.tsx:198
 msgid "People mention it as"
 msgstr "Man erwähnt ihn als"
 
@@ -20204,7 +20204,7 @@ msgstr "Projekt: {0}"
 #: src/features/agent-hub/components/file-list.tsx:26
 #: src/features/agent-hub/constants.ts:17
 #: src/features/bots/components/bot-settings.tsx:93
-#: src/features/bots/components/create-bot-dialog.tsx:335
+#: src/features/bots/components/create-bot-dialog.tsx:334
 #: src/features/new-thread/components/project-list.tsx:48
 #: src/features/pull-requests/components/pr-toolbar.tsx:258
 #: src/features/right-sidebar/components/location-picker.tsx:205
@@ -21527,7 +21527,7 @@ msgstr "Problem melden…"
 msgid "Report saved"
 msgstr "Bericht gespeichert"
 
-#: src/features/bots/components/create-bot-dialog.tsx:256
+#: src/features/bots/components/create-bot-dialog.tsx:255
 msgid "Reports"
 msgstr "Berichtet"
 
@@ -23877,7 +23877,7 @@ msgstr "Skill-Name"
 #: src/features/agent-hub/components/overview-section.tsx:291
 #: src/features/agent-hub/constants.ts:8
 #: src/features/bots/components/bot-soul.tsx:230
-#: src/features/bots/components/create-bot-dialog.tsx:271
+#: src/features/bots/components/create-bot-dialog.tsx:270
 #: src/features/bots/components/export-bot-dialog.tsx:129
 msgid "Skills"
 msgstr "Skills"
@@ -24160,7 +24160,7 @@ msgstr "Sortiert offene Fragen danach, wer blockiert ist, und sucht die Antwort 
 msgid "Sorts upgrades by risk and has a worker do one group at a time"
 msgstr "Sortiert Upgrades nach Risiko und lässt einen Worker eine Gruppe nach der anderen erledigen"
 
-#: src/features/bots/components/create-bot-dialog.tsx:222
+#: src/features/bots/components/create-bot-dialog.tsx:221
 #: src/features/bots/components/export-bot-dialog.tsx:125
 #: src/features/bots/components/review-bot-dialog.tsx:69
 msgid "Soul"
@@ -26318,7 +26318,7 @@ msgid "The Mood Code versions it works with, like `{ENGINES_EXAMPLE}`."
 msgstr "Die Versionen von Mood Code, mit denen es läuft, etwa `{ENGINES_EXAMPLE}`."
 
 #: src/features/bots/components/bot-settings.tsx:122
-#: src/features/bots/components/create-bot-dialog.tsx:347
+#: src/features/bots/components/create-bot-dialog.tsx:346
 msgid "The most anyone else gets once others can ask. Supervised asks you before commands."
 msgstr "Das Höchste, was andere bekommen, sobald sie fragen können. Beaufsichtigt fragt dich vor Befehlen."
 
@@ -27033,7 +27033,7 @@ msgstr "Diese Werkzeuge werden mit deiner eigenen Toolchain installiert. Mood Co
 msgid "They come into Pending in this order. Nothing starts yet."
 msgstr "Sie kommen in dieser Reihenfolge nach Offen. Noch startet nichts."
 
-#: src/features/bots/components/create-bot-dialog.tsx:292
+#: src/features/bots/components/create-bot-dialog.tsx:291
 msgid "They start off. You turn one on from the bot’s home, or agree to it in its chat."
 msgstr "Sie sind anfangs aus. Du schaltest einen auf der Home-Seite des Bots ein oder stimmst ihm in seinem Chat zu."
 
@@ -27062,7 +27062,7 @@ msgstr "Heute Nachmittag"
 msgid "This agent cannot rewind its chat, so the chat stays as it is."
 msgstr "Dieser Agent kann seinen Chat nicht zurückspulen, der Chat bleibt also, wie er ist."
 
-#: src/features/bots/components/create-bot-dialog.tsx:258
+#: src/features/bots/components/create-bot-dialog.tsx:257
 msgid "This becomes its SOUL.md, which you can edit any time."
 msgstr "Daraus wird seine SOUL.md, die du jederzeit bearbeiten kannst."
 
@@ -27860,7 +27860,7 @@ msgstr "Auslöser {name} ist fehlgeschlagen"
 
 #: src/features/bots/components/bot-triggers.tsx:51
 #: src/features/bots/components/bot-triggers.tsx:90
-#: src/features/bots/components/create-bot-dialog.tsx:291
+#: src/features/bots/components/create-bot-dialog.tsx:290
 #: src/features/bots/components/export-bot-dialog.tsx:150
 #: src/features/bots/components/home-side.tsx:94
 #: src/features/bots/constants.ts:29
@@ -28603,7 +28603,7 @@ msgstr "Vorlage verwenden"
 msgid "Use template…"
 msgstr "Vorlage verwenden…"
 
-#: src/features/bots/components/create-bot-dialog.tsx:121
+#: src/features/bots/components/create-bot-dialog.tsx:120
 msgid "Use the letters a to z, digits and single dashes between them."
 msgstr "Nimm die Buchstaben a bis z, Ziffern und einzelne Bindestriche dazwischen."
 
@@ -28869,7 +28869,7 @@ msgstr "Warnung in Zeile {line}: {message}"
 msgid "Watch #509, it changes the users table. Everything else is harmless."
 msgstr "Behalte #509 im Auge, es ändert die Tabelle users. Alles andere ist harmlos."
 
-#: src/features/bots/components/create-bot-dialog.tsx:237
+#: src/features/bots/components/create-bot-dialog.tsx:236
 msgid "Watches"
 msgstr "Beobachtet"
 
@@ -29147,7 +29147,7 @@ msgstr "Was der Agent bekam"
 msgid "What the agent should do on each run, in Markdown."
 msgstr "Was der Agent bei jedem Durchlauf tun soll, in Markdown."
 
-#: src/features/bots/components/create-bot-dialog.tsx:312
+#: src/features/bots/components/create-bot-dialog.tsx:311
 msgid "What the bot you got this from had written down."
 msgstr "Was der Bot, von dem diese Datei stammt, aufgeschrieben hatte."
 
@@ -29380,7 +29380,7 @@ msgid "When to use it"
 msgstr "Wann er ihn nutzt"
 
 #: src/features/bots/components/bot-settings.tsx:115
-#: src/features/bots/components/create-bot-dialog.tsx:340
+#: src/features/bots/components/create-bot-dialog.tsx:339
 msgid "When you ask in chat."
 msgstr "Wenn du im Chat fragst."
 
@@ -29545,7 +29545,7 @@ msgstr "Wer {name} ist und wie er arbeitet"
 msgid "Who can ask"
 msgstr "Wer fragen darf"
 
-#: src/features/bots/components/create-bot-dialog.tsx:227
+#: src/features/bots/components/create-bot-dialog.tsx:226
 msgid "Who it is and what it does"
 msgstr "Wer er ist und was er tut"
 
@@ -29690,7 +29690,7 @@ msgid "Workers"
 msgstr "Worker"
 
 #: src/features/bots/components/bot-settings.tsx:94
-#: src/features/bots/components/create-bot-dialog.tsx:336
+#: src/features/bots/components/create-bot-dialog.tsx:335
 msgid "Workers change code only in these, each in its own worktree."
 msgstr "Worker ändern Code nur hier, jeder in seinem eigenen Worktree."
 
@@ -30091,7 +30091,7 @@ msgid "You, in chat · worker “{title}”"
 msgstr "Du, im Chat · Worker „{title}“"
 
 #: src/features/bots/components/bot-settings.tsx:115
-#: src/features/bots/components/create-bot-dialog.tsx:340
+#: src/features/bots/components/create-bot-dialog.tsx:339
 msgid "Your access"
 msgstr "Dein Zugriff"
 

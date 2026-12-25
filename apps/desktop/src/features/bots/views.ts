@@ -13,8 +13,6 @@ import type {
 import { referenceOf } from './chats'
 import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
 
-export const defaultHomeFolder = (handle: string) => `~/.mood-code/bots/${handle}`
-
 export const botThreadIds = (threads: ReadonlyArray<Thread>, botId: string) =>
   threads.filter((thread) => thread.bot?.botId === botId).map((thread) => thread.id)
 

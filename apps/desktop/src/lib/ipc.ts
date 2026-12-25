@@ -1290,7 +1290,7 @@ export type BotPackage = {
 }
 export type FoundPackage = { package: BotPackage; source: string }
 type BotProject = { id: string; name: string; path: string }
-// `homeFolder` may start with `~/`; Rust stores it expanded.
+// `homeFolder` may start with `~/`; Rust stores it expanded. Empty on a new bot: Rust picks it, as dev builds have their own.
 export type BotSettings = {
   name: string
   handle: string

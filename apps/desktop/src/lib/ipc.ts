@@ -623,16 +623,18 @@ export type SuggestionSetup = {
 export type SuggestionKey = { provider: SuggestionProvider; origin: string }
 export type SuggestionFailure =
   | { type: 'noKey' }
+  | { type: 'keyUnreadable'; message: string }
   | { type: 'keyRefused'; message: string | null }
   | { type: 'notFound'; message: string | null }
   | { type: 'tooMany'; message: string | null }
   | { type: 'noContact'; message: string }
   | { type: 'timedOut' }
   | { type: 'refused'; message: string }
+export type SuggestionHeldBack = 'file' | 'secret' | 'project'
 export type SuggestionAnswer =
   | { type: 'text'; text: string; ms: number }
   | { type: 'nothing'; ms: number }
-  | { type: 'heldBack'; why: 'file' | 'secret' }
+  | { type: 'heldBack'; why: SuggestionHeldBack }
   | { type: 'cancelled' }
   | { type: 'failed'; failure: SuggestionFailure }
 export type SuggestionModels =
@@ -643,6 +645,8 @@ export type SuggestionQuestion = {
   path: string
   before: string
   after: string
+  // Folders of projects with suggestions off, for a file outside every known folder: it may be in a worktree of one.
+  offFolders: Array<string>
 }
 
 export type LinearTeam = { id: string; key: string; name: string }
@@ -2711,7 +2715,7 @@ export const ipc = {
     invoke<SuggestionModels>('code_suggestion_models', { provider, address }),
   codeSuggestionTest: (setup: SuggestionSetup) => invoke<SuggestionAnswer>('code_suggestion_test', { setup }),
   codeSuggestionAsk: (id: number, question: SuggestionQuestion) =>
-    invoke<SuggestionAnswer>('code_suggestion_ask', { id, ...question }),
+    invoke<SuggestionAnswer>('code_suggestion_ask', { id, question }),
   codeSuggestionCancel: (id: number) => invoke<void>('code_suggestion_cancel', { id }),
   // Between windows only: the main window saves the keys, and an IDE window has to hear of it.
   codeSuggestionKeysChanged: () => emit('code-suggestion-keys-changed'),

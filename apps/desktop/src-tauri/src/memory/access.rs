@@ -151,6 +151,18 @@ fn git_folder(path: &str) -> Option<PathBuf> {
     })
 }
 
+// Worktrees lie outside the folder of their project, and only the git folder says whose they are.
+pub fn is_in_repository_of(path: &str, folders: &[String]) -> bool {
+    let own_git = git_folder(path);
+    folders.iter().any(|folder| {
+        is_within(folder, path)
+            || own_git
+                .as_ref()
+                .zip(git_folder(folder))
+                .is_some_and(|(own, git)| is_same_folder(own, &git))
+    })
+}
+
 // The names of the closed projects an agent could read from this one's folder: those inside it, and those whose files
 // are in the same git history.
 pub fn closed_inside(file: &Path, path: &str) -> AppResult<Vec<String>> {
@@ -1345,6 +1357,19 @@ mod tests {
         }
         git("bare", &["clone", "-q", "--bare", "../alone", "repo.git"]);
         git("bare/repo.git", &["worktree", "add", "-q", "../../far"]);
+        for (file, folder, is_in) in [
+            ("tree/a.ts", "parent", true),
+            ("tree/a.ts", "parent/b", true),
+            ("tree/not-saved/a.ts", "parent", true),
+            ("far/a.ts", "bare/repo.git", true),
+            ("far/a.ts", "alone", false),
+            ("parent/b/a.ts", "parent/b", true),
+            ("tree/a.ts", "alone", false),
+            ("a.ts", "parent", false),
+        ] {
+            let found = is_in_repository_of(&at(file), &[at("gone"), at(folder)]);
+            assert_eq!(found, is_in, "{file} of {folder}");
+        }
         let file = file_in(fixture.vault.root());
         for (asked_one, closed, is_open) in [
             ("parent/b", "parent", false),

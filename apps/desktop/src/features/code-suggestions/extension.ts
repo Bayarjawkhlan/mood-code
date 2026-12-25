@@ -17,7 +17,7 @@ import { isSetUp, setupOf } from './setup'
 import { acceptance, hasOneCursor, showSuggestion, shownSuggestion } from './state'
 import { useCodeSuggestions } from './store'
 import { endOf, startOf } from './suggestion'
-import { failureText, hasNewSetup, heldBackText, offProjectOf, whyNotText } from './utils'
+import { failureText, hasNewSetup, heldBackText, offFoldersFor, offProjectOf, whyNotText } from './utils'
 
 // Enter has the bare event. Pasted and moved text has a longer one and is no typing.
 const isTyped = (transaction: Transaction) =>
@@ -115,14 +115,20 @@ class Asker {
   private async request(by: AskedBy, setup: SuggestionSetup) {
     const { state } = this.view
     const pos = state.selection.main.head
-    // One more than is sent shows whether the cut falls into a pair of surrogates.
+    // One more than is sent shows whether anything is cut.
     const before = endOf(state.sliceDoc(Math.max(0, pos - BEFORE_MAX - 1), pos), BEFORE_MAX)
     const after = startOf(state.sliceDoc(pos, pos + AFTER_MAX + 1), AFTER_MAX)
     const id = ++lastId
     this.running = { id, startedAt: performance.now() }
     let answer: SuggestionAnswer
     try {
-      answer = await ipc.codeSuggestionAsk(id, { setup, path: this.path, before, after })
+      answer = await ipc.codeSuggestionAsk(id, {
+        setup,
+        path: this.path,
+        before,
+        after,
+        offFolders: offFoldersFor(this.path)
+      })
     } catch (error) {
       console.error('Could not ask for a suggestion', error)
       if (this.running?.id === id) this.running = null

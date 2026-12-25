@@ -1,6 +1,7 @@
 mod address;
 mod clean;
 mod providers;
+mod secrets;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -45,6 +46,16 @@ pub struct Setup {
     effort: Option<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Question {
+    setup: Setup,
+    path: String,
+    before: String,
+    after: String,
+    off_folders: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "type",
@@ -53,6 +64,8 @@ pub struct Setup {
 )]
 pub enum Failure {
     NoKey,
+    // The system did not hand the key out, such as after a click on Deny.
+    KeyUnreadable { message: String },
     KeyRefused { message: Option<String> },
     NotFound { message: Option<String> },
     TooMany { message: Option<String> },
@@ -66,6 +79,7 @@ pub enum Failure {
 pub enum HeldBack {
     File,
     Secret,
+    Project,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -262,7 +276,7 @@ impl CodeSuggestions {
         let key = self
             .on_disk(move |shared| shared.key(provider))
             .await
-            .map_err(|error| Failure::Refused {
+            .map_err(|error| Failure::KeyUnreadable {
                 message: error.to_string(),
             })?
             .filter(|key| key.origin == address.origin());
@@ -299,7 +313,7 @@ impl CodeSuggestions {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if crate::user_plugins::is_secret_name(&name) {
+        if secrets::is_secret_file(&name) {
             return Answer::HeldBack {
                 why: HeldBack::File,
             };
@@ -307,7 +321,7 @@ impl CodeSuggestions {
         let before = last_chars(before, BEFORE_MAX_CHARS);
         let after = first_chars(after, AFTER_MAX_CHARS);
         // Together, as a key can have the cursor inside.
-        if crate::memory::code_holds_secret(&format!("{before}{after}")) {
+        if secrets::holds_secret(&name, &format!("{before}{after}")) {
             return Answer::HeldBack {
                 why: HeldBack::Secret,
             };
@@ -332,6 +346,16 @@ impl CodeSuggestions {
             Err(failure) => Answer::Failed { failure },
         }
     }
+}
+
+async fn is_in_off_project(path: &str, off_folders: Vec<String>) -> bool {
+    if off_folders.is_empty() {
+        return false;
+    }
+    let path = path.to_owned();
+    blocking(move || Ok(crate::memory::is_in_repository_of(&path, &off_folders)))
+        .await
+        .unwrap_or(true)
 }
 
 fn first_chars(text: &str, count: usize) -> &str {
@@ -418,16 +442,25 @@ pub async fn code_suggestion_ask(
     window: WebviewWindow,
     suggestions: State<'_, CodeSuggestions>,
     id: u64,
-    setup: Setup,
-    path: String,
-    before: String,
-    after: String,
+    question: Question,
 ) -> AppResult<Answer> {
+    let Question {
+        setup,
+        path,
+        before,
+        after,
+        off_folders,
+    } = question;
     let (stop, stopped) = oneshot::channel();
     let own = (window.label().to_owned(), id);
     lock(&suggestions.0.running).insert(own.clone(), stop);
     let answer = tokio::select! {
-        answer = suggestions.suggest(&setup, &path, &before, &after) => answer,
+        answer = async {
+            if is_in_off_project(&path, off_folders).await {
+                return Answer::HeldBack { why: HeldBack::Project };
+            }
+            suggestions.suggest(&setup, &path, &before, &after).await
+        } => answer,
         _ = stopped => Answer::Cancelled,
     };
     lock(&suggestions.0.running).remove(&own);

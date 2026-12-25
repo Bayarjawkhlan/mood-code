@@ -22,7 +22,7 @@ use crate::error::{AppError, AppResult, blocking};
 use crate::orchestration::ThreadLink;
 use crate::orchestration::tools::{self as thread_tools, HelperRole};
 use crate::providers::Providers;
-pub use access::{Access, Asked, ClosedFolders, Place};
+pub use access::{Access, Asked, ClosedFolders, Place, is_in_repository_of};
 pub use block::with_block;
 pub use changes::RecentChange;
 pub use edit::{FolderInput, NoteInput, SavedNote};
@@ -30,7 +30,7 @@ pub use graph::{Backlink, VaultGraph};
 use mcp::{BotTools, Gate};
 use vault::Vault;
 pub use vault::{
-    Applied, NoteEntry, ProjectRef, Undo, code_holds_secret, contains_secret, one_line, slugify,
+    Applied, NoteEntry, ProjectRef, Undo, contains_secret, holds_key, one_line, slugify,
 };
 
 pub fn serve_mcp_if_asked() -> Option<i32> {

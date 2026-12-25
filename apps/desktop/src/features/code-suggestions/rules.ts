@@ -46,7 +46,8 @@ export const afterAnswer = (health: Health, answer: SuggestionAnswer, path: stri
       return {
         outcome: { type: 'failed', failure },
         lastMs: health.lastMs,
-        isStopped: failure.type === 'noKey' || failure.type === 'keyRefused',
+        // A key the system did not hand out is not asked for again by itself, or its question comes back all the time.
+        isStopped: failure.type === 'noKey' || failure.type === 'keyRefused' || failure.type === 'keyUnreadable',
         restsUntil: failure.type === 'tooMany' ? now + REST_MS : 0
       }
     }

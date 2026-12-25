@@ -36,3 +36,10 @@ it('cuts the text without splitting a pair of surrogates', () => {
   expect(startOf('ab😀c', 3)).toBe('ab')
   expect(startOf('ab😀c', 4)).toBe('ab😀')
 })
+
+it('cuts at a line, so no half of a secret is left without its name', () => {
+  expect(endOf('password: "horse"\nnext', 10)).toBe('next')
+  expect(endOf('one\ntwo', 3)).toBe('two')
+  expect(startOf('next\npassword: "horse"', 10)).toBe('next')
+  expect(startOf('one\ntwo', 3)).toBe('one')
+})

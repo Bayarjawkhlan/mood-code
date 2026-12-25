@@ -2,7 +2,7 @@ import '@/lib/page-stub'
 import { expect, it } from 'vitest'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
-import { offProjectIds, offProjectOf, withOffProjects } from './utils'
+import { offFoldersFor, offProjectIds, offProjectOf, withOffProjects } from './utils'
 
 const project = (id: string, patch: Partial<Project> = {}) => ({ id, path: `/p/${id}`, ...patch }) as Project
 
@@ -19,6 +19,8 @@ it('follows the project a file or its worktree belongs to', () => {
   expect(offProjectOf('/p/client/trees/own-x/a.ts')).toBeNull()
   expect(offProjectOf('/p/own/a.ts')).toBeNull()
   expect(offProjectOf('/elsewhere/a.ts')).toBeNull()
+  expect(offFoldersFor('/elsewhere/a.ts')).toEqual(['/p/client'])
+  expect(offFoldersFor('/p/own/a.ts')).toEqual([])
 })
 
 it('brings the switches of the projects to another window', () => {

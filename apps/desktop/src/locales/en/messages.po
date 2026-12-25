@@ -1804,7 +1804,7 @@ msgstr "{name} could not format {file}"
 msgid "{name} details"
 msgstr "{name} details"
 
-#: src/features/code-suggestions/utils.ts:96
+#: src/features/code-suggestions/utils.ts:106
 msgid "{name} did not accept the key."
 msgstr "{name} did not accept the key."
 
@@ -1820,7 +1820,7 @@ msgstr "{name} did not answer as it should"
 msgid "{name} does not accept the key any more. Nothing is asked until you replace it."
 msgstr "{name} does not accept the key any more. Nothing is asked until you replace it."
 
-#: src/features/code-suggestions/utils.ts:98
+#: src/features/code-suggestions/utils.ts:108
 msgid "{name} does not know this model, or the address is wrong."
 msgstr "{name} does not know this model, or the address is wrong."
 
@@ -1959,7 +1959,7 @@ msgstr "{name} options"
 msgid "{name} plugin is installed"
 msgstr "{name} plugin is installed"
 
-#: src/features/code-suggestions/utils.ts:106
+#: src/features/code-suggestions/utils.ts:116
 msgid "{name} refused the request."
 msgstr "{name} refused the request."
 
@@ -1971,7 +1971,7 @@ msgstr "{name} still has conflict lines, such as <<<<<<< or >>>>>>>."
 msgid "{name} stopped: {message}"
 msgstr "{name} stopped: {message}"
 
-#: src/features/code-suggestions/utils.ts:100
+#: src/features/code-suggestions/utils.ts:110
 msgid "{name} takes no more requests for now. A rate or spending limit is reached."
 msgstr "{name} takes no more requests for now. A rate or spending limit is reached."
 
@@ -1979,7 +1979,7 @@ msgstr "{name} takes no more requests for now. A rate or spending limit is reach
 msgid "{name} took too long"
 msgstr "{name} took too long"
 
-#: src/features/code-suggestions/utils.ts:104
+#: src/features/code-suggestions/utils.ts:114
 msgid "{name} took too long to answer."
 msgstr "{name} took too long to answer."
 
@@ -2301,7 +2301,7 @@ msgstr "{RUNS_PER_HOUR} runs started in the last hour, which is the limit. New o
 msgid "{seconds, plural, one {# second} other {# seconds}}"
 msgstr "{seconds, plural, one {# second} other {# seconds}}"
 
-#: src/features/code-suggestions/utils.ts:87
+#: src/features/code-suggestions/utils.ts:95
 msgid "{seconds} s"
 msgstr "{seconds} s"
 
@@ -4508,11 +4508,12 @@ msgstr "AI suggestions"
 msgid "ai suggestions api key address model effort reasoning test"
 msgstr "ai suggestions api key address model effort reasoning test"
 
-#: src/features/code-suggestions/utils.ts:120
+#: src/features/code-suggestions/utils.ts:136
 msgid "AI suggestions are off"
 msgstr "AI suggestions are off"
 
-#: src/features/code-suggestions/utils.ts:122
+#: src/features/code-suggestions/utils.ts:129
+#: src/features/code-suggestions/utils.ts:138
 msgid "AI suggestions are off for this project"
 msgstr "AI suggestions are off for this project"
 
@@ -15574,7 +15575,7 @@ msgstr "Mood Code bot"
 msgid "Mood Code cannot read this agent's sessions yet."
 msgstr "Mood Code cannot read this agent's sessions yet."
 
-#: src/features/code-suggestions/utils.ts:102
+#: src/features/code-suggestions/utils.ts:112
 msgid "Mood Code could not reach {name}."
 msgstr "Mood Code could not reach {name}."
 
@@ -17819,11 +17820,11 @@ msgstr "Nothing was merged into {target}: Mood Code was closed halfway. These fi
 msgid "Nothing was replaced."
 msgstr "Nothing was replaced."
 
-#: src/features/code-suggestions/utils.ts:114
+#: src/features/code-suggestions/utils.ts:125
 msgid "Nothing was sent, because files like this one often hold keys and passwords."
 msgstr "Nothing was sent, because files like this one often hold keys and passwords."
 
-#: src/features/code-suggestions/utils.ts:115
+#: src/features/code-suggestions/utils.ts:127
 msgid "Nothing was sent, because the code near the cursor looks like it holds a key or a password."
 msgstr "Nothing was sent, because the code near the cursor looks like it holds a key or a password."
 
@@ -22684,7 +22685,7 @@ msgstr "Set up"
 msgid "Set up · {displayName}"
 msgstr "Set up · {displayName}"
 
-#: src/features/code-suggestions/utils.ts:124
+#: src/features/code-suggestions/utils.ts:140
 msgid "Set up AI suggestions in Settings → Editor first"
 msgstr "Set up AI suggestions in Settings → Editor first"
 
@@ -26320,7 +26321,7 @@ msgstr "There are no uncommitted changes to open."
 msgid "There is no discarded change to undo in this window."
 msgstr "There is no discarded change to undo in this window."
 
-#: src/features/code-suggestions/utils.ts:94
+#: src/features/code-suggestions/utils.ts:102
 msgid "There is no key for {name}."
 msgstr "There is no key for {name}."
 
@@ -29490,6 +29491,10 @@ msgstr "Your saved state could not be read, so Mood Code started fresh."
 #: src/lib/persist.ts:956
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
+
+#: src/features/code-suggestions/utils.ts:104
+msgid "Your system did not give Mood Code the key for {name}."
+msgstr "Your system did not give Mood Code the key for {name}."
 
 #. placeholder {0}: why.message
 #: src/features/voice/components/voice-pill.tsx:148

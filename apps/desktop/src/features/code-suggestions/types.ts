@@ -1,4 +1,4 @@
-import type { SuggestionFailure, SuggestionProvider } from '@/lib/ipc'
+import type { SuggestionFailure, SuggestionHeldBack, SuggestionProvider } from '@/lib/ipc'
 
 // Empty is nothing chosen: no address of one's own, no model, no effort sent.
 export type SavedSetup = { address: string; model: string; effort: string }
@@ -14,7 +14,7 @@ type Outcome =
   | { type: 'answered'; ms: number }
   // Given up when the person typed on after a long wait.
   | { type: 'tooLate'; ms: number }
-  | { type: 'heldBack'; why: 'file' | 'secret'; path: string }
+  | { type: 'heldBack'; why: SuggestionHeldBack; path: string }
   | { type: 'failed'; failure: SuggestionFailure }
 
 export type Health = {

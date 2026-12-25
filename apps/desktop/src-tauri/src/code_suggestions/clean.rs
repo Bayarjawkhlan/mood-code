@@ -3,12 +3,29 @@ const TEXT_MAX_CHARS: usize = 4_000;
 const REPEAT_MIN_CHARS: usize = 3;
 const CURSOR: &str = "<|cursor|>";
 
-// Chat models wrap code in Markdown and repeat what is around the cursor, whatever they are told.
+const BLANKS: [char; 2] = [' ', '\t'];
+
+// Chat models wrap code in Markdown, whatever they are told. In a Markdown file a fence is as likely the text itself.
+pub fn unwrapped(answer: &str, file_name: &str) -> String {
+    let answer = answer.replace(CURSOR, "");
+    let text = without_thoughts(&answer);
+    let name = file_name.to_lowercase();
+    let is_markdown = [".md", ".mdx", ".markdown"]
+        .iter()
+        .any(|ending| name.ends_with(ending));
+    if is_markdown {
+        text
+    } else {
+        without_fence(text)
+    }
+    .to_owned()
+}
+
+// Models repeat what is around the cursor, too.
 pub fn insertion(answer: &str, before: &str, after: &str) -> String {
-    let answer = answer.replace("\r\n", "\n").replace(CURSOR, "");
-    let text = without_fence(without_thoughts(&answer));
-    let text = without_start(text, before);
-    let text = without_end(text, after).trim_end();
+    let answer = answer.replace("\r\n", "\n");
+    let text = without_start(&answer, before);
+    let text = without_end(text, before, after).trim_end();
     cut(text).to_owned()
 }
 
@@ -21,26 +38,34 @@ fn without_thoughts(text: &str) -> &str {
     }
 }
 
+// Only at the start of a line: code can hold a fence too, as in a doc comment.
+fn split_at_fence(text: &str) -> Option<(&str, &str)> {
+    text.strip_prefix("```")
+        .map(|rest| ("", rest))
+        .or_else(|| text.split_once("\n```"))
+}
+
 fn without_fence(text: &str) -> &str {
-    let Some((_, rest)) = text.split_once("```") else {
-        return text;
-    };
     // The rest of the opening line names the language.
-    let Some((_, code)) = rest.split_once('\n') else {
+    let Some((_, code)) = split_at_fence(text).and_then(|(_, rest)| rest.split_once('\n')) else {
         return text;
     };
-    let code = code.split_once("```").map_or(code, |(code, _)| code);
-    code.strip_suffix('\n').unwrap_or(code)
+    split_at_fence(code).map_or(code, |(code, _)| code)
 }
 
 fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
+fn line_of(before: &str) -> &str {
+    before.rsplit('\n').next().unwrap_or_default()
+}
+
 fn without_start<'a>(text: &'a str, before: &str) -> &'a str {
-    let line = before.rsplit('\n').next().unwrap_or_default().trim_start();
+    let line = line_of(before).trim_start();
+    // Not past a line break: a new line that equals this one is code, such as the next `</div>`.
     if line.chars().any(is_word)
-        && let Some(rest) = text.trim_start().strip_prefix(line)
+        && let Some(rest) = text.trim_start_matches(BLANKS).strip_prefix(line)
     {
         return rest;
     }
@@ -92,12 +117,43 @@ fn is_repeat_of_end(text: &str, end: &str) -> bool {
     open_brackets(core) < 0 && open_brackets(text) < 0
 }
 
-fn without_end<'a>(text: &'a str, after: &str) -> &'a str {
+// Not in the middle of a word: `name` does not begin `names`.
+fn begins_with(text: &str, start: &str) -> bool {
+    text.strip_prefix(start)
+        .is_some_and(|rest| !(start.ends_with(is_word) && rest.starts_with(is_word)))
+}
+
+// The first line with something on it, with its indentation, when the text starts with a line break.
+fn next_line(text: &str) -> Option<&str> {
+    let start = text.len() - text.trim_start().len();
+    text[..start].rfind('\n').map(|at| &text[at + 1..])
+}
+
+fn is_closing(end: &str) -> bool {
+    !end.chars()
+        .any(|c| is_word(c) || matches!(c, '"' | '\'' | '`'))
+}
+
+fn without_end<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
     let text = text.trim_end();
+    let line = line_of(before);
+    let whole = line.trim().is_empty().then(|| format!("{line}{text}"));
+    let rest_of_line = after.trim_start_matches(BLANKS);
+    let below = next_line(after);
     for (at, _) in text.char_indices() {
         let end = &text[at..];
-        let is_there = after.starts_with(end) || after.trim_start().starts_with(end.trim_start());
-        if is_there && is_repeat_of_end(text, end) {
+        // The line below only counts as repeated by a line of its own, equally indented, or `</div>` closes the wrong
+        // element. Closing brackets are counted instead.
+        let is_below = below.is_some_and(|below| {
+            if is_closing(end) {
+                return begins_with(below.trim_start(), end.trim_start());
+            }
+            let own = next_line(end).or(whole.as_deref().filter(|_| at == 0));
+            own.is_some_and(|own| begins_with(below, own))
+        });
+        if (is_below || begins_with(rest_of_line, end.trim_start_matches(BLANKS)))
+            && is_repeat_of_end(text, end)
+        {
             return &text[..at];
         }
     }
@@ -126,10 +182,19 @@ mod tests {
             "a + b<|cursor|>",
             "a + b\n",
         ] {
-            assert_eq!(insertion(answer, "  return ", "\n}\n"), "a + b", "{answer}");
+            let code = unwrapped(answer, "a.ts");
+            assert_eq!(insertion(&code, "  return ", "\n}\n"), "a + b", "{answer}");
         }
-        assert_eq!(insertion("<think>never ends", "x", ""), "");
+        assert_eq!(unwrapped("<think>never ends", "a.ts"), "");
         assert_eq!(insertion("one\r\ntwo", "", ""), "one\ntwo");
+    }
+
+    #[test]
+    fn a_fence_that_belongs_to_the_code_stays() {
+        let doc = "/// ```\n/// let x = add(1, 2);\n/// ```\npub fn add() {}";
+        assert_eq!(unwrapped(doc, "lib.rs"), doc);
+        let steps = "Run this:\n\n```sh\nnpm i\n```\n";
+        assert_eq!(unwrapped(steps, "README.md"), steps);
     }
 
     #[test]
@@ -141,6 +206,13 @@ mod tests {
         assert_eq!(insertion("a + b", "return a", ""), "a + b");
         assert_eq!(insertion("al(x)", "let total = tot", ""), "al(x)");
         assert_eq!(insertion(")", "call()\n)", ""), ")");
+        for (answer, before) in [
+            ("\n  </div>\n)", "    </div>"),
+            ("\n  <div>Hi</div>\n</div>", "<div>"),
+            ("\nend", "  end"),
+        ] {
+            assert_eq!(insertion(answer, before, ""), answer);
+        }
     }
 
     #[test]
@@ -155,6 +227,26 @@ mod tests {
             "a();"
         );
         assert_eq!(insertion("if (a) { b() }", "", "}"), "if (a) { b() }");
+        assert_eq!(insertion("  a();\n}", "if (x) {\n", "\n  }"), "  a();");
+        assert_eq!(
+            insertion("return done;", "a();\n  ", "\n  return done;"),
+            ""
+        );
+        assert_eq!(insertion("CurrentUser()", "get", "User()"), "Current");
+    }
+
+    #[test]
+    fn code_like_the_next_line_stays() {
+        for (answer, before, after) in [
+            ("current_user", "const owner = ", "\nuser.save()"),
+            ("name", "const a = ", "\nname.trim()"),
+            ("username", "  title: item.", "\n  name: 1"),
+            ("name", "{ ", "names: 1 }"),
+            ("Hi</div>", "<div>\n  <div>", "\n</div>"),
+            ("\n    Hi\n  </div>", "<div>\n  <div>", "\n</div>"),
+        ] {
+            assert_eq!(insertion(answer, before, after), answer);
+        }
     }
 
     #[test]

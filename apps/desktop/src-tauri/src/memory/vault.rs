@@ -283,6 +283,7 @@ fn patterns(all: &[&str]) -> Vec<Regex> {
 static KEY_SHAPES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     patterns(&[
         r"sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}",
+        r"\b[rs]k_(?:live|test)_[A-Za-z0-9]{10,}",
         r"\bgh[pousr]_[A-Za-z0-9]{30,}",
         r"github_pat_[A-Za-z0-9_]{20,}",
         r"\bA(?:KIA|SIA)[0-9A-Z]{16}\b",
@@ -297,16 +298,6 @@ static KEY_SHAPES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 static NAMED_SECRETS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     patterns(&[
         r#"(?i)\b(?:api[_-]?key|secret|token|passw(?:or)?d|bearer)\b["']?\s*[:=]\s*["']?[^\s"']{8,}"#,
-    ])
-});
-
-// In code `token: Token` and `password = read()` are everywhere, so only a value written out counts: in quotes, or on
-// a line of its own as in a settings file.
-static NAMED_SECRETS_IN_CODE: LazyLock<Vec<Regex>> = LazyLock::new(|| {
-    patterns(&[
-        r#"(?i)passw(?:or)?d["']?\s*(?::=|[:=])\s*["'`][^\s"'`$<>{}]{8,}["'`]"#,
-        r#"(?i)(?:api[_-]?key|secret|token)["']?\s*(?::=|[:=])\s*["'`][^\s"'`$<>{}]*[0-9][^\s"'`$<>{}]*["'`]"#,
-        r#"(?m)^\s*(?:export\s+)?[A-Z0-9_]*(?:API_?KEY|SECRET|TOKEN|PASSW(?:OR)?D)\s*[:=]\s*[^\s"'$<>{}()]{8,}\s*$"#,
     ])
 });
 
@@ -348,8 +339,9 @@ pub fn contains_secret(text: &str) -> bool {
     has_any(&NAMED_SECRETS, text) || contains_key(text)
 }
 
-pub fn code_holds_secret(text: &str) -> bool {
-    has_any(&NAMED_SECRETS_IN_CODE, text) || contains_key(text) || has_password(text)
+// By its shape alone, whatever name stands before it.
+pub fn holds_key(text: &str) -> bool {
+    contains_key(text) || has_password(text)
 }
 
 fn contains_key(text: &str) -> bool {
@@ -1741,6 +1733,7 @@ mod tests {
             "key sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123",
             "token ghp_abcdefghijklmnopqrstuvwxyz0123456789",
             "AKIAIOSFODNN7EXAMPLE",
+            "stripe sk_live_51Habcdefghijkl0123456",
             "api_key = 9f8e7d6c5b4a3210",
             "password: hunter2hunter2",
             "-----BEGIN OPENSSH PRIVATE KEY-----",

@@ -52,6 +52,7 @@ describe('whyNot', () => {
 it('stops asking by itself without a good key, and rests for a minute at a limit', () => {
   expect(failed({ type: 'noKey' }).isStopped).toBe(true)
   expect(failed({ type: 'keyRefused', message: null }).isStopped).toBe(true)
+  expect(failed({ type: 'keyUnreadable', message: 'denied' }).isStopped).toBe(true)
   expect(failed({ type: 'tooMany', message: null })).toMatchObject({ isStopped: false, restsUntil: 61_000 })
   expect(failed({ type: 'timedOut' })).toMatchObject({ isStopped: false, restsUntil: 0 })
 })

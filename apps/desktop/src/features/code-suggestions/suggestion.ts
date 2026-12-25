@@ -13,13 +13,18 @@ export const nextWord = (text: string) => NEXT_WORD.exec(text)?.[0] ?? text
 
 const isPairAt = (text: string, at: number) => /^[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(text.slice(at - 1, at + 1))
 
+// Whole lines where there are any: half of `password: "…"` no longer looks like a secret.
 export const endOf = (text: string, max: number) => {
   if (text.length <= max) return text
   const from = text.length - max
+  const line = text.indexOf('\n', from - 1) + 1
+  if (line > 0) return text.slice(line)
   return text.slice(isPairAt(text, from) ? from + 1 : from)
 }
 
 export const startOf = (text: string, max: number) => {
   if (text.length <= max) return text
+  const line = text.lastIndexOf('\n', max)
+  if (line >= 0) return text.slice(0, line)
   return text.slice(0, isPairAt(text, max) ? max - 1 : max)
 }

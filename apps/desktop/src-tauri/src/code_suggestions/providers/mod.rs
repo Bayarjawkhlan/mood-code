@@ -4,7 +4,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue};
 use serde_json::{Value, json};
 
 use super::address::Address;
-use super::{CONNECT_TIMEOUT, Failure, Provider, Setup, TIMEOUT};
+use super::{CONNECT_TIMEOUT, Failure, Provider, Setup, TIMEOUT, clean};
 use crate::appearance::themes::cause;
 
 const BODY_MAX_BYTES: usize = 16 * 1024 * 1024;
@@ -349,7 +349,11 @@ async fn ask_in(
         .post(address.join(way.path()))
         .header(CONTENT_TYPE, "application/json")
         .body(body(way, setup, prompt).to_string());
-    read_answer(way, &send(request, setup.provider, key).await?)
+    let answer = read_answer(way, &send(request, setup.provider, key).await?)?;
+    Ok(match way {
+        Way::MistralFill | Way::OllamaFill => answer,
+        Way::Chat | Way::Messages | Way::OllamaChat => clean::unwrapped(&answer, prompt.name),
+    })
 }
 
 // Ollama's words for a model that was not made to fill a gap.

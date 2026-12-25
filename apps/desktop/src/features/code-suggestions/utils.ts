@@ -6,7 +6,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { formattingLocale, translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { SuggestionFailure, SuggestionProvider } from '@/lib/ipc'
+import type { SuggestionFailure, SuggestionHeldBack, SuggestionProvider } from '@/lib/ipc'
 import { PROVIDERS } from './constants'
 import { FRESH } from './rules'
 import type { WhyNot } from './rules'
@@ -22,6 +22,14 @@ export const offProjectOf = (path: string) => {
   const folder = mainFolderOf(root) ?? root
   return useWorkspace.getState().projects.find((project) => project.path === folder && isOff(project)) ?? null
 }
+
+export const offFoldersFor = (path: string) =>
+  projectRootOf(path) === null
+    ? useWorkspace
+        .getState()
+        .projects.filter(isOff)
+        .map((project) => project.path)
+    : []
 
 export const offProjectIds = (projects: ReadonlyArray<Project>): Array<string> =>
   projects.filter(isOff).map(({ id }) => id)
@@ -92,6 +100,8 @@ export const failureText = (failure: SuggestionFailure, provider: SuggestionProv
   switch (failure.type) {
     case 'noKey':
       return t`There is no key for ${name}.`
+    case 'keyUnreadable':
+      return t`Your system did not give Mood Code the key for ${name}.`
     case 'keyRefused':
       return t`${name} did not accept the key.`
     case 'notFound':
@@ -109,10 +119,16 @@ export const failureText = (failure: SuggestionFailure, provider: SuggestionProv
 
 export const failureDetail = (failure: SuggestionFailure) => ('message' in failure ? failure.message : null)
 
-export const heldBackText = (why: 'file' | 'secret') =>
-  why === 'file'
-    ? t`Nothing was sent, because files like this one often hold keys and passwords.`
-    : t`Nothing was sent, because the code near the cursor looks like it holds a key or a password.`
+export const heldBackText = (why: SuggestionHeldBack) => {
+  switch (why) {
+    case 'file':
+      return t`Nothing was sent, because files like this one often hold keys and passwords.`
+    case 'secret':
+      return t`Nothing was sent, because the code near the cursor looks like it holds a key or a password.`
+    case 'project':
+      return t`AI suggestions are off for this project`
+  }
+}
 
 export const whyNotText = (why: WhyNot) => {
   switch (why) {

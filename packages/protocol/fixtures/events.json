@@ -127,6 +127,7 @@
     }
   },
   { "type": "inboxChanged", "inbox": { "needsYou": [], "working": [], "unread": [], "count": 0 } },
+  { "type": "inboxChanged", "inbox": { "needsYou": [], "working": [], "unread": [], "count": 1, "jobs": ["job-1"] } },
   {
     "type": "schedulesChanged",
     "schedules": [
@@ -247,7 +248,8 @@
         "open": false,
         "readOnly": false,
         "main": { "action": "merge", "label": "Merge…" },
-        "actions": ["merge", "askChanges", "finish", "throwAway", "ship", "delete"]
+        "actions": ["merge", "askChanges", "finish", "throwAway", "ship", "delete"],
+        "askedBy": { "name": "ana-k", "access": "supervised", "url": null }
       },
       {
         "id": "job-2",
@@ -369,5 +371,9 @@
         "pictureId": "k3x9-14"
       }
     ]
-  }
+  },
+  {"type": "simulatorPicture", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E", "at": 1765155600000, "width": 506, "height": 1100, "picture": "/9j/4AAQ"},
+  {"type": "simulatorUnchanged", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E", "at": 1765155602000},
+  {"type": "simulatorWatchEnded", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E", "reason": "shutDown"},
+  {"type": "simulatorWatchEnded", "deviceId": "Medium_Phone_API_35", "reason": "failed", "message": "The screen could not be captured."}
 ]

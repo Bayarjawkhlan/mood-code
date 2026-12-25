@@ -13,10 +13,12 @@ pub mod issues;
 pub mod jobs;
 pub mod projects;
 pub mod pull_requests;
+pub mod push;
 pub mod schedules;
 pub mod search;
 pub mod sessions;
 pub mod settings;
+pub mod simulators;
 pub mod views;
 pub mod worktrees;
 
@@ -72,4 +74,7 @@ pub mod capability {
     pub const WORKTREES: &str = "worktrees.v1";
     pub const SEARCH: &str = "search.v1";
     pub const SESSIONS: &str = "sessions.v1";
+    pub const SIMULATORS: &str = "simulators.v1";
+    pub const AGENT_SETTINGS: &str = "agentSettings.v1";
+    pub const PUSH: &str = "push.v1";
 }

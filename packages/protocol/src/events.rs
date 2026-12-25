@@ -9,6 +9,7 @@ use crate::inbox::InboxView;
 use crate::jobs::{JobBoardState, JobCard};
 use crate::schedules::ScheduleView;
 use crate::settings::ServerSettingsView;
+use crate::simulators::SimulatorWatchEnd;
 use crate::views::{ApprovalView, ChatItemView, ProjectView, QuestionView, ThreadSummary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -203,6 +204,27 @@ pub enum Event {
         project_id: String,
         paths: Vec<String>,
     },
+    // The next three go only to the client that watches the device (`simulators.v1`). `picture` is a JPEG in base64, never
+    // equal to the one before; `at` is when it was taken.
+    SimulatorPicture {
+        device_id: String,
+        at: u64,
+        width: u32,
+        height: u32,
+        picture: String,
+    },
+    // The screen still looked like the last picture at `at`. Without this or a picture for 5 seconds, the picture is old.
+    SimulatorUnchanged {
+        device_id: String,
+        at: u64,
+    },
+    SimulatorWatchEnded {
+        device_id: String,
+        reason: SimulatorWatchEnd,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        message: Option<String>,
+    },
     // Clients ignore events from a newer desktop instead of failing the whole frame.
     #[serde(other)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -248,6 +270,9 @@ impl Event {
             | Self::QueueChanged { .. }
             | Self::ThreadChoiceChanged { .. }
             | Self::SuggestedPromptsChanged { .. }
+            | Self::SimulatorPicture { .. }
+            | Self::SimulatorUnchanged { .. }
+            | Self::SimulatorWatchEnded { .. }
             | Self::Unknown => false,
         }
     }
@@ -288,6 +313,9 @@ impl Event {
             | Self::BotHomeChanged { .. }
             | Self::JobsChanged { .. }
             | Self::JobChanged { .. }
+            | Self::SimulatorPicture { .. }
+            | Self::SimulatorUnchanged { .. }
+            | Self::SimulatorWatchEnded { .. }
             | Self::Unknown => None,
         }
     }

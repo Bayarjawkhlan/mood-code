@@ -35,6 +35,9 @@ export const CAPABILITY_PROJECTS = 'projects.v1'
 export const CAPABILITY_WORKTREES = 'worktrees.v1'
 export const CAPABILITY_SEARCH = 'search.v1'
 export const CAPABILITY_SESSIONS = 'sessions.v1'
+export const CAPABILITY_SIMULATORS = 'simulators.v1'
+export const CAPABILITY_AGENT_SETTINGS = 'agentSettings.v1'
+export const CAPABILITY_PUSH = 'push.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024
@@ -62,6 +65,7 @@ export const MAX_JOB_LIST_CHARS = 100_000
 export const MAX_JOB_SEARCH_CHARS = 200
 export const MAX_JOB_WAITS_FOR = 50
 export const MAX_REQUEST_ID_CHARS = 64
+export const MAX_SEARCH_CLIENT_CHARS = 128
 export const MAX_ISSUE_SEARCH_CHARS = 200
 export const MAX_ISSUE_LABELS = 10
 export const MAX_ISSUES_AT_ONCE = 50
@@ -84,6 +88,11 @@ export const MAX_FILE_GLOB_CHARS = 200
 export const MAX_SESSION_SEARCH_CHARS = 200
 export const DEFAULT_SESSIONS = 50
 export const MAX_SESSIONS = 100
+export const MIN_SIMULATOR_SIDE = 320
+export const DEFAULT_SIMULATOR_SIDE = 1100
+export const MAX_SIMULATOR_SIDE = 1600
+export const MAX_SIMULATOR_TEXT_CHARS = 1000
+export const MAX_SIMULATOR_URL_CHARS = 2000
 
 export const PROJECT_COLORS = [
   'red',

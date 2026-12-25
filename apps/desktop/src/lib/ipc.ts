@@ -3,7 +3,15 @@ import { emit, listen } from '@tauri-apps/api/event'
 import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import type { Command, FileExpected, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type {
+  Command,
+  FileExpected,
+  FileTransferMode,
+  Outcome,
+  PushEvent,
+  PushTarget,
+  Event as RemoteEvent
+} from '@mood-code/protocol'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -204,7 +212,20 @@ export type BroughtBackWorktree = { worktree: CreatedWorktree | null; branchTake
 // Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
 export type IgnoredFiles = { count: number; complete: boolean }
 
-export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null; ignored: IgnoredFiles }
+export type WorktreeTips = { branch: string | null; base: string | null }
+
+export type WorktreeState = {
+  exists: boolean
+  uncommitted: number
+  // Null without a base, and when Git could not compare the two.
+  unmerged: number | null
+  ignored: IgnoredFiles
+  // The branch that is checked out, which can be another one than the worktree was made for; null when detached.
+  head: string | null
+  // Commits no branch or tag has; `named` holds the newest.
+  loose: { count: number; named: Array<{ commit: string; summary: string }> }
+  tips: WorktreeTips
+}
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
@@ -536,6 +557,8 @@ export type SimDevice = {
   runtime: string | null
   state: SimDeviceState
   kind: SimDeviceKind
+  // Taps and typing work on it; the others can only be watched.
+  takesInput: boolean
 }
 export type IosMissingReason = 'noDeveloperTools' | 'commandLineToolsOnly' | 'broken'
 type IosTool =
@@ -2643,8 +2666,9 @@ export const ipc = {
     invoke<WorktreeUsage>('worktree_usage', { root, path, branch, start }),
   worktreeBringBack: (root: string, path: string, branch: string, start: string) =>
     invoke<BroughtBackWorktree>('worktree_bring_back', { root, path, branch, start }),
-  worktreeState: (root: string, path: string, base: string | null) =>
-    invoke<WorktreeState>('worktree_state', { root, path, base }),
+  // `branch` is the one the worktree was made for.
+  worktreeState: (root: string, path: string, base: string | null, branch: string | null) =>
+    invoke<WorktreeState>('worktree_state', { root, path, base, branch }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
   worktreeFromParent: (
     parent: string,
@@ -2657,11 +2681,26 @@ export const ipc = {
   worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
     invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
   worktreeUnmerged: (path: string, subThreadId: string) => invoke<number>('worktree_unmerged', { path, subThreadId }),
-  worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
-    invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
-  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
-  worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
-    invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
+  // With `shown` it stops when the branch or its base has other commits.
+  worktreeMerge: (
+    root: string,
+    path: string,
+    branch: string,
+    base: string,
+    squash: boolean,
+    message: string,
+    shown: WorktreeTips | null = null
+  ) => invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, options: { squash, message, shown } }),
+  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged. `shown` is
+  // the `jobFingerprint` of what the user agreed to lose. Without one, commits on no branch keep the worktree.
+  worktreeRemove: (
+    root: string,
+    path: string,
+    branch: string | null,
+    base: string | null,
+    force: boolean,
+    shown: string | null = null
+  ) => invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, options: { force, shown } }),
   // `withSize` walks every file of each worktree, which is slow with a `node_modules` in it.
   worktreeList: (root: string, location: string, withSize: boolean) =>
     invoke<Array<WorktreeEntry>>('worktree_list', { root, location, withSize }),
@@ -2673,6 +2712,8 @@ export const ipc = {
   simulatorDevices: (platform: SimPlatform) => invoke<Array<SimDevice>>('simulator_devices', { platform }),
   simulatorOpen: (platform: SimPlatform, id: string, coldBoot: boolean) =>
     invoke<SimOpenOutcome>('simulator_open', { platform, id, coldBoot }),
+  // Resolves once the device has booted.
+  simulatorWaitBooted: (platform: SimPlatform, id: string) => invoke<void>('simulator_wait_booted', { platform, id }),
   simulatorShutdown: (platform: SimPlatform, id: string) => invoke<void>('simulator_shutdown', { platform, id }),
   simulatorErase: (id: string) => invoke<void>('simulator_erase', { id }),
   simulatorEngine: () => invoke<SimulatorEngine>('simulator_engine'),
@@ -3083,8 +3124,9 @@ export const ipc = {
   scheduleFiles: (scheduleId: string) => invoke<ScheduleFiles>('schedule_files', { scheduleId }),
   scheduleWriteInstructions: (scheduleId: string, text: string) =>
     invoke<void>('schedule_write_instructions', { scheduleId, text }),
-  scheduleResolveProposal: (scheduleId: string, apply: boolean) =>
-    invoke<void>('schedule_resolve_proposal', { scheduleId, apply }),
+  // With `shown` it stops when either text is another one.
+  scheduleResolveProposal: (scheduleId: string, apply: boolean, shown: ScheduleFiles | null = null) =>
+    invoke<void>('schedule_resolve_proposal', { scheduleId, apply, shown }),
   // True when a kept draft became the proposal.
   scheduleFinishDraft: (scheduleId: string, keep: boolean) =>
     invoke<boolean>('schedule_finish_draft', { scheduleId, keep }),
@@ -3344,6 +3386,7 @@ export const ipc = {
   threadsCheck: () => invoke<ThreadToolsCheck>('threads_check'),
   remotePublish: (events: Array<RemoteEvent>, forWatchers: Array<{ threadId: string; event: RemoteEvent }> = []) =>
     invoke<void>('remote_publish', { events, forWatchers }),
+  remotePush: (event: PushEvent, target: PushTarget) => invoke<void>('remote_push', { event, target }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),

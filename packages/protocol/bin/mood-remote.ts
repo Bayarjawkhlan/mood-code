@@ -18,6 +18,7 @@ import type { DeviceMode, ProtocolClient, WebSocketLike } from '../ts/client/ind
 import { CLOSE_CODES } from '../ts/index.ts'
 import type {
   AccessLevel,
+  AccountModelChange,
   ApprovalDecision,
   AutomationDraft,
   ChangeScope,
@@ -33,9 +34,12 @@ import type {
   JobLookAction,
   JobWhen,
   ProjectChange,
+  PushEvent,
   ResultFor,
   ReviewNoteInput,
   SessionSource,
+  SettingChange,
+  SimulatorInput,
   WorktreeRef
 } from '../ts/index.ts'
 
@@ -112,7 +116,7 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   job-add <projectId> <title> [--text t] [--recipe id] [--points "a|b"] [--provider id --model id --effort level]
   job-edit <jobId> <JobEdit as JSON>
   job-copy <jobId>
-  job-from <threadId>                a job from a thread
+  job-from <threadId> [--request id] a job from a thread
   job-follow <jobId> <at> <index>... follow-ups of a hand-in as jobs
   job-when <jobId>                   waves and times to offer
   job-queue <jobId> [JobWhen as JSON] [--auto]  the next free place by default
@@ -159,7 +163,7 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   project-add <path> [--environment id]
   worktrees [projectId] [--size]
   worktree-remove <threadId | --project id --worktree id> [--look id]
-  worktree-merge <threadId> [--look id] [--squash] [--remove] [--delete-branch]
+  worktree-merge <threadId> [--look id] [--squash] [--remove] [--delete-branch] [--request id]
   worktree-parent <threadId>         move a sub-thread's files into the folder of the thread above it
   worktree-keep <threadId | --project id --worktree id> [--undo]
   worktree-back <threadId>
@@ -168,6 +172,19 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   sessions [text] [--source s] [--offset n] [--limit n]
   session <source> <id> [--before n]
   session-import <source> <id> <projectId | none | folder> [--resume]
+  simulators                         the computer's simulators and emulators, and what is missing
+  sim-open <deviceId>                boot one and wait until it is there
+  sim-close <deviceId>               shut one down
+  sim-watch <deviceId> [input json]... [--side n] [--seconds n] [--save file.jpg]
+                                     watch it, send each SimulatorInput after the first picture, and measure
+  settings                           the desktop's settings a phone may change
+  setting <change json>              such as '{"setting":"number","key":"autoSettleDays","value":3}'
+  models <providerId>                an account's models
+  model <providerId> <modelId> <change json>  such as '{"type":"favorite","favorite":true}'
+  push                               whether this device gets notifications, and for what
+  push-on <expoPushToken> <events>   finished,needsInput,failed,usageLimit
+  push-off
+  push-open <id>                     what a notification is about
   request <json | @file>...          any commands, in order on one connection; --seconds n prints events after them
   watch <threadId> [--seconds n]     print events for a thread
   terminal <projectId> [--run text] [--seconds n] [--list] [--attach id]
@@ -429,6 +446,8 @@ const eventLine = (event: Event) => {
         `jobsChanged ${event.cards.length} cards, removed [${event.removed.join(', ')}]${event.state ? ', with state' : ''}`,
         ...event.cards.map(jobLine)
       ].join('\n        ')
+    case 'simulatorPicture':
+      return `simulatorPicture ${event.width}x${event.height}, ${Math.round((event.picture.length * 0.75) / 1024)} KB`
     default:
       return JSON.stringify(event)
   }
@@ -481,6 +500,84 @@ const botAction = (
   }
 }
 
+const macCommand = (command: string, args: Array<string>): Command => {
+  const need = (at: number, name: string) => args[at] ?? fail(`${command} needs ${name}`)
+  switch (command) {
+    case 'simulators':
+      return { type: 'listSimulators' }
+    case 'sim-open':
+      return { type: 'openSimulator', deviceId: need(0, 'a device id') }
+    case 'sim-close':
+      return { type: 'shutDownSimulator', deviceId: need(0, 'a device id') }
+    case 'settings':
+      return { type: 'getServerSettings' }
+    case 'setting':
+      return { type: 'setServerSetting', change: JSON.parse(need(0, 'a change')) as SettingChange }
+    case 'models':
+      return { type: 'listAccountModels', providerId: need(0, 'an account') }
+    case 'model': {
+      const change = JSON.parse(need(2, 'a change')) as AccountModelChange
+      return { type: 'setAccountModel', providerId: need(0, 'an account'), model: need(1, 'a model'), change }
+    }
+    case 'push':
+      return { type: 'getPush' }
+    case 'push-on': {
+      const events = need(1, 'events').split(',') as Array<PushEvent>
+      return { type: 'registerPush', token: need(0, 'a token'), events }
+    }
+    case 'push-off':
+      return { type: 'unregisterPush' }
+    case 'push-open':
+      return { type: 'openPush', id: need(0, 'an id') }
+    default:
+      return fail(`No command ${command}`)
+  }
+}
+
+const watchSimulator = async (client: ProtocolClient, deviceId: string, inputs: Array<string>, flags: Flags) => {
+  const seconds = Number(text(flags, 'seconds') ?? 15)
+  const side = text(flags, 'side')
+  const save = text(flags, 'save')
+  const started = Date.now()
+  const since = () => `${((Date.now() - started) / 1000).toFixed(2).padStart(6)}s`
+  const sizes: Array<number> = []
+  let first: () => void = () => undefined
+  const firstPicture = new Promise<void>((resolve) => {
+    first = resolve
+  })
+  client.onEvent((event) => {
+    if (!event.type.startsWith('simulator')) return
+    console.log(`${since()} ${eventLine(event)}`)
+    if (event.type !== 'simulatorPicture') return
+    const bytes = Buffer.from(event.picture, 'base64')
+    sizes.push(bytes.length)
+    if (save) writeFileSync(save, bytes)
+    first()
+  })
+  client.onClose((code) => {
+    console.log(`Closed with ${code}`)
+    process.exit(0)
+  })
+  await run(client, { type: 'watchSimulator', deviceId, ...(side && { maxSide: Number(side) }) })
+  const end = new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+  await Promise.race([firstPicture, end])
+  for (const raw of inputs) {
+    const input = JSON.parse(raw) as SimulatorInput
+    const sent = Date.now()
+    const answer = await client
+      .request({ type: 'sendSimulatorInput', deviceId, input })
+      .then(() => 'ok', describeFailure)
+    console.log(`${since()} ${input.type}: ${answer} after ${((Date.now() - sent) / 1000).toFixed(1)} s`)
+  }
+  await end
+  await run(client, { type: 'unwatchSimulator' })
+  const total = sizes.reduce((sum, size) => sum + size, 0)
+  const passed = (Date.now() - started) / 1000
+  console.log(
+    `${sizes.length} pictures in ${passed.toFixed(1)} s, ${(sizes.length / passed).toFixed(2)} a second, ${Math.round(total / Math.max(1, sizes.length) / 1024)} KB each`
+  )
+}
+
 const requestOf = (flags: Flags) => {
   const requestId = text(flags, 'request')
   return requestId ? { requestId } : {}
@@ -520,7 +617,7 @@ const jobCommand = (command: string, args: Array<string>, flags: Flags): Command
     case 'job-copy':
       return { type: 'copyJob', jobId: id, ...requestOf(flags) }
     case 'job-from':
-      return { type: 'addJobFromThread', threadId: id }
+      return { type: 'addJobFromThread', threadId: id, ...requestOf(flags) }
     case 'job-follow':
       return {
         type: 'addJobFollowUps',
@@ -732,7 +829,8 @@ const placeCommand = (command: string, args: Array<string>, flags: Flags): Comma
         lookId,
         squash: flags['squash'] === true,
         removeWorktree: flags['remove'] === true,
-        deleteBranch: flags['delete-branch'] === true
+        deleteBranch: flags['delete-branch'] === true,
+        ...requestOf(flags)
       }
     }
     case 'worktree-parent':
@@ -1282,6 +1380,22 @@ const main = async () => {
     case 'session':
     case 'session-import':
       print(await run(client, findCommand(command, args, flags)))
+      return done()
+    case 'simulators':
+    case 'sim-open':
+    case 'sim-close':
+    case 'settings':
+    case 'setting':
+    case 'models':
+    case 'model':
+    case 'push':
+    case 'push-on':
+    case 'push-off':
+    case 'push-open':
+      print(await run(client, macCommand(command, args)))
+      return done()
+    case 'sim-watch':
+      await watchSimulator(client, args[0] ?? fail('sim-watch needs a device id'), args.slice(1), flags)
       return done()
     case 'request': {
       if (args.length === 0) fail('request needs a command as JSON')

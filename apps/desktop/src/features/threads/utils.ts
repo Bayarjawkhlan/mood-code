@@ -1923,7 +1923,8 @@ const notifyLimitResumed = (threadId: string) => {
     title: notice.title,
     body: t`Usage limit reset, continuing`,
     target: threadTarget(threadId),
-    isTargetShown: isThreadShown(threadId)
+    isTargetShown: isThreadShown(threadId),
+    isDesktopOnly: true
   })
 }
 

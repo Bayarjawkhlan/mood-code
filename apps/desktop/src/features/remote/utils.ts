@@ -80,6 +80,8 @@ import type {
   RemoteStatus
 } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
+import { entriesOf, handleAccountModelCommand } from './account-models'
+import { accountsOf } from './agent-settings'
 import { answerOnce, forgetAnswers } from './answers'
 import { handleAutomationCommand } from './automations'
 import { botThreadRefusal, toThreadBotView } from './bot-views'
@@ -117,6 +119,7 @@ import { sendReviewNotes } from './review-notes'
 import { allPaused, currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
 import { handleSessionCommand } from './sessions'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
+import { handleSimulatorCommand } from './simulators'
 import { useRemote } from './store'
 import { handleThreadAction } from './thread-actions'
 import { searchThreads, stopThreadSearch } from './thread-search'
@@ -923,8 +926,15 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
     case 'getServerSettings':
       return ok({ type: 'getServerSettings', settings: currentServerSettings() })
     case 'setServerSetting': {
+      const accounts = accountsOf(command.change)
+      if (accounts.length > 0) await loadCatalogs(accounts)
       const { instances, setLastChoice } = useProviders.getState()
-      const change = settingsPatch(command.change, instances)
+      const change = settingsPatch(command.change, {
+        settings: useSettings.getState(),
+        instances,
+        modelIdsOf: (instance) => entriesOf(instance).map((entry) => entry.model.id),
+        now: new Date()
+      })
       if (!change.ok) return failure('badRequest', change.message)
       useSettings.getState().update(change.patch)
       // The next new thread starts from the last pick, so a changed default replaces it, as on the desktop.
@@ -932,6 +942,13 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
       if (choice) setLastChoice(choice)
       return ok({ type: 'setServerSetting', settings: currentServerSettings() })
     }
+    case 'listAccountModels':
+    case 'setAccountModel':
+      return handleAccountModelCommand(command)
+    case 'listSimulators':
+    case 'openSimulator':
+    case 'shutDownSimulator':
+      return handleSimulatorCommand(command)
     case 'accountAction': {
       const { instances, statuses } = useProviders.getState()
       const account = accountCommand(command.providerId, command.action, instances, statuses)
@@ -1077,7 +1094,7 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
     case 'mergeIntoParent':
     case 'keepWorktree':
     case 'bringBackWorktree':
-      return handleWorktreeCommand(command)
+      return answerOnce(command, deviceId, () => handleWorktreeCommand(command))
     case 'searchThreads':
       return searchThreads(command, deviceId, summaryNow)
     case 'searchInFiles':
@@ -1203,6 +1220,13 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
     case 'ping':
     case 'watchThread':
     case 'unwatchThread':
+    case 'watchSimulator':
+    case 'unwatchSimulator':
+    case 'sendSimulatorInput':
+    case 'registerPush':
+    case 'unregisterPush':
+    case 'getPush':
+    case 'openPush':
       return failure('unknownCommand', `${command.type} is not handled by the desktop window.`)
   }
 }

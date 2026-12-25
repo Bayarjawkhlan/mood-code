@@ -6,8 +6,10 @@ mod hub;
 pub mod keys;
 mod net;
 pub mod pairing;
+mod push;
 mod relay;
 mod server;
+mod simulators;
 mod terminals;
 mod watch;
 
@@ -20,6 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mood_protocol::envelope::close_code;
 use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
+use mood_protocol::push::{PushEvent, PushTarget};
 use mood_protocol::{
     CommandResult, ErrorCode, Event, FileExpected, FileTransferMode, Outcome, ProtocolError,
 };
@@ -106,6 +109,8 @@ struct Inner {
     mirror: terminals::Mirror,
     relays: Relays,
     file_watches: watch::FileWatches,
+    simulators: simulators::SimulatorWatches,
+    push: Arc<push::Push>,
     seen: Mutex<HashMap<String, u64>>,
 }
 
@@ -151,6 +156,9 @@ impl Remote {
                 Mirrored::Output(bytes) => mirror.0.mirror.output(&mirror.0.hub, terminal, bytes),
                 Mirrored::Exited(code) => mirror.0.mirror.exited(&mirror.0.hub, terminal, code),
             }));
+        tauri::async_runtime::spawn_blocking(|| {
+            simulators::forget_old_pictures(&std::env::temp_dir());
+        });
         let remote = self.clone();
         tauri::async_runtime::spawn(async move {
             remote.apply_server().await;
@@ -160,6 +168,8 @@ impl Remote {
 
     fn load(&self, data_dir: PathBuf) {
         let loaded = config::load(&data_dir);
+        let paired = loaded.devices.iter().map(|device| device.id.clone());
+        self.0.push.load(&data_dir, &paired.collect());
         if let Ok(mut config) = self.0.config.lock() {
             *config = loaded;
         }
@@ -478,6 +488,7 @@ impl Remote {
             grants::remove_listening(data_dir);
         }
         self.0.hub.close_all(close_code::GOING_AWAY, None);
+        self.0.simulators.shutdown();
     }
 
     pub fn page_loading(&self) {
@@ -594,6 +605,10 @@ impl Remote {
     }
 
     pub(crate) fn forget_device(&self, device_id: &str) -> AppResult<()> {
+        // Without its token a phone gets nothing more, and the next start drops one whose file could not be written.
+        if let Err(error) = self.0.push.forget(device_id) {
+            eprintln!("Could not remove the notifications of a phone: {error}");
+        }
         self.update_config(|config| {
             config.devices.retain(|device| device.id != device_id);
             Ok(())
@@ -618,6 +633,9 @@ impl Remote {
             Some(&revoked_notice(Some("The computer reset its pairing key."))),
         );
         self.connections_changed();
+        if let Err(error) = self.0.push.forget_all() {
+            eprintln!("Could not remove the notifications of the phones: {error}");
+        }
         self.update_config(|config| {
             config.devices.clear();
             Ok(())
@@ -737,6 +755,19 @@ pub async fn remote_reply(
     outcome: Outcome,
 ) -> AppResult<()> {
     bridge::reply(&remote, dispatch_id, outcome);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remote_push(
+    remote: State<'_, Remote>,
+    event: PushEvent,
+    target: PushTarget,
+) -> AppResult<()> {
+    let phones = remote.inner().clone();
+    push::announce(&remote.0.push, event, &target, move |device_id| {
+        phones.0.hub.conn_of(device_id).is_some()
+    });
     Ok(())
 }
 

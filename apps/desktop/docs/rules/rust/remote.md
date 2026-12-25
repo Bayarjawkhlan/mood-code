@@ -22,6 +22,8 @@ handshake is encrypted; the protocol, its types and the handshake live in `packa
 | `files.rs`     | File reads, writes, create, rename, trash, copy and move inside a project root; home folders    |
 | `watch.rs`     | `fileWatch`: one watcher per connection and project, batched `filesChanged` events              |
 | `relay.rs`     | Local ids (2^31 and up) for a phone's terminals on an environment, and where each one runs      |
+| `simulators.rs`| One watched simulator per connection: the capture loop, its inputs, and when both stop           |
+| `push.rs`      | `push-tokens`: which phones get notifications, the ids they carry, and sending them to Expo      |
 | `grants.rs`    | `listening.json` for a client over SSH, and redeeming its single-use grants in `ssh-grants/`    |
 
 The web view side is `src/features/remote/`: `utils.ts` (the dispatcher, projections, the publisher, `watchRemote()`
@@ -39,7 +41,7 @@ clients that arrive through an SSH tunnel.
 1. A connection is unauthenticated until its first encrypted frame is a `hello` from the device the handshake named.
    Until then it gets no events, saves nothing and counts against the 8 pre-auth sockets and the 10 s deadline.
 2. `bridge.rs` answers `hello`, `ping`, `watchThread`, `unwatchThread`, `terminalInput`, `terminalResize`,
-   `desktopFolderList` and `appUpdate` itself, and forwards a relayed terminal's input, resize and close to its
+   `desktopFolderList`, `appUpdate`, `watchSimulator`, `unwatchSimulator`, `sendSimulatorInput` and the push commands itself, and forwards a relayed terminal's input, resize and close to its
    environment. Every other command goes to the web view over the bridge channel and comes back through
    `remote_reply`.
 3. The page attaches with `remote_attach` (a channel Rust calls into). Without one, commands get `desktopNotReady`; a
@@ -118,23 +120,49 @@ clients that arrive through an SSH tunnel.
   from its projects' repositories and the teams it lists. A Linear issue read by id is refused when its team is none of them.
 - Automation commands (`src/features/remote/automations.ts`, checked in `automation-input.ts`, views in `automation-views.ts`)
   save through what the editor calls. Check commands, always-allowed rules and web call tokens stay here: a phone learns that
-  they exist, and an edit keeps the check. The only check a phone can add is the one of a built-in template it was shown.
+  they exist, and an edit keeps the check. The only check a phone can add is the one of a built-in template it was shown. What
+  a check printed stays in the run's `result` on this computer: `toScheduleRunView` never sends that field, and
+  `lastResultOf` skips it. It gets into a chat only where the owner wrote `{check.output}`, or when an agent asks for an
+  automation's history.
 - A saved automation goes by its `version`, and a proposal or an improvement by its `fingerprint` (`fingerprint.ts`), so a yes
-  counts only for what was shown. An approved proposal keeps the access it was proposed with.
+  counts only for what was shown. An approved proposal keeps the access it was proposed with. Writes of one automation go one
+  after the other (`inTurn` in `src/features/schedules/utils.ts`): a phone's save compares what it read again inside its
+  turn, and Rust compares both texts as it applies an improvement.
 - Project commands (`src/features/remote/projects.ts`) add only a folder that `files.rs` lists: a real one in the home folder, with no
   dot folder in its path and no link on the way. Removing one never touches the disk. Pictures leave as thumbnails (`thumbnails.ts`).
 - Worktree questions come from `src/features/worktrees/questions.ts` for the dialogs and the phone alike. `removeWorktree` and
   `mergeWorktree` carry the look that was shown (`looks.ts`) and do nothing when the worktree has changed since. One that Git
-  cannot read is not removed.
+  cannot read is not removed. The look's key has the content by its `jobFingerprint` (`git/fingerprint.rs`), because counts can
+  stay the same; ignored files count by number. `worktree_remove` compares that fingerprint once more right before it deletes,
+  for the desktop's dialogs too, and `worktree_merge` the commits of both branches.
+- Commits on a detached HEAD are on no branch, so they go with the worktree. `worktree_state` reports them as `loose`, the
+  questions name them, and `worktree_remove` without a fingerprint refuses. A merge never takes a worktree along that is not on its branch.
 - `searchThreads` runs in slices with a pause between them, so the window stays usable. `searchInFiles` runs once per
-  device: a newer search, a cancel or a lost connection stops the one before.
+  device: a newer search, a cancel or a lost connection stops the one before. An environment sees all phones of this desktop as
+  one device, so a search that is passed on names its phone in `client` (`searchers.ts`). Files behind a link that leaves the
+  project come back from Rust as `locked: outside`, and `hitCollector` drops them.
 - Session commands (`src/features/remote/sessions.ts`) take only a source and id that `searchSessions` returned, never a path.
 - The faces are drawn from `packages/protocol/ts/faces.ts` on the desktop and the phone. The desktop mixes the colours in CSS
   and the phone with `faceColors`, both from `FACE_HUES` and `faceTone`.
+- A simulator is captured only while a phone watches it (`simulators.rs`, `simulators/screen.rs`), one capture at a time on
+  the whole computer and the next only after the phone has the last. A connection's pictures wait in a place of their own,
+  behind everything else it has to send (`write_loop`), and the pong to a ping sent after one is its receipt. A capture is a
+  file in a private temporary folder until it is read; never log a picture.
+- A simulator is named by an id that is looked up in a fresh list, never passed on as the phone wrote it. Typed text, URLs and
+  places go to the engine as separate arguments behind the checks in `simulators/control.rs`; the schemes `openUrl` refuses are
+  there too. An agent's session on the same device is shared, one of our own is closed 60 s after the last input, and the
+  engine is stopped when no session is left. The phone gets fixed sentences for a failure, since the tools' own name folders.
+- On iOS the engine sends a tap to its session's app and brings that app to the front, or its own when the session has none.
+  So `Control::follow` first points the session at the app on the screen. `front_app` finds it by its process priority,
+  because simctl does not tell, and takes the home screen when no app has it.
+- Booting and shutting down go through `bootDevice` and `stopDevice` (`src/features/simulators/utils.ts`), as the desktop's
+  picker does.
 - `desktop*` commands from a phone get `badRequest`, and desktop-only events never reach a phone (`hub.rs`).
 - A phone changes a desktop setting only through `setServerSetting`, which `settingsPatch` in
-  `src/features/remote/settings.ts` checks against `PHONE_TOGGLES` and the known access levels and accounts. Add a
-  switch there, never a free key. Emails leave the computer masked (`maskEmail`); tokens, paths and commands never do.
+  `src/features/remote/settings.ts` checks against `PHONE_TOGGLES` and the known access levels and accounts, and
+  `agent-settings.ts` against `PHONE_NUMBERS`, `PHONE_PICKS`, the fallback chain, the snooze options and the helpers. Add a key
+  there, never a free one. Who can be picked for what comes from `src/features/settings/helper-accounts.ts`, for the Settings page
+  and the phone alike. Emails leave the computer masked (`maskEmail`); tokens, paths and commands never do.
 - Every pairing waits for **Allow** on the desktop; there is no setting to skip it. A desktop code is 80 bits because
   hs1's token id lets anyone who sees it test guesses offline; the fingerprints on both screens are the second check,
   and the key request is answered only while a code is live. The one exception is an SSH grant: a file in `ssh-grants/` owned by this user and not writable by
@@ -148,6 +176,11 @@ clients that arrive through an SSH tunnel.
   Trash. The folder browser lists real folders under the remote's home only, without dot folders.
 - The device record is checked again before every command, so a revoked phone loses access on its next request.
   Revoking sends the encrypted `deviceRevoked` event, then closes with 4403.
+- A notification says nothing about what happened ([ADR 0032](../../../../../docs/adr/0032-a-notification-names-nothing.md)): `text_of` and
+  `message` in `push.rs` are all that leaves the computer. `notify` in `src/features/notifications/utils.ts` starts one, so an event
+  the desktop tells about itself reaches phones too. The desktop's own switches and whether its window is in front do not
+  count. Tokens are never logged or answered; they go when the phone is revoked, the pairing key is reset, or Expo answers
+  `DeviceNotRegistered`. `MOOD_CODE_PUSH_URL` puts a fake on this computer in Expo's place, in debug builds only.
 - Never log keys, pairing secrets, tokens, links or decrypted payloads, and never put them in an error.
 - A file path from a phone is resolved lexically, then canonicalized, and must stay inside the project root; symlinks
   out of it are refused with `forbiddenPath`. The file is opened with `O_NOFOLLOW | O_NONBLOCK`, must be a regular
@@ -199,6 +232,8 @@ clients that arrive through an SSH tunnel.
   | An issue's comments                              | the last 30, 16 KiB each | `features/remote/`       |
   | Dispatch of looks, merges, changes and issues    | 60 s instead of 10 s   | `bridge.rs`                |
   | Dispatch of automations, worktrees and searches  | 60 s instead of 10 s   | `bridge.rs`                |
+  | Dispatch of `mergeWorktree`, which runs hooks    | 7 minutes              | `bridge.rs`                |
+  | The `client` of a search that is passed on       | 128 characters         | `packages/protocol/ts`     |
   | An automation's instructions, triggers           | 200,000 characters, 10 | `packages/protocol/ts`     |
   | An automation's one-time start                   | at most 5 years ahead  | `automation-input.ts`      |
   | A project's name                                 | 100 characters         | `packages/protocol/ts`     |
@@ -207,6 +242,17 @@ clients that arrive through an SSH tunnel.
   | `searchInFiles`                                  | 2000 matches, 500 files, 1 MiB, 30 s | `features/remote/`         |
   | Sessions in one page, known to phones            | 50, at most 100; newest 2000 | `features/remote/`         |
   | Worktree and project looks                       | 15 minutes, newest 50  | `looks.ts`                 |
+  | A simulator picture's longer side                | 320 to 1600, 1100 usual | `packages/protocol/ts`    |
+  | Time between captures                            | 250 ms, 1.5 s when still | `simulators.rs`          |
+  | `simulatorUnchanged` while the screen is still   | every 2 s              | `simulators.rs`            |
+  | Failed captures in a row that end a watch        | 3                      | `simulators.rs`            |
+  | Inputs waiting for a simulator, one input        | 8, 10 minutes          | `simulators.rs`            |
+  | Text, URL sent to a simulator                    | 1000, 2000 characters  | `packages/protocol/ts`     |
+  | Dispatch of `openSimulator`                      | 6 minutes              | `bridge.rs`                |
+  | Accounts in the fallback chain, snooze options   | 8, 8                   | `features/settings/`, `features/workspace/` |
+  | Notifications to one phone                       | 20 an hour             | `push.rs`                  |
+  | A notification's id                              | 24 hours, newest 500   | `push.rs`                  |
+  | Tries of one notification                        | 4, after 5, 30 and 120 s | `push.rs`                |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 
 ## Checking without a phone

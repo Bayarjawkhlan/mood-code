@@ -893,6 +893,11 @@ export const commands = [
     "threadId": "thread-9"
   },
   {
+    "type": "addJobFromThread",
+    "threadId": "thread-9",
+    "requestId": "req-9"
+  },
+  {
     "type": "addJobFollowUps",
     "jobId": "job-1",
     "at": 1766649000000,
@@ -2023,6 +2028,7 @@ export const commands = [
     "lookId": "look-2",
     "squash": true,
     "removeWorktree": true,
+    "requestId": "req-10",
     "deleteBranch": false
   },
   {
@@ -2045,6 +2051,11 @@ export const commands = [
   {
     "type": "searchThreads",
     "query": "csv export"
+  },
+  {
+    "type": "searchThreads",
+    "query": "csv export",
+    "client": "phone-1"
   },
   {
     "type": "searchThreads",
@@ -2082,6 +2093,21 @@ export const commands = [
     "type": "cancelSearchInFiles",
     "projectId": "proj-1",
     "searchId": 2
+  },
+  {
+    "type": "searchInFiles",
+    "projectId": "proj-1",
+    "searchId": 3,
+    "query": {
+      "pattern": "TODO"
+    },
+    "client": "phone-1"
+  },
+  {
+    "type": "cancelSearchInFiles",
+    "projectId": "proj-1",
+    "searchId": 3,
+    "client": "phone-1"
   },
   {
     "type": "searchSessions",
@@ -2132,6 +2158,198 @@ export const commands = [
       "projectId": "proj-1"
     },
     "resume": false
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "number",
+      "key": "autoSettleDays",
+      "value": 14
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "pick",
+      "key": "mergeWith",
+      "value": "squash"
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "fallbackChain",
+      "steps": [
+        {
+          "providerId": "claude:work",
+          "model": null
+        },
+        {
+          "providerId": "codex:default",
+          "model": "gpt-6"
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "snoozePresets",
+      "presets": [
+        {
+          "type": "after",
+          "minutes": 60
+        },
+        {
+          "type": "at",
+          "day": "tomorrow",
+          "time": "09:00"
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "helper",
+      "role": "threadTitles",
+      "providerId": "claude:default",
+      "model": "haiku"
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "helper",
+      "role": "jobReviews",
+      "providerId": null,
+      "model": null
+    }
+  },
+  {
+    "type": "listAccountModels",
+    "providerId": "claude:default"
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "favorite",
+      "favorite": true
+    }
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "hidden",
+      "hidden": false
+    }
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "moveUp"
+    }
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "moveDown"
+    }
+  },
+  {
+    "type": "listSimulators"
+  },
+  {
+    "type": "openSimulator",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"
+  },
+  {
+    "type": "shutDownSimulator",
+    "deviceId": "Medium_Phone_API_35"
+  },
+  {
+    "type": "watchSimulator",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"
+  },
+  {
+    "type": "watchSimulator",
+    "deviceId": "Medium_Phone_API_35",
+    "maxSide": 800
+  },
+  {
+    "type": "unwatchSimulator"
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "tap",
+      "x": 0.5,
+      "y": 0.25
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "swipe",
+      "fromX": 0.5,
+      "fromY": 0.75,
+      "toX": 0.5,
+      "toY": 0.25
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "text",
+      "text": "--help"
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "key",
+      "key": "home"
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "openUrl",
+      "url": "https://example.com"
+    }
+  },
+  {
+    "type": "registerPush",
+    "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
+    "events": [
+      "finished",
+      "needsInput",
+      "failed",
+      "usageLimit"
+    ]
+  },
+  {
+    "type": "unregisterPush"
+  },
+  {
+    "type": "getPush"
+  },
+  {
+    "type": "openPush",
+    "id": "b3b1c8f0a4a14f0f9b8f4a2d6c1e7a55"
   }
 ] satisfies Array<Command>
 
@@ -2997,6 +3215,11 @@ export const results = [
         {
           "threadId": "t3",
           "reason": "failed"
+        },
+        {
+          "threadId": "t4",
+          "reason": "question",
+          "jobId": "job-1"
         }
       ],
       "working": [
@@ -3011,7 +3234,10 @@ export const results = [
           "reason": "done"
         }
       ],
-      "count": 3
+      "count": 5,
+      "jobs": [
+        "job-2"
+      ]
     }
   },
   {
@@ -4457,6 +4683,9 @@ export const results = [
         "summary": "Built the export",
         "followUps": [
           "Export as XLSX"
+        ],
+        "addedFollowUps": [
+          0
         ],
         "noChange": null,
         "outdated": false
@@ -6142,6 +6371,39 @@ export const results = [
     "branchDeleted": true
   },
   {
+    "type": "previewWorktreeRemoval",
+    "look": {
+      "id": "look-6",
+      "title": "Delete this worktree?",
+      "lines": [
+        "Its folder is deleted. It has no uncommitted changes.",
+        "2 commits are on no branch and are lost: Add the export, Fix the header."
+      ],
+      "losesWork": true,
+      "uncommitted": 0,
+      "unmerged": 0,
+      "ignored": {
+        "count": 0,
+        "complete": true
+      },
+      "confirm": "Delete the worktree and lose 2 commits? This cannot be undone.",
+      "unmergedUnknown": true,
+      "loose": {
+        "count": 2,
+        "named": [
+          {
+            "commit": "5f0c1d2e3b4a",
+            "summary": "Add the export"
+          },
+          {
+            "commit": "0a1b2c3d4e5f",
+            "summary": "Fix the header"
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "previewWorktreeMerge",
     "look": {
       "id": "look-2",
@@ -6165,6 +6427,15 @@ export const results = [
   },
   {
     "type": "mergeWorktree",
+    "done": true,
+    "look": null,
+    "commit": "4f1c2d3",
+    "removed": true,
+    "problem": null,
+    "branchDeleted": true
+  },
+  {
+    "type": "mergeWorktree",
     "done": false,
     "look": {
       "id": "look-2",
@@ -6175,7 +6446,8 @@ export const results = [
       "commits": null,
       "squashTitle": "Add the CSV export",
       "afterwards": "The thread stays and works in the project folder from now on.",
-      "ignoredText": null
+      "ignoredText": null,
+      "removeBlocked": "The worktree is on no branch. Delete it on its own, so you see what is lost."
     },
     "commit": null,
     "removed": false,
@@ -6379,6 +6651,222 @@ export const results = [
     "type": "importSession",
     "threadId": "thr-9",
     "isNew": true
+  },
+  {
+    "type": "getServerSettings",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": null,
+      "accounts": [],
+      "toggles": [
+        {
+          "key": "keepAwake",
+          "value": false
+        }
+      ],
+      "agents": {
+        "numbers": [
+          {
+            "key": "autoSettleDays",
+            "value": 7,
+            "min": 1,
+            "max": 30
+          }
+        ],
+        "picks": [
+          {
+            "key": "mergeWith",
+            "value": "last",
+            "options": [
+              "last",
+              "squash",
+              "merge",
+              "rebase"
+            ]
+          }
+        ],
+        "fallback": {
+          "steps": [
+            {
+              "providerId": "codex:default",
+              "model": null
+            }
+          ],
+          "addable": [
+            "claude:work"
+          ],
+          "max": 8
+        },
+        "snooze": {
+          "presets": [
+            {
+              "type": "after",
+              "minutes": 60
+            },
+            {
+              "type": "at",
+              "day": "monday",
+              "time": "09:00"
+            }
+          ],
+          "max": 8,
+          "maxMinutes": 43200
+        },
+        "helpers": [
+          {
+            "role": "threadTitles",
+            "providerId": null,
+            "model": null,
+            "choices": [
+              "claude:default"
+            ]
+          },
+          {
+            "role": "commitMessages",
+            "providerId": "claude:default",
+            "model": "haiku",
+            "choices": [
+              "claude:default"
+            ]
+          },
+          {
+            "role": "jobReviews",
+            "providerId": null,
+            "model": null,
+            "choices": [
+              "claude:default",
+              "codex:default"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "listAccountModels",
+    "models": [
+      {
+        "id": "opus",
+        "name": "Opus",
+        "favorite": true,
+        "hidden": false,
+        "custom": false
+      },
+      {
+        "id": "my-model",
+        "name": "my-model",
+        "favorite": false,
+        "hidden": true,
+        "custom": true
+      }
+    ]
+  },
+  {
+    "type": "setAccountModel",
+    "models": [
+      {
+        "id": "opus",
+        "name": "Opus",
+        "favorite": true,
+        "hidden": false,
+        "custom": false
+      },
+      {
+        "id": "my-model",
+        "name": "my-model",
+        "favorite": false,
+        "hidden": true,
+        "custom": true
+      }
+    ]
+  },
+  {
+    "type": "listSimulators",
+    "simulators": [
+      {
+        "id": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+        "platform": "ios",
+        "name": "iPhone 18 Pro",
+        "runtime": "iOS 27.0",
+        "state": "booted",
+        "kind": "phone",
+        "takesInput": true,
+        "usedBy": [
+          {
+            "threadId": "thr-1",
+            "name": "Claude"
+          }
+        ]
+      },
+      {
+        "id": "Android_TV",
+        "platform": "android",
+        "name": "Android TV",
+        "runtime": null,
+        "state": "shutdown",
+        "kind": "tv",
+        "takesInput": false
+      }
+    ],
+    "notes": [
+      {
+        "platform": "android",
+        "text": "adb not found."
+      }
+    ]
+  },
+  {
+    "type": "listSimulators",
+    "simulators": []
+  },
+  {
+    "type": "openSimulator"
+  },
+  {
+    "type": "shutDownSimulator"
+  },
+  {
+    "type": "watchSimulator"
+  },
+  {
+    "type": "unwatchSimulator"
+  },
+  {
+    "type": "sendSimulatorInput"
+  },
+  {
+    "type": "registerPush",
+    "events": [
+      "needsInput"
+    ]
+  },
+  {
+    "type": "unregisterPush"
+  },
+  {
+    "type": "getPush",
+    "registered": false,
+    "events": []
+  },
+  {
+    "type": "openPush",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    }
+  },
+  {
+    "type": "openPush",
+    "target": {
+      "type": "job",
+      "jobId": "job-1"
+    }
+  },
+  {
+    "type": "openPush",
+    "target": {
+      "type": "jobs"
+    }
   }
 ] satisfies Array<CommandResult>
 
@@ -6708,6 +7196,18 @@ export const events = [
     }
   },
   {
+    "type": "inboxChanged",
+    "inbox": {
+      "needsYou": [],
+      "working": [],
+      "unread": [],
+      "count": 1,
+      "jobs": [
+        "job-1"
+      ]
+    }
+  },
+  {
     "type": "schedulesChanged",
     "schedules": [
       {
@@ -6910,7 +7410,12 @@ export const events = [
           "throwAway",
           "ship",
           "delete"
-        ]
+        ],
+        "askedBy": {
+          "name": "ana-k",
+          "access": "supervised",
+          "url": null
+        }
       },
       {
         "id": "job-2",
@@ -7095,6 +7600,30 @@ export const events = [
         "pictureId": "k3x9-14"
       }
     ]
+  },
+  {
+    "type": "simulatorPicture",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+    "at": 1765155600000,
+    "width": 506,
+    "height": 1100,
+    "picture": "/9j/4AAQ"
+  },
+  {
+    "type": "simulatorUnchanged",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+    "at": 1765155602000
+  },
+  {
+    "type": "simulatorWatchEnded",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+    "reason": "shutDown"
+  },
+  {
+    "type": "simulatorWatchEnded",
+    "deviceId": "Medium_Phone_API_35",
+    "reason": "failed",
+    "message": "The screen could not be captured."
   }
 ] satisfies Array<Event>
 

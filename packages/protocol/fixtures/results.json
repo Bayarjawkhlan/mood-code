@@ -307,10 +307,15 @@
   {
     "type": "getInbox",
     "inbox": {
-      "needsYou": [{ "threadId": "t10", "reason": "approval" }, { "threadId": "t3", "reason": "failed" }],
+      "needsYou": [
+        { "threadId": "t10", "reason": "approval" },
+        { "threadId": "t3", "reason": "failed" },
+        { "threadId": "t4", "reason": "question", "jobId": "job-1" }
+      ],
       "working": [{ "threadId": "t1", "reason": "running" }],
       "unread": [{ "threadId": "t2", "reason": "done" }],
-      "count": 3
+      "count": 5,
+      "jobs": ["job-2"]
     }
   },
   {
@@ -1118,6 +1123,7 @@
         "at": 1766649000000,
         "summary": "Built the export",
         "followUps": ["Export as XLSX"],
+        "addedFollowUps": [0],
         "noChange": null,
         "outdated": false
       },
@@ -2183,6 +2189,30 @@
   },
   { "type": "removeWorktree", "done": true, "look": null, "branchDeleted": true },
   {
+    "type": "previewWorktreeRemoval",
+    "look": {
+      "id": "look-6",
+      "title": "Delete this worktree?",
+      "lines": [
+        "Its folder is deleted. It has no uncommitted changes.",
+        "2 commits are on no branch and are lost: Add the export, Fix the header."
+      ],
+      "losesWork": true,
+      "uncommitted": 0,
+      "unmerged": 0,
+      "ignored": { "count": 0, "complete": true },
+      "confirm": "Delete the worktree and lose 2 commits? This cannot be undone.",
+      "unmergedUnknown": true,
+      "loose": {
+        "count": 2,
+        "named": [
+          { "commit": "5f0c1d2e3b4a", "summary": "Add the export" },
+          { "commit": "0a1b2c3d4e5f", "summary": "Fix the header" }
+        ]
+      }
+    }
+  },
+  {
     "type": "previewWorktreeMerge",
     "look": {
       "id": "look-2",
@@ -2206,6 +2236,15 @@
   },
   {
     "type": "mergeWorktree",
+    "done": true,
+    "look": null,
+    "commit": "4f1c2d3",
+    "removed": true,
+    "problem": null,
+    "branchDeleted": true
+  },
+  {
+    "type": "mergeWorktree",
     "done": false,
     "look": {
       "id": "look-2",
@@ -2216,7 +2255,8 @@
       "commits": null,
       "squashTitle": "Add the CSV export",
       "afterwards": "The thread stays and works in the project folder from now on.",
-      "ignoredText": null
+      "ignoredText": null,
+      "removeBlocked": "The worktree is on no branch. Delete it on its own, so you see what is lost."
     },
     "commit": null,
     "removed": false,
@@ -2342,5 +2382,21 @@
     "truncated": false,
     "canResume": true
   },
-  { "type": "importSession", "threadId": "thr-9", "isNew": true }
+  { "type": "importSession", "threadId": "thr-9", "isNew": true },
+  {"type": "getServerSettings", "settings": {"access": "autoEdits", "defaultModel": null, "accounts": [], "toggles": [{"key": "keepAwake", "value": false}], "agents": {"numbers": [{"key": "autoSettleDays", "value": 7, "min": 1, "max": 30}], "picks": [{"key": "mergeWith", "value": "last", "options": ["last", "squash", "merge", "rebase"]}], "fallback": {"steps": [{"providerId": "codex:default", "model": null}], "addable": ["claude:work"], "max": 8}, "snooze": {"presets": [{"type": "after", "minutes": 60}, {"type": "at", "day": "monday", "time": "09:00"}], "max": 8, "maxMinutes": 43200}, "helpers": [{"role": "threadTitles", "providerId": null, "model": null, "choices": ["claude:default"]}, {"role": "commitMessages", "providerId": "claude:default", "model": "haiku", "choices": ["claude:default"]}, {"role": "jobReviews", "providerId": null, "model": null, "choices": ["claude:default", "codex:default"]}]}}},
+  {"type": "listAccountModels", "models": [{"id": "opus", "name": "Opus", "favorite": true, "hidden": false, "custom": false}, {"id": "my-model", "name": "my-model", "favorite": false, "hidden": true, "custom": true}]},
+  {"type": "setAccountModel", "models": [{"id": "opus", "name": "Opus", "favorite": true, "hidden": false, "custom": false}, {"id": "my-model", "name": "my-model", "favorite": false, "hidden": true, "custom": true}]},
+  {"type": "listSimulators", "simulators": [{"id": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E", "platform": "ios", "name": "iPhone 18 Pro", "runtime": "iOS 27.0", "state": "booted", "kind": "phone", "takesInput": true, "usedBy": [{"threadId": "thr-1", "name": "Claude"}]}, {"id": "Android_TV", "platform": "android", "name": "Android TV", "runtime": null, "state": "shutdown", "kind": "tv", "takesInput": false}], "notes": [{"platform": "android", "text": "adb not found."}]},
+  {"type": "listSimulators", "simulators": []},
+  {"type": "openSimulator"},
+  {"type": "shutDownSimulator"},
+  {"type": "watchSimulator"},
+  {"type": "unwatchSimulator"},
+  {"type": "sendSimulatorInput"},
+  {"type": "registerPush", "events": ["needsInput"]},
+  {"type": "unregisterPush"},
+  {"type": "getPush", "registered": false, "events": []},
+  {"type": "openPush", "target": {"type": "thread", "threadId": "thr-1"}},
+  {"type": "openPush", "target": {"type": "job", "jobId": "job-1"}},
+  {"type": "openPush", "target": {"type": "jobs"}}
 ]

@@ -12,20 +12,25 @@ use tauri::ipc::Channel;
 use super::hub::{ConnId, MAX_WATCHED};
 use super::relay::{FIRST_RELAYED, RelayTarget};
 use super::server::Session;
-use super::{Remote, files, now_millis};
+use super::simulators::SimulatorWatches;
+use super::{Remote, files, now_millis, push};
 use crate::environments::Environments;
 use crate::error::blocking;
 use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 // A phone's commit can write its message, commit, push and open a pull request in one reply, each under git's own limit.
+// A merged worktree runs the project's hooks.
 const GIT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(7 * 60);
 // Rewinding, forking and changing the account may start the CLI first, and a comparison reads the whole folder.
 // The questions before a job's action ask Git, and issues come over the network. So do worktrees, searches and sessions,
 // and what goes to an environment can wait for it.
 const SLOW_DISPATCH_TIMEOUT: Duration = Duration::from_secs(60);
+// The first boot of a simulator moves its data over, which has five minutes.
+const BOOT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 const MAX_THREAD_ID_BYTES: usize = 128;
 const DESKTOP_ONLY: &str = "Only a paired desktop can do that.";
+const PHONE_ONLY: &str = "Only a phone can do that.";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(
@@ -245,6 +250,64 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             }
             None => dispatch(session, id, Command::TerminalClose { terminal_id }),
         },
+        Command::WatchSimulator {
+            device_id,
+            max_side,
+        } => watch_simulator(session, id, device_id, max_side),
+        Command::UnwatchSimulator => {
+            remote.0.simulators.unwatch(session.conn);
+            session.reply_ok(id, CommandResult::UnwatchSimulator);
+        }
+        Command::SendSimulatorInput { device_id, input } => {
+            match remote.0.simulators.input(session.conn, &device_id, input) {
+                Ok(work) => {
+                    let answer = session.later(id);
+                    tokio::spawn(async move {
+                        answer.send(work.await.map(|()| CommandResult::SendSimulatorInput));
+                    });
+                }
+                Err((code, message)) => session.reply_error(id, code, message),
+            }
+        }
+        Command::RegisterPush { token, events } => {
+            if session.desktop {
+                return session.reply_error(id, ErrorCode::BadRequest, PHONE_ONLY);
+            }
+            if !push::is_token(&token) {
+                let message = "That is not an Expo push token.";
+                return session.reply_error(id, ErrorCode::BadRequest, message);
+            }
+            let (saving, device_id) = (remote.clone(), session.device_id.clone());
+            match blocking(move || saving.0.push.register(&device_id, token, events)).await {
+                Ok(events) => session.reply_ok(id, CommandResult::RegisterPush { events }),
+                Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+            }
+        }
+        Command::UnregisterPush => {
+            let (saving, device_id) = (remote.clone(), session.device_id.clone());
+            match blocking(move || saving.0.push.forget(&device_id)).await {
+                Ok(()) => session.reply_ok(id, CommandResult::UnregisterPush),
+                Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+            }
+        }
+        Command::GetPush => {
+            let events = remote.0.push.registration(&session.device_id);
+            session.reply_ok(
+                id,
+                CommandResult::GetPush {
+                    registered: events.is_some(),
+                    events: events.unwrap_or_default(),
+                },
+            );
+        }
+        Command::OpenPush { id: pushed } => match remote.0.push.target(&session.device_id, &pushed)
+        {
+            Some(target) => session.reply_ok(id, CommandResult::OpenPush { target }),
+            None => {
+                let message = "That notification is too old.";
+                session.reply_error(id, ErrorCode::NotFound, message);
+            }
+        },
         Command::DesktopFolderList { path } => list_folders(session, id, path).await,
         Command::DesktopLoad => match blocking(|| Ok(crate::system::load::read())).await {
             Ok(load) => session.reply_ok(
@@ -306,6 +369,36 @@ async fn forward_relayed(
     session.reply(id, outcome);
 }
 
+fn watch_simulator(session: &Session, id: String, device_id: String, max_side: Option<u32>) {
+    let remote = session.remote.clone();
+    let conn = session.conn;
+    let answer = session.later(id);
+    tokio::spawn(async move {
+        let watched = async {
+            let side = SimulatorWatches::side(max_side)?;
+            let screen = SimulatorWatches::open(&device_id).await?;
+            let gone = || {
+                (
+                    ErrorCode::InvalidState,
+                    "That device is not connected.".to_owned(),
+                )
+            };
+            let pictures = remote.0.hub.pictures(conn).ok_or_else(gone)?;
+            let data_dir = remote.data_dir().map_err(|_| gone())?;
+            remote
+                .0
+                .simulators
+                .watch(conn, screen, side, data_dir, pictures);
+            // The connection can close while the device is looked up, after its watches were already ended.
+            if remote.0.hub.pictures(conn).is_none() {
+                remote.0.simulators.unwatch(conn);
+            }
+            Ok(CommandResult::WatchSimulator)
+        };
+        answer.send(watched.await);
+    });
+}
+
 async fn list_folders(session: &Session, id: String, path: String) {
     let Some(home) = crate::providers::accounts::home() else {
         return session.reply_error(id, ErrorCode::NotFound, "This computer has no home folder.");
@@ -365,7 +458,8 @@ fn dispatch(session: &Session, id: String, command: Command) {
     let timeout = match command {
         Command::GitGenerateMessage { .. }
         | Command::GitCommit { .. }
-        | Command::GitPush { .. } => GIT_DISPATCH_TIMEOUT,
+        | Command::GitPush { .. }
+        | Command::MergeWorktree { .. } => GIT_DISPATCH_TIMEOUT,
         Command::SetThreadChoice { .. }
         | Command::ForkThread { .. }
         | Command::RewindThread { .. }
@@ -397,14 +491,16 @@ fn dispatch(session: &Session, id: String, command: Command) {
         | Command::PreviewWorktreeRemoval { .. }
         | Command::RemoveWorktree { .. }
         | Command::PreviewWorktreeMerge { .. }
-        | Command::MergeWorktree { .. }
         | Command::MergeIntoParent { .. }
         | Command::BringBackWorktree { .. }
         | Command::SearchThreads { .. }
         | Command::SearchInFiles { .. }
         | Command::SearchSessions { .. }
         | Command::GetSession { .. }
-        | Command::ImportSession { .. } => SLOW_DISPATCH_TIMEOUT,
+        | Command::ImportSession { .. }
+        | Command::ListSimulators
+        | Command::ShutDownSimulator { .. } => SLOW_DISPATCH_TIMEOUT,
+        Command::OpenSimulator { .. } => BOOT_DISPATCH_TIMEOUT,
         _ => DISPATCH_TIMEOUT,
     };
     let Some(dispatch_id) = bridge.begin(Dispatch {
@@ -490,6 +586,9 @@ pub fn publish(remote: &Remote, events: Vec<Event>, for_watchers: Vec<WatcherEve
             Event::TerminalOutput { .. }
             | Event::TerminalExited { .. }
             | Event::DeviceRevoked { .. }
+            | Event::SimulatorPicture { .. }
+            | Event::SimulatorUnchanged { .. }
+            | Event::SimulatorWatchEnded { .. }
             | Event::Unknown => {}
             _ => hub.broadcast(&event),
         }
@@ -531,6 +630,9 @@ pub fn capabilities() -> Vec<String> {
         capability::WORKTREES,
         capability::SEARCH,
         capability::SESSIONS,
+        capability::SIMULATORS,
+        capability::AGENT_SETTINGS,
+        capability::PUSH,
     ]
     .into_iter()
     .map(String::from)

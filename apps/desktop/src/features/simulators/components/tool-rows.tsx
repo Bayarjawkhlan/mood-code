@@ -2,10 +2,10 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
-import { IOS_MISSING_TEXT, LINKS } from '../constants'
+import { LINKS } from '../constants'
+import { adbMissingText, androidMissingText, iosMissingText } from '../missing'
 import { useSimulators } from '../store'
 import { installAndroidStudio, openLink } from '../utils'
 
@@ -57,7 +57,6 @@ const Command = ({ text }: { text: string }) => (
 
 export const XcodeRow = () => {
   const { t } = useLingui()
-  const translate = useTranslate()
   const ios = useSimulators((state) => state.tools?.ios ?? null)
 
   if (ios?.type === 'unsupported') return null
@@ -83,13 +82,7 @@ export const XcodeRow = () => {
       tone='attention'
       versions={[]}
       isMissing
-      description={[
-        translate(IOS_MISSING_TEXT[ios.reason]),
-        ios.detail,
-        t`Install Xcode from the App Store and open it once to add its simulators.`
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      description={iosMissingText(ios.reason, ios.detail)}
       action={
         <Button variant='outline' size='sm' onClick={() => void openLink(LINKS.xcode)}>
           <ExternalLinkIcon data-icon='inline-start' />
@@ -118,11 +111,7 @@ export const AndroidRow = () => {
         tone={android.adb ? 'ready' : 'attention'}
         versions={versions}
         isMissing={false}
-        description={
-          android.adb
-            ? (android.sdk ?? t`emulator found on the PATH`)
-            : t`adb not found: device states and Shut down are unavailable. Install the SDK’s Platform Tools in Android Studio.`
-        }
+        description={android.adb ? (android.sdk ?? t`emulator found on the PATH`) : adbMissingText()}
       />
     )
   }
@@ -140,7 +129,7 @@ export const AndroidRow = () => {
             to download the SDK and create a virtual device in Device Manager.
           </Trans>
         ) : (
-          t`The Android emulator was not found. Install Android Studio, then create a virtual device in its Device Manager.`
+          androidMissingText()
         )
       }
       action={

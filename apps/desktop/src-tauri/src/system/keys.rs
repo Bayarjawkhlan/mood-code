@@ -7,7 +7,7 @@ use mood_protocol::handshake::Zeroizing;
 use crate::error::{AppError, AppResult};
 
 // A key file that is not in this list can be read back through any command that opens a file.
-pub const KEY_FILES: [&str; 3] = ["linear-key", "remote-key", "environment-key"];
+pub const KEY_FILES: [&str; 4] = ["linear-key", "remote-key", "environment-key", "push-tokens"];
 
 // The service, account and file are on disk already; renaming one loses the key it names.
 #[derive(Clone, Copy)]
@@ -93,7 +93,7 @@ impl KeyStore {
     }
 }
 
-fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
     let parent = path
         .parent()
         .ok_or_else(|| AppError::msg("The key path has no folder."))?;

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use mood_protocol::cipher::MAX_PLAINTEXT_BYTES;
 use mood_protocol::envelope::close_code;
 use mood_protocol::{Body, Envelope, ErrorCode, Event, Outcome, ProtocolError};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use super::net::PeerKind;
 
@@ -20,6 +20,26 @@ pub type Frame = Arc<[u8]>;
 pub enum Outgoing {
     Frame(Frame),
     Close(u16),
+}
+
+// A picture of a simulator. It has its own place of one beside the queue, so it never holds up another message.
+pub struct PictureFrame {
+    pub frame: Frame,
+    pub received: oneshot::Sender<()>,
+}
+
+#[derive(Clone)]
+pub struct Pictures(mpsc::Sender<PictureFrame>);
+
+impl Pictures {
+    // Resolves once the phone has it; false when the connection is gone.
+    pub async fn send(&self, event: &Event) -> bool {
+        let Some(frame) = encode(&Envelope::event(event.clone())) else {
+            return false;
+        };
+        let (received, arrived) = oneshot::channel();
+        self.0.send(PictureFrame { frame, received }).await.is_ok() && arrived.await.is_ok()
+    }
 }
 
 // A reply too large for one frame becomes a tooLarge error for the same request, so the phone is not left waiting.
@@ -48,6 +68,7 @@ pub struct ConnHandle {
     tx: mpsc::Sender<Outgoing>,
     close: watch::Sender<Option<u16>>,
     queued: Arc<AtomicUsize>,
+    pictures: Option<mpsc::Sender<PictureFrame>>,
     watched: HashSet<String>,
     terminals: HashSet<u32>,
 }
@@ -68,9 +89,15 @@ impl ConnHandle {
             tx,
             close,
             queued,
+            pictures: None,
             watched: HashSet::new(),
             terminals: HashSet::new(),
         }
+    }
+
+    pub fn with_pictures(mut self, pictures: mpsc::Sender<PictureFrame>) -> Self {
+        self.pictures = Some(pictures);
+        self
     }
 
     pub fn close_now(&self, code: u16) {
@@ -149,6 +176,10 @@ impl Hub {
             .iter()
             .find(|(_, conn)| conn.device_id == device_id)
             .map(|(id, _)| *id)
+    }
+
+    pub fn pictures(&self, id: ConnId) -> Option<Pictures> {
+        self.conns()?.get(&id)?.pictures.clone().map(Pictures)
     }
 
     pub fn count(&self) -> usize {
@@ -307,6 +338,22 @@ impl Hub {
         }
         ids.len()
     }
+}
+
+#[cfg(test)]
+pub fn test_conn(device: &str) -> (ConnHandle, mpsc::Receiver<PictureFrame>) {
+    let (tx, _) = mpsc::channel(QUEUE_LEN);
+    let (close, _) = watch::channel(None);
+    let (pictures, frames) = mpsc::channel(1);
+    let conn = ConnHandle::new(
+        device.into(),
+        PeerKind::Local,
+        false,
+        tx,
+        close,
+        Arc::default(),
+    );
+    (conn.with_pictures(pictures), frames)
 }
 
 #[cfg(test)]

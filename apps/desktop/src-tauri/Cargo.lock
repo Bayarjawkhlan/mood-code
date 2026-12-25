@@ -2471,6 +2471,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3140,6 +3142,7 @@ dependencies = [
  "httparse",
  "if-addrs",
  "ignore",
+ "image",
  "libc",
  "lzma-rust2",
  "md-5",

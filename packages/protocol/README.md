@@ -128,7 +128,9 @@ Trash) and `gitSwitchBranch` (refused on a worktree thread). Everything but stat
 A desktop that lists `inbox.v1` answers `getInbox` with its Inbox: the threads that need the user, are working, or
 finished unread, as thread ids with a reason, grouped like the desktop's Inbox page, and the badge `count`. A client
 joins the ids with its thread list. `inboxChanged` carries the whole view again whenever it changes. Marking a thread
-read or unread is `markUnread`.
+read or unread is `markUnread`. A job that needs the user stands behind an entry of `needsYou` with its `jobId`, or is in
+`jobs` when it has no thread there. `count` has each of them once. To list as many as `count` says, show these jobs and not
+every card with the group `needsYou`: one whose agent works right now is under `working` with its thread.
 
 A desktop that lists `schedules.v1` answers `listSchedules` (name, next run, paused or not, an unseen run, the last
 run), `getScheduleHistory` (a schedule's runs, newest first), `runSchedule`, `setScheduleEnabled` (pause and resume)
@@ -205,7 +207,8 @@ branches are set up on the desktop only. Every text (`label`, `text`, `title` of
   the factory, the counts, one entry per project with jobs and what happened while nobody was there. `omitted` counts the
   cards that did not fit. `listFinishedJobs` pages through the finished jobs and `searchJobs` looks in all of them. A card
   has its `column` and `group`, and `sort` orders cards inside one, lowest first. `counts.needsYou` overlaps with
-  `counts.waiting`. A card in no known project has `projectId: null`.
+  `counts.waiting`. A card in no known project has `projectId: null`. `askedBy` on a card says whose access the job runs with,
+  as in its detail.
 - **Events.** `jobsChanged` carries only the cards that changed, the ids of deleted jobs in `removed`, and the whole `state`
   or null when it is the same. Put a card in by its `id`; it may be a finished job older than any the client has. A big
   change comes as more than one event. After `getJob` the desktop sends one `jobChanged` when the rest of that answer goes
@@ -255,8 +258,8 @@ branches are set up on the desktop only. Every text (`label`, `text`, `title` of
   files were shown. The command itself is allowed on the desktop only.
 - **Adding.** `readJobList` splits a pasted list as the desktop does, without adding anything. `addJobs` adds up to 100 jobs or
   none. `addJobFromThread` makes one from a thread and `addJobFollowUps` from the follow-ups of a hand-in, by index, with the
-  `at` of that hand-in.
-- **Sending again.** `addJobs`, `addJobFollowUps`, `copyJob`, `addJobsFromIssues`, `queueJob`, `undoJobMove` and `actOnJob` take
+  `at` of that hand-in. `handIn.addedFollowUps` has the indexes of those that were made into jobs, here or on the desktop.
+- **Sending again.** `addJobs`, `addJobFromThread`, `addJobFollowUps`, `copyJob`, `addJobsFromIssues`, `queueJob`, `undoJobMove` and `actOnJob` take
   a `requestId` of up to 64 characters. Make a new one for each thing the user does, and send the same command with the same
   id again only when no answer came. For 15 minutes the desktop then gives the first answer, or waits for it, and does
   nothing twice. An id that belongs to another command is `badRequest`. Without an id a retried `addJobs` adds the jobs
@@ -292,7 +295,7 @@ A desktop that lists `automations.v1` lets a client make and change automations 
   can be added. `environments` are the choices for `runsOn`; one with `canRun: false` cannot be picked.
 - **Editing.** `reviewAutomation` says what is wrong (`problem`), when it would run and how many always-allowed rules a save
   drops (`losesRules`; ask before that). `saveAutomation` needs the `version` it was read with. When the automation changed
-  since, the answer is `invalidState`: read it again. Keep each trigger's `id`. The access level in the draft is the owner's pick.
+  since, or another save came first, the answer is `invalidState`: read it again. Keep each trigger's `id`. The access level in the draft is the owner's pick.
 - **Testing.** `testAutomation` runs the draft at once with its access, without saving the changes, and answers when the run has begun. A
   new one is made first, paused, so its id comes back; go on with `saveAutomation` for that id.
 - **Proposals.** A notice in a transcript with a `proposal` is an automation that an agent wants to make, change, delete or
@@ -320,10 +323,17 @@ A desktop that lists `worktrees.v1` lets a client look after the worktrees of it
   `ThreadSummary.worktree` says where one thread works.
 - **Removing.** `previewWorktreeRemoval` names what is lost. Show all `lines`, and ask once more with `confirm` when it is
   there. `losesWork` asks for Face ID. `removeWorktree` looks again and answers `done: false` with the new question when
-  anything moved. A branch with commits that are not merged is kept.
+  anything moved, also when as many other files are there now. A branch with commits that are not merged is kept. `loose`
+  has the commits that are on no branch and go with the worktree. `unmergedUnknown` means that Git could not compare the
+  branch with its base, so `unmerged` is no number to show. A worktree that Git cannot read is `invalidState`.
 - **Merging.** `previewWorktreeMerge` and `mergeWorktree` bring the commits into the base branch. `deleteBranch` needs
   `removeWorktree`. After a conflict nothing is merged and the answer is `invalidState` with the reason. `problem` in a good
-  answer says why the worktree stayed. `mergeIntoParent` is for a thread whose `worktree.intoParent` is true.
+  answer says why the worktree stayed, and `branchDeleted` that the branch went too. A look counts once and only for the
+  commits both branches had: after any answer but a lost one, ask for a new look. With `removeBlocked` the worktree is not on
+  its branch, and `removeWorktree` is refused with `invalidState`; the merge alone works, with the same look. A squash runs
+  the project's hooks, so an answer can take 7 minutes. `mergeWorktree` takes a `requestId`, as in `jobs.v1`: send it again
+  with the same id when no answer came. `mergeIntoParent` is for a thread whose `worktree.intoParent` is true, and
+  `invalidState` for any other.
 - **Keeping.** `keepWorktree` protects one from every cleanup, and `bringBackWorktree` makes a removed one again.
 
 A desktop that lists `search.v1` searches for a client.
@@ -332,9 +342,11 @@ A desktop that lists `search.v1` searches for a client.
   included. `match.itemId` goes to `getTranscript` as `around`, with its `subThreadId`; `after` then pages to newer items while
   `hasNewer` is true. A page can have few hits, or none, and still a `nextCursor`. A new search of the same client ends the one
   before with `invalidState`. Threads on an environment are found by title. Search their text with an `environmentId` from
-  `environments`, one request each, and drop a thread that is already in the list.
+  `environments`, one request each, and drop a thread that is already in the list. `client` is for a desktop that passes a
+  search on, here and for files: it names the phone, so that two phones do not stop each other. A phone leaves it out.
 - **Files.** `searchInFiles` is the desktop's search in a project. The client counts `searchId` up; a newer search or
-  `cancelSearchInFiles` ends the one before, which then answers `stopped: true`. So does closing the connection.
+  `cancelSearchInFiles` ends the one before, which then answers `stopped: true`. So does closing the connection. A file that
+  a link leads to outside the project is not in the answer; `leftOut` counts it.
 
 A desktop that lists `sessions.v1` finds sessions that the agents' own command lines kept on the desktop.
 
@@ -345,6 +357,64 @@ A desktop that lists `sessions.v1` finds sessions that the agents' own command l
   that `searchSessions` returned since the desktop's window was opened; anything else is `notFound`.
 - **Importing.** `importSession` makes a thread. `resume: true` goes on in the same session and needs `canResume`.
   `isNew: false` returns the thread it was imported as before.
+
+A desktop that lists `simulators.v1` lets a client watch and tap one of its simulators or emulators.
+
+- **List.** `listSimulators` returns iOS and Android devices. `notes` says what the desktop lacks for a platform, in its own
+  words; it is left out when nothing is missing. `usedBy` names the agents whose running turn used the device: say so, and
+  do not block. No event follows a change, so ask again when the list is shown and after an act.
+- **Booting.** `openSimulator` answers once the device has booted, at once when it is booted already. A first boot can
+  take minutes, and the client waits 7. The device's window opens on the desktop. `shutDownSimulator` ends what an agent or
+  the owner does there, so ask first.
+- **Watching.** `watchSimulator` takes a booted device and replaces the device that this connection watched before. `maxSide`
+  is the longer side in pixels, 320 to 1600, and 1100 without it. Pictures come as `simulatorPicture` events with a JPEG in
+  base64. The next one is made only after the last arrived, and never one that is equal to it. While the screen is still,
+  `simulatorUnchanged` comes every 2 seconds. When neither came for 5 seconds, say that the picture is old. The first
+  picture can take some seconds.
+- **The end.** `unwatchSimulator`, closing the connection or a revoke stops it at once: send it when the app goes to the
+  background. `simulatorWatchEnded` says that the desktop stopped: `shutDown`, or `failed` with a `message`.
+- **Input.** `sendSimulatorInput` goes only to the device that is watched, after its first picture. Places are fractions of
+  the picture from its top left corner, 0 to 1. `text` goes into the focused field, up to 1000 characters without control
+  characters. `key` is `home`, `back`, `enter`, `lock` or `unlock`. `openUrl` takes `http`, `https` and an app's own `scheme://`;
+  `file:` and other local schemes are `badRequest`. The answer comes when the device has done it, and a new picture
+  follows. Inputs run in order, so do not send the next swipe before the last was answered.
+- **Waiting.** An input takes 1 to 8 seconds. The very first one on a computer downloads and builds the tool that does it,
+  which can take minutes, so the client waits 10. At most 8 inputs wait; one more is `rateLimited`.
+- **Refusals.** `notFound` for a device that is not in the list, `invalidState` with a sentence to show for one that is not
+  booted, not watched, busy, or that cannot take input (`takesInput: false`: a watch, a TV or a headset).
+
+A desktop that lists `agentSettings.v1` has `agents` in `ServerSettingsView`, more keys in `toggles`, and five more kinds of
+`SettingChange`. Every change goes through `setServerSetting` and answers with all settings, and `serverSettingsChanged`
+carries them when they change elsewhere.
+
+- **Keys.** The new switches are `autoSettleKeepOpenPr`, `settleMerged`, `suggestPrompts`, `threadTitles`, `keepAwake`,
+  `subThreadsOtherProviders`, `subThreadsAutoClose` and `coordinatorsApprove`. `numbers` has `autoSettleDays`,
+  `worktreeInactiveDays`, `worktreeSettledDays`, `subThreadsMax` and `subThreadDepth`, each with its range. `picks` has `mergeWith`,
+  `worktreeWhenSettled` and `agentCredits`, each with its options. Show the keys you know and take ranges and options from the
+  answer.
+- **Lists.** `fallbackChain` and `snoozePresets` send the whole list. In the chain an account is there once, and a step whose account
+  was turned off or removed may stay. `addable` are the accounts that can be added. The desktop sorts snooze options soonest
+  first; send at least one and no two the same.
+- **Helpers.** `helper` sets who writes `threadTitles` and `commitMessages` and who does `jobReviews`, from the role's
+  `choices`. `providerId: null` is the usual one, and then `model` is null too. A command without a `model` clears it.
+- **Models.** `listAccountModels` returns all models of an account in its order, hidden and custom ones too. `setAccountModel`
+  makes one change and returns the new list. `favorite` and `hidden` set a state, so they can be sent again; `moveUp` and
+  `moveDown` cannot. No event follows. A model for the chain or a helper is one of these ids.
+- **Refusals.** `badRequest` with a sentence for an unknown key, a value out of range or a model that is not in the list. Paths,
+  commands, tokens, environment variables and texts for an agent are not in any answer and cannot be set.
+
+A desktop that lists `push.v1` can notify a phone that is not connected ([ADR 0032](../../docs/adr/0032-a-notification-names-nothing.md)).
+
+- **Turning it on.** `registerPush` takes an Expo push token and the events: `finished`, `needsInput`, `failed`, `usageLimit`. It
+  replaces what this device had, and answers with the events. Send it again when the token or the choice changes, and after
+  each connect when `getPush` says `registered: false`: Expo may have said that the token is gone. An empty list keeps the token
+  and sends nothing. `unregisterPush` removes the token. No answer contains a token. A desktop client gets `badRequest`.
+- **What arrives.** A `body` of "A thread needs you", "A thread finished" or "A thread failed", no title, and `data: { id }`.
+  Never show or trust anything else in a notification.
+- **Opening it.** Connect, then send `openPush` with that id. `target` is a `thread`, a `job`, or `jobs` for the board. After a
+  day, or when the desktop was restarted, it is `notFound`: open the list. The thread itself may be gone too.
+- **When.** Only while the phone is not connected, 3 seconds after the event, and dropped when the phone connects before that.
+  A new one about the same thread replaces the old one. At most 20 an hour for each phone.
 
 ## Plaintext signals are advisory
 

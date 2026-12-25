@@ -21,7 +21,7 @@ use mood_protocol::handshake::{
 use mood_protocol::{Body, Command, CommandResult, Envelope, ErrorCode, Outcome, ProtocolError};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
+use tokio::sync::{Mutex as AsyncMutex, mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep_until, timeout, timeout_at};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
@@ -29,7 +29,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 
 use super::config::DeviceKind;
-use super::hub::{ConnHandle, ConnId, Outgoing, QUEUE_LEN};
+use super::hub::{ConnHandle, ConnId, Outgoing, PictureFrame, QUEUE_LEN};
 use super::net::{PeerKind, peer_kind};
 use super::pairing::{APPROVAL_TIMEOUT_SECS, fingerprint};
 use super::{Remote, now_millis};
@@ -48,11 +48,15 @@ const MAX_NAME_CHARS: usize = 64;
 const MAX_PLATFORM_CHARS: usize = 32;
 // A phone that stops reading would block a send forever and hold its queue in memory.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+// Follows each picture; its pong says that the phone has it, and not only this computer's send buffer.
+const PICTURE_PING: &[u8] = b"picture";
 const WRITER_GRACE: Duration = Duration::from_secs(5);
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 const NOT_PAIRED: &str = "This phone is not paired with this computer.";
 const NO_DESKTOP_CODE: &str =
     "No pairing code is showing on that computer. Open Settings → Devices → Pair a desktop there.";
+
+type PictureReceipt = Arc<std::sync::Mutex<Option<oneshot::Sender<()>>>>;
 
 type Socket = WebSocketStream<Budgeted<TcpStream>>;
 
@@ -590,6 +594,8 @@ async fn run_session(
     let (sink, stream) = ws.split();
     let (tx, rx) = mpsc::channel(QUEUE_LEN);
     let (close, closed) = watch::channel(None);
+    let (pictures_tx, pictures) = mpsc::channel(1);
+    let receipt = PictureReceipt::default();
     let queued = Arc::new(AtomicUsize::new(0));
     let conn = remote.0.hub.next_id();
     remote.0.hub.register(
@@ -601,7 +607,8 @@ async fn run_session(
             tx,
             close.clone(),
             Arc::clone(&queued),
-        ),
+        )
+        .with_pictures(pictures_tx),
     );
     // A stop, reset or revoke between the hello check and register would otherwise miss this connection.
     if *stopped.borrow() || remote.generation() != generation {
@@ -615,7 +622,7 @@ async fn run_session(
     let mut writer = tokio::spawn(write_loop(
         sink,
         sealer,
-        rx,
+        (rx, pictures, Arc::clone(&receipt)),
         closed,
         queued,
         Arc::clone(&last_pong),
@@ -629,6 +636,7 @@ async fn run_session(
         in_flight: Arc::new(AtomicUsize::new(0)),
         window: (Instant::now(), 0),
         close: close.clone(),
+        receipt,
     };
     // The writer ending (a send that timed out, a close it sent) drops the reader, and so the socket.
     let writer_done = tokio::select! {
@@ -654,6 +662,7 @@ async fn run_session(
     remote.send_watch_set();
     remote.0.bridge.forget_conn(conn);
     remote.0.file_watches.forget_conn(conn);
+    remote.0.simulators.unwatch(conn);
     remote.touch(&device_id, true);
     remote.device_gone(&device_id);
     remote.connections_changed();
@@ -681,7 +690,11 @@ async fn send_bounded<S: futures_util::Sink<Message> + Unpin>(
 async fn write_loop(
     mut sink: SplitSink<Socket, Message>,
     mut sealer: Sealer,
-    mut rx: mpsc::Receiver<Outgoing>,
+    (mut rx, mut pictures, receipt): (
+        mpsc::Receiver<Outgoing>,
+        mpsc::Receiver<PictureFrame>,
+        PictureReceipt,
+    ),
     mut closed: watch::Receiver<Option<u16>>,
     queued: Arc<AtomicUsize>,
     last_pong: Arc<AtomicU64>,
@@ -709,6 +722,18 @@ async fn write_loop(
                 if silent > PONG_TIMEOUT.as_millis() as u64 { break close_code::TOO_SLOW }
                 Message::Ping(Vec::new().into())
             }
+            Some(picture) = pictures.recv() => {
+                let Ok(sealed) = sealer.seal(&picture.frame) else { break close_code::GOING_AWAY };
+                match send_bounded(&mut sink, Message::binary(sealed), &mut closed, SEND_TIMEOUT).await {
+                    Ok(()) => {}
+                    Err(Some(code)) => break code,
+                    Err(None) => return,
+                }
+                if let Ok(mut waiting) = receipt.lock() {
+                    *waiting = Some(picture.received);
+                }
+                Message::Ping(PICTURE_PING.into())
+            }
         };
         match send_bounded(&mut sink, message, &mut closed, SEND_TIMEOUT).await {
             Ok(()) => {}
@@ -729,6 +754,7 @@ pub struct Session {
     pub in_flight: Arc<AtomicUsize>,
     window: (Instant, u32),
     close: watch::Sender<Option<u16>>,
+    receipt: PictureReceipt,
 }
 
 impl Session {
@@ -757,6 +783,17 @@ impl Session {
         );
     }
 
+    // For work that outlasts the command: the connection reads on, and the work still counts as in flight.
+    pub fn later(&self, id: String) -> Answer {
+        self.in_flight.fetch_add(1, Ordering::AcqRel);
+        Answer {
+            remote: self.remote.clone(),
+            conn: self.conn,
+            id,
+            in_flight: Arc::clone(&self.in_flight),
+        }
+    }
+
     fn close(&self, code: u16) {
         let _ = self.close.send(Some(code));
     }
@@ -768,6 +805,31 @@ impl Session {
         }
         self.window.1 += 1;
         self.window.1 > MAX_PER_SECOND || self.in_flight.load(Ordering::Acquire) >= MAX_IN_FLIGHT
+    }
+}
+
+pub struct Answer {
+    remote: Remote,
+    conn: ConnId,
+    id: String,
+    in_flight: Arc<AtomicUsize>,
+}
+
+impl Answer {
+    pub fn send(self, result: Result<CommandResult, (ErrorCode, String)>) {
+        self.in_flight.fetch_sub(1, Ordering::AcqRel);
+        let outcome = match result {
+            Ok(result) => Outcome::Ok {
+                result: Box::new(result),
+            },
+            Err((code, message)) => Outcome::Error {
+                error: ProtocolError::new(code, message),
+            },
+        };
+        self.remote
+            .0
+            .hub
+            .send(self.conn, Envelope::reply(self.id, outcome));
     }
 }
 
@@ -785,8 +847,14 @@ async fn read_loop(
         };
         let frame = match message {
             Some(Ok(Message::Binary(frame))) => frame,
-            Some(Ok(Message::Pong(_))) => {
+            Some(Ok(Message::Pong(payload))) => {
                 last_pong.store(now_millis(), Ordering::Release);
+                if payload.as_ref() == PICTURE_PING
+                    && let Ok(mut waiting) = session.receipt.lock()
+                    && let Some(received) = waiting.take()
+                {
+                    let _ = received.send(());
+                }
                 continue;
             }
             Some(Ok(Message::Ping(_) | Message::Frame(_))) => continue,

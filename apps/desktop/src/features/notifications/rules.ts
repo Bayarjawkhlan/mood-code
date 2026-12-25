@@ -1,5 +1,6 @@
+import type { PushEvent, PushTarget } from '@mood-code/protocol'
 import type { Settings } from '@/features/settings/types'
-import type { NotifyContext, NotifyEvent, NotifyRules } from './types'
+import type { NotifyContext, NotifyEvent, NotifyRules, NotifyTarget } from './types'
 
 // Kept beside the rules, away from constants.ts, so tests load them without the Lingui macro.
 export const EVENT_SWITCHES = {
@@ -19,6 +20,21 @@ export const shouldNotify = (event: NotifyEvent, rules: NotifyRules, context: No
   if (rules.notifySkipShownThread && context.isTargetShown) return false
   // A bell rings for a terminal out of sight; one in front of you is already heard.
   return !(event === 'terminalBell' && context.isWindowFocused && context.isTargetShown)
+}
+
+// What a phone that is away hears about: it chooses its events itself, so the desktop's own switches do not count.
+export const pushOf = (event: NotifyEvent, target: NotifyTarget): { event: PushEvent; target: PushTarget } | null => {
+  if (event === 'terminalBell') return null
+  switch (target.kind) {
+    case 'thread':
+      return { event, target: { type: 'thread', threadId: target.threadId } }
+    case 'job':
+      return { event, target: { type: 'job', jobId: target.jobId } }
+    case 'jobs':
+      return { event, target: { type: 'jobs' } }
+    case 'terminal':
+      return null
+  }
 }
 
 // A turn that fails on a usage limit counts as the limit, not as a failure.

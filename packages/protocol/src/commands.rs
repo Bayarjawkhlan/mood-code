@@ -27,13 +27,15 @@ use crate::pull_requests::{
     PullRequestAction, PullRequestDetail, PullRequestRepo, PullRequestScope,
     PullRequestStateFilter, PullRequestSummary,
 };
+use crate::push::{PushEvent, PushTarget};
 use crate::schedules::{ScheduleRunView, ScheduleView};
 use crate::search::{FileSearchHit, FileSearchQuery, SearchPlace, ThreadHit};
 use crate::sessions::{SessionPlace, SessionSource, SessionSourceCount, SessionView};
 use crate::settings::{
-    AccessLevel, AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange,
-    UsageRange, UsageView,
+    AccessLevel, AccountActionKind, AccountModelChange, AccountModelView, ProviderLimitsView,
+    ServerSettingsView, SettingChange, UsageRange, UsageView,
 };
+use crate::simulators::{SimulatorInput, SimulatorNote, SimulatorView};
 use crate::views::{
     ApprovalView, ChatItemView, EnvironmentChoice, FileEntry, ModelPick, ProjectView, PromptImage,
     ProviderView, QuestionView, SnoozeOption, SubThreadView, TerminalView, ThreadStatus,
@@ -95,7 +97,7 @@ pub struct FileMove {
     pub to: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(
     tag = "type",
@@ -519,6 +521,9 @@ pub enum Command {
     // The thread itself becomes the job's.
     AddJobFromThread {
         thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
     },
     // `picks` are places in `followUps` of the hand-in `at`. Who asked for the job stands behind them too.
     AddJobFollowUps {
@@ -783,6 +788,9 @@ pub enum Command {
         squash: bool,
         remove_worktree: bool,
         delete_branch: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
     },
     // The files of a sub-thread's worktree become uncommitted changes in the folder of the thread above it.
     MergeIntoParent {
@@ -795,7 +803,8 @@ pub enum Command {
     BringBackWorktree {
         thread_id: String,
     },
-    // Titles and message text over all threads. A new search stops the one before.
+    // Titles and message text over all threads. A new search stops the one before. A desktop that passes a search on sets
+    // `client`, here and below, so that its phones do not stop each other's.
     SearchThreads {
         query: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -807,15 +816,24 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         environment_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        client: Option<String>,
     },
     SearchInFiles {
         project_id: String,
         search_id: u32,
         query: FileSearchQuery,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        client: Option<String>,
     },
     CancelSearchInFiles {
         project_id: String,
         search_id: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        client: Option<String>,
     },
     // Sessions of the agents' own command lines, made outside Mood Code on the desktop itself.
     SearchSessions {
@@ -843,6 +861,49 @@ pub enum Command {
         id: String,
         place: SessionPlace,
         resume: bool,
+    },
+    // Which models of an account the menus offer, and in which order (`agentSettings.v1`).
+    ListAccountModels {
+        provider_id: String,
+    },
+    SetAccountModel {
+        provider_id: String,
+        model: String,
+        change: AccountModelChange,
+    },
+    // Simulators (`simulators.v1`). A `deviceId` is one that `listSimulators` returned.
+    ListSimulators,
+    // Boots the device and shows it on the computer. Answers once it can be used, which can take minutes the first time.
+    OpenSimulator {
+        device_id: String,
+    },
+    ShutDownSimulator {
+        device_id: String,
+    },
+    // Pictures arrive as `simulatorPicture` until unwatched or the connection closes. A connection watches one device; a
+    // new watch ends the one before. `maxSide` is the longer side in pixels.
+    WatchSimulator {
+        device_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        max_side: Option<u32>,
+    },
+    UnwatchSimulator,
+    // Only for the device this connection watches. The first input on a device can take minutes.
+    SendSimulatorInput {
+        device_id: String,
+        input: SimulatorInput,
+    },
+    // Push (`push.v1`). The token and the events replace the ones from before; phones only.
+    RegisterPush {
+        token: String,
+        events: Vec<PushEvent>,
+    },
+    UnregisterPush,
+    GetPush,
+    // `id` is what the notification carried in its data.
+    OpenPush {
+        id: String,
     },
     TerminalList {
         project_id: String,
@@ -1440,6 +1501,9 @@ pub enum CommandResult {
         commit: Option<String>,
         removed: bool,
         problem: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        branch_deleted: bool,
     },
     MergeIntoParent {
         files: u32,
@@ -1485,6 +1549,36 @@ pub enum CommandResult {
     ImportSession {
         thread_id: String,
         is_new: bool,
+    },
+    ListAccountModels {
+        models: Vec<AccountModelView>,
+    },
+    SetAccountModel {
+        models: Vec<AccountModelView>,
+    },
+    // `notes` is what the computer lacks; a platform without devices and without a note simply has none.
+    ListSimulators {
+        simulators: Vec<SimulatorView>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SimulatorNote>>", optional))]
+        notes: Vec<SimulatorNote>,
+    },
+    OpenSimulator,
+    ShutDownSimulator,
+    WatchSimulator,
+    UnwatchSimulator,
+    SendSimulatorInput,
+    RegisterPush {
+        events: Vec<PushEvent>,
+    },
+    UnregisterPush,
+    // The token itself is never sent back.
+    GetPush {
+        registered: bool,
+        events: Vec<PushEvent>,
+    },
+    OpenPush {
+        target: PushTarget,
     },
     TerminalList {
         terminals: Vec<TerminalView>,
@@ -1776,6 +1870,18 @@ impl Command {
             | Self::SearchSessions { .. }
             | Self::GetSession { .. }
             | Self::ImportSession { .. }
+            | Self::ListAccountModels { .. }
+            | Self::SetAccountModel { .. }
+            | Self::ListSimulators
+            | Self::OpenSimulator { .. }
+            | Self::ShutDownSimulator { .. }
+            | Self::WatchSimulator { .. }
+            | Self::UnwatchSimulator
+            | Self::SendSimulatorInput { .. }
+            | Self::RegisterPush { .. }
+            | Self::UnregisterPush
+            | Self::GetPush
+            | Self::OpenPush { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

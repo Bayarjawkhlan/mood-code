@@ -212,6 +212,7 @@
     "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
   },
   { "type": "addJobFromThread", "threadId": "thread-9" },
+  { "type": "addJobFromThread", "threadId": "thread-9", "requestId": "req-9" },
   {
     "type": "addJobFollowUps",
     "jobId": "job-1",
@@ -631,6 +632,7 @@
     "lookId": "look-2",
     "squash": true,
     "removeWorktree": true,
+    "requestId": "req-10",
     "deleteBranch": false
   },
   { "type": "mergeIntoParent", "threadId": "thr-2" },
@@ -641,6 +643,7 @@
   },
   { "type": "bringBackWorktree", "threadId": "thr-1" },
   { "type": "searchThreads", "query": "csv export" },
+  { "type": "searchThreads", "query": "csv export", "client": "phone-1" },
   {
     "type": "searchThreads",
     "query": "csv export",
@@ -663,6 +666,8 @@
     }
   },
   { "type": "cancelSearchInFiles", "projectId": "proj-1", "searchId": 2 },
+  { "type": "searchInFiles", "projectId": "proj-1", "searchId": 3, "query": { "pattern": "TODO" }, "client": "phone-1" },
+  { "type": "cancelSearchInFiles", "projectId": "proj-1", "searchId": 3, "client": "phone-1" },
   { "type": "searchSessions", "query": "" },
   { "type": "searchSessions", "query": "login", "source": "codex", "offset": 50, "limit": 50 },
   { "type": "getSession", "source": "claude", "id": "0c9d" },
@@ -675,5 +680,31 @@
     "id": "1a2c",
     "place": { "type": "project", "projectId": "proj-1" },
     "resume": false
-  }
+  },
+  {"type": "setServerSetting", "change": {"setting": "number", "key": "autoSettleDays", "value": 14}},
+  {"type": "setServerSetting", "change": {"setting": "pick", "key": "mergeWith", "value": "squash"}},
+  {"type": "setServerSetting", "change": {"setting": "fallbackChain", "steps": [{"providerId": "claude:work", "model": null}, {"providerId": "codex:default", "model": "gpt-6"}]}},
+  {"type": "setServerSetting", "change": {"setting": "snoozePresets", "presets": [{"type": "after", "minutes": 60}, {"type": "at", "day": "tomorrow", "time": "09:00"}]}},
+  {"type": "setServerSetting", "change": {"setting": "helper", "role": "threadTitles", "providerId": "claude:default", "model": "haiku"}},
+  {"type": "setServerSetting", "change": {"setting": "helper", "role": "jobReviews", "providerId": null, "model": null}},
+  {"type": "listAccountModels", "providerId": "claude:default"},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "favorite", "favorite": true}},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "hidden", "hidden": false}},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "moveUp"}},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "moveDown"}},
+  {"type": "listSimulators"},
+  {"type": "openSimulator", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"},
+  {"type": "shutDownSimulator", "deviceId": "Medium_Phone_API_35"},
+  {"type": "watchSimulator", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"},
+  {"type": "watchSimulator", "deviceId": "Medium_Phone_API_35", "maxSide": 800},
+  {"type": "unwatchSimulator"},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "tap", "x": 0.5, "y": 0.25}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "swipe", "fromX": 0.5, "fromY": 0.75, "toX": 0.5, "toY": 0.25}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "text", "text": "--help"}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "key", "key": "home"}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "openUrl", "url": "https://example.com"}},
+  {"type": "registerPush", "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "events": ["finished", "needsInput", "failed", "usageLimit"]},
+  {"type": "unregisterPush"},
+  {"type": "getPush"},
+  {"type": "openPush", "id": "b3b1c8f0a4a14f0f9b8f4a2d6c1e7a55"}
 ]

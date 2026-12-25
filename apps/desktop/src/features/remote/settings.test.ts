@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SettingChange } from '@mood-code/protocol'
+import '@/lib/test-page'
 import type { Settings } from '@/features/settings/types'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { PHONE_TOGGLES, accountCommand, maskEmail, serverSettingsView, settingsPatch } from './settings'
@@ -27,61 +28,74 @@ const codex = instance('codex:default', 'codex')
 const off = instance('codex:work', 'codex', false)
 const instances = [claude, codex, off]
 
+const settings = {
+  access: 'autoEdits',
+  defaultAgent: 'claude',
+  defaultModel: 'opus',
+  defaultEffort: '',
+  terminalShell: '/bin/zsh',
+  fallbackChain: [],
+  snoozePresets: [],
+  ...Object.fromEntries(PHONE_TOGGLES.map((key) => [key, false]))
+} as unknown as Settings
+
+const context = { settings, instances, modelIdsOf: () => [], now: new Date() }
+
 describe('settingsPatch', () => {
   it('takes a known access level and refuses anything else', () => {
-    expect(settingsPatch({ setting: 'access', access: 'full' }, instances)).toEqual({
+    expect(settingsPatch({ setting: 'access', access: 'full' }, context)).toEqual({
       ok: true,
       patch: { access: 'full' },
       appliesDefault: false
     })
     const unknown = { setting: 'access', access: 'root' } as unknown as SettingChange
-    expect(settingsPatch(unknown, instances).ok).toBe(false)
+    expect(settingsPatch(unknown, context).ok).toBe(false)
   })
 
   it('takes only switches on the allow-list', () => {
     for (const key of PHONE_TOGGLES) {
-      expect(settingsPatch({ setting: 'toggle', key, value: true }, instances)).toEqual({
+      expect(settingsPatch({ setting: 'toggle', key, value: true }, context)).toEqual({
         ok: true,
         patch: { [key]: true },
         appliesDefault: false
       })
     }
     for (const key of ['terminalShell', 'customFormatters', 'skippedUpdateVersion', 'update', '__proto__', 'theme']) {
-      expect(settingsPatch({ setting: 'toggle', key, value: true }, instances).ok).toBe(false)
+      expect(settingsPatch({ setting: 'toggle', key, value: true }, context).ok).toBe(false)
     }
   })
 
   it('refuses a switch value that is not a boolean', () => {
     const change = { setting: 'toggle', key: 'autoSettle', value: '/bin/sh' } as unknown as SettingChange
-    expect(settingsPatch(change, instances).ok).toBe(false)
+    expect(settingsPatch(change, context).ok).toBe(false)
   })
 
   it('refuses an unknown kind of change', () => {
     const change = { setting: 'terminalShell', value: '/bin/sh' } as unknown as SettingChange
-    expect(settingsPatch(change, instances)).toMatchObject({ ok: false })
+    expect(settingsPatch(change, context)).toMatchObject({ ok: false })
   })
 
   it('sets the default model on an enabled account only', () => {
     const pick = { providerId: 'codex:default', model: 'gpt-5', effort: 'high' }
-    expect(settingsPatch({ setting: 'defaultModel', pick }, instances)).toEqual({
+    expect(settingsPatch({ setting: 'defaultModel', pick }, context)).toEqual({
       ok: true,
       patch: { defaultAgent: 'codex', defaultInstance: 'codex:default', defaultModel: 'gpt-5', defaultEffort: 'high' },
       appliesDefault: true
     })
     const disabled = { providerId: 'codex:work', model: null, effort: null }
-    expect(settingsPatch({ setting: 'defaultModel', pick: disabled }, instances).ok).toBe(false)
+    expect(settingsPatch({ setting: 'defaultModel', pick: disabled }, context).ok).toBe(false)
     const missing = { providerId: 'nope', model: null, effort: null }
-    expect(settingsPatch({ setting: 'defaultModel', pick: missing }, instances).ok).toBe(false)
+    expect(settingsPatch({ setting: 'defaultModel', pick: missing }, context).ok).toBe(false)
   })
 
   it('drops the effort with the CLI default model and refuses oversized ids', () => {
     const pick = { providerId: 'claude:default', model: null, effort: 'high' }
-    expect(settingsPatch({ setting: 'defaultModel', pick }, instances)).toMatchObject({
+    expect(settingsPatch({ setting: 'defaultModel', pick }, context)).toMatchObject({
       ok: true,
       patch: { defaultModel: '', defaultEffort: '' }
     })
     const long = { providerId: 'claude:default', model: 'x'.repeat(201), effort: null }
-    expect(settingsPatch({ setting: 'defaultModel', pick: long }, instances).ok).toBe(false)
+    expect(settingsPatch({ setting: 'defaultModel', pick: long }, context).ok).toBe(false)
   })
 })
 
@@ -91,15 +105,6 @@ describe('maskEmail', () => {
     expect(maskEmail('no-at-sign')).toBe('•••')
   })
 })
-
-const settings = {
-  access: 'autoEdits',
-  defaultAgent: 'claude',
-  defaultModel: 'opus',
-  defaultEffort: '',
-  terminalShell: '/bin/zsh',
-  ...Object.fromEntries(PHONE_TOGGLES.map((key) => [key, false]))
-} as unknown as Settings
 
 describe('serverSettingsView', () => {
   it('masks emails, hides plans of signed-out accounts and lists only allowed switches', () => {

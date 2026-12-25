@@ -11,7 +11,7 @@ use objc2_core_foundation::{
     kCFRunLoopDefaultMode,
 };
 use objc2_core_graphics::{
-    CGEvent, CGEventField, CGEventSource, CGEventSourceStateID, CGEventTapLocation,
+    CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation,
     CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType, CGMouseButton,
 };
 use tauri::AppHandle;
@@ -70,6 +70,16 @@ fn code_and_bit(key: TriggerKey) -> (u16, u64) {
     }
 }
 
+// `CGEventSource::key_state` lists a right-hand modifier as its left twin, so asking it for the right one always says no.
+// These flags are set for either side.
+fn is_down_in(flags: CGEventFlags, key: TriggerKey) -> bool {
+    flags.contains(match key {
+        TriggerKey::ControlLeft | TriggerKey::ControlRight => CGEventFlags::MaskControl,
+        TriggerKey::AltLeft | TriggerKey::AltRight => CGEventFlags::MaskAlternate,
+        TriggerKey::MetaLeft | TriggerKey::MetaRight => CGEventFlags::MaskCommand,
+    })
+}
+
 // Letting go of another modifier is no use of the trigger as a modifier.
 fn is_press(kind: CGEventType, code: i64, flags: u64) -> bool {
     match kind {
@@ -86,7 +96,7 @@ fn is_press(kind: CGEventType, code: i64, flags: u64) -> bool {
 }
 
 pub struct Keys {
-    code: u16,
+    key: TriggerKey,
     is_off: Arc<AtomicBool>,
     // Dropping it wakes the thread while it waits for the permission.
     _stop: Sender<()>,
@@ -94,6 +104,7 @@ pub struct Keys {
 }
 
 struct Watch {
+    key: TriggerKey,
     code: u16,
     bit: u64,
     is_down: Cell<bool>,
@@ -170,7 +181,7 @@ impl Watch {
         if let Some(modifiers) = self.modifiers.get() {
             CGEvent::tap_enable(modifiers, true);
         }
-        self.change(self.is_down.get() && is_code_held(self.code));
+        self.change(self.is_down.get() && is_held(self.key));
     }
 
     fn is_awake(&self) -> bool {
@@ -250,8 +261,11 @@ fn watch_until_lost(watch: &Watch) -> bool {
     watch.is_off.load(Ordering::SeqCst)
 }
 
-fn is_code_held(code: u16) -> bool {
-    CGEventSource::key_state(CGEventSourceStateID::HIDSystemState, code)
+fn is_held(key: TriggerKey) -> bool {
+    is_down_in(
+        CGEventSource::flags_state(CGEventSourceStateID::HIDSystemState),
+        key,
+    )
 }
 
 fn is_button_held() -> bool {
@@ -277,6 +291,7 @@ impl Keys {
                 if is_allowed() {
                     was_told = false;
                     let watch = Watch {
+                        key,
                         code,
                         bit,
                         is_down: Cell::new(false),
@@ -300,7 +315,7 @@ impl Keys {
             }
         });
         Self {
-            code,
+            key,
             is_off,
             _stop: stop,
             app: app.clone(),
@@ -308,7 +323,7 @@ impl Keys {
     }
 
     pub fn is_held(&self) -> bool {
-        is_code_held(self.code)
+        is_held(self.key)
     }
 
     pub fn watch_escape(&self, is_on: bool) {
@@ -495,5 +510,21 @@ mod tests {
             assert!(is_press(kind, 0, 0));
         }
         assert!(!is_press(CGEventType::LeftMouseUp, 0, 0));
+    }
+
+    #[test]
+    fn a_held_trigger_is_seen_on_both_sides() {
+        use TriggerKey::{AltLeft, AltRight, ControlRight, MetaLeft, MetaRight};
+        let is_down = |flags, key| is_down_in(CGEventFlags(flags), key);
+        for left_right_or_no_side in [0x8_0120, 0x8_0140, 0x8_0000] {
+            assert!(is_down(left_right_or_no_side, AltRight));
+            assert!(is_down(left_right_or_no_side, AltLeft));
+            assert!(!is_down(left_right_or_no_side, MetaRight));
+        }
+        assert!(is_down(0x10_0108, MetaLeft));
+        assert!(is_down(0x4_2100, ControlRight));
+        for nothing_held in [0, 0x100] {
+            assert!(!is_down(nothing_held, AltRight));
+        }
     }
 }

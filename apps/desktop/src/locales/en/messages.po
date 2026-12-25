@@ -1394,7 +1394,7 @@ msgstr "{file} was not formatted"
 msgid "{fileCount, plural, one {# file} other {# files}}"
 msgstr "{fileCount, plural, one {# file} other {# files}}"
 
-#: src/features/orchestration/utils.ts:1871
+#: src/features/orchestration/utils.ts:1867
 msgid "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 msgstr "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 
@@ -3792,7 +3792,7 @@ msgstr "A small, quiet set of file and folder icons."
 msgid "A strict housekeeper that trusts no package older than its changelog."
 msgstr "A strict housekeeper that trusts no package older than its changelog."
 
-#: src/features/orchestration/utils.ts:1023
+#: src/features/orchestration/utils.ts:1019
 msgid "A sub-thread has a question for you"
 msgstr "A sub-thread has a question for you"
 
@@ -5807,7 +5807,7 @@ msgstr "Both about {words}"
 msgid "Both tagged {tags}"
 msgstr "Both tagged {tags}"
 
-#: src/features/orchestration/utils.ts:1857
+#: src/features/orchestration/utils.ts:1853
 msgid "Both the sub-thread and its parent must be idle to merge."
 msgstr "Both the sub-thread and its parent must be idle to merge."
 
@@ -8345,7 +8345,7 @@ msgstr "Could not make a new folder"
 msgid "Could not make the change: {reason}"
 msgstr "Could not make the change: {reason}"
 
-#: src/features/orchestration/utils.ts:1877
+#: src/features/orchestration/utils.ts:1873
 msgid "Could not merge into the parent"
 msgstr "Could not merge into the parent"
 
@@ -8681,7 +8681,7 @@ msgstr "Could not start pairing"
 msgid "Could not start the job"
 msgstr "Could not start the job"
 
-#: src/features/orchestration/utils.ts:1285
+#: src/features/orchestration/utils.ts:1281
 msgid "Could not start the new thread"
 msgstr "Could not start the new thread"
 
@@ -9175,7 +9175,7 @@ msgstr "Debug"
 msgid "Decline"
 msgstr "Decline"
 
-#: src/features/orchestration/utils.ts:1269
+#: src/features/orchestration/utils.ts:1265
 msgid "Decline this hand-off, or ask the agent to pick another."
 msgstr "Decline this hand-off, or ask the agent to pick another."
 
@@ -15673,7 +15673,7 @@ msgstr "Merged"
 msgid "Merged changes that people can see: commands, settings, names, defaults"
 msgstr "Merged changes that people can see: commands, settings, names, defaults"
 
-#: src/features/orchestration/utils.ts:1870
+#: src/features/orchestration/utils.ts:1866
 msgid "Merged into “{title}”"
 msgstr "Merged into “{title}”"
 
@@ -19427,11 +19427,11 @@ msgstr "Parakeet TDT v2"
 msgid "Parakeet TDT v3"
 msgstr "Parakeet TDT v3"
 
-#: src/features/orchestration/utils.ts:1170
+#: src/features/orchestration/utils.ts:1166
 msgid "Parent thread “{title}” allowed {tool} once"
 msgstr "Parent thread “{title}” allowed {tool} once"
 
-#: src/features/orchestration/utils.ts:1170
+#: src/features/orchestration/utils.ts:1166
 msgid "Parent thread “{title}” denied {tool}"
 msgstr "Parent thread “{title}” denied {tool}"
 
@@ -20831,7 +20831,7 @@ msgstr "Ready to look at"
 msgid "Ready. On Wayland no app may paste into another one, so the text goes to the clipboard and you paste it with Ctrl+V."
 msgstr "Ready. On Wayland no app may paste into another one, so the text goes to the clipboard and you paste it with Ctrl+V."
 
-#: src/features/orchestration/utils.ts:1177
+#: src/features/orchestration/utils.ts:1173
 msgid "Reason: {reason}"
 msgstr "Reason: {reason}"
 
@@ -24818,7 +24818,7 @@ msgstr "Stop starting jobs at"
 msgid "Stop the agent first"
 msgstr "Stop the agent first"
 
-#: src/features/orchestration/utils.ts:1857
+#: src/features/orchestration/utils.ts:1853
 msgid "Stop the agents first"
 msgstr "Stop the agents first"
 
@@ -24865,7 +24865,7 @@ msgstr "stopped"
 msgid "Stopped"
 msgstr "Stopped"
 
-#: src/features/orchestration/utils.ts:655
+#: src/features/orchestration/utils.ts:651
 msgid "Stopped “{title}”, because a question to another project may take {minutes} minutes at most"
 msgstr "Stopped “{title}”, because a question to another project may take {minutes} minutes at most"
 
@@ -25562,7 +25562,7 @@ msgstr "That prompt was already sent, so your edit was queued as a new prompt"
 msgid "That run’s thread no longer exists"
 msgstr "That run’s thread no longer exists"
 
-#: src/features/orchestration/utils.ts:1268
+#: src/features/orchestration/utils.ts:1264
 msgid "That thread was deleted"
 msgstr "That thread was deleted"
 
@@ -25699,7 +25699,7 @@ msgstr "The agent writes a new plan and waits for your yes again. It builds noth
 msgid "The agent writes a plan before it changes a file."
 msgstr "The agent writes a plan before it changes a file."
 
-#: src/features/orchestration/utils.ts:676
+#: src/features/orchestration/utils.ts:672
 msgid "The agents asked other projects {most} questions for this prompt, which is the limit"
 msgstr "The agents asked other projects {most} questions for this prompt, which is the limit"
 
@@ -26700,7 +26700,7 @@ msgstr "The soul and all that is switched on goes into the file. Your settings d
 msgid "The speech model is missing. Mood Code downloads it now, then try again."
 msgstr "The speech model is missing. Mood Code downloads it now, then try again."
 
-#: src/features/orchestration/utils.ts:1080
+#: src/features/orchestration/utils.ts:1076
 msgid "The sub-thread stopped, so it no longer waits for this answer"
 msgstr "The sub-thread stopped, so it no longer waits for this answer"
 
@@ -27401,7 +27401,7 @@ msgid "This thread’s project was removed."
 msgstr "This thread’s project was removed."
 
 #. placeholder {0}: settled.answer.text
-#: src/features/orchestration/utils.ts:1079
+#: src/features/orchestration/utils.ts:1075
 msgid "This was already answered: {0}"
 msgstr "This was already answered: {0}"
 
@@ -28849,11 +28849,11 @@ msgstr "Wake on sub-thread results"
 msgid "Wants a trigger: {name}"
 msgstr "Wants a trigger: {name}"
 
-#: src/features/orchestration/utils.ts:1220
+#: src/features/orchestration/utils.ts:1216
 msgid "Wants to hand off work to “{title}”"
 msgstr "Wants to hand off work to “{title}”"
 
-#: src/features/orchestration/utils.ts:1220
+#: src/features/orchestration/utils.ts:1216
 msgid "Wants to hand off work to a new thread"
 msgstr "Wants to hand off work to a new thread"
 

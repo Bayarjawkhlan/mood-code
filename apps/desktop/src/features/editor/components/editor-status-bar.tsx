@@ -18,8 +18,19 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+// Registers the command; without this import it never reaches the registry.
+import '@/features/code-suggestions/commands'
+import { BarDetails } from '@/features/code-suggestions/components/bar-details'
+import { BarIcon } from '@/features/code-suggestions/components/bar-icon'
+import { barStateOf } from '@/features/code-suggestions/rules'
+import { isSetUp } from '@/features/code-suggestions/setup'
+import { useCodeSuggestions } from '@/features/code-suggestions/store'
+import type { OffReason } from '@/features/code-suggestions/types'
+import { offProjectOf } from '@/features/code-suggestions/utils'
 import { isRemotePath } from '@/features/environments/mirror'
 import { EDITOR_INDENT_OPTIONS } from '@/features/settings/constants'
+import { useSettings } from '@/features/settings/store'
+import { useWorkspace } from '@/features/workspace/store'
 import { useTranslate } from '@/lib/i18n'
 import type { TextFormat } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -318,6 +329,46 @@ const LanguagePart = ({ groupId, path }: PartProps) => {
   )
 }
 
+const SuggestionsPart = ({ groupId, path }: PartProps) => {
+  const { t } = useLingui()
+  const keys = useCodeSuggestions((state) => state.keys)
+  const health = useCodeSuggestions((state) => state.health)
+  const provider = useSettings((state) => (isSetUp(state, keys) ? state.codeSuggestionProvider : null))
+  const isOn = useSettings((state) => state.codeSuggestions)
+  const isOffHere = useWorkspace(() => offProjectOf(path) !== null)
+  const isLarge = useStatus((state) => state.large[path] !== undefined)
+  const menu = useMenu(groupId, 'suggestions')
+
+  if (provider === null) return null
+
+  const offReason = (): OffReason | null => {
+    if (!isOn) return 'everywhere'
+    if (isOffHere) return 'project'
+    return isLarge ? 'large' : null
+  }
+
+  const off = offReason()
+  const state = barStateOf(health, off !== null)
+  const label = {
+    on: t`AI suggestions: on`,
+    off: t`AI suggestions: off`,
+    slow: t`AI suggestions: slow`,
+    failed: t`AI suggestions: failed`
+  }[state]
+  return (
+    <Popover {...menu}>
+      <PopoverTrigger asChild>
+        <StatusButton aria-label={label} title={label}>
+          <BarIcon state={state} />
+        </StatusButton>
+      </PopoverTrigger>
+      <PopoverContent side='top' align='end' className='w-72 p-3' onCloseAutoFocus={backToText(path)}>
+        <BarDetails provider={provider} path={path} off={off} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export const EditorStatusBar = ({ groupId, path }: PartProps) => {
   const { t } = useLingui()
   const format = useStatus((state) => state.formats[path])
@@ -347,6 +398,7 @@ export const EditorStatusBar = ({ groupId, path }: PartProps) => {
           <EncodingPart groupId={groupId} path={path} format={format} />
         </div>
       </div>
+      <SuggestionsPart groupId={groupId} path={path} />
       <LanguagePart groupId={groupId} path={path} />
     </div>
   )

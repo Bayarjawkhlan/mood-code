@@ -604,6 +604,47 @@ export type ConnectionStatus = {
   problem: string | null
 }
 
+export type SuggestionProvider =
+  | 'openai'
+  | 'anthropic'
+  | 'openrouter'
+  | 'mistral'
+  | 'ollama'
+  | 'openaiCompatible'
+  | 'anthropicCompatible'
+// `address` counts only for Ollama and the two compatible ones; null is the usual one, which only Ollama has.
+export type SuggestionSetup = {
+  provider: SuggestionProvider
+  address: string | null
+  model: string
+  effort: string | null
+}
+// Only for providers with a saved key. `origin` is the address the key may go to.
+export type SuggestionKey = { provider: SuggestionProvider; origin: string }
+export type SuggestionFailure =
+  | { type: 'noKey' }
+  | { type: 'keyRefused'; message: string | null }
+  | { type: 'notFound'; message: string | null }
+  | { type: 'tooMany'; message: string | null }
+  | { type: 'noContact'; message: string }
+  | { type: 'timedOut' }
+  | { type: 'refused'; message: string }
+export type SuggestionAnswer =
+  | { type: 'text'; text: string; ms: number }
+  | { type: 'nothing'; ms: number }
+  | { type: 'heldBack'; why: 'file' | 'secret' }
+  | { type: 'cancelled' }
+  | { type: 'failed'; failure: SuggestionFailure }
+export type SuggestionModels =
+  | { type: 'models'; models: Array<string> }
+  | { type: 'failed'; failure: SuggestionFailure }
+export type SuggestionQuestion = {
+  setup: SuggestionSetup
+  path: string
+  before: string
+  after: string
+}
+
 export type LinearTeam = { id: string; key: string; name: string }
 export type LinearStatusFilter = 'active' | 'backlog' | 'closed' | 'all'
 export type LinearQuery = {
@@ -2267,7 +2308,13 @@ export type TraySpec = {
 // The files with unsaved text and the folders of busy terminals in one IDE window; a null key asks the windows for them.
 // `paths` hold work that would be lost; `open` is only looked at.
 export type InUse = { windowKey: string | null; paths: Array<string>; open: Array<string> }
-export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
+// `suggestionsOff` holds project ids and comes only from the main window, the one with the project settings.
+export type StateSync = {
+  source: string
+  settings: Settings
+  overrides: KeyOverrides
+  suggestionsOff?: Array<string>
+}
 
 export type FontFamily = { family: string; monospace: boolean }
 export type ThemeSort = 'downloadCount' | 'relevance' | 'averageRating' | 'timestamp'
@@ -2656,6 +2703,19 @@ export const ipc = {
   connectionTest: (service: ConnectionService) => invoke<void>('connection_test', { service }),
   connectionDisconnect: (service: ConnectionService) => invoke<void>('connection_disconnect', { service }),
   onConnectionsChanged: (handler: () => void) => listen<null>('connections-changed', () => handler()),
+  codeSuggestionKeys: () => invoke<Array<SuggestionKey>>('code_suggestion_keys'),
+  codeSuggestionKeySave: (provider: SuggestionProvider, address: string | null, key: string) =>
+    invoke<void>('code_suggestion_key_save', { provider, address, key }),
+  codeSuggestionKeyRemove: (provider: SuggestionProvider) => invoke<void>('code_suggestion_key_remove', { provider }),
+  codeSuggestionModels: (provider: SuggestionProvider, address: string | null) =>
+    invoke<SuggestionModels>('code_suggestion_models', { provider, address }),
+  codeSuggestionTest: (setup: SuggestionSetup) => invoke<SuggestionAnswer>('code_suggestion_test', { setup }),
+  codeSuggestionAsk: (id: number, question: SuggestionQuestion) =>
+    invoke<SuggestionAnswer>('code_suggestion_ask', { id, ...question }),
+  codeSuggestionCancel: (id: number) => invoke<void>('code_suggestion_cancel', { id }),
+  // Between windows only: the main window saves the keys, and an IDE window has to hear of it.
+  codeSuggestionKeysChanged: () => emit('code-suggestion-keys-changed'),
+  onCodeSuggestionKeysChanged: (handler: () => void) => listen('code-suggestion-keys-changed', () => handler()),
   linearTeams: () => invoke<Array<LinearTeam>>('linear_teams'),
   linearIssues: (query: LinearQuery) => invoke<LinearPage>('linear_issues', { query }),
   // In the order of `ids`; one that is gone or out of reach is left out.

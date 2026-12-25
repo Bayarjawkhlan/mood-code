@@ -8,6 +8,7 @@ import { startLooking } from '@/features/bots/look-runner'
 import { startBotTools } from '@/features/bots/tools'
 import { startTriggerRuns } from '@/features/bots/trigger-runs'
 import { botPath, watchBots, watchChannels } from '@/features/bots/utils'
+import { watchSuggestionKeys } from '@/features/code-suggestions/utils'
 import { watchConnections } from '@/features/connections/utils'
 import { BookmarkList } from '@/features/editor/components/bookmark-list'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
@@ -165,6 +166,8 @@ function Page() {
   useEffect(() => watchUserPlugins(), [])
 
   useEffect(() => watchConnections(), [])
+
+  useEffect(() => watchSuggestionKeys(), [])
 
   useEffect(() => watchBots(), [])
   useEffect(() => watchChannels(), [])

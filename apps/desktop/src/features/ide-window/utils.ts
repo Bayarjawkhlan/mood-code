@@ -1,11 +1,13 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { offProjectIds, withOffProjects } from '@/features/code-suggestions/utils'
 import { revealInFile } from '@/features/editor/buffers'
 import { parseSession } from '@/features/editor/session'
 import { useEditor } from '@/features/editor/store'
 import { openDocuments } from '@/features/editor/tabs'
 import { baseName } from '@/features/files/paths'
 import { revealInTree } from '@/features/files/utils'
+import { sameValue } from '@/features/settings/changed'
 import { SETTINGS_SECTIONS } from '@/features/settings/constants'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
@@ -83,12 +85,21 @@ export const syncAcrossWindows = () => {
   let isApplying = false
   const send = () => {
     if (isApplying) return
-    const payload = { source, settings: settingsSnapshot(), overrides: useShortcuts.getState().overrides }
+    const payload = {
+      source,
+      settings: settingsSnapshot(),
+      overrides: useShortcuts.getState().overrides,
+      ...(!isIdeWindow && { suggestionsOff: offProjectIds(useWorkspace.getState().projects) })
+    }
     ipc.stateSyncSend(payload).catch((error: unknown) => console.error('Could not share the settings', error))
   }
   const stopSettings = useSettings.subscribe(send)
   const stopShortcuts = useShortcuts.subscribe((state, previous) => {
     if (state.overrides !== previous.overrides) send()
+  })
+  const stopProjects = useWorkspace.subscribe((state, previous) => {
+    if (isIdeWindow || state.projects === previous.projects) return
+    if (!sameValue(offProjectIds(state.projects), offProjectIds(previous.projects))) send()
   })
   const stopListening = ipc.onStateSync((payload) => {
     if (payload.source === source) return
@@ -96,6 +107,9 @@ export const syncAcrossWindows = () => {
     try {
       useSettings.setState(payload.settings)
       useShortcuts.setState({ overrides: payload.overrides })
+      const { suggestionsOff } = payload
+      if (suggestionsOff)
+        useWorkspace.setState(({ projects }) => ({ projects: withOffProjects(projects, suggestionsOff) }))
     } finally {
       isApplying = false
     }
@@ -103,6 +117,7 @@ export const syncAcrossWindows = () => {
   return () => {
     stopSettings()
     stopShortcuts()
+    stopProjects()
     void stopListening.then((stop) => stop())
   }
 }

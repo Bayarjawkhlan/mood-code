@@ -4,6 +4,7 @@ mod appearance;
 mod automation;
 mod bots;
 mod cli_history;
+mod code_suggestions;
 mod connections;
 mod environments;
 mod error;
@@ -32,6 +33,7 @@ pub fn run() {
     let remote = remote::Remote::default();
     let environments = environments::Environments::default();
     let connections = connections::Connections::default();
+    let code_suggestions = code_suggestions::CodeSuggestions::default();
     let mut context = tauri::generate_context!();
     app::store::separate_dev_build(context.config_mut());
     let mut builder = tauri::Builder::default();
@@ -93,6 +95,7 @@ pub fn run() {
         .manage(remote.clone())
         .manage(environments.clone())
         .manage(connections.clone())
+        .manage(code_suggestions.clone())
         .manage(orchestration::Orchestration::default())
         .manage(cli_history::CliHistory::default())
         .on_window_event(terminal::on_window_event)
@@ -123,6 +126,7 @@ pub fn run() {
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             connections.init(app.handle(), app::store::data_dir(app.handle())?);
+            code_suggestions.init(app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
             workspace::edits::init(app.handle());
@@ -241,6 +245,13 @@ pub fn run() {
             git::issues::issues_list,
             git::issues::issues_view,
             git::issues::issues_labels,
+            code_suggestions::code_suggestion_keys,
+            code_suggestions::code_suggestion_key_save,
+            code_suggestions::code_suggestion_key_remove,
+            code_suggestions::code_suggestion_models,
+            code_suggestions::code_suggestion_test,
+            code_suggestions::code_suggestion_ask,
+            code_suggestions::code_suggestion_cancel,
             connections::connections_list,
             connections::connection_connect,
             connections::connection_test,

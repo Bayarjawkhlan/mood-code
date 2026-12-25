@@ -29,7 +29,9 @@ pub use edit::{FolderInput, NoteInput, SavedNote};
 pub use graph::{Backlink, VaultGraph};
 use mcp::{BotTools, Gate};
 use vault::Vault;
-pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret, one_line, slugify};
+pub use vault::{
+    Applied, NoteEntry, ProjectRef, Undo, code_holds_secret, contains_secret, one_line, slugify,
+};
 
 pub fn serve_mcp_if_asked() -> Option<i32> {
     let args: Vec<String> = std::env::args().skip(1).collect();

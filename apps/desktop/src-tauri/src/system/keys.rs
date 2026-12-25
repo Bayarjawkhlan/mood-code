@@ -7,7 +7,17 @@ use mood_protocol::handshake::Zeroizing;
 use crate::error::{AppError, AppResult};
 
 // A key file that is not in this list can be read back through any command that opens a file.
-pub const KEY_FILES: [&str; 3] = ["linear-key", "remote-key", "environment-key"];
+pub const KEY_FILES: [&str; 9] = [
+    "linear-key",
+    "remote-key",
+    "environment-key",
+    "suggestions-openai-key",
+    "suggestions-anthropic-key",
+    "suggestions-openrouter-key",
+    "suggestions-mistral-key",
+    "suggestions-other-openai-key",
+    "suggestions-other-anthropic-key",
+];
 
 // The service, account and file are on disk already; renaming one loses the key it names.
 #[derive(Clone, Copy)]

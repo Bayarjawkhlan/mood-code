@@ -274,8 +274,14 @@ pub struct SearchHit {
     pub snippet: String,
 }
 
-static SECRET_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
-    [
+fn patterns(all: &[&str]) -> Vec<Regex> {
+    all.iter()
+        .filter_map(|pattern| Regex::new(pattern).ok())
+        .collect()
+}
+
+static KEY_SHAPES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    patterns(&[
         r"sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}",
         r"\bgh[pousr]_[A-Za-z0-9]{30,}",
         r"github_pat_[A-Za-z0-9_]{20,}",
@@ -284,12 +290,24 @@ static SECRET_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         r"AIza[0-9A-Za-z_\-]{35}",
         r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
         r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}",
-        r#"(?i)\b(?:api[_-]?key|secret|token|passw(?:or)?d|bearer)\b["']?\s*[:=]\s*["']?[^\s"']{8,}"#,
         r"(?i)\bbearer\s+[A-Za-z0-9._\-]{20,}",
-    ]
-    .iter()
-    .filter_map(|pattern| Regex::new(pattern).ok())
-    .collect()
+    ])
+});
+
+static NAMED_SECRETS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    patterns(&[
+        r#"(?i)\b(?:api[_-]?key|secret|token|passw(?:or)?d|bearer)\b["']?\s*[:=]\s*["']?[^\s"']{8,}"#,
+    ])
+});
+
+// In code `token: Token` and `password = read()` are everywhere, so only a value written out counts: in quotes, or on
+// a line of its own as in a settings file.
+static NAMED_SECRETS_IN_CODE: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    patterns(&[
+        r#"(?i)passw(?:or)?d["']?\s*(?::=|[:=])\s*["'`][^\s"'`$<>{}]{8,}["'`]"#,
+        r#"(?i)(?:api[_-]?key|secret|token)["']?\s*(?::=|[:=])\s*["'`][^\s"'`$<>{}]*[0-9][^\s"'`$<>{}]*["'`]"#,
+        r#"(?m)^\s*(?:export\s+)?[A-Z0-9_]*(?:API_?KEY|SECRET|TOKEN|PASSW(?:OR)?D)\s*[:=]\s*[^\s"'$<>{}()]{8,}\s*$"#,
+    ])
 });
 
 // A long run of mixed-case letters and digits with few separators reads as a key, unlike slugs and paths.
@@ -322,8 +340,20 @@ fn has_hex_key(text: &str) -> bool {
     })
 }
 
+fn has_any(patterns: &[Regex], text: &str) -> bool {
+    patterns.iter().any(|pattern| pattern.is_match(text))
+}
+
 pub fn contains_secret(text: &str) -> bool {
-    SECRET_PATTERNS.iter().any(|pattern| pattern.is_match(text))
+    has_any(&NAMED_SECRETS, text) || contains_key(text)
+}
+
+pub fn code_holds_secret(text: &str) -> bool {
+    has_any(&NAMED_SECRETS_IN_CODE, text) || contains_key(text) || has_password(text)
+}
+
+fn contains_key(text: &str) -> bool {
+    has_any(&KEY_SHAPES, text)
         || has_hex_key(text)
         || text
             .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`'))

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { watchSuggestionKeys } from '@/features/code-suggestions/utils'
 import { BookmarkList } from '@/features/editor/components/bookmark-list'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
@@ -52,6 +53,7 @@ export const IdeWorkbench = () => {
   useEffect(() => shareInUse(), [])
   useEffect(() => watchRevealRequests(), [])
   useEffect(() => watchUserPlugins(), [])
+  useEffect(() => watchSuggestionKeys(), [])
 
   useEffect(() => watchTerminalFocus(), [])
 

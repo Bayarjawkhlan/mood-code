@@ -21,8 +21,14 @@ const Left = ({ file, count, sides: { ours, theirs } }: LeftProps) => {
       return file.isOnDisk ? <Trans>moved on one side</Trans> : <Trans>moved or deleted</Trans>
     case 'bothChanged':
       if (!file.isOnDisk) return <Trans>moved or deleted</Trans>
-      if (count === null) return <Trans>not text</Trans>
-      return count === 0 ? <Trans>none left</Trans> : <Plural value={count} one='# conflict' other='# conflicts' />
+      if (count === null) return <Trans>both changed · not text</Trans>
+      return count === 0 ? (
+        <Trans>both changed · none left</Trans>
+      ) : (
+        <Trans>
+          both changed · <Plural value={count} one='# conflict' other='# conflicts' />
+        </Trans>
+      )
   }
 }
 
@@ -31,6 +37,7 @@ export const ConflictsList = ({ location }: { location: ActiveLocation }) => {
   const { root } = location
   const { sides, files } = useConflicts(root)
   const onScreen = useGitEditor((state) => state.onScreen)
+  const hasBar = useGitEditor((state) => state.unfinished?.root === root)
 
   if (files.length === 0) return null
 
@@ -44,26 +51,29 @@ export const ConflictsList = ({ location }: { location: ActiveLocation }) => {
         <span className='rounded-sm bg-sidebar-accent px-1.5 text-[10px] text-foreground tabular-nums'>
           {conflicts}
         </span>
-        <IconTooltip label={t`Let the agent fix it`}>
-          <button
-            type='button'
-            aria-label={t`Let the agent fix it`}
-            onClick={() => void solveWithAgent(location)}
-            className='ml-auto icon-action focus-ring'
-          >
-            <BotIcon />
-          </button>
-        </IconTooltip>
+        {hasBar ? null : (
+          <IconTooltip label={t`Let the agent fix it`}>
+            <button
+              type='button'
+              aria-label={t`Let the agent fix it`}
+              onClick={() => void solveWithAgent(location)}
+              className='ml-auto icon-action focus-ring'
+            >
+              <BotIcon />
+            </button>
+          </IconTooltip>
+        )}
       </div>
       <ul className='flex flex-col'>
         {files.map((file) => {
           const { path } = file
           const name = baseName(path)
+          const folder = path.slice(0, Math.max(0, path.length - name.length - 1))
           const count = leftIn(file, onScreen[joinPath(root, path)])
           return (
             <li
               key={path}
-              className='flex h-[22px] items-center rounded focus-within:bg-sidebar-accent hover:bg-sidebar-accent'
+              className='flex h-10 items-center rounded focus-within:bg-sidebar-accent hover:bg-sidebar-accent'
             >
               <button
                 type='button'
@@ -73,9 +83,16 @@ export const ConflictsList = ({ location }: { location: ActiveLocation }) => {
                 className='flex h-full min-w-0 flex-1 items-center gap-1.5 rounded pl-1 text-left text-xs focus-ring'
               >
                 <FileIcon name={name} className='size-3.5' />
-                <span className='min-w-0 truncate'>{name}</span>
-                <span className='ml-auto max-w-[60%] shrink-0 truncate pr-1 text-[11px] text-muted-foreground'>
-                  <Left file={file} count={count} sides={sides} />
+                <span className='flex min-w-0 flex-col'>
+                  <span className='flex min-w-0 items-baseline gap-1.5'>
+                    <span className='max-w-full shrink-0 truncate'>{name}</span>
+                    {folder ? (
+                      <span className='min-w-0 truncate text-[11px] text-muted-foreground'>{folder}</span>
+                    ) : null}
+                  </span>
+                  <span className='truncate text-[11px] text-muted-foreground'>
+                    <Left file={file} count={count} sides={sides} />
+                  </span>
                 </span>
               </button>
               {canDelete(file) ? (

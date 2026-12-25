@@ -111,6 +111,11 @@ export const markSolved = async (root: string, path: string) => {
   await stagePaths(root, [relative])
 }
 
+// One after the other: each one stages, and Git allows only one at a time.
+export const markAllSolved = async ({ root, files }: { root: string; files: ReadonlyArray<GitConflictFile> }) => {
+  for (const { path } of files) await markSolved(root, joinPath(root, path))
+}
+
 export const deleteConflicted = async (root: string, { path, isOnDisk }: GitConflictFile) => {
   const file = joinPath(root, path)
   const name = baseName(path)

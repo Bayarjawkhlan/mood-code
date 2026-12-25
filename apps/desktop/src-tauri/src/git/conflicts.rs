@@ -48,8 +48,8 @@ pub struct ConflictFile {
 // The names of the two sides. In a rebase Git calls the branch that is built on `ours`, and the own commits `theirs`.
 #[derive(Serialize, Debug, Default, PartialEq, Eq)]
 pub struct Sides {
-    ours: Option<String>,
-    theirs: Option<String>,
+    pub(super) ours: Option<String>,
+    pub(super) theirs: Option<String>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -148,7 +148,7 @@ async fn name_of(root: &str, commit: &str) -> Option<String> {
     }
 }
 
-async fn sides(root: &str) -> Sides {
+pub(super) async fn sides(root: &str) -> Sides {
     let Some(dir) = line_of(root, &["rev-parse", "--absolute-git-dir"]).await else {
         return Sides::default();
     };

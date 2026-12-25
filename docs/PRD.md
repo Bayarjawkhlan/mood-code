@@ -119,8 +119,12 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Conflicts** (spec `desktop/0091`): both sides are coloured, with a button that keeps each side by its branch name,
   and Keep both (⌘R 1, 2 and 3; ⌘R N goes to the next one, also in the next file). The Git tab lists the files that
   are left and counts what is open. A file that one side deleted or moved can be kept or deleted. One with a marker
-  left in it is not marked as solved. Let the agent fix it writes a message for a new thread in the same folder, which
-  the person reads and sends.
+  left in it is not marked as solved. While a merge, rebase, cherry-pick or revert is unfinished, a bar at the top of
+  the Git tab names it and both branches, and stays until it is over. **Resolve with an agent** writes a message for a
+  new thread in the same folder, which the person reads and sends. **Mark all as solved** shows once no conflict line is
+  left, and **Continue** once every file is solved. **Cancel merge** (or rebase, cherry-pick, revert) is in its … menu
+  and asks first, because it throws away what was solved. The Git tab also follows `git add` and commits made in a
+  terminal.
 - **Editing with less typing**: join, sort and unique lines, change case (upper, lower, title, camel, snake, kebab), swap
   characters (⌃T), shrink selection (⌃⇧⌘←), fold one level (⌘K ⌘1 to ⌘7) or all (⌘K ⌘0, ⌘K ⌘J unfolds) and go to line
   (⌃G). They work with several cursors and are one undo step each. **Emmet** turns a short form such as `ul>li*3` or

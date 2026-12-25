@@ -23,6 +23,7 @@ import { FindSessionsDialog } from '@/features/find-sessions/components/find-ses
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
+import { useFollowGit } from '@/features/git/utils'
 import { IdeWorkbench } from '@/features/ide-window/components/ide-workbench'
 import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/utils'
 import { watchTray } from '@/features/inbox/utils'
@@ -219,6 +220,8 @@ function Page() {
       void unlisten.then((stop) => stop())
     }
   }, [rootPath, refreshFiles, refreshGit])
+
+  useFollowGit(rootPath)
 
   // Only a drag or a keyboard resize is remembered; a narrow window's clamped width must not replace the saved one.
   const handleOuterLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {

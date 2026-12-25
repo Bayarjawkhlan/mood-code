@@ -8,6 +8,7 @@ pub mod lines;
 pub mod pull_requests;
 pub mod snapshots;
 pub mod source_control;
+pub mod unfinished;
 mod unused;
 pub mod worktrees;
 
@@ -185,6 +186,8 @@ fn git(root: &str) -> Command {
         .env_remove("GIT_WORK_TREE")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_LITERAL_PATHSPECS", "1")
+        // A status that rewrites the index would wake the watcher of that file, which asks for the status again.
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .stdin(Stdio::null())
         .kill_on_drop(true);
     command

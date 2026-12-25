@@ -4,7 +4,17 @@ export type GitChange = 'modified' | 'added' | 'untracked' | 'renamed' | 'delete
 // What happens after the commit: nothing, a push, or a push and a pull request.
 export type CommitPlan = 'commit' | 'commitPush' | 'createPr'
 
-export type GitAction = CommitPlan | 'push' | 'amend' | 'generate' | 'checkout' | 'branch' | 'init' | 'files'
+export type GitAction =
+  | CommitPlan
+  | 'push'
+  | 'amend'
+  | 'generate'
+  | 'checkout'
+  | 'branch'
+  | 'init'
+  | 'files'
+  | 'continue'
+  | 'cancel'
 
 // `step` is the button text while the action runs ("Pushing…").
 export type GitBusy = { action: GitAction; step: string | null }

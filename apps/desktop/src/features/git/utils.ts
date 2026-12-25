@@ -90,6 +90,25 @@ export const useGitOverview = (root: string | null) => {
   }, [root, status])
 }
 
+// `git add` or a commit in a terminal changes no file of the project. In a worktree Git keeps its own files elsewhere,
+// where nothing watches them, so coming back to the window asks again.
+export const useFollowGit = (root: string | null) => {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ask = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void useGit.getState().refresh(root), 300)
+    }
+    const unlisten = ipc.onGitChanged(ask)
+    window.addEventListener('focus', ask)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', ask)
+      void unlisten.then((stop) => stop())
+    }
+  }, [root])
+}
+
 const runFileAction = async (root: string, failure: string, action: () => Promise<void>) => {
   try {
     await action()
@@ -173,7 +192,7 @@ export const discardPaths = (root: string, paths: Array<string>) =>
 type Step = (text: string) => void
 
 // One action at a time; its step text shows on its button, failures go to a toast.
-const runAction = async (root: string, action: GitAction, work: (step: Step) => Promise<void>) => {
+export const runAction = async (root: string, action: GitAction, work: (step: Step) => Promise<void>) => {
   const git = useGit.getState()
   if (git.busy) return
   git.setBusy({ action, step: null })

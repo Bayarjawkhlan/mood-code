@@ -8,6 +8,7 @@ import { OpenInOneEditor } from '@/features/excerpts/components/open-in-one-edit
 import { openChanges } from '@/features/excerpts/sources'
 import { ConflictsList } from '@/features/git-editor/components/conflicts-list'
 import { FileHistory } from '@/features/git-editor/components/file-history'
+import { UnfinishedBar } from '@/features/git-editor/components/unfinished-bar'
 import { useGitEditor } from '@/features/git-editor/store'
 import { IssuesButton } from '@/features/issues/components/issues-button'
 import { PullRequestsButton } from '@/features/pull-requests/components/pull-requests-button'
@@ -99,6 +100,7 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
       ) : (
         <>
           <ReviewBar target={{ kind: 'local', root }} className='border-t' />
+          <UnfinishedBar location={location} />
           <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
             <div className='flex flex-col gap-3 p-2'>
               <GitActions

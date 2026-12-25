@@ -255,7 +255,8 @@ export function SwipeRow({ thread, primary = 'settle', children }: SwipeRowProps
         setOpen(false)
       }
       return {
-        activeOffsetX: [-12, 12] as [number, number],
+        // A right swipe closes an open row and otherwise belongs to the drawer, whose pan starts later than this one.
+        ...(open ? { activeOffsetX: [-8, 8] as [number, number] } : { activeOffsetX: -12, failOffsetX: 8 }),
         failOffsetY: [-12, 12] as [number, number],
         onActivate: () => {
           'worklet'
@@ -291,7 +292,7 @@ export function SwipeRow({ thread, primary = 'settle', children }: SwipeRowProps
           )
         }
       }
-    }, [panel, start, translation, width, full, expanded])
+    }, [open, panel, start, translation, width, full, expanded])
   )
 
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: translation.get() }] }))

@@ -1,0 +1,257 @@
+import { useCallback, useMemo, useState } from 'react'
+
+import { FlatList, Pressable, View } from 'react-native'
+
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
+import { CAPABILITY_INBOX, CAPABILITY_PULL_REQUESTS, CAPABILITY_SCHEDULES, type ProjectView } from '@mood-code/protocol'
+import * as Haptics from 'expo-haptics'
+import { type Href, router } from 'expo-router'
+import type { DrawerContentComponentProps } from 'expo-router/drawer'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+
+import { Icon, type IconName } from '@/components/icon'
+import { SearchField } from '@/components/search-field'
+import { useConnectionLabel } from '@/components/status-capsule'
+import { Txt } from '@/components/text'
+import { setSettings } from '@/connection/session'
+import { DrawerProjectRow, DrawerThreadRow, PageRow, SettledHeadingRow } from '@/features/drawer/drawer-row'
+import { type DrawerPage, type DrawerRow, drawerRowKey, drawerRows, toggleFolded } from '@/features/drawer/rows'
+import { badgeText } from '@/features/inbox/utils'
+import { environmentNames } from '@/features/threads/utils'
+import { openThread } from '@/lib/open-thread'
+import { useNow } from '@/lib/use-now'
+import { useActiveDesktop, useConnection, useKnownCapability } from '@/stores/connection'
+import { useInbox } from '@/stores/inbox'
+import { useThreads } from '@/stores/threads'
+import { HAIRLINE, RADIUS } from '@/theme/identity'
+import { useTheme } from '@/theme/use-theme'
+
+const PAGES: Record<DrawerPage, { title: MessageDescriptor; icon: IconName; href: Href }> = {
+  inbox: { title: msg`Inbox`, icon: 'inbox', href: '/inbox' },
+  threads: { title: msg`Threads`, icon: 'threads', href: '/threads' },
+  schedules: { title: msg`Automations`, icon: 'automation', href: '/schedules' },
+  pulls: { title: msg`Pull requests`, icon: 'pullRequest', href: '/pulls' }
+}
+
+function FooterButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole='button'
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.5 : 1
+      })}
+    >
+      <Icon name={icon} size={20} color={theme.text} />
+    </Pressable>
+  )
+}
+
+function Heading({ title }: { title: string }) {
+  return (
+    <Txt
+      variant='label'
+      weight='medium'
+      tone='secondary'
+      accessibilityRole='header'
+      style={{ paddingHorizontal: 18, paddingTop: 20, paddingBottom: 6 }}
+    >
+      {title}
+    </Txt>
+  )
+}
+
+export function DrawerContent({ state, navigation }: DrawerContentComponentProps) {
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  const { t } = useLingui()
+  const now = useNow(30_000)
+  const hasInbox = useKnownCapability(CAPABILITY_INBOX)
+  const hasSchedules = useKnownCapability(CAPABILITY_SCHEDULES)
+  const hasPulls = useKnownCapability(CAPABILITY_PULL_REQUESTS)
+  const desktopName = useActiveDesktop()?.machineName
+  const connection = useConnectionLabel()
+  const sorting = useConnection((store) => store.settings.threadSorting)
+  const settledSection = useConnection((store) => store.settings.settledSection)
+  const foldedProjects = useConnection((store) => store.settings.foldedProjects)
+  const inboxBadge = useInbox((store) => badgeText(store.inbox?.count ?? 0))
+  const threads = useThreads((store) => store.threads)
+  const projects = useThreads((store) => store.projects)
+  const loaded = useThreads((store) => store.loaded)
+  const [query, setQuery] = useState('')
+  const [settledOpen, setSettledOpen] = useState(settledSection === 'expanded')
+
+  const route = state.routes[state.index]
+  const params: { threadId?: string } = route?.params ?? {}
+  const openThreadId = route?.name === 'thread/[threadId]' ? params.threadId : undefined
+
+  const rows = useMemo(() => {
+    const pages = (['inbox', 'threads', 'schedules', 'pulls'] as const).filter((page) => {
+      if (page === 'inbox') return hasInbox
+      if (page === 'schedules') return hasSchedules
+      return page === 'threads' || hasPulls
+    })
+    const hideSettled = settledSection === 'hidden'
+    return drawerRows({ pages, projects, threads, query, sorting, foldedProjects, settledOpen, hideSettled })
+  }, [hasInbox, hasSchedules, hasPulls, projects, threads, query, sorting, foldedProjects, settledOpen, settledSection])
+  const showEnvironments = useMemo(() => environmentNames(projects).length > 1, [projects])
+  const projectTitle = (project: ProjectView) =>
+    showEnvironments && project.environmentName ? `${project.name} · ${project.environmentName}` : project.name
+
+  const leave = useCallback(
+    (go: () => void) => {
+      setQuery('')
+      navigation.closeDrawer()
+      go()
+    },
+    [navigation]
+  )
+  const choosePage = (page: DrawerPage) => leave(() => router.navigate(PAGES[page].href))
+  const chooseThread = useCallback((threadId: string) => leave(() => openThread(threadId)), [leave])
+  const toggleProject = useCallback((projectId: string) => {
+    void Haptics.selectionAsync()
+    const { settings } = useConnection.getState()
+    setSettings({ foldedProjects: toggleFolded(settings.foldedProjects, projectId) })
+  }, [])
+
+  const renderRow = ({ item }: { item: DrawerRow }) => {
+    switch (item.type) {
+      case 'page': {
+        const page = PAGES[item.page]
+        return (
+          <PageRow
+            icon={page.icon}
+            title={t(page.title)}
+            badge={item.page === 'inbox' ? inboxBadge : null}
+            selected={route?.name === item.page}
+            onPress={() => choosePage(item.page)}
+          />
+        )
+      }
+      case 'heading':
+        return <Heading title={item.heading === 'projects' ? t`Projects` : t`No project`} />
+      case 'project':
+        return (
+          <DrawerProjectRow
+            project={item.project}
+            title={projectTitle(item.project)}
+            count={item.count}
+            ring={item.ring}
+            open={item.open}
+            onToggle={toggleProject}
+          />
+        )
+      case 'thread':
+      case 'settled':
+        return (
+          <DrawerThreadRow
+            thread={item.thread}
+            now={now}
+            nested={item.type === 'thread' && item.nested}
+            settled={item.type === 'settled'}
+            selected={item.thread.id === openThreadId}
+            onOpen={chooseThread}
+          />
+        )
+      case 'settledHeading':
+        return (
+          <SettledHeadingRow count={item.count} open={item.open} onToggle={() => setSettledOpen((open) => !open)} />
+        )
+      case 'noMatch':
+        return (
+          <Txt variant='meta' tone='secondary' style={{ paddingHorizontal: 24, paddingTop: 24, textAlign: 'center' }}>
+            {loaded ? t`No project or thread matches.` : t`Loading threads…`}
+          </Txt>
+        )
+    }
+  }
+
+  const machine = desktopName ?? t`This computer`
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.rail, paddingTop: insets.top + 8 }}>
+      <View style={{ paddingHorizontal: 12, gap: 8, paddingBottom: 8 }}>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t`Search projects and threads`}
+          style={{ height: 44 }}
+        />
+        <Pressable
+          onPress={() => leave(() => router.push('/new-thread'))}
+          accessibilityRole='button'
+          accessibilityLabel={t`New thread`}
+          style={({ pressed }) => ({
+            height: 44,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            borderRadius: RADIUS,
+            backgroundColor: theme.text,
+            opacity: pressed ? 0.75 : 1
+          })}
+        >
+          <Icon name='compose' size={17} color={theme.background} />
+          <Txt variant='meta' weight='medium' color={theme.background}>
+            {t`New thread`}
+          </Txt>
+        </Pressable>
+      </View>
+      <FlatList
+        data={rows}
+        keyExtractor={drawerRowKey}
+        renderItem={renderRow}
+        extraData={openThreadId ?? route?.name}
+        keyboardShouldPersistTaps='handled'
+        keyboardDismissMode='on-drag'
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{ paddingBottom: 16 }}
+      />
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingLeft: 18,
+          paddingRight: 8,
+          paddingTop: 6,
+          paddingBottom: Math.max(insets.bottom - 8, 8),
+          borderTopWidth: HAIRLINE,
+          borderTopColor: theme.line
+        }}
+      >
+        <Pressable
+          onPress={() => leave(() => router.push('/settings/environments', { withAnchor: true }))}
+          accessibilityRole='button'
+          accessibilityLabel={`${machine}, ${connection.label}`}
+          accessibilityHint={t`Opens Environments`}
+          style={({ pressed }) => ({ flex: 1, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+        >
+          <Txt variant='meta' weight='medium' numberOfLines={1}>
+            {machine}
+          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: connection.color }} />
+            <Txt variant='caption' tone='secondary' numberOfLines={1}>
+              {connection.label}
+            </Txt>
+          </View>
+        </Pressable>
+        <FooterButton
+          icon='chart'
+          label={t`Usage`}
+          onPress={() => leave(() => router.push('/settings/usage', { withAnchor: true }))}
+        />
+        <FooterButton icon='settings' label={t`Settings`} onPress={() => leave(() => router.push('/settings'))} />
+      </View>
+    </View>
+  )
+}

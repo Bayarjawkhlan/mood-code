@@ -1,121 +1,252 @@
+import { type ReactNode, useState } from 'react'
+
+import { View } from 'react-native'
+
 import { useLingui } from '@lingui/react/macro'
 import { THEME_FAMILIES } from '@mood-code/themes'
 import { router } from 'expo-router'
 
-import { GroupCard, GroupRow, SectionHeader } from '@/components/grouped'
-import { setLanguage } from '@/connection/session'
-import { languageName } from '@/features/settings/languages'
-import { MenuRow } from '@/features/settings/rows'
+import { GroupCard, GroupRow } from '@/components/grouped'
+import { Icon, type IconName } from '@/components/icon'
+import { SearchField } from '@/components/search-field'
+import { Txt } from '@/components/text'
+import { APP_VERSION } from '@/connection/session'
+import { useHasLock } from '@/features/security/confirm-identity'
+import { ASK_LABELS } from '@/features/security/labels'
+import { ACCESS_LEVELS } from '@/features/settings/access-levels'
+import { LANGUAGE_NAMES, languageName } from '@/features/settings/languages'
+import { type SettingsPart, searchSettings } from '@/features/settings/search'
+import { useServerSettingsScreen } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
-import type { Language } from '@/locales/i18n'
+import { type TogglePage, countOn } from '@/features/settings/toggles'
 import { useActiveDesktop, useConnection } from '@/stores/connection'
+import { useTheme } from '@/theme/use-theme'
+
+function Part({
+  icon,
+  title,
+  detail,
+  children
+}: {
+  icon: IconName
+  title: string
+  detail: string
+  children: ReactNode
+}) {
+  const theme = useTheme()
+  return (
+    <View style={{ paddingTop: 28, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 23 }}>
+        <Icon name={icon} size={22} color={theme.textSecondary} />
+        <View style={{ flex: 1 }}>
+          <Txt variant='navTitle' weight='semibold' numberOfLines={1} accessibilityRole='header'>
+            {title}
+          </Txt>
+          <Txt variant='caption' tone='secondary'>
+            {detail}
+          </Txt>
+        </View>
+      </View>
+      {children}
+    </View>
+  )
+}
 
 export default function SettingsScreen() {
   const { t } = useLingui()
   const desktop = useActiveDesktop()
-  const theme = useConnection((state) => state.settings.theme)
-  const returnKey = useConnection((state) => state.settings.returnKey)
-  const dictationLanguage = useConnection((state) => state.settings.dictationLanguage)
-  const language = useConnection((state) => state.settings.language)
+  const settings = useConnection((state) => state.settings)
+  const { connected, settings: server } = useServerSettingsScreen({ quiet: true })
+  const locked = useHasLock()
+  const [query, setQuery] = useState('')
 
-  // Language names stay in their own language, so someone stuck in the wrong one can still find theirs.
-  const languages: { value: Language; label: string }[] = [
-    { value: 'system', label: t`Match system` },
-    { value: 'en', label: 'English' },
-    { value: 'de', label: 'Deutsch' }
-  ]
+  const desktopName = desktop?.machineName ?? t`This computer`
+  const values = new Map(server?.toggles.map((toggle) => [toggle.key, toggle.value]))
+  const partNames: Record<SettingsPart, string> = { phone: t`This phone`, desktop: desktopName }
+
+  const theme = THEME_FAMILIES.find((family) => family.id === settings.theme)?.label ?? ''
+  const scheme = { system: t`System`, light: t`Light`, dark: t`Dark` }[settings.appearance]
+  const alertsOn = Number(settings.alertApprovals) + Number(settings.alertFinished)
+  const grouping = settings.threadGrouping === 'project' ? t`By project` : t`One list`
+  const access = ACCESS_LEVELS.find((level) => level.value === server?.access)
+  const accounts = server?.accounts.length
+  const ofTotal = (on: number, total: number) => t`${on} of ${total} on`
+  const togglesOn = (page: TogglePage) => {
+    const { on, total } = countOn(page, values)
+    return total === 0 ? undefined : ofTotal(on, total)
+  }
+
+  const matches = searchSettings(t, query, (toggle) => server !== null && !values.has(toggle))
+
+  const results =
+    matches.length === 0 ? (
+      <Txt variant='meta' tone='secondary' style={{ textAlign: 'center', paddingTop: 32, paddingHorizontal: 40 }}>
+        {t`No setting matches.`}
+      </Txt>
+    ) : (
+      <GroupCard style={{ marginTop: 16 }}>
+        {matches.map((match, index) => (
+          <GroupRow
+            key={match.id}
+            icon={match.part === 'phone' ? 'phone' : 'desktop'}
+            label={match.label}
+            subtitle={[partNames[match.part], match.screen].filter(Boolean).join(' · ')}
+            chevron
+            separator={index < matches.length - 1}
+            onPress={() => router.push(match.href)}
+          />
+        ))}
+      </GroupCard>
+    )
+
+  const parts = (
+    <>
+      <Part icon='phone' title={partNames.phone} detail={t`Kept on this phone only.`}>
+        <GroupCard>
+          <GroupRow
+            icon='palette'
+            label={t`Appearance`}
+            value={`${theme} · ${scheme}`}
+            chevron
+            onPress={() => router.push('/settings/appearance')}
+          />
+          <GroupRow
+            icon='globe'
+            label={t`Language`}
+            value={settings.language === 'system' ? t`Match system` : LANGUAGE_NAMES[settings.language]}
+            chevron
+            onPress={() => router.push('/settings/language')}
+          />
+          <GroupRow
+            icon='keyboard'
+            label={t`Keyboard`}
+            value={settings.returnKey === 'send' ? t`Send message` : t`Insert new line`}
+            chevron
+            onPress={() => router.push('/settings/keyboard')}
+          />
+          <GroupRow
+            icon='mic'
+            label={t`Microphone`}
+            value={settings.dictationLanguage ? languageName(settings.dictationLanguage) : t`Phone language`}
+            chevron
+            onPress={() => router.push('/settings/microphone')}
+          />
+        </GroupCard>
+        <GroupCard>
+          <GroupRow
+            icon='bell'
+            label={t`Notifications`}
+            value={ofTotal(alertsOn, 2)}
+            chevron
+            onPress={() => router.push('/settings/notifications')}
+          />
+          <GroupRow
+            icon='shield'
+            label={t`Security`}
+            value={locked === false ? t`No lock is set` : t(ASK_LABELS[settings.identityAsk])}
+            chevron
+            onPress={() => router.push('/settings/security')}
+          />
+        </GroupCard>
+        <GroupCard>
+          <GroupRow
+            icon='stack'
+            label={t`Organization`}
+            value={grouping}
+            chevron
+            onPress={() => router.push('/settings/organization')}
+          />
+          <GroupRow
+            icon='bubble'
+            label={t`Thread behavior`}
+            value={ofTotal(Number(settings.confirmSettle) + Number(settings.openLastThread), 2)}
+            chevron
+            onPress={() => router.push('/settings/thread-behavior')}
+          />
+        </GroupCard>
+        <GroupCard>
+          <GroupRow
+            icon='network'
+            label={t`Environments`}
+            value={desktop?.machineName}
+            chevron
+            onPress={() => router.push('/settings/environments')}
+          />
+          <GroupRow
+            icon='info'
+            label={t`About Mood Code`}
+            value={APP_VERSION}
+            chevron
+            onPress={() => router.push('/settings/about')}
+          />
+        </GroupCard>
+      </Part>
+
+      <Part
+        icon='desktop'
+        title={partNames.desktop}
+        detail={
+          connected
+            ? t`Changes Mood Code on the computer, for every device.`
+            : t`Not connected. These settings show once it is.`
+        }
+      >
+        <GroupCard>
+          <GroupRow
+            icon='newThread'
+            label={t`New threads`}
+            value={access ? t(access.label) : undefined}
+            chevron
+            onPress={() => router.push('/settings/new-threads')}
+          />
+          <GroupRow
+            icon='agentBehavior'
+            label={t`Agent behavior`}
+            value={togglesOn('agentBehavior')}
+            chevron
+            onPress={() => router.push('/settings/agent-behavior')}
+          />
+          <GroupRow
+            icon='branch'
+            label={t`Source control`}
+            value={togglesOn('sourceControl')}
+            chevron
+            onPress={() => router.push('/settings/source-control')}
+          />
+          <GroupRow
+            icon='person'
+            label={t`Provider accounts`}
+            value={accounts === undefined ? undefined : String(accounts)}
+            chevron
+            onPress={() => router.push('/settings/provider-accounts')}
+          />
+        </GroupCard>
+        <GroupCard>
+          <GroupRow
+            icon='archive'
+            label={t`Archived threads`}
+            chevron
+            onPress={() => router.push('/settings/archived')}
+          />
+          <GroupRow icon='chart' label={t`Usage`} chevron onPress={() => router.push('/settings/usage')} />
+          <GroupRow
+            icon='wrench'
+            label={t`Maintenance`}
+            value={togglesOn('maintenance')}
+            chevron
+            onPress={() => router.push('/settings/maintenance')}
+          />
+        </GroupCard>
+      </Part>
+    </>
+  )
 
   return (
     <SettingsPage title={t`Settings`} root>
-      <SectionHeader title={t`Connections`} />
-      <GroupCard>
-        <GroupRow
-          icon='network'
-          label={t`Environments`}
-          value={desktop?.machineName}
-          chevron
-          onPress={() => router.push('/settings/environments')}
-        />
-        <GroupRow icon='bell' label={t`Notifications`} chevron onPress={() => router.push('/settings/notifications')} />
-      </GroupCard>
-
-      <SectionHeader title={t`Interface`} />
-      <GroupCard>
-        <GroupRow
-          icon='palette'
-          label={t`Appearance`}
-          value={THEME_FAMILIES.find((family) => family.id === theme)?.label}
-          chevron
-          onPress={() => router.push('/settings/appearance')}
-        />
-        <GroupRow
-          icon='keyboard'
-          label={t`Keyboard`}
-          value={returnKey === 'send' ? t`Send message` : t`Insert new line`}
-          chevron
-          onPress={() => router.push('/settings/keyboard')}
-        />
-        <GroupRow
-          icon='mic'
-          label={t`Microphone`}
-          value={dictationLanguage ? languageName(dictationLanguage) : t`Phone language`}
-          chevron
-          onPress={() => router.push('/settings/microphone')}
-        />
-        <MenuRow icon='globe' label={t`Language`} options={languages} value={language} onChange={setLanguage} />
-      </GroupCard>
-
-      <SectionHeader title={t`Projects and threads`} />
-      <GroupCard>
-        <GroupRow icon='stack' label={t`Organization`} chevron onPress={() => router.push('/settings/organization')} />
-        <GroupRow
-          icon='bubble'
-          label={t`Thread behavior`}
-          chevron
-          onPress={() => router.push('/settings/thread-behavior')}
-        />
-        <GroupRow
-          icon='archive'
-          label={t`Archived threads`}
-          chevron
-          onPress={() => router.push('/settings/archived')}
-        />
-      </GroupCard>
-
-      <SectionHeader title={t`Server settings`} />
-      <GroupCard>
-        <GroupRow
-          icon='person'
-          label={t`Provider accounts`}
-          chevron
-          onPress={() => router.push('/settings/provider-accounts')}
-        />
-        <GroupRow
-          icon='newThread'
-          label={t`New threads`}
-          chevron
-          onPress={() => router.push('/settings/new-threads')}
-        />
-        <GroupRow
-          icon='branch'
-          label={t`Source control`}
-          chevron
-          onPress={() => router.push('/settings/source-control')}
-        />
-        <GroupRow
-          icon='agentBehavior'
-          label={t`Agent behavior`}
-          chevron
-          onPress={() => router.push('/settings/agent-behavior')}
-        />
-        <GroupRow icon='wrench' label={t`Maintenance`} chevron onPress={() => router.push('/settings/maintenance')} />
-      </GroupCard>
-
-      <SectionHeader title={t`App`} />
-      <GroupCard>
-        <GroupRow icon='chart' label={t`Usage`} chevron onPress={() => router.push('/settings/usage')} />
-        <GroupRow icon='info' label={t`About Mood Code`} chevron onPress={() => router.push('/settings/about')} />
-      </GroupCard>
+      <View style={{ paddingHorizontal: 17, paddingTop: 4 }}>
+        <SearchField value={query} onChangeText={setQuery} placeholder={t`Search settings`} style={{ height: 44 }} />
+      </View>
+      {query.trim() === '' ? parts : results}
     </SettingsPage>
   )
 }

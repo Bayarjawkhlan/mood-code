@@ -16,20 +16,21 @@ All in `src/app/`.
 
 | Route file                    | Screen                                                       |
 | ----------------------------- | ------------------------------------------------------------ |
-| `(main)/_layout.tsx`          | Native tab bar: Threads, Inbox, Schedules, Pulls, New thread |
-| `(main)/index.tsx`            | Threads list; goes to the welcome screen when nothing paired |
+| `(main)/_layout.tsx`          | The drawer; goes to the welcome screen when nothing is paired |
+| `(main)/index.tsx`            | Never seen: sends to Inbox, or to Threads without `inbox.v1` |
 | `(main)/inbox.tsx`            | The desktop's Inbox: Needs you, Working, Unread              |
+| `(main)/threads.tsx`          | The thread list, with filters and search                     |
 | `(main)/schedules.tsx`        | The desktop's schedules; Run now, Pause, Resume in a menu    |
 | `(main)/pulls.tsx`            | GitHub pull requests of the desktop's projects, with filters |
-| `(main)/new.tsx`              | Never shown: the New thread tab button opens `new-thread`    |
-| `schedule/[scheduleId].tsx`   | A schedule's History; a run opens in `thread/[threadId]`     |
+| `(main)/thread/[threadId].tsx` | A thread: chat, approvals, composer                         |
+| `schedule/[scheduleId].tsx`   | A schedule's History; a run opens as a thread             |
 | `pull/index.tsx`              | One pull request: checks, files, activity, actions menu      |
 | `pull/file.tsx`               | One changed file's diff, from GitHub's patch                 |
 | `pull/reply.tsx`              | Sheet: comment, or request changes, on a pull request        |
 | `(onboarding)/welcome.tsx`    | First run and "pair another desktop": scan or paste a link   |
 | `(onboarding)/scan.tsx`       | QR scanner                                                   |
 | `pair.tsx`                    | Pairing progress and this phone's key fingerprint            |
-| `thread/[threadId]/index.tsx` | Chat, approvals, composer; also a sub-thread, with `?sub=`   |
+| `thread/[threadId]/sub/[subThreadId].tsx` | A sub-thread's chat, read only                   |
 | `thread/[threadId]/files.tsx` | The project's file tree                                      |
 | `thread/[threadId]/file.tsx`  | Read-only, highlighted file                                  |
 | `thread/[threadId]/changes.tsx` | The thread folder's git changes, staged and unstaged       |
@@ -42,6 +43,28 @@ All in `src/app/`.
 | `settings/index.tsx`          | The grouped settings list                                    |
 | `settings/*.tsx`              | One screen per row; `licenses.tsx` is a hand-kept list       |
 | `+native-intent.tsx`          | Turns a `moodcode://pair` deep link into the pair screen     |
+
+### The drawer and what is pushed over it
+
+- Every route in `(main)/` is a **drawer screen**: one of a fixed set that the drawer keeps mounted and switches
+  between. Its header starts with `DrawerButton`, and a right swipe anywhere on it opens the drawer. Pages use
+  `PageHeader`; a thread passes the button to `ScreenHeader` as `left`.
+- Every other route is **pushed** on the root stack, over the drawer: it has a Back button and the iOS back swipe, and
+  the drawer can't be opened from it. Sheets are pushed too.
+- Go to a drawer screen with `openThread()` (`src/lib/open-thread.ts`) or `router.dismissTo`, never `router.push`: a push
+  from a pushed screen would stack a second drawer. Links into the app already do this.
+- A drawer screen stays mounted when another one shows. Work that must stop then, like watching a thread, follows the
+  drawer's current route, as `(main)/thread/[threadId].tsx` does.
+- The drawer's list is one `FlatList` over the flat rows `drawerRows()` builds in `src/features/drawer/rows.ts`: a new
+  section is a new row type there and a case in `drawer-content.tsx`.
+- Three gestures share a right or left swipe, told apart by distance: a thread row takes a left swipe, or a right swipe
+  while it is open (8 pt); a horizontal scroll starts next (10 pt); then the drawer (14 pt).
+
+### Risky actions
+
+`confirmIdentity(reason)` in `src/features/security/confirm-identity.ts` asks for Face ID, a fingerprint or the passcode
+and resolves to whether the action may go on. Call it after the confirmation and before the request. A pass counts for
+five minutes unless Settings → Security says otherwise, and a phone without a lock is let through.
 
 ## Stores
 
@@ -60,9 +83,9 @@ In `src/stores/`, in memory only:
 | `schedules`   | The desktop's schedules, replaced by `schedulesChanged`, and each opened History's runs |
 
 What fills them is in [connection](connection.md). The terminal and file screens are shown only when the desktop's
-`hello` lists the `terminal.v1` or `files.v1` capability. The Inbox and Schedules tabs need `inbox.v1` and
-`schedules.v1`, read from the last hello the paired desktop sent (kept on its record), because showing or hiding a tab
-remounts the tab bar.
+`hello` lists the `terminal.v1` or `files.v1` capability. Inbox, Automations and Pull requests are in the drawer when the
+desktop has `inbox.v1`, `schedules.v1` and `pullRequests.v1`, read from the last hello it sent (kept on its record), so
+they stay while it is offline.
 
 ## Mock desktop
 

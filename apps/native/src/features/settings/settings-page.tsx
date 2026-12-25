@@ -31,7 +31,12 @@ export function SettingsPage({ children, ...header }: HeaderProps & { children: 
   return (
     <View style={{ flex: 1 }}>
       {/* The header lives inside the ScrollView: a form sheet stretches its ScrollView over any sibling above it. */}
-      <ScrollView stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+      <ScrollView
+        stickyHeaderIndices={[0]}
+        keyboardShouldPersistTaps='handled'
+        keyboardDismissMode='on-drag'
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+      >
         <SettingsHeader {...header} />
         {children}
       </ScrollView>

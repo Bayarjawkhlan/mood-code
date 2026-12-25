@@ -3,6 +3,7 @@ import type { GitCommitPlan, GitPushView, GitStatusView } from '@mood-code/proto
 import * as Haptics from 'expo-haptics'
 
 import { errorMessage, request } from '@/connection/session'
+import { confirmIdentity } from '@/features/security/confirm-identity'
 import { showActions } from '@/lib/action-sheet'
 import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
@@ -106,6 +107,7 @@ export function confirmPush(threadId: string, status: GitStatusView, createPr: b
 }
 
 async function discard(threadId: string, path: string) {
+  if (!(await confirmIdentity(i18n._(msg`Discard changes`)))) return false
   try {
     await request({ type: 'gitDiscard', threadId, path })
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)

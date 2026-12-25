@@ -4,6 +4,24 @@ import type { ProjectView, ThreadSummary, TurnSubThreadsView } from '@mood-code/
 import type { EnvironmentFilter, ThreadSorting } from '@/connection/storage'
 import type { Translate } from '@/locales/i18n'
 
+// The statuses a thread row can show, most urgent first.
+const THREAD_RINGS = ['needsYou', 'working', 'doneUnread', 'snoozed', 'idle'] as const
+
+export type ThreadRing = (typeof THREAD_RINGS)[number]
+
+export function threadRing(thread: ThreadSummary): ThreadRing {
+  if (thread.status === 'waitingApproval' || thread.pendingApprovals > 0 || (thread.pendingQuestions ?? 0) > 0)
+    return 'needsYou'
+  if (thread.status === 'running') return 'working'
+  if (thread.status === 'snoozed') return 'snoozed'
+  return thread.unread ? 'doneUnread' : 'idle'
+}
+
+export function mostUrgentRing(threads: readonly ThreadSummary[]): ThreadRing {
+  const rings = new Set(threads.map(threadRing))
+  return THREAD_RINGS.find((ring) => rings.has(ring)) ?? 'idle'
+}
+
 export type ThreadFilter = { projectId: string | null; environment: EnvironmentFilter | null; query: string }
 
 // A desktop thread whose turns run on one of its environments counts as running there.

@@ -1,0 +1,134 @@
+import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+import { describe, expect, it } from 'vitest'
+
+import { type DrawerRow, drawerRowKey, drawerRows, toggleFolded } from './rows'
+
+const thread = (id: string, patch: Partial<ThreadSummary> = {}): ThreadSummary => ({
+  id,
+  projectId: null,
+  title: id,
+  agent: 'claude',
+  status: 'idle',
+  turnStartedAt: null,
+  lastActivityAt: 0,
+  unread: false,
+  pinned: false,
+  snoozedUntil: null,
+  settledAt: null,
+  pendingApprovals: 0,
+  queued: 0,
+  subThreadsRunning: 0,
+  limit: null,
+  preview: '',
+  ...patch
+})
+
+const project = (id: string, patch: Partial<ProjectView> = {}): ProjectView => ({
+  id,
+  name: id,
+  path: `/${id}`,
+  shortName: id,
+  color: 'slate',
+  pinned: false,
+  archived: false,
+  ...patch
+})
+
+const build = (threads: ThreadSummary[], patch: Partial<Parameters<typeof drawerRows>[0]> = {}) =>
+  drawerRows({
+    pages: ['inbox', 'threads'],
+    projects: [project('app'), project('site')],
+    threads: Object.fromEntries(threads.map((item) => [item.id, item])),
+    query: '',
+    sorting: 'activity',
+    foldedProjects: [],
+    settledOpen: false,
+    hideSettled: false,
+    ...patch
+  })
+
+const keys = (rows: DrawerRow[]) => rows.map(drawerRowKey)
+
+describe('drawerRows', () => {
+  it('lists pages, projects with their threads, threads without a project, then a folded Settled group', () => {
+    const rows = build([
+      thread('old', { projectId: 'app', lastActivityAt: 1 }),
+      thread('new', { projectId: 'app', lastActivityAt: 2 }),
+      thread('loose'),
+      thread('done', { projectId: 'app', status: 'settled', settledAt: 1 })
+    ])
+    expect(keys(rows)).toEqual([
+      'page:inbox',
+      'page:threads',
+      'heading:projects',
+      'project:app',
+      'new',
+      'old',
+      'project:site',
+      'heading:loose',
+      'loose',
+      'settledHeading'
+    ])
+  })
+
+  it('folds a project to one row that keeps its count and most urgent status', () => {
+    const rows = build(
+      [
+        thread('a', { projectId: 'app', unread: true }),
+        thread('b', { projectId: 'app', status: 'running' }),
+        thread('c', { projectId: 'app', pendingApprovals: 1 })
+      ],
+      { foldedProjects: ['app'], projects: [project('app')], pages: [] }
+    )
+    expect(keys(rows)).toEqual(['heading:projects', 'project:app'])
+    expect(rows[1]).toMatchObject({ count: 3, ring: 'needsYou', open: false })
+  })
+
+  it('puts pinned projects first, leaves hidden ones out and keeps a thread of an unknown project', () => {
+    const rows = build([thread('stray', { projectId: 'gone' }), thread('quiet', { projectId: 'secret' })], {
+      projects: [project('app'), project('site', { pinned: true }), project('secret', { archived: true })],
+      pages: []
+    })
+    expect(keys(rows)).toEqual(['heading:projects', 'project:site', 'project:app', 'heading:loose', 'stray'])
+  })
+
+  it('searches projects by name and threads by title, through folds, hidden projects and Settled', () => {
+    const threads = [
+      thread('Fix login', { projectId: 'app' }),
+      thread('Write docs', { projectId: 'app' }),
+      thread('Palette', { projectId: 'login-page' }),
+      thread('Login copy', { status: 'settled', settledAt: 1 })
+    ]
+    const rows = build(threads, {
+      projects: [project('app'), project('login-page', { archived: true })],
+      foldedProjects: ['app'],
+      hideSettled: true,
+      query: ' LOGIN '
+    })
+    expect(keys(rows)).toEqual([
+      'heading:projects',
+      'project:app',
+      'Fix login',
+      'project:login-page',
+      'Palette',
+      'settledHeading',
+      'Login copy'
+    ])
+  })
+
+  it('says so when a search finds nothing', () => {
+    expect(keys(build([thread('a')], { query: 'zzz' }))).toEqual(['noMatch'])
+  })
+
+  it('leaves Settled out when the setting hides it', () => {
+    const done = thread('done', { status: 'settled', settledAt: 1 })
+    expect(keys(build([done], { hideSettled: true, projects: [], pages: [] }))).toEqual([])
+  })
+})
+
+describe('toggleFolded', () => {
+  it('adds a project and takes it out again', () => {
+    expect(toggleFolded(['a'], 'b')).toEqual(['a', 'b'])
+    expect(toggleFolded(['a', 'b'], 'a')).toEqual(['b'])
+  })
+})

@@ -27,7 +27,7 @@ export default function ThreadBehaviorScreen() {
       <GroupCard>
         <SwitchRow
           label={t`Open the last thread`}
-          description={t`Start where you left off instead of on the thread list.`}
+          description={t`Start where you left off instead of in the Inbox.`}
           value={openLastThread}
           onChange={(value) => setSettings({ openLastThread: value })}
         />

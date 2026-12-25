@@ -78,7 +78,10 @@ export const SUB_STATUS: Record<SubThreadStatus, MessageDescriptor> = {
 }
 
 export function openSubThread(threadId: string, item: Extract<ChatItemView, { kind: 'subThread' }>) {
-  router.push({ pathname: '/thread/[threadId]', params: { threadId, sub: item.subThreadId, title: item.title } })
+  router.push({
+    pathname: '/thread/[threadId]/sub/[subThreadId]',
+    params: { threadId, subThreadId: item.subThreadId, title: item.title }
+  })
 }
 
 function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 'subThread' }>; threadId: string }) {

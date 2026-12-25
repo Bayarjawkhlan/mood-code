@@ -11,6 +11,7 @@ import { Glass } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { appear, disappear } from '@/lib/motion'
+import { openThread } from '@/lib/open-thread'
 import { dismissAlert, useAlerts } from '@/stores/alerts'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
@@ -40,7 +41,7 @@ export function AlertBanner() {
   const open = () => {
     dismissAlert(alert.id)
     if (threadId !== null) {
-      router.push({ pathname: '/thread/[threadId]', params: { threadId } })
+      openThread(threadId)
     } else if (pullRequest) {
       router.push({ pathname: '/pull', params: { repo: pullRequest.repo, number: String(pullRequest.number) } })
     }

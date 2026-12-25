@@ -1,44 +1,83 @@
-import { useLingui } from '@lingui/react/macro'
-import { CAPABILITY_INBOX, CAPABILITY_SCHEDULES } from '@mood-code/protocol'
-import { router } from 'expo-router'
-import { NativeTabs } from 'expo-router/native-tabs'
+import { useEffect, useState } from 'react'
 
-import { badgeText } from '@/features/inbox/utils'
-import { useKnownCapability } from '@/stores/connection'
-import { useInbox } from '@/stores/inbox'
-import { FONTS } from '@/theme/fonts'
+import { useWindowDimensions } from 'react-native'
+
+import { useLingui } from '@lingui/react/macro'
+import { Redirect, usePathname } from 'expo-router'
+import { Drawer, type DrawerNavigationOptions, getDrawerStatusFromState } from 'expo-router/drawer'
+import type { Gesture } from 'react-native-gesture-handler'
+
+import { DrawerContent } from '@/features/drawer/drawer-content'
+import { openThread } from '@/lib/open-thread'
+import { useConnection } from '@/stores/connection'
+import { useThreads } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
-export default function MainTabs() {
+const START_PAGES = ['/', '/inbox', '/threads']
+
+type GestureSetup = NonNullable<DrawerNavigationOptions['configureGestureHandler']>
+
+// The drawer's own pan starts after 5 pt in both directions, which would take a thread row's left swipe and a
+// horizontal scroll. Closed, it only answers a right swipe, and only once those had their chance.
+const closedGesture: GestureSetup = (pan) => {
+  // Expo Router types this as Gesture Handler 3's hook gesture, but the drawer still builds it with `Gesture.Pan()`.
+  const builder = pan as unknown as ReturnType<typeof Gesture.Pan>
+  builder.activeOffsetX([-10_000, 14]).failOffsetX(-10).failOffsetY([-14, 14])
+  return pan
+}
+
+const openGesture: GestureSetup = (pan) => pan
+
+// Only the first time the threads load after launch, not each time the phone reconnects.
+let launchHandled = false
+
+function useOpenLastThread() {
+  const pathname = usePathname()
+  const loaded = useThreads((state) => state.loaded)
+  useEffect(() => {
+    if (!loaded || launchHandled) return
+    launchHandled = true
+    const { openLastThread, lastThreadId } = useConnection.getState().settings
+    const known = lastThreadId !== null && useThreads.getState().threads[lastThreadId] !== undefined
+    // A deep link or a tap that came first keeps its screen.
+    if (openLastThread && known && START_PAGES.includes(pathname)) openThread(lastThreadId)
+  }, [loaded, pathname])
+}
+
+export default function MainDrawer() {
   const theme = useTheme()
+  const { width } = useWindowDimensions()
   const { t } = useLingui()
-  const hasInbox = useKnownCapability(CAPABILITY_INBOX)
-  const hasSchedules = useKnownCapability(CAPABILITY_SCHEDULES)
-  const badge = useInbox((state) => badgeText(state.inbox?.count ?? 0))
+  const [open, setOpen] = useState(false)
+  const paired = useConnection((state) => state.desktops.length > 0)
+  useOpenLastThread()
+
+  if (!paired) return <Redirect href='/welcome' />
+
   return (
-    <NativeTabs tintColor={theme.tint} labelStyle={{ fontFamily: FONTS.medium }} minimizeBehavior='never'>
-      <NativeTabs.Trigger name='index'>
-        <NativeTabs.Trigger.Label>{t`Threads`}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf='bubble.left.and.text.bubble.right' md='forum' />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name='inbox' hidden={!hasInbox}>
-        <NativeTabs.Trigger.Label>{t`Inbox`}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf='tray' md='inbox' />
-        <NativeTabs.Trigger.Badge hidden={badge === null}>{badge ?? undefined}</NativeTabs.Trigger.Badge>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name='schedules' hidden={!hasSchedules}>
-        <NativeTabs.Trigger.Label>{t`Automations`}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf='clock.arrow.circlepath' md='schedule' />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name='pulls'>
-        <NativeTabs.Trigger.Label>{t`Pulls`}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf='arrow.triangle.pull' md='merge' />
-      </NativeTabs.Trigger>
-      {/* iOS 26 draws a search-role tab as its own round button; disabled, its press only fires tabPress. */}
-      <NativeTabs.Trigger name='new' role='search' disabled listeners={{ tabPress: () => router.push('/new-thread') }}>
-        <NativeTabs.Trigger.Label>{t`New thread`}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf='square.and.pencil' md='edit_square' />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Drawer
+      backBehavior='history'
+      drawerContent={(props) => <DrawerContent {...props} />}
+      screenListeners={{
+        state: ({ data }) => setOpen(getDrawerStatusFromState(data.state, 'closed') === 'open')
+      }}
+      screenOptions={{
+        headerShown: false,
+        drawerType: 'slide',
+        drawerStyle: { width: Math.min(340, width * 0.86), backgroundColor: theme.rail },
+        overlayColor: theme.scrim,
+        overlayAccessibilityLabel: t`Close menu`,
+        swipeEdgeWidth: width,
+        configureGestureHandler: open ? openGesture : closedGesture,
+        sceneStyle: { backgroundColor: theme.background }
+      }}
+    >
+      <Drawer.Screen name='index' />
+      <Drawer.Screen name='inbox' />
+      <Drawer.Screen name='threads' />
+      <Drawer.Screen name='schedules' />
+      <Drawer.Screen name='pulls' />
+      <Drawer.Screen name='thread/[threadId]' />
+    </Drawer>
   )
 }

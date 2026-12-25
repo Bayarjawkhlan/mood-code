@@ -7,6 +7,10 @@ type MaterialName = NonNullable<Extract<SymbolViewProps['name'], object>['androi
 
 const ICONS = {
   search: ['magnifyingglass', 'search'],
+  drawer: ['sidebar.left', 'menu'],
+  inbox: ['tray', 'inbox'],
+  threads: ['bubble.left.and.text.bubble.right', 'forum'],
+  automation: ['clock.arrow.circlepath', 'schedule'],
   settings: ['gearshape', 'settings'],
   compose: ['square.and.pencil', 'edit_square'],
   chevronDown: ['chevron.down', 'keyboard_arrow_down'],
@@ -39,6 +43,7 @@ const ICONS = {
   markUnread: ['envelope.badge', 'mark_email_unread'],
   pin: ['pin.fill', 'push_pin'],
   desktop: ['desktopcomputer', 'computer'],
+  phone: ['iphone', 'smartphone'],
   paintbrush: ['paintbrush', 'palette'],
   info: ['info.circle', 'info'],
   qr: ['qrcode.viewfinder', 'qr_code_scanner'],

@@ -4,7 +4,6 @@ import { Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ProjectView, PullRequestView, ThreadSummary, TurnSubThreadsView } from '@mood-code/protocol'
-import { router } from 'expo-router'
 
 import { Icon } from '@/components/icon'
 import { ProjectIcon } from '@/components/project-icon'
@@ -15,6 +14,7 @@ import { type SwipePrimary, SwipeRow, useRowAccessibilityActions } from '@/featu
 import { markUnread } from '@/features/threads/thread-actions'
 import { runningSubagents, subagentsRunningLabel } from '@/features/threads/utils'
 import { showActions } from '@/lib/action-sheet'
+import { openThread } from '@/lib/open-thread'
 import { relativeTime, untilTime } from '@/lib/time'
 import { useTheme } from '@/theme/use-theme'
 
@@ -142,7 +142,7 @@ export const ThreadRow = memo(function ThreadRow({ thread, project, environment,
   return (
     <SwipeRow thread={thread} primary={swipe}>
       <Pressable
-        onPress={() => router.push({ pathname: '/thread/[threadId]', params: { threadId: thread.id } })}
+        onPress={() => openThread(thread.id)}
         onLongPress={() =>
           showActions(thread.title, [
             thread.unread
@@ -193,7 +193,7 @@ export const SettledRow = memo(function SettledRow({ thread, project, now }: Row
   return (
     <SwipeRow thread={thread}>
       <Pressable
-        onPress={() => router.push({ pathname: '/thread/[threadId]', params: { threadId: thread.id } })}
+        onPress={() => openThread(thread.id)}
         accessibilityRole='button'
         {...actions}
         style={({ pressed }) => ({ backgroundColor: pressed ? theme.surfaceGroup : theme.background })}

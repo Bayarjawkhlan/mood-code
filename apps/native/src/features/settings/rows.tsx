@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 
 import { Pressable, View } from 'react-native'
 
-import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import * as Haptics from 'expo-haptics'
 
 import { Icon, type IconName } from '@/components/icon'
@@ -120,65 +119,5 @@ export function SwitchRow({ icon, label, description, value, separator, disabled
       </View>
       {separator ? <Separator inset={icon ? 44 : 16} /> : null}
     </View>
-  )
-}
-
-type MenuOption<T extends string> = { value: T; label: string }
-
-type MenuRowProps<T extends string> = {
-  icon?: IconName
-  label: string
-  options: readonly MenuOption<T>[]
-  value: T
-  onChange: (value: T) => void
-}
-
-export function MenuRow<T extends string>({ icon, label, options, value, onChange }: MenuRowProps<T>) {
-  const theme = useTheme()
-  const current = options.find((option) => option.value === value)?.label ?? ''
-  const actions: MenuAction[] = options.map((option) => ({
-    id: option.value,
-    title: option.label,
-    state: option.value === value ? 'on' : 'off'
-  }))
-  const choose = (id: string) => {
-    const option = options.find((candidate) => candidate.value === id)
-    if (!option || option.value === value) return
-    void Haptics.selectionAsync()
-    onChange(option.value)
-  }
-  return (
-    <MenuView
-      title={label}
-      actions={actions}
-      colorScheme={theme.scheme}
-      onPressAction={({ nativeEvent }) => choose(nativeEvent.event)}
-    >
-      <View
-        accessible
-        accessibilityRole='button'
-        accessibilityLabel={label}
-        accessibilityValue={{ text: current }}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          minHeight: 47,
-          paddingLeft: 14,
-          paddingRight: 16,
-          gap: 12
-        }}
-      >
-        {icon ? (
-          <View style={{ width: 18, alignItems: 'center' }}>
-            <Icon name={icon} size={18} color={theme.text} />
-          </View>
-        ) : null}
-        <Txt style={{ flex: 1, paddingVertical: 10, paddingLeft: icon ? 0 : 2 }}>{label}</Txt>
-        <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ maxWidth: '50%' }}>
-          {current}
-        </Txt>
-        <Icon name='chevronUpDown' size={13} color={theme.chevron} weight='semibold' />
-      </View>
-    </MenuView>
   )
 }

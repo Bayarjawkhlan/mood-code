@@ -1,12 +1,12 @@
 import { Alert } from 'react-native'
 
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import type { AccessLevel } from '@mood-code/protocol'
 import { router } from 'expo-router'
 
 import { GroupCard, GroupRow, SectionHeader } from '@/components/grouped'
+import { confirmIdentity } from '@/features/security/confirm-identity'
+import { ACCESS_LEVELS } from '@/features/settings/access-levels'
 import { ChoiceRow, Footnote } from '@/features/settings/rows'
 import {
   ServerNotice,
@@ -16,21 +16,6 @@ import {
 } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
 import { setServerSettings, useServerSettings } from '@/stores/server-settings'
-
-const ACCESS_LEVELS: readonly { value: AccessLevel; label: MessageDescriptor; description: MessageDescriptor }[] = [
-  { value: 'supervised', label: msg`Supervised`, description: msg`Ask before commands and file changes.` },
-  {
-    value: 'autoEdits',
-    label: msg`Auto-accept edits`,
-    description: msg`Auto-approve edits, ask before other actions.`
-  },
-  {
-    value: 'auto',
-    label: msg`Auto`,
-    description: msg`Supported providers approve routine actions; others still ask.`
-  },
-  { value: 'full', label: msg`Full access`, description: msg`Allow commands and edits without prompts.` }
-]
 
 function setAccess(access: AccessLevel) {
   const current = useServerSettings.getState().settings
@@ -43,6 +28,10 @@ export default function NewThreadsScreen() {
   const { connected, supported, settings } = useServerSettingsScreen()
   const providers = useModelOptions()
 
+  const allowFull = async () => {
+    if (await confirmIdentity(t`Allow Full access`)) setAccess('full')
+  }
+
   const chooseAccess = (access: AccessLevel) => {
     if (access !== 'full') {
       setAccess(access)
@@ -53,7 +42,7 @@ export default function NewThreadsScreen() {
       t`Agents in new threads will run commands and change files without asking. Use it only in projects you trust.`,
       [
         { text: t`Cancel`, style: 'cancel' },
-        { text: t`Full access`, style: 'destructive', onPress: () => setAccess('full') }
+        { text: t`Full access`, style: 'destructive', onPress: () => void allowFull() }
       ]
     )
   }

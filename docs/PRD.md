@@ -1021,35 +1021,49 @@ Chromium runtimes. One Tauri app cuts that memory.
   card, as on the desktop: up to three agent avatars with a status dot each (then "+N"), "5 subagents", "2 working · 3
   done" and the elapsed time. It stays closed until tapped, even while they run; open, it lists each subagent with its
   status and time, and an entry opens its sub-thread. A lone subagent and side threads keep their own row (spec
-  `native/0072`). The gear opens
-  Settings as a sheet that pushes its own screens (spec `native/0043`): **Environments** (paired desktops with a status
+  `native/0072`). Settings opens from the drawer as a sheet that pushes its own screens (spec `native/0043`), in two
+  parts (spec `_root/0096`): **This phone**, kept on the phone, and one named after the paired desktop, which changes that
+  desktop. A search field finds a setting on any screen by its label and opens that screen, and a row shows its current
+  value. **This phone** has **Environments** (paired desktops with a status
   dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
-  connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;
+  connected for a thread that needs an answer or finished its turn; no push), **Security** (when to ask for Face ID, a
+  fingerprint or the passcode: every time, after 5 minutes, which is the default, or never, which itself needs the check;
+  it says when the phone has no lock), **Appearance** (System, Light or Dark;
   the desktop's themes as light and dark pairs shared through `packages/themes`; text size; terminal font size),
   **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language; Phone language falls back to a recognizer locale of the same language, US
   English for English, when the phone's own region has none), **Language**,
   **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
-  hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
-  (search, unarchive) and **About**. All of it is stored on the phone.
-  Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
+  hidden), **Thread behavior** (confirm before settling, open the last thread on launch) and **About**.
+  The desktop's part reads and changes its own settings (spec `_root/0044`): **Archived threads** (search, unarchive),
+  **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
   workspace: the main folder, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
   level, Full access after a warning), **Source control** (the desktop's commit, worktree and pull request switches,
   and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
-  **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
+  **Usage**, also in the drawer, shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
   left, pace and time to reset).
-  The phone app has a native tab bar with **Threads**, **Inbox**, **Automations** and **Pulls**, and a separate
-  **New thread** button at its end (a round Liquid Glass button on iOS 26, a fifth item on Android) that opens the new
-  thread sheet; it always opens on Threads (spec `native/0044`). **Inbox** (`inbox.v1`) lists the desktop Inbox's
-  Needs you, Working and Unread groups live, with the Inbox count as the tab's badge; a swipe or a long press marks a
+  The phone app has a **drawer** like the desktop's rail (spec `_root/0096`). It opens with a right swipe or the button at
+  the left of the header, which carries the Inbox count as a badge, on every page and on an open thread, which has the
+  whole screen. It holds a search (projects by name, threads by title, hidden projects included), **New thread**, the
+  pages **Inbox** with its count, **Threads**, **Automations** and **Pull requests**, the projects with their threads
+  (status ring, title, age), threads without a project and a folded **Settled** group. A project folds with a tap, which
+  is remembered; folded, it shows its thread count and most urgent ring. The footer has the paired desktop with its
+  connection status (opens Environments), Usage and Settings. Files, changes, a diff, a sub-thread, a pull request, a
+  terminal and an automation's History open over the drawer with a Back button and the back swipe. The app opens on
+  Inbox, or on Threads when the desktop has no Inbox, or in the last thread with that setting on.
+  **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, giving new threads
+  Full access, merging a pull request and discarding a file. One check counts for five minutes, also while the app is in
+  the background, and a phone without a lock is let through.
+  **Inbox** (`inbox.v1`) lists the desktop Inbox's
+  Needs you, Working and Unread groups live; a swipe or a long press marks a
   row read or unread. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
   for an unseen run; an automation opens its History (date, status, duration), a run opens in the thread chat with its
   composer, and a native menu runs it now, pauses or resumes it. Automations are created and edited on the desktop only,
-  and automation runs stay out of the phone's Threads tab. A tab whose capability the desktop doesn't list is hidden.
-  **Pulls** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
+  and automation runs stay out of the phone's Threads page. A page whose capability the desktop doesn't list is hidden.
+  **Pull requests** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
   environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
   updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),
   state (Open, Closed, Merged, All), scope (All PRs, Created by me, Review requested), **Labels** and **Author**. A
@@ -1067,7 +1081,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   a message or **Generate**s one with the desktop's commit message generator (an empty message is generated on
   commit), warns on the default branch, and commits, commits and pushes, or also opens a pull request. Push and Switch
   branch ask first; a push is never forced and sets the upstream when missing, and switching is refused on a worktree
-  thread. Results and errors show as banners; a new pull request's banner opens it in Pulls. While an agent works in
+  thread. Results and errors show as banners; a new pull request's banner opens it. While an agent works in
   the folder the commit, push, discard and branch actions are off with a note, and the desktop refuses them too. All of
   it runs through the desktop Git tab's own code.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,

@@ -30,6 +30,7 @@ import { request } from '@/connection/session'
 import { Composer } from '@/features/chat/composer'
 import { ModelMenu } from '@/features/threads/model-menu'
 import { environmentNames } from '@/features/threads/utils'
+import { openThread } from '@/lib/open-thread'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { useKeyboardHeight } from '@/lib/use-keyboard-height'
 import { useCapability, useConnection } from '@/stores/connection'
@@ -220,8 +221,7 @@ export default function NewThreadSheet() {
       text,
       imageCount: images.length
     })
-    router.dismiss()
-    router.push({ pathname: '/thread/[threadId]', params: { threadId: result.threadId } })
+    openThread(result.threadId)
   }
 
   const environmentOf = (project: ProjectView | null) => project?.environmentName ?? machineName

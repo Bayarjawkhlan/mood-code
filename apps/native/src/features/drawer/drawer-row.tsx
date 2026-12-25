@@ -1,0 +1,176 @@
+import { type ReactNode, memo } from 'react'
+
+import { Pressable, View } from 'react-native'
+
+import { useLingui } from '@lingui/react/macro'
+import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+
+import { Icon, type IconName } from '@/components/icon'
+import { ProjectIcon } from '@/components/project-icon'
+import { RING_LABELS, StatusRing } from '@/components/status-ring'
+import { Txt } from '@/components/text'
+import { type ThreadRing, threadRing } from '@/features/threads/utils'
+import { relativeTime } from '@/lib/time'
+import { RADIUS } from '@/theme/identity'
+import { useTheme } from '@/theme/use-theme'
+
+const LEADING = 18
+
+type FrameProps = {
+  leading: ReactNode
+  title: string
+  trailing?: ReactNode
+  selected?: boolean
+  expanded?: boolean
+  quiet?: boolean
+  indent?: number
+  label: string
+  onPress: () => void
+}
+
+function RowFrame({ leading, title, trailing, selected, expanded, quiet, indent = 0, label, onPress }: FrameProps) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole='button'
+      accessibilityLabel={label}
+      accessibilityState={{ selected, expanded }}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        marginHorizontal: 8,
+        paddingLeft: 10 + indent,
+        paddingRight: 10,
+        paddingVertical: 6,
+        gap: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: RADIUS,
+        backgroundColor: selected ? theme.selected : pressed ? theme.raise : 'transparent'
+      })}
+    >
+      <View style={{ width: LEADING, alignItems: 'center' }}>{leading}</View>
+      <Txt
+        variant='meta'
+        weight={selected ? 'medium' : 'regular'}
+        tone={quiet && !selected ? 'secondary' : 'primary'}
+        numberOfLines={1}
+        style={{ flex: 1 }}
+      >
+        {title}
+      </Txt>
+      {trailing}
+    </Pressable>
+  )
+}
+
+function Meta({ children }: { children: string | number }) {
+  return (
+    <Txt variant='caption' tone='secondary' mono style={{ fontVariant: ['tabular-nums'] }}>
+      {children}
+    </Txt>
+  )
+}
+
+type PageRowProps = { icon: IconName; title: string; badge?: string | null; selected: boolean; onPress: () => void }
+
+export function PageRow({ icon, title, badge, selected, onPress }: PageRowProps) {
+  const theme = useTheme()
+  return (
+    <RowFrame
+      leading={<Icon name={icon} size={18} color={theme.text} />}
+      title={title}
+      trailing={badge ? <Meta>{badge}</Meta> : undefined}
+      label={badge ? `${title}, ${badge}` : title}
+      selected={selected}
+      onPress={onPress}
+    />
+  )
+}
+
+type ProjectRowProps = {
+  project: ProjectView
+  title: string
+  count: number
+  ring: ThreadRing
+  open: boolean
+  onToggle: (projectId: string) => void
+}
+
+export const DrawerProjectRow = memo(function DrawerProjectRow(props: ProjectRowProps) {
+  const { project, title, count, ring, open, onToggle } = props
+  const theme = useTheme()
+  const { t } = useLingui()
+  const waiting = !open && ring !== 'idle'
+  return (
+    <RowFrame
+      leading={<ProjectIcon project={project} size={LEADING} />}
+      title={title}
+      trailing={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {waiting ? <StatusRing state={ring} size={12} decorative /> : null}
+          {open || count === 0 ? null : <Meta>{count}</Meta>}
+          {count === 0 ? null : (
+            <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} color={theme.chevron} weight='semibold' />
+          )}
+        </View>
+      }
+      label={waiting ? `${title}, ${t(RING_LABELS[ring])}` : title}
+      expanded={count === 0 ? undefined : open}
+      onPress={() => onToggle(project.id)}
+    />
+  )
+})
+
+type ThreadRowProps = {
+  thread: ThreadSummary
+  now: number
+  nested?: boolean
+  settled: boolean
+  selected: boolean
+  onOpen: (threadId: string) => void
+}
+
+export const DrawerThreadRow = memo(function DrawerThreadRow(props: ThreadRowProps) {
+  const { thread, now, nested, settled, selected, onOpen } = props
+  const { t } = useLingui()
+  const ring = threadRing(thread)
+  const age = relativeTime(t, settled ? (thread.settledAt ?? thread.lastActivityAt) : thread.lastActivityAt, now)
+  return (
+    <RowFrame
+      leading={<StatusRing state={settled ? 'read' : ring} size={ring === 'doneUnread' ? 10 : 14} decorative />}
+      title={thread.title}
+      label={
+        ring === 'idle' || settled ? `${thread.title}, ${age}` : `${thread.title}, ${t(RING_LABELS[ring])}, ${age}`
+      }
+      trailing={<Meta>{age}</Meta>}
+      quiet={settled ? true : ring === 'idle'}
+      indent={nested ? 14 : 0}
+      selected={selected}
+      onPress={() => onOpen(thread.id)}
+    />
+  )
+})
+
+export function SettledHeadingRow({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
+  const theme = useTheme()
+  const { t } = useLingui()
+  return (
+    <View style={{ marginTop: 14 }}>
+      <RowFrame
+        leading={<Icon name='check' size={14} color={theme.textSecondary} weight='semibold' />}
+        title={t`Settled`}
+        label={t`Settled (${count})`}
+        quiet
+        trailing={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Meta>{count}</Meta>
+            <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} color={theme.chevron} weight='semibold' />
+          </View>
+        }
+        expanded={open}
+        onPress={onToggle}
+      />
+    </View>
+  )
+}

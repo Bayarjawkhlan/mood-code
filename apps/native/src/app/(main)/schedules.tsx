@@ -7,19 +7,17 @@ import { CAPABILITY_SCHEDULES, type ScheduleView } from '@mood-code/protocol'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlassCapsule } from '@/components/glass'
+import { GlassCircle } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { StateView } from '@/components/state-view'
-import { StatusCapsule } from '@/components/status-capsule'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
-import { Wordmark } from '@/components/wordmark'
 import { reconnectNow } from '@/connection/session'
 import { refreshSchedules } from '@/connection/sync'
+import { PageHeader } from '@/features/drawer/page-header'
 import { OfflineBanner } from '@/features/pairing/offline-banner'
 import { ScheduleMenu } from '@/features/schedules/schedule-menu'
 import { runStatusText } from '@/features/schedules/utils'
-import { TAB_BAR_HEIGHT } from '@/lib/tab-bar'
 import { relativeTime, untilTime } from '@/lib/time'
 import { useNow } from '@/lib/use-now'
 import { useCapability, useConnection } from '@/stores/connection'
@@ -93,13 +91,10 @@ export default function SchedulesScreen() {
 
   const header = (
     <View style={{ paddingTop: insets.top + 8, paddingBottom: 6 }}>
-      <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 16 }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Wordmark />
-          <StatusCapsule onPress={() => router.push('/settings')} />
-        </View>
-        <GlassCapsule buttons={[{ icon: 'settings', label: t`Settings`, onPress: () => router.push('/settings') }]} />
-      </View>
+      <PageHeader
+        title={t`Automations`}
+        right={<GlassCircle icon='compose' label={t`New thread`} onPress={() => router.push('/new-thread')} />}
+      />
       <OfflineBanner />
     </View>
   )
@@ -131,7 +126,7 @@ export default function SchedulesScreen() {
         keyExtractor={(schedule) => schedule.id}
         ListHeaderComponent={header}
         ListEmptyComponent={<View style={{ height: 420 }}>{empty()}</View>}
-        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 24 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         refreshControl={
           supported ? (
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.textSecondary} />

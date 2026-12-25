@@ -5,7 +5,7 @@
 | Folder                    | Holds                                                                            |
 | ------------------------- | -------------------------------------------------------------------------------- |
 | `src/app/`                | Expo Router routes: the screens and `_layout.tsx`                                |
-| `src/features/<feature>/` | UI and helpers one feature owns (`chat`, `files`, `git`, `pairing`, `pull-requests`, `settings`, `terminal`, `threads`, `usage`) |
+| `src/features/<feature>/` | UI and helpers one feature owns (`chat`, `drawer`, `files`, `git`, `inbox`, `pairing`, `pull-requests`, `schedules`, `security`, `settings`, `terminal`, `threads`, `usage`) |
 | `src/components/`         | UI shared across screens and features                                            |
 | `src/connection/`         | The socket, session, sync and secure storage                                     |
 | `src/stores/`             | Every Zustand store                                                              |
@@ -33,8 +33,10 @@ check ([architecture](../knowledge/architecture.md#mock-desktop)).
 
 - The route file is the screen: it owns the screen's state, store reads and handlers, and may define small components
   used only there. No `<Feature>Screen` wrapper.
-- `src/app/_layout.tsx` owns navigation: every screen has a `Stack.Screen` entry there with its presentation and header
-  options. A new route adds its entry.
+- A page reached from the drawer goes in `src/app/(main)/` and gets a `Drawer.Screen` entry in its `_layout.tsx`.
+- Every other screen has a `Stack.Screen` entry in `src/app/_layout.tsx` with its presentation and header options.
+  [Which is which](../knowledge/architecture.md#the-drawer-and-what-is-pushed-over-it).
+- A new row on a settings screen adds its label to `src/features/settings/search.ts`, or the search misses it.
 
 ## Native code
 

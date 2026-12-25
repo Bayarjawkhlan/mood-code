@@ -24,7 +24,7 @@ export type DesktopRecord = {
   pairedAt: number
   lastSeenAt: number | null
   appVersion: string | null
-  // The last hello's capabilities, so tabs gated on one stay put while the desktop is offline.
+  // The last hello's capabilities, so pages gated on one stay put while the desktop is offline.
   capabilities?: string[]
 }
 
@@ -40,6 +40,9 @@ export type ThreadGrouping = 'none' | 'project'
 export type ThreadSorting = 'activity' | 'title'
 
 export type SettledSection = 'collapsed' | 'expanded' | 'hidden'
+
+// How long a passed device check counts before a risky action asks again.
+export type IdentityAsk = 'always' | 'fiveMinutes' | 'never'
 
 export type AppSettings = {
   appearance: Appearance
@@ -60,6 +63,8 @@ export type AppSettings = {
   lastThreadId: string | null
   alertApprovals: boolean
   alertFinished: boolean
+  identityAsk: IdentityAsk
+  foldedProjects: string[]
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -79,7 +84,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openLastThread: false,
   lastThreadId: null,
   alertApprovals: true,
-  alertFinished: true
+  alertFinished: true,
+  identityAsk: 'fiveMinutes',
+  foldedProjects: []
 }
 
 // Mock pairings live under their own keys so switching the dev flag never mixes them with real desktops.

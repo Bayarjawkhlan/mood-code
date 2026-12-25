@@ -1,0 +1,111 @@
+import type { ProjectView, ThreadSummary } from '@mood-code/protocol'
+
+import type { ThreadSorting } from '@/connection/storage'
+import { type ThreadRing, mostUrgentRing, splitThreads } from '@/features/threads/utils'
+
+export type DrawerPage = 'inbox' | 'threads' | 'schedules' | 'pulls'
+
+export type DrawerRow =
+  | { type: 'page'; page: DrawerPage }
+  | { type: 'heading'; heading: 'projects' | 'loose' }
+  | { type: 'project'; project: ProjectView; count: number; ring: ThreadRing; open: boolean }
+  | { type: 'thread'; thread: ThreadSummary; nested: boolean }
+  | { type: 'settledHeading'; count: number; open: boolean }
+  | { type: 'settled'; thread: ThreadSummary }
+  | { type: 'noMatch' }
+
+type Input = {
+  pages: readonly DrawerPage[]
+  projects: readonly ProjectView[]
+  threads: Record<string, ThreadSummary>
+  query: string
+  sorting: ThreadSorting
+  foldedProjects: readonly string[]
+  settledOpen: boolean
+  hideSettled: boolean
+}
+
+const threadRow =
+  (nested: boolean) =>
+  (thread: ThreadSummary): DrawerRow => ({ type: 'thread', thread, nested })
+
+// A search opens every group it finds something in, hidden projects included, and leaves the saved folds alone.
+export function drawerRows(input: Input): DrawerRow[] {
+  const { pages, projects, threads, sorting, foldedProjects, settledOpen, hideSettled } = input
+  const query = input.query.trim().toLowerCase()
+  const searching = query !== ''
+  const { active, settled } = splitThreads(threads, { projectId: null, environment: null, query: '' }, sorting)
+  const titleMatches = (thread: ThreadSummary) => thread.title.toLowerCase().includes(query)
+
+  const known = new Set(projects.map((project) => project.id))
+  const byProject = new Map<string, ThreadSummary[]>()
+  const loose: ThreadSummary[] = []
+  for (const thread of active) {
+    if (thread.projectId === null || !known.has(thread.projectId)) {
+      loose.push(thread)
+      continue
+    }
+    const siblings = byProject.get(thread.projectId)
+    if (siblings) siblings.push(thread)
+    else byProject.set(thread.projectId, [thread])
+  }
+
+  const folded = new Set(foldedProjects)
+  const projectRows = projects
+    .filter((project) => searching || !project.archived)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    .flatMap((project): DrawerRow[] => {
+      const all = byProject.get(project.id) ?? []
+      const nameMatches = project.name.toLowerCase().includes(query)
+      const shown = nameMatches ? all : all.filter(titleMatches)
+      if (!nameMatches && shown.length === 0) return []
+      const open = searching || !folded.has(project.id)
+      return [
+        { type: 'project', project, count: shown.length, ring: mostUrgentRing(shown), open },
+        ...(open ? shown.map(threadRow(true)) : [])
+      ]
+    })
+  const looseRows = loose.filter(titleMatches).map(threadRow(false))
+  const settledFound = settled.filter(titleMatches)
+  const showSettled = settledFound.length > 0 && (searching || !hideSettled)
+  const settledShown = searching || settledOpen
+
+  const pageRows = searching ? [] : pages.map((page): DrawerRow => ({ type: 'page', page }))
+  const rows: DrawerRow[] = [
+    ...pageRows,
+    ...withHeading('projects', projectRows),
+    ...withHeading('loose', looseRows),
+    ...(showSettled
+      ? [
+          { type: 'settledHeading', count: settledFound.length, open: settledShown } as const,
+          ...(settledShown ? settledFound.map((thread): DrawerRow => ({ type: 'settled', thread })) : [])
+        ]
+      : [])
+  ]
+  return searching && rows.length === 0 ? [{ type: 'noMatch' }] : rows
+}
+
+function withHeading(heading: 'projects' | 'loose', rows: DrawerRow[]): DrawerRow[] {
+  return rows.length === 0 ? [] : [{ type: 'heading', heading }, ...rows]
+}
+
+export function drawerRowKey(row: DrawerRow) {
+  switch (row.type) {
+    case 'page':
+      return `page:${row.page}`
+    case 'heading':
+      return `heading:${row.heading}`
+    case 'project':
+      return `project:${row.project.id}`
+    case 'thread':
+    case 'settled':
+      return row.thread.id
+    case 'settledHeading':
+    case 'noMatch':
+      return row.type
+  }
+}
+
+export function toggleFolded(folded: readonly string[], projectId: string) {
+  return folded.includes(projectId) ? folded.filter((id) => id !== projectId) : [...folded, projectId]
+}

@@ -13,9 +13,9 @@ import { useTheme } from '@/theme/use-theme'
 
 const HEADER_HEIGHT = 60
 
-type Props = { title: string; subtitle?: string; right?: ReactNode; onBack?: () => void }
+type Props = { title: string; subtitle?: string; left?: ReactNode; right?: ReactNode }
 
-export function ScreenHeader({ title, subtitle, right, onBack }: Props) {
+export function ScreenHeader({ title, subtitle, left, right }: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   const insets = useSafeAreaInsets()
@@ -37,7 +37,7 @@ export function ScreenHeader({ title, subtitle, right, onBack }: Props) {
           gap: 12
         }}
       >
-        <GlassCircle icon='chevronLeft' label={t`Back`} onPress={onBack ?? (() => router.back())} />
+        {left ?? <GlassCircle icon='chevronLeft' label={t`Back`} onPress={() => router.back()} />}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant='navTitle' weight='semibold' numberOfLines={1} accessibilityRole='header'>
             {title}

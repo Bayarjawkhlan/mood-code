@@ -2,6 +2,9 @@ import { Stack } from 'expo-router'
 
 import { useTheme } from '@/theme/use-theme'
 
+// Usage and Environments also open straight from the drawer; Back then leads to Settings.
+export const unstable_settings = { anchor: 'index' }
+
 export default function SettingsLayout() {
   const theme = useTheme()
   return (
@@ -9,7 +12,9 @@ export default function SettingsLayout() {
       <Stack.Screen name='index' />
       <Stack.Screen name='environments' />
       <Stack.Screen name='notifications' />
+      <Stack.Screen name='security' />
       <Stack.Screen name='appearance' />
+      <Stack.Screen name='language' />
       <Stack.Screen name='keyboard' />
       <Stack.Screen name='microphone' />
       <Stack.Screen name='organization' />

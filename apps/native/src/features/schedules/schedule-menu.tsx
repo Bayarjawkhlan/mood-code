@@ -7,9 +7,9 @@ import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import type { ScheduleView } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
-import { router } from 'expo-router'
 
 import { errorMessage, request } from '@/connection/session'
+import { openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
 import { patchSchedule } from '@/stores/schedules'
 import { useTheme } from '@/theme/use-theme'
@@ -23,7 +23,7 @@ const ICONS = { runNow: 'play', pause: 'pause', resume: 'play.circle' } as const
 async function runNow(schedule: ScheduleView) {
   try {
     const { threadId } = await request({ type: 'runSchedule', scheduleId: schedule.id })
-    if (threadId) router.push({ pathname: '/thread/[threadId]', params: { threadId } })
+    if (threadId) openThread(threadId)
   } catch (error) {
     Alert.alert(i18n._(msg`Could not run the automation`), errorMessage(error))
   }

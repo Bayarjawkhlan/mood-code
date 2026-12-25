@@ -888,6 +888,25 @@ function answer(command: Command, connection: Connection): Answer {
     case 'appUpdate':
     case 'desktopUnpair':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
+    case 'editQueued':
+    case 'forkThread':
+    case 'getChangePatch':
+    case 'getChanges':
+    case 'getSuggestedPrompts':
+    case 'getThreadChoice':
+    case 'listComposerCommands':
+    case 'listQueued':
+    case 'moveQueued':
+    case 'pinThread':
+    case 'readComposerCommand':
+    case 'removeQueued':
+    case 'renameThread':
+    case 'rewindThread':
+    case 'searchFiles':
+    case 'sendQueuedNow':
+    case 'sendReviewNotes':
+    case 'setThreadChoice':
+      return { error: { code: 'unknownCommand', message: 'The demo desktop does not do that yet.', retryable: false } }
   }
 }
 

@@ -20,6 +20,9 @@ import type { Palette } from '@/theme/palette'
 import { paletteFor } from '@/theme/themes'
 import { ThemeFamilyContext } from '@/theme/use-theme'
 
+// A link that starts the app on a pushed screen or a sheet still gets the drawer under it.
+export const unstable_settings = { anchor: '(main)' }
+
 void SplashScreen.preventAutoHideAsync()
 
 async function bootstrap() {
@@ -60,7 +63,7 @@ function AppStack({ theme }: { theme: Palette }) {
       <Stack.Screen name='pair' options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name='new-thread' options={{ ...sheet, sheetAllowedDetents: [1] }} />
       <Stack.Screen name='settings' options={sheet} />
-      <Stack.Screen name='thread/[threadId]/index' options={{ headerShown: false }} />
+      <Stack.Screen name='thread/[threadId]/sub/[subThreadId]' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/files' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/file' options={{ headerShown: false }} />
       <Stack.Screen name='thread/[threadId]/changes' options={{ headerShown: false }} />

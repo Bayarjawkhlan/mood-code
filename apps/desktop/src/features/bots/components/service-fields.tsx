@@ -9,6 +9,7 @@ import { ipc } from '@/lib/ipc'
 import type { Bot, ConnectionService, Spot } from '@/lib/ipc'
 import { XIcon } from 'lucide-react'
 import { LINEAR_EVENTS } from '../constants'
+import { useBots } from '../store'
 import type { TriggerForm } from '../types'
 import { mentionText } from '../views'
 import { RemotePicker } from './remote-picker'
@@ -31,6 +32,7 @@ export const LinearFields = ({ bot, when, onChange }: LinearFieldsProps) => {
   return (
     <div className='flex flex-col gap-3.5'>
       <NotConnected service='linear' />
+      <NobodyListed bot={bot} service='linear' />
       <EditorField label={t`Event`}>
         <OptionSelect
           label={t`Event`}
@@ -91,6 +93,7 @@ export const SlackFields = ({ bot, when, onChange }: SlackFieldsProps) => {
   return (
     <div className='flex flex-col gap-3.5'>
       <NotConnected service='slack' />
+      <NobodyListed bot={bot} service='slack' />
       <EditorField
         label={t`Channels`}
         hint={
@@ -128,6 +131,25 @@ export const NotConnected = ({ service }: { service: ConnectionService }) => {
         </button>
         .
       </Trans>
+    </p>
+  )
+}
+
+const NobodyListed = ({ bot, service }: { bot: Bot; service: ConnectionService }) => {
+  const isConnected = useConnections((state) => connectionOf(state.statuses, service) !== null)
+  const setSection = useBots((state) => state.setSection)
+
+  if (!isConnected || bot.people.some((person) => person.service === service)) return null
+  return (
+    <p className='text-[12.5px] text-warn'>
+      {service === 'linear' ? (
+        <Trans>Nobody from Linear is on Who can ask yet, so only you can start this.</Trans>
+      ) : (
+        <Trans>Nobody from Slack is on Who can ask yet, not even you, so no message starts this.</Trans>
+      )}{' '}
+      <button type='button' className='path-link' onClick={() => setSection(bot.id, 'access')}>
+        <Trans>Add people under Access</Trans>
+      </button>
     </p>
   )
 }

@@ -37,7 +37,7 @@ const NAMES_KEPT: usize = 1_000;
 enum Job {
     Event(Arc<Me>, Value),
     CatchUp(Arc<Me>),
-    // The connection was fine at this moment, and everything it brought before is ahead of this in the queue.
+    // Everything Slack said before this moment is ahead of this in the queue.
     Alive(i64),
 }
 
@@ -155,8 +155,6 @@ async fn session(desk: &Desk, queue: &UnboundedSender<Job>) -> AppResult<Ended> 
     let (send, mut heard) = unbounded_channel();
     let listening = socket::listen(address, &send);
     tokio::pin!(listening);
-    let mut alive = tokio::time::interval(desk.pace.alive_every);
-    alive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut is_ready = false;
     let pass = |heard: Heard, is_ready: &mut bool| {
         let job = match heard {
@@ -169,6 +167,8 @@ async fn session(desk: &Desk, queue: &UnboundedSender<Job>) -> AppResult<Ended> 
                 Job::CatchUp(me.clone())
             }
             Heard::Event(payload) => Job::Event(me.clone(), payload),
+            Heard::Alive(at) if *is_ready => Job::Alive(at),
+            Heard::Alive(_) => return,
         };
         let _ = queue.send(job);
     };
@@ -177,11 +177,6 @@ async fn session(desk: &Desk, queue: &UnboundedSender<Job>) -> AppResult<Ended> 
             biased;
             Some(said) = heard.recv() => pass(said, &mut is_ready),
             ended = &mut listening => break ended,
-            _ = alive.tick() => {
-                if is_ready {
-                    let _ = queue.send(Job::Alive(now_ms()));
-                }
-            }
         }
     };
     // These were acknowledged, so Slack does not send them again.
@@ -306,6 +301,7 @@ pub struct Message {
     pub text: String,
     // Without what it quotes and without code, where naming the app asks for nothing.
     asks: String,
+    is_edited: bool,
 }
 
 impl Message {
@@ -346,7 +342,7 @@ struct Raw {
 }
 
 // What a person of this workspace wrote themselves, or None. A message of a bot, an app or a workflow, one from
-// another workspace, one that was edited and one that carries somebody else's message start nothing.
+// another workspace and one that carries somebody else's message start nothing.
 pub fn own_words(event: &Value, channel: Option<&str>, me: &Me) -> Option<Message> {
     let raw = Raw::deserialize(event).ok()?;
     let is_automated = [&raw.bot_id, &raw.bot_profile, &raw.app_id, &raw.workflow_id]
@@ -355,14 +351,13 @@ pub fn own_words(event: &Value, channel: Option<&str>, me: &Me) -> Option<Messag
     let is_plain = raw
         .subtype
         .as_deref()
-        .is_none_or(|subtype| subtype == "thread_broadcast");
+        .is_none_or(|subtype| ["thread_broadcast", "file_share"].contains(&subtype));
     let teams = [&raw.team, &raw.user_team, &raw.source_team];
     let is_from_here = teams.into_iter().flatten().all(|team| *team == me.team_id);
     let is_forwarded = raw.attachments.iter().any(|attachment| {
-        ["is_share", "is_msg_unfurl"]
-            .iter()
-            .any(|flag| attachment[flag] == true)
-            || !attachment["message_blocks"].is_null()
+        // A link to another message brings that message along, and is still only a link.
+        let is_link = attachment["is_msg_unfurl"] == true;
+        attachment["is_share"] == true || (!is_link && !attachment["message_blocks"].is_null())
     });
     let user = raw
         .user
@@ -376,7 +371,6 @@ pub fn own_words(event: &Value, channel: Option<&str>, me: &Me) -> Option<Messag
         && is_whole
         && !is_automated
         && !is_forwarded
-        && raw.edited.is_null()
         && user != "USLACKBOT";
     counts.then_some(Message {
         channel,
@@ -385,6 +379,7 @@ pub fn own_words(event: &Value, channel: Option<&str>, me: &Me) -> Option<Messag
         user,
         asks: rich_words(&raw.blocks).unwrap_or_else(|| own_part(&raw.text)),
         text: raw.text,
+        is_edited: !raw.edited.is_null(),
     })
 }
 
@@ -600,16 +595,17 @@ async fn handle(
     let Some(Listener { bot, trigger }) = addressed(&here, rest).filter(|_| is_first) else {
         desk.drop_event(CURSOR, &key, at, None)?;
         // Only somebody who may ask a bot hears which ones there are.
-        let is_known = bots.iter().filter(|bot| !bot.paused).any(|bot| {
-            live_triggers(bot, Service::Slack).next().is_some() && person(bot).is_some()
-        });
+        let is_known = !message.is_edited
+            && bots.iter().filter(|bot| !bot.paused).any(|bot| {
+                live_triggers(bot, Service::Slack).next().is_some() && person(bot).is_some()
+            });
         if is_known {
             let text = if is_first {
                 who_listens(&here)
             } else {
                 "To ask for something, start your message with @Mood Code.".into()
             };
-            let text = prompt::slack_body(&text, "Mood Code");
+            let text = prompt::slack_note(&text);
             let posted = desk
                 .connections
                 .slack_post(&message.channel, &message.thread, &text)
@@ -623,11 +619,25 @@ async fn handle(
     };
     let url = me.link(&message.channel, &message.ts).unwrap_or_default();
     let channel = channel_name(trigger, &message.channel);
-    let Some(admission) = person(bot) else {
+    let listed = bot
+        .people
+        .iter()
+        .find(|person| person.service == Service::Slack && person.id == message.user)
+        .and_then(|person| field(Some(&person.name)));
+    let name = match listed {
+        Some(name) => name,
+        None => field(Some(&name_of(desk, &message.user, names).await))
+            .unwrap_or_else(|| message.user.clone()),
+    };
+    let Some(admission) = person(bot).filter(|_| !message.is_edited) else {
         let entry = Activity {
             at: now,
-            kind: ActivityKind::Dropped,
-            login: Some(message.user.clone()),
+            kind: if person(bot).is_some() {
+                ActivityKind::Edited
+            } else {
+                ActivityKind::Dropped
+            },
+            login: Some(name),
             reference: channel,
             url,
             detail: None,
@@ -635,12 +645,6 @@ async fn handle(
         desk.drop_event(CURSOR, &key, at, Some((&bot.id, entry)))?;
         return Ok(false);
     };
-    let name = bot
-        .people
-        .iter()
-        .find(|person| person.service == Service::Slack && person.id == message.user)
-        .and_then(|person| field(Some(&person.name)))
-        .unwrap_or_else(|| message.user.clone());
     let thread = thread_before(desk, me, message, names).await;
     let access = level(bot, trigger, &admission, What::Mentioned);
     let words = plain(&message.text, me);
@@ -955,12 +959,12 @@ mod tests {
             json!({ "workflow_id": "W1" }),
             json!({ "subtype": "bot_message" }),
             json!({ "subtype": "message_changed" }),
-            json!({ "edited": { "user": "U1ANA", "ts": "1.0" } }),
             json!({ "team": "T2" }),
             json!({ "user_team": "T2" }),
             json!({ "source_team": "E9" }),
             json!({ "attachments": [{ "is_share": true, "text": "<@U0APP> moss" }] }),
-            json!({ "attachments": [{ "is_msg_unfurl": true }] }),
+            json!({ "attachments": [{ "is_msg_unfurl": true, "is_share": true }] }),
+            json!({ "attachments": [{ "message_blocks": [] }] }),
             json!({ "user": ME }),
             json!({ "user": "USLACKBOT" }),
             json!({ "user": null }),
@@ -971,6 +975,20 @@ mod tests {
         ] {
             assert_eq!(of(other.clone()), None, "{other}");
         }
+    }
+
+    #[test]
+    fn a_message_with_a_file_or_a_link_to_another_one_is_still_the_persons_own() {
+        for extra in [
+            json!({ "subtype": "file_share", "files": [{ "id": "F1" }] }),
+            json!({ "subtype": "thread_broadcast" }),
+            json!({ "attachments": [{ "is_msg_unfurl": true, "message_blocks": [{}] }] }),
+        ] {
+            let message = own_words(&event(extra.clone()), None, &me());
+            assert!(message.is_some_and(|message| !message.is_edited), "{extra}");
+        }
+        let edited = json!({ "edited": { "user": "U1ANA", "ts": "1.0" } });
+        assert!(own_words(&event(edited), None, &me()).unwrap().is_edited);
     }
 
     #[test]

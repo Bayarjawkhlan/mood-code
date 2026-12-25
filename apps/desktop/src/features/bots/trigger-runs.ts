@@ -34,9 +34,9 @@ import {
   isBlocking,
   isEventRun,
   isTriggerLive,
+  noteOfWork,
   pushNote,
   repliesDue,
-  replyWithWork,
   runRequestOf,
   splitReply,
   triggerEntries,
@@ -292,7 +292,7 @@ const closeStuckItem = (run: TriggerRun) => {
 
 type End = { status: 'done' | 'failed' | 'stopped'; isFinal: boolean }
 
-type Facts = Pick<TriggerRun, 'costUsd' | 'tokens'> & { reply: string | null }
+type Facts = Pick<TriggerRun, 'costUsd' | 'tokens'> & { reply: string | null; note?: string | null }
 
 const finish = (triggerId: string, runId: string, end: End, reason: string | null, facts: Facts | null) => {
   const run = findRun(triggerId, runId)
@@ -321,9 +321,12 @@ const finish = (triggerId: string, runId: string, end: End, reason: string | nul
     costUsd: facts?.costUsd ?? null,
     tokens: facts?.tokens ?? null
   })
+  const { threadId } = run
+  const { reply = null, note = null } = facts ?? {}
   // Without words a service would hear that the work failed.
-  const silent = run.request?.source === undefined ? null : 'Done.'
-  closeRequest(run.request, end.status === 'done' ? (facts?.reply ?? silent) : null, run.threadId)
+  const silent = run.request?.source === undefined && note === null ? null : 'Done.'
+  if (end.status === 'done') closeRequest(run.request, reply ?? silent, { threadId, note })
+  else closeRequest(run.request, null, { threadId })
   if (end.status === 'done')
     for (const item of itemsOf(run.botId))
       if (item.threadId === run.threadId && item.state === 'working' && item.request?.trigger === trigger?.name)
@@ -373,14 +376,14 @@ const finishWork = async (run: TriggerRun, thread: Thread, facts: Facts) => {
   const bot = findBot(run.botId)
   const trigger = bot?.triggers.find((item) => item.id === run.triggerId)
   const isOwnTree = trigger?.workIn.type === 'worktree'
-  const { reply: said, words } = splitReply(facts.reply)
+  const { reply, words } = splitReply(facts.reply)
   ending.add(run.id)
   const end = bot && trigger && isOwnTree ? await endWork(run, thread, bot, trigger, words) : NO_WORK
   ending.delete(run.id)
   tellWorkEnd(thread.id, end)
   const wantsPullRequest = bot?.commitsWork === true && trigger?.pullRequestsIn != null
-  const reply = replyWithWork(said, end, wantsPullRequest)
-  finish(run.triggerId, run.id, { status: 'done', isFinal: false }, null, { ...facts, reply })
+  const note = noteOfWork(end, wantsPullRequest)
+  finish(run.triggerId, run.id, { status: 'done', isFinal: false }, null, { ...facts, reply, note })
 }
 
 const settleWorkerRun = (run: TriggerRun) => {
@@ -598,7 +601,7 @@ const posted = new Set<string>()
 const postReplies = (thread: Thread) => {
   for (const due of repliesDue(thread.items, posted)) {
     posted.add(due.requestId)
-    ipc.botsGithubReply(due.requestId, due.text).catch((error: unknown) => {
+    ipc.botsGithubReply(due.requestId, due.text, null).catch((error: unknown) => {
       const name = findBot(thread.bot?.botId ?? '')?.name ?? ''
       toast.error(t`Could not post ${name}’s reply on GitHub`, { description: errorText(error) })
     })

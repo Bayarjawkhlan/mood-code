@@ -118,6 +118,10 @@ async fn serve_sockets(listener: TcpListener, opened: mpsc::UnboundedSender<Sock
             loop {
                 tokio::select! {
                     value = to_send.recv() => match value {
+                        Some(value) if value["pong"].is_i64() => {
+                            let sent = value["pong"].to_string().into_bytes();
+                            let _ = socket.send(Frame::Pong(sent.into())).await;
+                        }
                         Some(value) => { let _ = socket.send(Frame::text(value.to_string())).await; }
                         None => { let _ = socket.close(None).await; return; }
                     },
@@ -285,7 +289,6 @@ impl Fake {
             pace: Pace {
                 look_every_ms: 40,
                 retry_ms: 5,
-                alive_every: Duration::from_millis(20),
             },
         };
         Self {
@@ -625,11 +628,14 @@ async fn a_request_gets_one_answer_in_its_thread_also_when_the_run_failed() {
     assert!(requests[0].prompt.contains("eve: the build is red"));
     let reply = Some("Done in /Users/owner/code <!channel>".to_string());
     fake.desk
-        .answer(&requests[0].id, reply.clone())
+        .answer(&requests[0].id, reply.clone(), None)
         .await
         .unwrap();
-    fake.desk.answer(&requests[0].id, reply).await.unwrap();
-    fake.desk.answer(&requests[1].id, None).await.unwrap();
+    fake.desk
+        .answer(&requests[0].id, reply, None)
+        .await
+        .unwrap();
+    fake.desk.answer(&requests[1].id, None, None).await.unwrap();
     let posts = fake.asked_for("chat.postMessage");
     assert_eq!(posts.len(), 2);
     assert!(posts[0].body.contains("thread_ts=1000000000.000100"));
@@ -664,7 +670,11 @@ async fn a_reaction_slack_refuses_holds_up_neither_the_run_nor_its_answer() {
     until(|| fake.requests().len() == 1).await;
     until(|| !fake.asked_for("reactions.add").is_empty()).await;
     let id = fake.requests()[0].id.clone();
-    let sent = fake.desk.answer(&id, Some("Done.".into())).await.unwrap();
+    let sent = fake
+        .desk
+        .answer(&id, Some("Done.".into()), None)
+        .await
+        .unwrap();
     assert_eq!(sent, Sent::Posted);
     running.abort();
 }
@@ -839,7 +849,13 @@ async fn bots_never_answer_each_other() {
     let fake = with_linear(LinearEvent::Mentioned, &list).await;
     fake.read_until("linear:t1", now_ms() - 60_000);
     let at = now_ms() - 1_000;
-    let answer = prompt::linear_body("Ask @moss about it", "Fern", None);
+    let answer = {
+        let answer = prompt::Answer {
+            words: "Ask @moss about it",
+            note: None,
+        };
+        prompt::linear_body(&answer, "Fern", None)
+    };
     list.lock().unwrap().push(comment("c1", OWNER, &answer, at));
     linear::look(&fake.desk).await.unwrap();
     assert!(fake.requests().is_empty() && fake.kinds("b1").is_empty());
@@ -851,7 +867,7 @@ async fn bots_never_answer_each_other() {
     linear::look(&fake.desk).await.unwrap();
     let request = fake.requests().remove(0);
     fake.desk
-        .answer(&request.id, Some("Done".into()))
+        .answer(&request.id, Some("Done".into()), None)
         .await
         .unwrap();
     let Place::Linear { reply, .. } = &request.place else {
@@ -885,7 +901,7 @@ async fn an_issue_starts_a_trigger_again_only_after_its_run_ended() {
     assert_eq!(fake.requests().len(), 1);
     assert_eq!(fake.kinds("b1")[0], ActivityKind::AlreadyWorking);
     let id = fake.requests()[0].id.clone();
-    fake.desk.answer(&id, None).await.unwrap();
+    fake.desk.answer(&id, None, None).await.unwrap();
     add("c3");
     linear::look(&fake.desk).await.unwrap();
     assert_eq!(fake.requests().len(), 2);
@@ -935,7 +951,11 @@ async fn a_limit_is_waited_for_and_the_answer_keeps_its_id() {
         .push(comment("c1", ANA, "@moss go", now_ms() - 1_000));
     linear::look(&fake.desk).await.unwrap();
     let id = fake.requests()[0].id.clone();
-    let sent = fake.desk.answer(&id, Some("Done".into())).await.unwrap();
+    let sent = fake
+        .desk
+        .answer(&id, Some("Done".into()), None)
+        .await
+        .unwrap();
     assert!(matches!(sent, Sent::Later { .. }));
     let running = tokio::spawn(keep_answering(fake.desk.clone()));
     until(|| fake.kinds("b1")[0] == ActivityKind::Answered).await;
@@ -983,7 +1003,11 @@ async fn a_comment_whose_answer_got_lost_is_found_and_not_posted_twice() {
         .push(comment("c1", ANA, "@moss go", now_ms() - 1_000));
     linear::look(&fake.desk).await.unwrap();
     let id = fake.requests()[0].id.clone();
-    let sent = fake.desk.answer(&id, Some("Done".into())).await.unwrap();
+    let sent = fake
+        .desk
+        .answer(&id, Some("Done".into()), None)
+        .await
+        .unwrap();
     assert!(matches!(sent, Sent::Later { .. }));
     let running = tokio::spawn(keep_answering(fake.desk.clone()));
     until(|| fake.kinds("b1")[0] == ActivityKind::Answered).await;
@@ -1011,7 +1035,11 @@ async fn slack_gets_an_answer_again_only_when_the_first_one_was_surely_not_poste
     let refused = json!({ "ok": false, "error": "not_in_channel" });
     let answer = failing_first("chat.postMessage", 200, refused, slack(json!([])));
     let (fake, id) = asked_in_slack(answer).await;
-    let sent = fake.desk.answer(&id, Some("Done".into())).await.unwrap();
+    let sent = fake
+        .desk
+        .answer(&id, Some("Done".into()), None)
+        .await
+        .unwrap();
     assert!(matches!(sent, Sent::Later { .. }));
     let running = tokio::spawn(keep_answering(fake.desk.clone()));
     until(|| fake.asked_for("chat.postMessage").len() == 2).await;
@@ -1020,7 +1048,11 @@ async fn slack_gets_an_answer_again_only_when_the_first_one_was_surely_not_poste
 
     let answer = failing_first("chat.postMessage", 502, json!({}), slack(json!([])));
     let (fake, id) = asked_in_slack(answer).await;
-    let sent = fake.desk.answer(&id, Some("Done".into())).await.unwrap();
+    let sent = fake
+        .desk
+        .answer(&id, Some("Done".into()), None)
+        .await
+        .unwrap();
     assert!(matches!(sent, Sent::Unsure { .. }));
     let running = tokio::spawn(keep_answering(fake.desk.clone()));
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -1033,7 +1065,7 @@ async fn an_answer_that_was_on_its_way_when_the_app_closed_is_not_posted_again_i
     let (fake, id) = asked_in_slack(slack(json!([]))).await;
     fake.desk
         .change(|inbox| {
-            inbox.claim(&id, Some("Done".into()), 1);
+            inbox.claim(&id, Some("Done".into()), None, 1);
             let (_, owed) = inbox.owed(&id).unwrap();
             let going = Owed {
                 is_going: true,
@@ -1052,7 +1084,10 @@ async fn an_answer_with_a_key_in_it_stays_here() {
     let (fake, id) = asked_in_slack(slack(json!([]))).await;
     let key = ["gh", "p_", &"aB3".repeat(12)].concat();
     let text = Some(format!("The key is {key}"));
-    assert_eq!(fake.desk.answer(&id, text).await.unwrap(), Sent::Withheld);
+    assert_eq!(
+        fake.desk.answer(&id, text, None).await.unwrap(),
+        Sent::Withheld
+    );
     let posts = fake.asked_for("chat.postMessage");
     assert_eq!(posts.len(), 1);
     assert!(!posts[0].body.contains(&key) && posts[0].body.contains("password+or+a+key"));
@@ -1094,6 +1129,100 @@ fn from(fake: &Fake) -> i64 {
     fake.desk
         .change(|inbox| inbox.read_from("slack", 5 * 60_000, now_ms()))
         .unwrap()
+}
+
+#[tokio::test]
+async fn a_connection_that_died_in_a_sleep_does_not_count_as_heard_until_now() {
+    let bots = vec![bot("b1", "moss", vec![in_channel("t1")])];
+    let mut fake = Fake::new(bots, slack(json!([]))).await;
+    fake.connect(Service::Slack).await;
+    fake.read_until("slack", now_ms() - 60 * 60_000);
+    let running = run_slack(&fake);
+    let socket = fake.socket().await;
+    until(|| !fake.asked_for("conversations.history").is_empty()).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let fell_asleep = now_ms();
+    // The place is kept in whole seconds.
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    // It lay in the network since then and is read only now.
+    socket
+        .send
+        .send(json!({ "pong": fell_asleep - 10 }))
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let heard = || from(&fake) + 5 * 60_000;
+    assert!(heard() <= fell_asleep);
+    // The computer did not sleep, and Slack answers at once.
+    let now = now_ms();
+    socket.send.send(json!({ "pong": now })).unwrap();
+    until(|| heard() > now - 1_000).await;
+    running.abort();
+}
+
+#[tokio::test]
+async fn a_changed_message_and_an_unlisted_person_are_noted_with_a_name() {
+    let bots = vec![bot("b1", "moss", vec![in_channel("t1")])];
+    let mut fake = Fake::new(bots, slack(json!([]))).await;
+    fake.connect(Service::Slack).await;
+    let running = run_slack(&fake);
+    let socket = fake.socket().await;
+    let now = now_ms() + 50;
+    socket.envelope("e1", &mention("U2EVE", "<@U0APP> go", &stamp(now, 1)));
+    let mut edited = mention("U1ANA", "<@U0APP> go", &stamp(now, 2));
+    edited["edited"] = json!({ "user": "U1ANA", "ts": stamp(now, 3) });
+    socket.envelope("e2", &edited);
+    until(|| fake.kinds("b1").len() == 2).await;
+    let activity = fake.desk.look(|inbox| inbox.activity("b1")).unwrap();
+    let mut noted: Vec<_> = activity
+        .iter()
+        .map(|entry| (entry.kind, entry.login.as_deref().unwrap()))
+        .collect();
+    noted.reverse();
+    assert_eq!(
+        noted,
+        [
+            (ActivityKind::Dropped, "eve"),
+            (ActivityKind::Edited, "Ana")
+        ]
+    );
+    assert!(fake.requests().is_empty() && fake.asked_for("chat.postMessage").is_empty());
+    running.abort();
+}
+
+#[tokio::test]
+async fn a_long_answer_keeps_the_note_about_the_work() {
+    let (fake, id) = asked_in_slack(slack(json!([]))).await;
+    let note = "Draft pull request: https://github.com/a/b/pull/7";
+    let (words, note) = ("word ".repeat(5_000), Some(note.to_string()));
+    fake.desk.answer(&id, Some(words), note).await.unwrap();
+    let posts = fake.asked_for("chat.postMessage");
+    assert!(posts[0].body.contains("pull%2F7") && posts[0].body.contains("write+back"));
+}
+
+#[tokio::test]
+async fn two_tokens_of_different_slack_apps_are_refused() {
+    for (app, is_taken) in [("A0MOOD", true), ("A0OTHER", false)] {
+        let usual = slack(json!([]));
+        let answer: Answer = Arc::new(move |asked| {
+            if asked.path.contains("bots.info") {
+                return (
+                    200,
+                    "",
+                    json!({ "ok": true, "bot": { "app_id": "A0MOOD" } }),
+                );
+            }
+            usual(asked)
+        });
+        let fake = Fake::new(vec![], answer).await;
+        let key = |text: String| Zeroizing::new(text);
+        let keys = [
+            ("appToken", key(format!("xapp-1-{app}-1-not-real"))),
+            ("botToken", key("xoxb-not-real".into())),
+        ];
+        let keys = keys.map(|(slot, key)| (slot.to_string(), key)).into();
+        let done = fake.desk.connections.connect(Service::Slack, keys).await;
+        assert_eq!(done.is_ok(), is_taken);
+    }
 }
 
 #[tokio::test]

@@ -52,7 +52,6 @@ struct Pace {
     look_every_ms: i64,
     // The first wait before a lost connection is tried again.
     retry_ms: i64,
-    alive_every: Duration,
 }
 
 impl Default for Pace {
@@ -60,7 +59,6 @@ impl Default for Pace {
         Self {
             look_every_ms: 60_000,
             retry_ms: 2_000,
-            alive_every: Duration::from_secs(60),
         }
     }
 }
@@ -102,7 +100,6 @@ pub enum Sent {
     Failed { reason: String },
 }
 
-// What Linear and Slack bring in for the bots, and what goes back to them.
 struct Desk {
     connections: Connections,
     bots: Bots,
@@ -252,10 +249,15 @@ impl Desk {
         &self,
         request: &ServiceRequest,
         bot: &Bot,
-        text: &str,
+        owed: &Owed,
         is_first: bool,
     ) -> Result<Option<String>, Failure> {
-        let text = prompt::without_home(text, self.home.as_deref());
+        let words = owed.text.as_deref().unwrap_or(prompt::FAILED);
+        let words = prompt::without_home(words, self.home.as_deref());
+        let answer = prompt::Answer {
+            words: &words,
+            note: owed.note.as_deref(),
+        };
         match &request.place {
             Place::Linear { issue, root, reply } => {
                 let other = |error: AppError| Failure::Other(error.to_string());
@@ -265,14 +267,14 @@ impl Desk {
                 {
                     return Ok(Some(url));
                 }
-                let body = prompt::linear_body(&text, &bot.name, request.requester.as_deref());
+                let body = prompt::linear_body(&answer, &bot.name, request.requester.as_deref());
                 self.connections
                     .linear_comment(reply, issue, root.as_deref(), &body)
                     .await
                     .map_err(other)
             }
             Place::Slack { channel, thread } => {
-                let body = prompt::slack_answer(&text, &bot.name, &bot.handle);
+                let body = prompt::slack_answer(&answer, &bot.name, &bot.handle);
                 self.connections
                     .slack_post(channel, thread, &body)
                     .await
@@ -313,9 +315,8 @@ impl Desk {
                 ..owed.clone()
             };
             self.change(|inbox| inbox.set_owed(id, Some(going)))?;
-            let text = owed.text.as_deref().unwrap_or(prompt::FAILED);
             let is_first = owed.tries == 0 && !owed.is_going;
-            self.post(&request, bot, text, is_first).await
+            self.post(&request, bot, &owed, is_first).await
         };
         let now = now_ms();
         let is_over = now - owed.since > ANSWER_TRIED_MS;
@@ -350,7 +351,13 @@ impl Desk {
     }
 
     // `text` is the bot's answer, or None when its run failed, was stopped or never started.
-    async fn answer(&self, id: &str, text: Option<String>) -> AppResult<Sent> {
+    async fn answer(
+        &self,
+        id: &str,
+        text: Option<String>,
+        note: Option<String>,
+    ) -> AppResult<Sent> {
+        let note = note.filter(|note| !note.trim().is_empty() && !text_has_secret(note));
         let text = text.filter(|text| !text.trim().is_empty());
         let is_withheld = text.as_deref().is_some_and(text_has_secret);
         let said = if is_withheld {
@@ -358,7 +365,7 @@ impl Desk {
         } else {
             text
         };
-        if !self.change(|inbox| inbox.claim(id, said, now_ms()))? {
+        if !self.change(|inbox| inbox.claim(id, said, note, now_ms()))? {
             return Ok(Sent::Nothing);
         }
         let sent = self.deliver(id).await.unwrap_or_else(|error| Sent::Later {
@@ -524,7 +531,7 @@ pub async fn bots_service_requests_known(
     // Nobody works on these any more. The people still get their one answer, and their issues are free again.
     tauri::async_runtime::spawn(async move {
         for id in lost {
-            if let Err(error) = desk.answer(&id, None).await {
+            if let Err(error) = desk.answer(&id, None, None).await {
                 eprintln!("A request without a run could not be answered: {error}");
             }
         }
@@ -537,8 +544,9 @@ pub async fn bots_service_reply(
     services: State<'_, BotServices>,
     request_id: String,
     text: Option<String>,
+    note: Option<String>,
 ) -> AppResult<Sent> {
-    services.desk()?.answer(&request_id, text).await
+    services.desk()?.answer(&request_id, text, note).await
 }
 
 fn off() -> PollStatus {

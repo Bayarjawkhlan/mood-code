@@ -185,6 +185,8 @@ export type WorktreeOptions = {
   keepsLocal?: boolean
   // Notes how the project is before the agent starts, for the end of a bot's run.
   forBot?: boolean
+  // Copies none of the owner's ignored files into the worktree.
+  leavesPrivate?: boolean
 }
 
 export type PrOptions = {
@@ -1351,6 +1353,8 @@ export type Trigger = {
 }
 export type TriggerDraft = Omit<Trigger, 'id' | 'proposal' | 'pullRequestsIn' | 'anchorAt' | 'createdAt'> & {
   opensPullRequests: boolean
+  // The repository the owner saw beside the switch. Rust turns it on for no other.
+  pullRequestsIn: string | null
 }
 // What bot_trigger_create or bot_trigger_update asked for; null for what it left out.
 export type TriggerFields = {
@@ -1467,7 +1471,10 @@ export type ServiceStatus = ChannelStatus & { isBehind: boolean; leftChannels: A
 export type WorkHold =
   | { kind: 'noRecord' | 'startNotPublished' | 'secretInWords' }
   | { kind: 'otherBranch'; branch: string }
-  | { kind: 'runsOnGithub' | 'secret' | 'filter' | 'notPlain' | 'tooLarge'; file: string }
+  | {
+      kind: 'runsOnGithub' | 'secret' | 'filter' | 'ownersFile' | 'ignoreList' | 'notPlain' | 'tooLarge'
+      file: string
+    }
   | { kind: 'nested'; folder: string }
   | { kind: 'tooMany'; limit: number }
 // `leftOut`: files of the worktree that are not in the pull request. `hasCommits`: the bot committed although its owner
@@ -2753,8 +2760,8 @@ export const ipc = {
     projectId: string,
     subThreadId: string,
     branch: string,
-    location: string | null
-  ) => invoke<SubWorktree>('worktree_from_parent', { parent, projectId, subThreadId, branch, location }),
+    options: { location: string | null; leavesPrivate: boolean }
+  ) => invoke<SubWorktree>('worktree_from_parent', { parent, projectId, subThreadId, branch, options }),
   // Applies the sub-thread's changes since its start (or its last merge) to the parent's folder, uncommitted.
   worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
     invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
@@ -3386,6 +3393,8 @@ export const ipc = {
     starter: StarterTrigger | null,
     proposal: TriggerProposal | null
   ) => invoke<Trigger>('bots_trigger_create', { botId, draft, starter, proposal }),
+  botsPullRequestRepo: (botId: string, projectId: string) =>
+    invoke<string>('bots_pull_request_repo', { botId, projectId }),
   botsTriggerUpdate: (botId: string, triggerId: string, draft: TriggerDraft) =>
     invoke<Trigger>('bots_trigger_update', { botId, triggerId, draft }),
   botsTriggerApprove: (botId: string, triggerId: string) =>
@@ -3417,8 +3426,9 @@ export const ipc = {
   // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
   // Tells the person who asked that others are before them.
   botsGithubQueued: (requestId: string) => invoke<void>('bots_github_queued', { requestId }),
-  botsGithubReply: (requestId: string, text: string | null) =>
-    invoke<string | null>('bots_github_reply', { requestId, text }),
+  // `note` is what Mood Code adds about the work, which is never shortened.
+  botsGithubReply: (requestId: string, text: string | null, note: string | null) =>
+    invoke<string | null>('bots_github_reply', { requestId, text, note }),
   // By service, and missing before its first look.
   botsServiceStatus: () => invoke<Partial<Record<ConnectionService, ServiceStatus>>>('bots_service_status'),
   // They stay queued until `botsServiceRequestsDone`.
@@ -3427,9 +3437,8 @@ export const ipc = {
   // The runs that still go. Every other request Rust handed over was lost, and is answered as failed.
   botsServiceRequestsKnown: (ids: Array<string>) => invoke<void>('bots_service_requests_known', { ids }),
   // `text` null when the run did not finish. Posts once per request.
-  botsServiceReply: (requestId: string, text: string | null) =>
-    invoke<SentAnswer>('bots_service_reply', { requestId, text }),
-  // Commits what a finished run left, or takes its commits back, and opens the draft pull request.
+  botsServiceReply: (requestId: string, text: string | null, note: string | null) =>
+    invoke<SentAnswer>('bots_service_reply', { requestId, text, note }),
   botsWorkEnd: (botId: string, triggerId: string, place: WorkPlace, about: WorkAbout) =>
     invoke<WorkEnd>('bots_work_end', { botId, triggerId, place, about }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),

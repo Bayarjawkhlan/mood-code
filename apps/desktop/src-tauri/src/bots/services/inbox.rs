@@ -25,7 +25,6 @@ pub enum What {
     Mentioned,
 }
 
-// Where the answer goes.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(
     tag = "type",
@@ -79,6 +78,9 @@ pub struct ServiceRequest {
 pub struct Owed {
     // None when the run brought no answer, which the person hears too.
     pub text: Option<String>,
+    // What Mood Code adds about the work, such as the address of the pull request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     pub since: i64,
     pub next_at: i64,
     pub tries: u32,
@@ -264,7 +266,13 @@ impl Inbox {
     }
 
     // A request gets one answer: the first one that is claimed here.
-    pub fn claim(&mut self, id: &str, text: Option<String>, now: i64) -> bool {
+    pub fn claim(
+        &mut self,
+        id: &str,
+        text: Option<String>,
+        note: Option<String>,
+        now: i64,
+    ) -> bool {
         let Some(request) = self
             .requests
             .iter_mut()
@@ -282,6 +290,7 @@ impl Inbox {
         request.text = None;
         request.owed = Some(Owed {
             text,
+            note,
             since: now,
             next_at: now,
             tries: 0,
@@ -372,8 +381,8 @@ pub mod tests {
         let mut again = Inbox::load(&path);
         assert_eq!(again, inbox);
         assert!(again.is_working_on("t1", "i1") && !again.is_working_on("t2", "i1"));
-        assert!(again.claim("r1", None, 5));
-        assert!(!again.claim("r1", Some("later".into()), 6));
+        assert!(again.claim("r1", None, None, 5));
+        assert!(!again.claim("r1", Some("later".into()), None, 6));
         assert_eq!(
             (again.due(4).len(), again.due(5)),
             (0, vec!["r1".to_string()])
@@ -452,11 +461,11 @@ pub mod tests {
     fn an_answer_that_is_still_owed_is_not_dropped_for_newer_requests() {
         let mut inbox = Inbox::default();
         inbox.push(request("r0", "i0"));
-        inbox.claim("r0", Some("text".into()), 1);
+        inbox.claim("r0", Some("text".into()), None, 1);
         for n in 1..ENDED_KEPT + 5 {
             let id = format!("r{n}");
             inbox.push(request(&id, &id));
-            inbox.claim(&id, None, 1);
+            inbox.claim(&id, None, None, 1);
             inbox.set_owed(&id, None);
         }
         inbox.push(request("last", "last"));

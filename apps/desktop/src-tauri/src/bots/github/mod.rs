@@ -449,6 +449,7 @@ pub async fn bots_github_queued(
     let bot = blocking(move || store.get(&request.bot_id)).await?;
     let body = prompt::reply_body(
         prompt::QUEUED,
+        None,
         &bot.name,
         &bot.handle,
         request.requester.as_deref(),
@@ -465,6 +466,7 @@ pub async fn bots_github_reply(
     channels: State<'_, GithubChannels>,
     request_id: String,
     text: Option<String>,
+    note: Option<String>,
 ) -> AppResult<Option<String>> {
     let text = text.filter(|text| !text.trim().is_empty());
     let Some(request) = channels.with(&app, |_, file| {
@@ -490,8 +492,13 @@ pub async fn bots_github_reply(
     };
     let entry = match (&text, request.state, request.number, bot) {
         (Some(text), RequestState::Answered, Some(number), Ok(bot)) => {
-            let body =
-                prompt::reply_body(text, &bot.name, &bot.handle, request.requester.as_deref());
+            let body = prompt::reply_body(
+                text,
+                note.as_deref(),
+                &bot.name,
+                &bot.handle,
+                request.requester.as_deref(),
+            );
             match api::post_comment(&request.repo, number, &body).await {
                 Ok(url) => log(
                     ActivityKind::Answered,

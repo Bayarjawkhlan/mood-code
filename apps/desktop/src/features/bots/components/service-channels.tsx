@@ -114,12 +114,13 @@ export const ServiceChannel = ({ service, bot, now }: ServiceChannelProps) => {
           {service === 'linear' ? (
             <Trans>
               How to ask: write <span className='font-mono text-foreground'>{mention}</span> in a comment, or add the
-              label of the trigger. Others need to be on Who can ask.
+              label of the trigger. Others need to be on Who can ask. A comment that was edited does not count.
             </Trans>
           ) : (
             <Trans>
               How to ask: start each message with <span className='font-mono text-foreground'>@Mood Code {handle}</span>
-              , also in a thread. Everybody needs to be on Who can ask, you too.
+              , also in a thread. Everybody needs to be on Who can ask, you too. A message that was edited does not
+              count, so write a new one.
             </Trans>
           )}
         </p>

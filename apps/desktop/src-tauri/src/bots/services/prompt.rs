@@ -13,7 +13,7 @@ const UNTRUSTED_MAX_CHARS: usize = 8_000;
 pub const SHOWN_MAX_CHARS: usize = 2_000;
 const LINEAR_MAX_CHARS: usize = 20_000;
 // Slack asks for no more than this in one message.
-const SLACK_MAX_CHARS: usize = 3_800;
+const SLACK_MAX_CHARS: usize = 3_900;
 
 // In every answer Mood Code posts to Linear. It is part of a link, because Linear need not keep a hidden comment.
 pub const MARKER: &str = "mood-code-bot";
@@ -113,17 +113,33 @@ pub fn without_home(text: &str, home: Option<&str>) -> String {
     }
 }
 
-// Posted under the owner's name, so it says who wrote it. The link carries the marker every bot skips.
-pub fn linear_body(text: &str, bot_name: &str, requester: Option<&str>) -> String {
+// The bot's own words, and what Mood Code adds about its work. Only the first are ever shortened.
+pub struct Answer<'a> {
+    pub words: &'a str,
+    pub note: Option<&'a str>,
+}
+
+// Posted under the owner's name, so it says who wrote it. The link carries the marker every bot skips. The bot's words
+// come last, because a comment or a code block they leave open takes in all that follows.
+pub fn linear_body(answer: &Answer, bot_name: &str, requester: Option<&str>) -> String {
     let name: String = bot_name
         .chars()
         .filter(|c| !matches!(c, '[' | ']' | '(' | ')' | '\\'))
         .collect();
     let asked = field(requester).map_or_else(String::new, |who| format!(", asked by {who}"));
+    let note = answer
+        .note
+        .map_or_else(String::new, |note| format!("{note}\n\n"));
     format!(
-        "{}\n\n— [{name}, a Mood Code bot]({HOME}#{MARKER}){asked}",
-        clip(text.trim(), LINEAR_MAX_CHARS)
+        "[{name}, a Mood Code bot]({HOME}#{MARKER}){asked}\n\n{note}{}",
+        clip(answer.words.trim(), LINEAR_MAX_CHARS)
     )
+}
+
+// What somebody quotes is not theirs, also when it is an answer of a bot.
+pub fn is_of_a_bot(body: &str) -> bool {
+    body.lines()
+        .any(|line| !line.trim_start().starts_with('>') && line.contains(MARKER))
 }
 
 static LINK: LazyLock<Option<Regex>> =
@@ -140,23 +156,52 @@ fn change(pattern: &LazyLock<Option<Regex>>, text: &str, to: &str) -> String {
 }
 
 // Slack reads `<!channel>` and `<@U1>` as calls to people, so nothing the agent wrote may hold a real angle bracket.
-pub fn slack_body(text: &str, bot_name: &str) -> String {
-    let safe = |text: &str| {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-    };
-    let text = safe(clip(text.trim(), SLACK_MAX_CHARS).as_str());
-    let text = change(&LINK, &text, "$1 ($2)");
+fn safe(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn in_slack(text: &str) -> String {
+    let text = change(&LINK, &safe(text.trim()), "$1 ($2)");
     let text = change(&BOLD, &text, "*$1*");
-    let text = change(&HEADING, &text, "*$1*");
-    format!("*{}*: {text}", safe(bot_name).replace('*', ""))
+    change(&HEADING, &text, "*$1*")
+}
+
+// Half of a `&lt;` at the end would show as it is.
+fn clip_safe(text: &str, max: usize) -> String {
+    let Some((end, _)) = text.char_indices().nth(max) else {
+        return text.to_string();
+    };
+    let kept = &text[..end];
+    let kept = match kept.rfind('&') {
+        Some(at) if !kept[at..].contains(';') => &kept[..at],
+        _ => kept,
+    };
+    format!("{kept}…")
+}
+
+fn signed(bot_name: &str) -> String {
+    format!("*{}*: ", safe(bot_name).replace('*', ""))
+}
+
+pub fn slack_note(text: &str) -> String {
+    format!("{}{}", signed("Mood Code"), in_slack(text))
 }
 
 // The app hears only messages that name it, so people have to know how to go on.
-pub fn slack_answer(text: &str, bot_name: &str, handle: &str) -> String {
-    let body = slack_body(text, bot_name);
-    format!("{body}\n\nTo write back, start your message with @Mood Code {handle}.")
+pub fn slack_answer(answer: &Answer, bot_name: &str, handle: &str) -> String {
+    let name = signed(bot_name);
+    let note = answer
+        .note
+        .map_or_else(String::new, |note| format!("\n\n{}", in_slack(note)));
+    let end = format!("{note}\n\nTo write back, start your message with @Mood Code {handle}.");
+    let taken = name.chars().count() + end.chars().count();
+    let words = clip_safe(
+        &in_slack(answer.words),
+        SLACK_MAX_CHARS.saturating_sub(taken),
+    );
+    format!("{name}{words}{end}")
 }
 
 #[cfg(test)]
@@ -223,26 +268,58 @@ mod tests {
 
     #[test]
     fn an_answer_calls_nobody_in_slack() {
-        let body = slack_body(
-            "## Done\n**Fixed** it <!channel> <@U1>. See [the PR](https://github.com/a/b/pull/1).",
-            "Moss",
-        );
+        let answer = |words| Answer { words, note: None };
+        let hint = "\n\nTo write back, start your message with @Mood Code moss.";
+        let words =
+            "## Done\n**Fixed** it <!channel> <@U1>. See [the PR](https://github.com/a/b/pull/1).";
         assert_eq!(
-            body,
-            "*Moss*: *Done*\n*Fixed* it &lt;!channel&gt; &lt;@U1&gt;. See the PR (https://github.com/a/b/pull/1)."
-        );
-        let long = slack_answer(&"x".repeat(9_000), "Moss", "moss");
-        assert!(
-            long.chars().count() < 4_000
-                && long.ends_with("start your message with @Mood Code moss.")
+            slack_answer(&answer(words), "Moss", "moss"),
+            format!(
+                "*Moss*: *Done*\n*Fixed* it &lt;!channel&gt; &lt;@U1&gt;. See the PR (https://github.com/a/b/pull/1).{hint}"
+            )
         );
     }
 
     #[test]
+    fn only_the_bots_own_words_are_shortened() {
+        let note = "Draft pull request: https://github.com/a/b/pull/1";
+        for words in [
+            "x".repeat(90_000),
+            "<".repeat(90_000),
+            "a & b ".repeat(9_000),
+        ] {
+            let answer = Answer {
+                words: &words,
+                note: Some(note),
+            };
+            let body = slack_answer(&answer, "Moss", "moss");
+            assert!(body.chars().count() <= SLACK_MAX_CHARS + 1);
+            let (cut, end) = body.split_once('…').unwrap();
+            assert_eq!(
+                end,
+                format!("\n\n{note}\n\nTo write back, start your message with @Mood Code moss.")
+            );
+            let last = cut.rfind('&').map_or("", |at| &cut[at..]);
+            assert!(last.is_empty() || last.contains(';'), "{last}");
+            let body = linear_body(&answer, "Moss", Some("Ana"));
+            assert!(body.contains(note) && body.contains(MARKER) && body.ends_with('…'));
+        }
+    }
+
+    #[test]
     fn an_answer_in_linear_names_the_bot_and_carries_the_marker() {
-        let body = linear_body(" Fixed. ", "Moss", Some("Ana"));
-        assert!(body.starts_with("Fixed.\n\n— [Moss, a Mood Code bot]("));
-        assert!(body.contains(MARKER) && body.ends_with(", asked by Ana"));
+        let answer = Answer {
+            words: " Fixed. ```",
+            note: Some("Draft."),
+        };
+        let body = linear_body(&answer, "Moss", Some("Ana"));
+        assert!(body.starts_with("[Moss, a Mood Code bot]("));
+        assert!(body.ends_with("#mood-code-bot), asked by Ana\n\nDraft.\n\nFixed. ```"));
+        assert!(is_of_a_bot(&body));
+        assert!(!is_of_a_bot(&format!(
+            "> {}\n@moss again",
+            body.replace('\n', "\n> ")
+        )));
         assert_eq!(
             without_home("see /Users/me/code/a.ts", Some("/Users/me")),
             "see ~/code/a.ts"

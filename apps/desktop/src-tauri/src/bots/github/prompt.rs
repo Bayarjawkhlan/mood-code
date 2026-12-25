@@ -155,13 +155,19 @@ pub const QUEUED: &str =
     "You are in the queue. I am working on other requests and answer here when I get to yours.";
 
 // Posted as the owner's account, so it says which bot wrote it and who asked; the marker keeps bots from answering it.
-pub fn reply_body(text: &str, bot_name: &str, handle: &str, requester: Option<&str>) -> String {
-    let asked = requester.map_or_else(String::new, |login| {
-        format!("<sub>Asked by @{login} via {bot_name}</sub>\n\n")
-    });
-    let tail = format!("\n\n{asked}— {bot_name} (bot)\n\n{MARKER}:{handle} -->");
-    let room = BODY_MAX_CHARS.saturating_sub(tail.chars().count());
-    format!("{}{tail}", clip(text.trim(), room))
+// The bot's words come last, because a comment or a code block they leave open takes in all that follows.
+pub fn reply_body(
+    text: &str,
+    note: Option<&str>,
+    bot_name: &str,
+    handle: &str,
+    requester: Option<&str>,
+) -> String {
+    let asked = requester.map_or_else(String::new, |login| format!(", asked by @{login}"));
+    let note = note.map_or_else(String::new, |note| format!("{note}\n\n"));
+    let head = format!("<sub>{bot_name} (bot){asked}</sub>\n\n{MARKER}:{handle} -->\n\n{note}");
+    let room = BODY_MAX_CHARS.saturating_sub(head.chars().count());
+    format!("{head}{}", clip(text.trim(), room))
 }
 
 #[cfg(test)]
@@ -326,17 +332,32 @@ mod tests {
 
     #[test]
     fn a_reply_names_the_asker_and_cannot_mention_the_bot_again() {
-        let body = reply_body("  Fixed in #220.  ", "Moss", "moss", Some("ana-k"));
+        let body = reply_body(
+            "  Fixed in #220.  ",
+            Some("Draft."),
+            "Moss",
+            "moss",
+            Some("ana-k"),
+        );
         assert_eq!(
             body,
-            "Fixed in #220.\n\n<sub>Asked by @ana-k via Moss</sub>\n\n— Moss (bot)\n\n<!-- mood-code-bot:moss -->"
+            "<sub>Moss (bot), asked by @ana-k</sub>\n\n<!-- mood-code-bot:moss -->\n\nDraft.\n\nFixed in #220."
         );
         assert!(body.contains(MARKER));
-        let long = reply_body(&"x".repeat(BODY_MAX_CHARS * 2), "Moss", "moss", None);
+        let long = reply_body(
+            &"x".repeat(BODY_MAX_CHARS * 2),
+            Some("Draft."),
+            "Moss",
+            "moss",
+            None,
+        );
         assert!(long.chars().count() <= BODY_MAX_CHARS + 1);
-        assert!(long.ends_with("— Moss (bot)\n\n<!-- mood-code-bot:moss -->"));
+        assert!(
+            long.starts_with("<sub>Moss (bot)</sub>\n\n<!-- mood-code-bot:moss -->\n\nDraft.\n\nx")
+        );
         assert!(!mentions(
-            &reply_body("Ask @moss again", "Moss", "moss", None).replace("Ask @moss again", ""),
+            &reply_body("Ask @moss again", None, "Moss", "moss", None)
+                .replace("Ask @moss again", ""),
             "moss"
         ));
     }

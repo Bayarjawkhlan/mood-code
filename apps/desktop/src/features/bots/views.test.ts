@@ -12,11 +12,11 @@ import {
   isGithubLogin,
   leftChannels,
   needsYouCount,
+  noteOfWork,
   pickBotProject,
   promptRequestOf,
   repeatText,
   repliesDue,
-  replyWithWork,
   repoFromInput,
   runRequestOf,
   splitReply,
@@ -344,11 +344,12 @@ describe('chat channels', () => {
   it('says why there is no pull request, only when one was wanted and without names', () => {
     const none = { pullRequest: null, leftOut: ['notes.txt'], hasCommits: false, hold: null, problem: null }
     const held = { ...none, hold: { kind: 'secret' as const, file: 'plans/.env' } }
-    expect(replyWithWork('Done.', none, true)).toBe('Done.')
-    expect(replyWithWork('Done.', held, false)).toBe('Done.')
-    expect(replyWithWork('Done.', held, true)).toMatch(/^Done\.\n\nMy changes have .* looks private/)
-    expect(replyWithWork('Done.', held, true)).not.toContain('.env')
-    expect(replyWithWork(null, { ...none, hold: { kind: 'tooMany', limit: 1000 } }, true)).toContain('1000 files')
-    expect(replyWithWork(null, { ...none, hold: { kind: 'startNotPublished' } }, true)).toContain('not on GitHub yet')
+    expect(noteOfWork(none, true)).toBeNull()
+    expect(noteOfWork(held, false)).toBeNull()
+    expect(noteOfWork(held, true)).toMatch(/^My changes have .* looks private/)
+    expect(noteOfWork(held, true)).not.toContain('.env')
+    expect(noteOfWork({ ...none, pullRequest: 'https://github.com/a/b/pull/1' }, true)).toContain('/pull/1')
+    expect(noteOfWork({ ...none, hold: { kind: 'tooMany', limit: 1000 } }, true)).toContain('1000 files')
+    expect(noteOfWork({ ...none, hold: { kind: 'startNotPublished' } }, true)).toContain('not on GitHub yet')
   })
 })

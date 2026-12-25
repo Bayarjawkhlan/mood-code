@@ -34,6 +34,7 @@ const SCOPES: [&str; 8] = [
 static CHANNEL: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r"^[CG][A-Z0-9]{2,30}$").ok());
 static USER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^[UW][A-Z0-9]{2,30}$").ok());
+static APP: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^A[A-Z0-9]{2,30}$").ok());
 static STAMP: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^\d{10}\.\d{6}$").ok());
 
 fn fits(pattern: &LazyLock<Option<Regex>>, text: &str) -> bool {
@@ -46,6 +47,10 @@ pub fn is_channel(id: &str) -> bool {
 
 pub fn is_user(id: &str) -> bool {
     fits(&USER, id)
+}
+
+fn is_app(id: &str) -> bool {
+    fits(&APP, id)
 }
 
 pub fn is_stamp(ts: &str) -> bool {
@@ -77,6 +82,19 @@ pub struct Me {
     user: String,
     team: String,
     url: String,
+    bot_id: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Installed {
+    bot: InstalledBot,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct InstalledBot {
+    app_id: String,
 }
 
 impl Me {
@@ -196,7 +214,22 @@ pub(super) async fn account_of(
     keys: &[(&'static Slot, Zeroizing<String>)],
 ) -> Result<Account, Failure> {
     let bot = Slack::new(place.base.clone(), keys[SLACK_BOT].1.clone())?;
-    let account = account(bot.call::<Me>("auth.test", &[]).await?)?;
+    let said = bot.call::<Me>("auth.test", &[]).await?;
+    let bot_id = said.data.bot_id.clone();
+    let account = account(said)?;
+    // An app-level token carries the id of its app: `xapp-1-A…-…`.
+    let of_token = keys[SLACK_APP].1.split('-').nth(2).unwrap_or_default();
+    if is_app(of_token)
+        && let Ok(said) = bot
+            .call::<Installed>("bots.info", &[("bot", &bot_id)])
+            .await
+        && is_app(&said.data.bot.app_id)
+        && said.data.bot.app_id != of_token
+    {
+        return Err(Failure::Other(
+            "The two tokens are from different Slack apps. Copy both from the settings of the same app.".into(),
+        ));
+    }
     let app = Slack::new(place.base.clone(), keys[SLACK_APP].1.clone())?;
     app.call::<Opened>("apps.connections.open", &[])
         .await

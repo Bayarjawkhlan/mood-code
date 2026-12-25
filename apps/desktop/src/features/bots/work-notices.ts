@@ -14,14 +14,22 @@ const holdText = (hold: WorkHold) => {
     }
     case 'runsOnGithub': {
       const { file } = hold
-      return t`The bot changed ${file}, which GitHub acts on by itself, so Mood Code opened no pull request. Look at the work in the worktree and push it yourself.`
+      return t`The bot changed ${file}, which GitHub or a build service acts on by itself, so Mood Code opened no pull request. Look at the work in the worktree and push it yourself.`
     }
     case 'secret': {
       const { file } = hold
       return t`${file} looks private, or like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree.`
     }
+    case 'ownersFile': {
+      const { file } = hold
+      return t`${file} has something in it from one of your ignored files, such as .env, so Mood Code opened no pull request. The work is in the worktree.`
+    }
+    case 'ignoreList': {
+      const { file } = hold
+      return t`${file} is too large for Mood Code to tell which files are ignored, so it opened no pull request. The work is in the worktree.`
+    }
     case 'secretInWords':
-      return t`The title or text looks like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree.`
+      return t`The title or text of the pull request, or the name of its branch, looks like it has a password or key in it, so Mood Code opened no pull request. The work is in the worktree.`
     case 'filter': {
       const { file } = hold
       return t`${file} goes through a Git filter such as Git LFS, which Mood Code does not run for a bot, so it opened no pull request. Commit and push the work in the worktree yourself.`

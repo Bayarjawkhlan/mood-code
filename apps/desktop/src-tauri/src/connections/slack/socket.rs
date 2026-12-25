@@ -64,6 +64,8 @@ pub enum Heard {
     Ready,
     // The `payload` of an Events API envelope, acknowledged already.
     Event(Value),
+    // The connection worked at this moment, and everything Slack said before it was handed over.
+    Alive(i64),
 }
 
 #[derive(Deserialize, Default)]
@@ -112,7 +114,7 @@ pub async fn listen(address: Address, heard: &UnboundedSender<Heard>) -> AppResu
         .and_then(Result::ok)
         .ok_or_else(|| AppError::msg("Could not open the connection to Slack."))?;
     let mut last_heard = now_ms();
-    let mut last_ping = last_heard;
+    let mut last_ping = 0;
     let mut look = tokio::time::interval(LOOK_EVERY);
     loop {
         let message = tokio::select! {
@@ -124,7 +126,7 @@ pub async fn listen(address: Address, heard: &UnboundedSender<Heard>) -> AppResu
                 }
                 if now - last_ping > PING_AFTER_MS {
                     last_ping = now;
-                    if socket.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    if socket.send(Message::Ping(now.to_string().into_bytes().into())).await.is_err() {
                         return Ok(Ended::Lost);
                     }
                 }
@@ -134,6 +136,18 @@ pub async fn listen(address: Address, heard: &UnboundedSender<Heard>) -> AppResu
         last_heard = now_ms();
         let text = match message {
             Some(Ok(Message::Text(text))) => text,
+            Some(Ok(Message::Pong(sent))) => {
+                // The time of the ping and not of now: after a sleep an old answer can still lie here to be read.
+                let sent = std::str::from_utf8(&sent)
+                    .ok()
+                    .and_then(|at| at.parse().ok());
+                if let Some(at) = sent.filter(|at| *at <= last_heard)
+                    && heard.send(Heard::Alive(at)).is_err()
+                {
+                    return Ok(Ended::Lost);
+                }
+                continue;
+            }
             Some(Ok(Message::Close(_)) | Err(_)) | None => return Ok(Ended::Lost),
             Some(Ok(_)) => continue,
         };

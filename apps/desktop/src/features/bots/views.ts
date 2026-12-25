@@ -220,7 +220,7 @@ const holdReply = (hold: WorkHold) => {
     case 'startNotPublished':
       return 'I started from a commit that is not on GitHub yet, so there is no pull request.'
     case 'runsOnGithub':
-      return 'My changes touch workflow files or something else GitHub runs by itself, so there is no pull request.'
+      return 'My changes touch workflow files or something else a build service runs by itself, so there is no pull request.'
     case 'tooMany': {
       const { limit } = hold
       return `I changed more than ${limit} files, the most a pull request of mine can have, so there is none.`
@@ -228,11 +228,13 @@ const holdReply = (hold: WorkHold) => {
     case 'tooLarge':
       return 'My changes are too large, so there is no pull request. A file can have 10 MB and all of them 50 MB.'
     case 'secret':
+    case 'ownersFile':
     case 'secretInWords':
       return 'My changes have something in them that looks private, so there is no pull request.'
     case 'noRecord':
     case 'otherBranch':
     case 'filter':
+    case 'ignoreList':
     case 'notPlain':
     case 'nested':
       return 'I could not open the draft pull request. My owner sees the reason in Mood Code.'
@@ -240,14 +242,12 @@ const holdReply = (hold: WorkHold) => {
 }
 
 // Posted where the request came from, so in English and without names of files or folders.
-export const replyWithWork = (reply: string | null, end: WorkEnd, wantsPullRequest: boolean) => {
-  const join = (more: string) => [reply, more].filter(Boolean).join('\n\n')
-  if (end.pullRequest !== null) return join(`Draft pull request: ${end.pullRequest}`)
-  if (!wantsPullRequest) return reply
-  if (end.hold !== null) return join(`${holdReply(end.hold)} The work is still on my owner’s computer.`)
-  if (end.problem !== null)
-    return join('I could not open the draft pull request. My owner sees the reason in Mood Code.')
-  return reply
+export const noteOfWork = (end: WorkEnd, wantsPullRequest: boolean) => {
+  if (end.pullRequest !== null) return `Draft pull request: ${end.pullRequest}`
+  if (!wantsPullRequest) return null
+  if (end.hold !== null) return `${holdReply(end.hold)} The work is still on my owner’s computer.`
+  if (end.problem !== null) return 'I could not open the draft pull request. My owner sees the reason in Mood Code.'
+  return null
 }
 
 // The channels of these triggers that Slack's app is not in any more, for a sentence.

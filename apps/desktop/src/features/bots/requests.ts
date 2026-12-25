@@ -31,15 +31,21 @@ type Open = { id: string; botId: string; reply: boolean; source?: ConnectionServ
 
 const PLACES = { github: 'GitHub', linear: 'Linear', slack: 'Slack' }
 
+type Answered = { threadId?: string | null; note?: string | null }
+
 // `text` null says that nothing comes. `threadId` is where the owner reads what became of it.
-export const closeRequest = (request: Open | null, text: string | null, threadId: string | null = null) => {
+export const closeRequest = (
+  request: Open | null,
+  text: string | null,
+  { threadId = null, note = null }: Answered = {}
+) => {
   if (!request?.reply) return
   const { id, source } = request
   const place = PLACES[source ?? 'github']
   const posting =
     source === undefined
-      ? ipc.botsGithubReply(id, text)
-      : ipc.botsServiceReply(id, text).then((sent) => {
+      ? ipc.botsGithubReply(id, text, note)
+      : ipc.botsServiceReply(id, text, note).then((sent) => {
           if (threadId !== null && text !== null) tellSent(threadId, PLACES[source], sent)
         })
   posting.catch((error: unknown) => {

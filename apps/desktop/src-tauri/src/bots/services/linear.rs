@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use super::super::access;
 use super::super::triggers::LinearEvent;
 use super::inbox::{Place, ServiceRequest, What};
-use super::prompt::{self, MARKER, SHOWN_MAX_CHARS, Told};
+use super::prompt::{self, SHOWN_MAX_CHARS, Told};
 use super::{
     Activity, ActivityKind, Admission, AppError, AppResult, Bot, Desk, PollState, PollStatus,
     STARTS_AT_ONCE, Service, Trigger, TriggerWhen, level, live_triggers, now_ms, off, spots_of,
@@ -231,7 +231,7 @@ fn take(desk: &Desk, watcher: &Watcher, event: &Event, starts: &mut usize) -> Ap
     let what = match &event.what {
         events::What::Labeled => What::LabelAdded,
         events::What::Commented { id, body, .. } => {
-            let is_own = body.contains(MARKER) || desk.look(|inbox| inbox.is_own_reply(id))?;
+            let is_own = prompt::is_of_a_bot(body) || desk.look(|inbox| inbox.is_own_reply(id))?;
             if is_own || !mentions(body, &bot.handle) {
                 return Ok(true);
             }

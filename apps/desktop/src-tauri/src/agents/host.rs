@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, State};
 use tokio::sync::oneshot;
 
 use super::acp::{self, AcpLaunch, AcpProcess};
-use super::approval;
+use super::approval::{self, Answerer};
 use super::claude::{self, ClaudeProcess, Guard, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
@@ -1252,6 +1252,7 @@ impl SessionHost {
         request_id: &str,
         decision: ApprovalDecision,
         reason: Option<&str>,
+        by: Answerer<'_>,
     ) -> AppResult<()> {
         let session = self.session(session_id)?;
         // "For this thread" would last into the turns of the other people a bot's chat works for.
@@ -1275,6 +1276,7 @@ impl SessionHost {
         if let Some(rule) = remember {
             session.ledger.lock().allowed.push(rule);
         }
+        approval::log_answer(session_id, request_id, Some(decision), by);
         session.sink.emit(SessionEvent::ApprovalResolved {
             request_id: request_id.to_string(),
             decision: Some(decision),
@@ -2119,9 +2121,13 @@ pub async fn agent_answer_approval(
     request_id: String,
     decision: ApprovalDecision,
     reason: Option<String>,
+    device_id: Option<String>,
 ) -> AppResult<()> {
     let reason = reason.filter(|reason| !reason.trim().is_empty());
-    host.answer_approval(&session_id, &request_id, decision, reason.as_deref())
+    let by = device_id
+        .as_deref()
+        .map_or(Answerer::Window, Answerer::Device);
+    host.answer_approval(&session_id, &request_id, decision, reason.as_deref(), by)
 }
 
 #[tauri::command]
@@ -2624,8 +2630,14 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("c1", &request_id, ApprovalDecision::Session, None)
-                .unwrap();
+            host.answer_approval(
+                "c1",
+                &request_id,
+                ApprovalDecision::Session,
+                None,
+                Answerer::Window,
+            )
+            .unwrap();
             wait_for(&events, from, is_turn_done).await;
 
             let from = turn(&host, &events, "c1", run).await;
@@ -2810,8 +2822,14 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool}\n{detail}");
-            host.answer_approval("x1", &request_id, ApprovalDecision::Deny, None)
-                .unwrap();
+            host.answer_approval(
+                "x1",
+                &request_id,
+                ApprovalDecision::Deny,
+                None,
+                Answerer::Window,
+            )
+            .unwrap();
             wait_for(&events, from, is_turn_done).await;
             for event in events.lock().unwrap()[from..].iter() {
                 if let SessionEvent::Text { text, .. } = event {
@@ -2921,8 +2939,14 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("o1", &request_id, ApprovalDecision::Session, None)
-                .unwrap();
+            host.answer_approval(
+                "o1",
+                &request_id,
+                ApprovalDecision::Session,
+                None,
+                Answerer::Window,
+            )
+            .unwrap();
             println!(
                 "first turn: {:?}",
                 wait_for(&events, from, is_turn_done).await

@@ -1,14 +1,16 @@
 import '@/lib/test-page'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { requestFrom } from '@/features/bots/caps'
+import { useProviders } from '@/features/models/store'
 import { aThread } from '@/features/orchestration/fixtures'
 import { handleChangesCommand } from '@/features/remote/changes'
 import { handleThreadAction } from '@/features/remote/thread-actions'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, UserItem } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
-import type { SessionEvent, SnapshotPoint } from '@/lib/ipc'
+import type { ProviderKindInfo, SessionEvent, SnapshotPoint } from '@/lib/ipc'
 import { RECORDING_WAIT_MS } from './constants'
-import { closeSession, deleteThread, forkThread, sendPrompt } from './utils'
+import { closeSession, deleteThread, forkThread, promptHistory, rewindToPrompt, sendPrompt } from './utils'
 
 const app = vi.hoisted(() => ({
   steps: [] as Array<string>,
@@ -232,5 +234,48 @@ describe('a rewind from a phone', () => {
     const unknown = await handleThreadAction({ ...command, itemId: 'gone' })
     expect(unknown).toMatchObject({ status: 'error', error: { code: 'notFound' } })
     expect(prompts()).toHaveLength(1)
+  })
+
+  it('gives back only what the owner asked for, on the desktop too', async () => {
+    useProviders.setState({
+      kinds: [{ kind: 'claude', capabilities: { rewind: true, fork: true } }] as unknown as Array<ProviderKindInfo>
+    })
+    const run = async (prompt: Parameters<typeof sendPrompt>[1]) => {
+      const count = prompts().length
+      app.steps.length = 0
+      sendPrompt('t', prompt)
+      await vi.waitFor(() => expect(app.steps).toContain(`send ${prompt.text}`))
+      finish()
+      await vi.waitFor(() => expect(prompts().at(-1)?.changes).toBeDefined())
+      expect(prompts()).toHaveLength(count + 1)
+      return prompts().at(-1)?.id ?? ''
+    }
+    const request = requestFrom('github', 'ana-k', 'supervised')
+    const rewind = (itemId: string) =>
+      handleThreadAction({ type: 'rewindThread', threadId: 't', itemId, restoreFiles: false })
+
+    const mine = await run({ text: 'mine', images: [], by: 'owner' })
+    const hers = await run({ text: 'hers', images: [], request })
+    expect(promptHistory(undefined, prompts())).toEqual(['mine'])
+    expect(await rewind(hers)).toMatchObject({ status: 'ok', result: { prompt: null, filesRestored: false } })
+    expect(prompts().map(({ text }) => text)).toEqual(['mine'])
+    const again = await run({ text: 'hers', images: [], request })
+    expect(await rewindToPrompt('t', again, false)).toBeNull()
+    expect(prompts()).toHaveLength(1)
+    expect(await rewind(mine)).toMatchObject({ status: 'ok', result: { prompt: { text: 'mine' } } })
+    expect(prompts()).toEqual([])
+  })
+
+  it('leaves whose prompt it is on a fork, which hands no text back', async () => {
+    const request = requestFrom('github', 'ana-k', 'supervised')
+    useWorkspace.getState().updateThread('t', {
+      externalId: 'agent-session',
+      items: [
+        { id: 'hers', kind: 'user', text: 'hers', images: [], messageId: 'm1', fileSnapshot: { kind: 'none' }, request }
+      ]
+    })
+    const forkId = await forkThread('t', 'hers')
+    expect(prompts(forkId ?? '')).toMatchObject([{ text: 'hers', request }])
+    expect(threads().find((thread) => thread.id === forkId)?.queue).toEqual([])
   })
 })

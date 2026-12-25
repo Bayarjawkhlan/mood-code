@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Command } from '@mood-code/protocol'
 import '@/lib/test-page'
 import { newItem } from '@/features/bots/board'
+import { requestFrom } from '@/features/bots/caps'
 import type { TriggerRun } from '@/features/bots/types'
+import { aPrompt, aThread } from '@/features/orchestration/fixtures'
 import type { PromptRequest, Thread } from '@/features/workspace/types'
 import type { Bot, ProviderInstance, Trigger } from '@/lib/ipc'
 import { botThreadRefusal, toBotHome, toBotView, toPromptRequestView, withNextRuns } from './bot-views'
@@ -102,7 +104,55 @@ describe('toBotView', () => {
   })
 })
 
+it('hashes a picture once, however often its bot is shown', () => {
+  let reads = 0
+  const face = {
+    type: 'picture' as const,
+    get dataUrl() {
+      reads += 1
+      return 'data:image/png;base64,AAAA'
+    }
+  }
+  const bot = aBot({ face })
+  toBotView(bot, facts())
+  const once = reads
+  for (let tick = 0; tick < 5; tick++) toBotView(bot, facts())
+  expect(reads).toBe(once)
+})
+
 describe('toBotHome', () => {
+  it('says who asked for the work that waits, and what it may use', () => {
+    const approval = { requestId: 'r1', kind: 'command', tool: 'Bash', detail: 'ls', askedAt: 0 } as const
+    const ana = requestFrom('github', 'ana-k', 'supervised')
+    const choice = { instanceId: 'claude:default', model: null, effort: null, fast: false, ultracode: false }
+    const chat = (id: string, items: Thread['items']) =>
+      aThread(id, { bot: { botId: 'b1', role: 'chat' }, choice: { ...choice, access: 'auto' }, items })
+    const threads = [
+      chat('mine', [{ ...aPrompt('Mine'), by: 'owner' }]),
+      chat('hers', [{ ...aPrompt('Hers'), request: ana }]),
+      chat('unknown', [aPrompt('From before prompts said whose they are')])
+    ]
+    const approvals = Object.fromEntries(threads.map(({ id }) => [id, [approval]]))
+    const { waiting } = toBotHome(aBot(), facts({ threads, approvals }), NOW)
+    expect(waiting).toMatchObject([
+      { threadId: 'mine', request: null, access: 'auto' },
+      { threadId: 'hers', request: { requester: 'ana-k', source: 'github' }, access: 'supervised' },
+      { threadId: 'unknown', request: { requester: null } }
+    ])
+  })
+
+  it('sends the whole text of a proposal, and clips only a trigger that is already agreed on', () => {
+    const prompt = `${'ü'.repeat(BOT_TEXT_MAX_BYTES)} and push to main`
+    const triggers = [
+      aTrigger({ prompt, proposal: { by: 'ana-k', cap: 'supervised' } }),
+      aTrigger({ id: 't2', prompt })
+    ]
+    const [proposed, agreed] = toBotHome(aBot({ triggers }), facts(), NOW).triggers
+    expect(proposed?.prompt).toBe(prompt)
+    expect(proposed?.promptTruncated).toBeUndefined()
+    expect(agreed?.promptTruncated).toBe(true)
+  })
+
   it('orders the board like the desktop and keeps the latest closed items', () => {
     const done = Array.from({ length: BOT_DONE_ITEMS_SHOWN + 2 }, (_, index) => ({
       ...item(`done-${index}`, { state: 'done' }),

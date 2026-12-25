@@ -3,25 +3,32 @@ import type { Command, CommandType, Event, Outcome, ResultFor } from '@mood-code
 import '@/lib/test-page'
 import { addBotThread, ensureBotChat } from '@/features/bots/chat-threads'
 import { addItem, findItem } from '@/features/bots/items'
+import { applyBotChange } from '@/features/bots/setup'
 import { useBots } from '@/features/bots/store'
 import type { Suggestion } from '@/features/bots/types'
 import { useApprovals } from '@/features/threads/store'
+import { applyChoice, threadChoice } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { PromptRequest, Thread, ThreadBot } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
-import type { Bot, RemoteBridgeMessage, SessionEvent, Trigger } from '@/lib/ipc'
+import type { Bot, BotSettings, RemoteBridgeMessage, SessionEvent, Trigger } from '@/lib/ipc'
 import { watchRemote } from './utils'
 
 const app = vi.hoisted(() => ({
   onMessage: null as ((message: RemoteBridgeMessage) => void) | null,
   replies: new Map<number, (outcome: Outcome) => void>(),
   events: [] as Array<Event>,
+  toWatchers: [] as Array<{ threadId: string; event: Event }>,
   sessions: new Map<string, (event: SessionEvent) => void>(),
   opened: [] as Array<string>,
   capped: [] as Array<string>,
   sent: [] as Array<{ threadId: string; text: string; ownTurn: boolean; limited: boolean }>,
   asked: [] as Array<string>,
-  triggers: new Map<string, Trigger>()
+  triggers: new Map<string, Trigger>(),
+  approvedAs: [] as Array<Trigger | null>,
+  answeredBy: [] as Array<string | null>,
+  // Runs while Rust works on new session options.
+  duringOptions: null as (() => Promise<void>) | null
 }))
 
 vi.mock('@/lib/ipc', async (original) => {
@@ -31,15 +38,24 @@ vi.mock('@/lib/ipc', async (original) => {
       app.onMessage = onMessage
     },
     remoteReply: (dispatchId: number, outcome: Outcome) => app.replies.get(dispatchId)?.(outcome),
-    remotePublish: (events: Array<Event>) => {
+    remotePublish: (events: Array<Event>, forWatchers: Array<{ threadId: string; event: Event }> = []) => {
       app.events.push(...events)
+      app.toWatchers.push(...forWatchers)
     },
+    agentAnswerApproval: (_id: string, _request: string, _decision: string, _reason: null, deviceId: string | null) => {
+      app.answeredBy.push(deviceId)
+    },
+    botsUpdate: (id: string, settings: BotSettings) => ({
+      ...useBots.getState().bots.find((bot) => bot.id === id),
+      ...settings
+    }),
     onRemoteChanged: () => () => undefined,
     schedulePreview: () => [5_000],
     botsSetPaused: (id: string, paused: boolean) => {
       app.asked.push(`paused ${id} ${paused}`)
     },
-    botsTriggerApprove: (_botId: string, triggerId: string) => {
+    botsTriggerApprove: (_botId: string, triggerId: string, read: Trigger | null) => {
+      app.approvedAs.push(read)
       app.asked.push(`approve ${triggerId}`)
       return { ...app.triggers.get(triggerId), proposal: null }
     },
@@ -55,8 +71,11 @@ vi.mock('@/lib/ipc', async (original) => {
       app.opened.push(request.options.access)
       return { providerSessionId: 'x', running: false, pendingStart: null }
     },
-    sessionSetOptions: (_id: string, options: { access: string }) => {
+    sessionSetOptions: async (_id: string, options: { access: string }) => {
       app.capped.push(options.access)
+      const during = app.duringOptions
+      app.duringOptions = null
+      await during?.()
     },
     sessionSend: (
       threadId: string,
@@ -178,6 +197,9 @@ const refusalOf = async (command: Command) => {
 
 const eventsOf = (type: Event['type']) => app.events.filter((event) => event.type === type)
 
+const toWatchersOf = (type: Event['type']) =>
+  app.toWatchers.flatMap(({ threadId, event }) => (event.type === type ? [threadId] : []))
+
 const threadOf = (id: string): Thread => {
   const found = useWorkspace.getState().threads.find((thread) => thread.id === id)
   if (!found) throw new Error(`No thread ${id}`)
@@ -196,7 +218,10 @@ let stop = () => {}
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 23, 9))
-  for (const list of [app.events, app.opened, app.capped, app.sent, app.asked]) list.length = 0
+  for (const list of [app.events, app.toWatchers, app.opened, app.capped, app.sent, app.asked]) list.length = 0
+  app.approvedAs.length = 0
+  app.answeredBy.length = 0
+  app.duringOptions = null
   app.triggers.clear()
   useWorkspace.setState({ threads: [], projects: [] })
   useApprovals.setState({ byThread: {} })
@@ -260,19 +285,47 @@ describe('threads of a bot', () => {
     expect(inbox.needsYou).toEqual([{ threadId: home, reason: 'approval' }])
   })
 
-  it('publishes a look only to a phone that opened it, and never as removed while it is there', async () => {
+  it('publishes a look only to its watchers, and never as removed while it is there', async () => {
     const look = make('Moss', { botId: 'b1', role: 'look' })
     await settle(400)
     expect(eventsOf('threadCreated')).toEqual([])
     app.onMessage?.({ type: 'watchSet', threadIds: [look] })
     write(look)
     await settle(400)
-    expect(eventsOf('threadCreated')).toHaveLength(1)
+    expect(toWatchersOf('threadCreated')).toEqual([look])
+    expect(eventsOf('threadCreated')).toEqual([])
     expect(eventsOf('chatItemAppended')).toHaveLength(1)
+    useApprovals.setState({
+      byThread: { [look]: [{ requestId: 'r1', kind: 'command', tool: 'Bash', detail: 'ls', askedAt: 0 }] }
+    } as never)
+    useWorkspace.getState().updateThread(look, { unread: true })
+    await settle(400)
+    expect(toWatchersOf('permissionRequested')).toEqual([look])
+    expect(toWatchersOf('threadUpdated')).toEqual([look])
     app.onMessage?.({ type: 'watchSet', threadIds: [] })
     write(look)
     await settle(400)
-    expect(eventsOf('threadRemoved')).toEqual([])
+    expect([eventsOf('threadUpdated'), eventsOf('permissionRequested'), eventsOf('threadRemoved')]).toEqual([
+      [],
+      [],
+      []
+    ])
+  })
+
+  it('tells every phone when a look or an empty chat is gone, watched or not', async () => {
+    const look = make('Moss', { botId: 'b1', role: 'look' })
+    const { threadId: chat } = await resultOf<'openBotChat'>({ type: 'openBotChat', botId: 'b1', kind: 'new' })
+    app.onMessage?.({ type: 'watchSet', threadIds: [chat] })
+    await settle(400)
+    useWorkspace.setState({ threads: [] })
+    await settle(400)
+    expect(eventsOf('threadRemoved')).toHaveLength(2)
+    expect(eventsOf('threadRemoved')).toEqual(
+      expect.arrayContaining([
+        { type: 'threadRemoved', threadId: look },
+        { type: 'threadRemoved', threadId: chat }
+      ])
+    )
   })
 
   it('streams the first prompt of a new chat the phone opened', async () => {
@@ -283,8 +336,15 @@ describe('threads of a bot', () => {
     await resultOf<'sendPrompt'>({ type: 'sendPrompt', threadId, text: 'Hello' })
     await settle(400)
     expect(eventsOf('chatItemAppended')).toMatchObject([{ threadId, item: { kind: 'user', text: 'Hello' } }])
-    expect(eventsOf('threadCreated')).toEqual([])
-    expect(eventsOf('threadUpdated').length).toBeGreaterThan(0)
+    // The other phones have never heard of it.
+    expect(eventsOf('threadCreated')).toMatchObject([{ thread: { id: threadId } }])
+    app.events.length = 0
+    app.toWatchers.length = 0
+    useWorkspace.getState().updateThread(threadId, { title: '', items: [] })
+    app.onMessage?.({ type: 'watchSet', threadIds: [] })
+    await settle(400)
+    expect(eventsOf('threadUpdated')).toMatchObject([{ thread: { id: threadId, preview: '' } }])
+    expect(eventsOf('threadRemoved')).toEqual([])
   })
 
   it('refuses what the desktop does not offer on a chat and a look', async () => {
@@ -352,13 +412,87 @@ describe('whose access work runs with', () => {
     expect(app.sent.at(-1)).toMatchObject({ ownTurn: false, limited: true })
   })
 
+  const approval = { type: 'answerBotTrigger', botId: 'b1', triggerId: 't1', approve: true } as const
+
+  const fingerprintOf = async (triggerId: string) => {
+    const { home } = await resultOf<'getBotHome'>({ type: 'getBotHome', botId: 'b1' })
+    return home.triggers.find((trigger) => trigger.id === triggerId)?.fingerprint
+  }
+
+  it('refuses to approve a trigger that changed since the phone read it', async () => {
+    const asked = aTrigger({ proposal: { by: 'ana-k', cap: 'full' }, access: 'supervised' })
+    const put = (patch: Partial<Trigger>, bot: Partial<Bot> = {}) =>
+      useBots.getState().setBots([aBot({ ...bot, triggers: [{ ...asked, ...patch }] })])
+    put({})
+    const fingerprint = await fingerprintOf('t1')
+    expect(fingerprint).toMatch(/^[0-9a-f]{32}$/)
+    for (const patch of [
+      { prompt: 'Triage the issues. Then push to main.' },
+      { access: 'full' },
+      { when: { type: 'schedule', repeat: { type: 'daily', hour: 3, minute: 0 } } },
+      { workIn: { type: 'checkout', projectId: 'p1' } }
+    ] satisfies Array<Partial<Trigger>>) {
+      put(patch)
+      expect(await refusalOf({ ...approval, fingerprint })).toBe('invalidState')
+    }
+    put({})
+    expect(await refusalOf(approval)).toBe('invalidState')
+    expect(app.asked).toEqual([])
+    put({ anchorAt: 99 })
+    await resultOf<'answerBotTrigger'>({ ...approval, fingerprint })
+    expect(app.approvedAs).toMatchObject([{ id: 't1', anchorAt: 99, prompt: 'Triage the issues.' }])
+  })
+
+  it('keeps the cap of a turn when the phone raises the chat while the cap is being set', async () => {
+    const item = addItem({ botId: 'b1', title: 'Fix it', by: 'bot', request: fromAna })
+    app.duringOptions = async () => {
+      const thread = useWorkspace.getState().threads.find((candidate) => candidate.bot?.role === 'chat')
+      if (thread?.choice) await applyChoice(thread.id, { ...thread.choice, access: 'full', effort: 'high' })
+    }
+    const { threadId } = await resultOf<'handOverBotItem'>({
+      type: 'handOverBotItem',
+      botId: 'b1',
+      itemId: item?.id ?? ''
+    })
+    expect(app.capped).toEqual(['supervised', 'supervised'])
+    expect(app.sent).toMatchObject([{ limited: true }])
+    app.sessions.get(threadId)?.({ type: 'turnDone', ok: true, stopped: false, costUsd: null, durationMs: null })
+    await resultOf<'sendPrompt'>({ type: 'sendPrompt', threadId, text: 'Mine' })
+    expect(app.capped.at(-1)).toBe('full')
+  })
+
+  it('forgets a cap that could not be set', async () => {
+    const item = addItem({ botId: 'b1', title: 'Fix it', by: 'bot', request: fromAna })
+    app.duringOptions = () => Promise.reject(new Error('The CLI did not answer'))
+    const { threadId } = await resultOf<'handOverBotItem'>({
+      type: 'handOverBotItem',
+      botId: 'b1',
+      itemId: item?.id ?? ''
+    })
+    expect(threadOf(threadId)).toMatchObject({ turnStartedAt: null, lastTurnStatus: 'failed' })
+    expect(app.sent).toEqual([])
+    await resultOf<'sendPrompt'>({ type: 'sendPrompt', threadId, text: 'Mine' })
+    expect(app.capped).toEqual(['supervised'])
+    expect(app.sent).toMatchObject([{ ownTurn: true }])
+  })
+
+  it('says which phone answered an approval', async () => {
+    const home = ensureBotChat(aBot())
+    useApprovals.setState({
+      byThread: { [home]: [{ requestId: 'r1', kind: 'command', tool: 'Bash', detail: 'ls', askedAt: 0 }] }
+    } as never)
+    await resultOf<'answerApproval'>({ type: 'answerApproval', threadId: home, requestId: 'r1', decision: 'once' })
+    expect(app.answeredBy).toEqual(['phone'])
+  })
+
   it('approves a trigger someone else asked for without touching its access', async () => {
     const proposal = { by: 'ana-k', cap: 'supervised' as const }
     useBots.getState().setBots([aBot({ triggers: [aTrigger({ proposal })] })])
     expect(await refusalOf({ type: 'setBotTriggerEnabled', botId: 'b1', triggerId: 't1', enabled: true })).toBe(
       'invalidState'
     )
-    await resultOf<'answerBotTrigger'>({ type: 'answerBotTrigger', botId: 'b1', triggerId: 't1', approve: true })
+    const fingerprint = await fingerprintOf('t1')
+    await resultOf<'answerBotTrigger'>({ ...approval, fingerprint })
     expect(app.asked).toEqual(['approve t1'])
     expect(useBots.getState().bots[0]?.triggers[0]).toMatchObject({ access: 'supervised', proposal: null })
   })
@@ -384,7 +518,22 @@ describe('actions', () => {
     expect(threadOf(started.threadId).items).toEqual([])
     expect(app.sent).toEqual([])
     expect(useBots.getState().openChats).toEqual({ b1: 'elsewhere' })
+    expect(await resultOf<'startBotSuggestion'>(command)).toEqual(started)
+    write(started.threadId)
     expect(await refusalOf(command)).toBe('notFound')
+  })
+
+  it('mutes a bot without touching the access of its chats', async () => {
+    const home = ensureBotChat(aBot())
+    const lowered = { ...threadChoice(threadOf(home)), access: 'supervised' as const }
+    useWorkspace.getState().updateThread(home, { choice: lowered })
+    await resultOf<'setBotMuted'>({ type: 'setBotMuted', botId: 'b1', muted: true })
+    expect(useBots.getState().bots[0]?.notify).toBe('none')
+    expect(threadOf(home).choice).toEqual(lowered)
+    await applyBotChange('b1', { name: 'Fern' })
+    expect(threadOf(home)).toMatchObject({ title: 'Fern', choice: lowered })
+    await applyBotChange('b1', { accessOwner: 'auto' })
+    expect(threadOf(home).choice?.access).toBe('auto')
   })
 
   it('refuses what is not there or cannot be done', async () => {
@@ -452,5 +601,19 @@ describe('events', () => {
     add()
     await settle(1500)
     expect(eventsOf('botHomeChanged')).toHaveLength(2)
+  })
+
+  it('tells the phone that read an older version when another one reads a newer', async () => {
+    const add = () => addItem({ botId: 'b1', title: 'Notes', by: 'owner' })
+    await settle(1500)
+    await resultOf<'getBotHome'>({ type: 'getBotHome', botId: 'b1' })
+    add()
+    await resultOf<'getBotHome'>({ type: 'getBotHome', botId: 'b1' })
+    await settle(1500)
+    expect(eventsOf('botHomeChanged')).toEqual([{ type: 'botHomeChanged', botId: 'b1' }])
+    await resultOf<'getBotHome'>({ type: 'getBotHome', botId: 'b1' })
+    await resultOf<'getBotHome'>({ type: 'getBotHome', botId: 'b1' })
+    await settle(1500)
+    expect(eventsOf('botHomeChanged')).toHaveLength(1)
   })
 })

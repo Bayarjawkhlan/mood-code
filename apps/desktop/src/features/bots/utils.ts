@@ -12,7 +12,7 @@ import { useTabs } from '@/features/tabs/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { deleteThread, isRunning, markdownPlainText } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Thread } from '@/features/workspace/types'
+import type { PromptRequest, Thread } from '@/features/workspace/types'
 import { setThreadUnread } from '@/features/workspace/utils'
 import { useNow } from '@/hooks/use-now'
 import { translate } from '@/lib/i18n'
@@ -28,7 +28,7 @@ import type {
   Trigger,
   TriggerDraft
 } from '@/lib/ipc'
-import { ensureBotChat, newBotChat, syncChats } from './chat-threads'
+import { chatsRunOther, ensureBotChat, newBotChat, renameHomeChat, syncChats } from './chat-threads'
 import { isLook, isOnBotPage } from './chats'
 import { BOTS_FOLDER, BOT_SOURCES, GITHUB_EVENTS } from './constants'
 import { lastWords } from './rail'
@@ -81,6 +81,16 @@ export const openBotInMemory = (navigate: Navigate) => {
 
 export const sourceTag = (source: BotSource) => BOT_SOURCES.find((item) => item.id === source)?.tag ?? 'CH'
 
+export const askerLabel = ({ requester, reference: where, trigger }: PromptRequest) => {
+  if (requester !== null) {
+    // Without a reference it can be a trigger's name, passed on to a worker.
+    const who = `@${requester}`
+    return where === null ? requester : t`${who} on ${where}`
+  }
+  if (trigger === null) return t`Someone else`
+  return where === null ? t`${trigger} · trigger` : t`${trigger} · ${where}`
+}
+
 // A link to a bot's chat thread opens the bot page's Chat instead; the chat never shows in a split.
 export const showChatOfThread = (threadId: string) => {
   const thread = useWorkspace.getState().threads.find((candidate) => candidate.id === threadId)
@@ -112,9 +122,12 @@ export const createBot = async (settings: BotSettings, contents: BotContents) =>
 }
 
 export const applyBotSettings = async (botId: string, settings: BotSettings) => {
+  // Read before the call: Rust's change event can put the new bot in the store first.
+  const before = useBots.getState().bots.find((item) => item.id === botId)
   const bot = await ipc.botsUpdate(botId, settings)
   putBot(bot)
-  syncChats(bot)
+  if (!before || chatsRunOther(before, bot)) syncChats(bot)
+  else if (before.name !== bot.name) renameHomeChat(bot)
   return bot
 }
 
@@ -318,8 +331,8 @@ export const updateTrigger = async (botId: string, triggerId: string, draft: Tri
 }
 
 // The owner's yes to a trigger someone else asked for.
-export const applyTriggerApproval = async (botId: string, triggerId: string) =>
-  putTrigger(botId, await ipc.botsTriggerApprove(botId, triggerId))
+export const applyTriggerApproval = async (botId: string, triggerId: string, read: Trigger | null = null) =>
+  putTrigger(botId, await ipc.botsTriggerApprove(botId, triggerId, read))
 
 export const approveTrigger = async (botId: string, triggerId: string) => {
   try {
@@ -387,11 +400,13 @@ export const watchChannels = () => {
   return () => void stop.then((unlisten) => unlisten())
 }
 
-export const settleSuggestion = (botId: string, id: string, state: 'started' | 'dismissed') =>
+export const settleSuggestion = (botId: string, id: string, state: 'started' | 'dismissed', chatId?: string) =>
   useBots
     .getState()
     .setSuggestions(botId, (known) =>
-      known.map((suggestion) => (suggestion.id === id ? { ...suggestion, state } : suggestion))
+      known.map((suggestion) =>
+        suggestion.id === id ? { ...suggestion, state, ...(chatId && { chatId }) } : suggestion
+      )
     )
 
 export const dismissSuggestion = (botId: string, id: string) => settleSuggestion(botId, id, 'dismissed')

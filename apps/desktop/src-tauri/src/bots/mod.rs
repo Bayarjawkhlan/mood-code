@@ -431,9 +431,10 @@ pub async fn bots_trigger_approve(
     bots: State<'_, Bots>,
     bot_id: String,
     trigger_id: String,
+    read: Option<Trigger>,
 ) -> AppResult<Trigger> {
     let trigger = change(&app, &memory, &bots, move |store| {
-        store.approve_trigger(&bot_id, &trigger_id, now_ms())
+        store.approve_trigger(&bot_id, &trigger_id, read.as_ref(), now_ms())
     })
     .await?;
     app.state::<GithubPoller>().poll_soon();

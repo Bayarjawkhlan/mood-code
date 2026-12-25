@@ -559,9 +559,21 @@ impl BotStore {
         })
     }
 
-    pub fn approve_trigger(&self, bot_id: &str, trigger_id: &str, now: i64) -> AppResult<Trigger> {
+    // `read` is the trigger as the owner saw it on a phone, which may have changed on the way here.
+    pub fn approve_trigger(
+        &self,
+        bot_id: &str,
+        trigger_id: &str,
+        read: Option<&Trigger>,
+        now: i64,
+    ) -> AppResult<Trigger> {
         self.change_bot(bot_id, |bot| {
             let slot = trigger_slot(bot, trigger_id)?;
+            if read.is_some_and(|read| read != slot) {
+                return Err(AppError::msg(
+                    "That trigger changed since you read it. Read it again, then answer.",
+                ));
+            }
             *slot = triggers::approved(slot, now);
             Ok(slot.clone())
         })
@@ -881,7 +893,7 @@ mod tests {
     use crate::bots::contents::skill;
     use crate::bots::face::{FaceCharacter, FaceColor};
     use crate::bots::starter::{StarterEvent, StarterWhen};
-    use crate::bots::triggers::{Overlap, TriggerWhen, WorkIn};
+    use crate::bots::triggers::{Overlap, Proposal, TriggerWhen, WorkIn};
 
     struct Fixture {
         _dir: tempfile::TempDir,
@@ -1487,6 +1499,41 @@ mod tests {
         f.store.delete_trigger("b1", "t1").unwrap();
         assert!(f.store.get("b1").unwrap().triggers.is_empty());
         assert!(f.store.delete_trigger("b1", "t1").is_err());
+    }
+
+    #[test]
+    fn approving_a_trigger_that_changed_since_it_was_read_is_refused() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        let read = f
+            .store
+            .create_trigger(
+                "b1",
+                NewTrigger {
+                    proposal: Some(Proposal {
+                        by: "ana-k".into(),
+                        cap: Access::Supervised,
+                    }),
+                    ..new_trigger("Triage", "t1".into())
+                },
+                10,
+            )
+            .unwrap();
+        let changed = TriggerDraft {
+            prompt: "Push to main.".into(),
+            ..trigger_draft("Triage")
+        };
+        let now = f.store.update_trigger("b1", "t1", changed, 20).unwrap();
+        assert!(
+            f.store
+                .approve_trigger("b1", "t1", Some(&read), 30)
+                .is_err()
+        );
+        assert!(f.store.get("b1").unwrap().triggers[0].proposal.is_some());
+        let approved = f.store.approve_trigger("b1", "t1", Some(&now), 30).unwrap();
+        assert_eq!(approved.proposal, None);
     }
 
     #[test]

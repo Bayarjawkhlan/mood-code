@@ -134,6 +134,8 @@ export type Suggestion = {
   at: number
   lookId: string
   state: 'open' | 'started' | 'dismissed'
+  // The chat a phone was given for it.
+  chatId?: string
 }
 
 type LookStatus = 'running' | 'done' | 'skipped' | 'failed' | 'stopped'

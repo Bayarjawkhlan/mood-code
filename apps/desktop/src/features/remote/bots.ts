@@ -1,4 +1,4 @@
-import type { CommandOf, Event, Outcome } from '@mood-code/protocol'
+import type { BotHomeView, CommandOf, Event, Outcome } from '@mood-code/protocol'
 import { emptyBotChat, ensureBotChat } from '@/features/bots/chat-threads'
 import { faceOf } from '@/features/bots/faces'
 import { findItem, handToBot, itemColumn, patchItem } from '@/features/bots/items'
@@ -20,8 +20,17 @@ import { useRail } from '@/features/sidebar/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
-import type { Bot } from '@/lib/ipc'
-import { mayHandOver, pictureId, toBotHome, toBotView, withNextRuns } from './bot-views'
+import type { Bot, Face } from '@/lib/ipc'
+import {
+  mayHandOver,
+  pictureId,
+  proposalFingerprint,
+  proposalText,
+  toBotHome,
+  toBotView,
+  withFingerprints,
+  withNextRuns
+} from './bot-views'
 import type { BotFacts } from './bot-views'
 import { BOT_HOME_CHECK_MS } from './constants'
 import { errorText, failure, ok } from './lookup'
@@ -71,8 +80,15 @@ const findBot = (botId: string) => useBots.getState().bots.find((bot) => bot.id 
 
 const noBot = (botId: string) => failure('notFound', `No bot ${botId}`)
 
-// The homes phones were last given, by bot id. One goes out of the list when its phones are told to ask again.
-const shownHomes = new Map<string, string>()
+// Every version of a home that phones were given, by bot id: two phones can hold different ones. A bot goes out of the
+// list when its phones are told to ask again.
+const shownHomes = new Map<string, Set<string>>()
+
+const homeVersion = (home: BotHomeView, bot: Bot) =>
+  JSON.stringify([
+    home,
+    bot.triggers.flatMap((trigger) => (trigger.proposal === null ? [] : [proposalText(bot, trigger)]))
+  ])
 
 const getHome = async (bot: Bot): Promise<Outcome> => {
   const next = await nextRunsOf(bot)
@@ -81,8 +97,8 @@ const getHome = async (bot: Bot): Promise<Outcome> => {
   const { suggestions, suggestionsSeenAt, markSuggestionsSeen } = useBots.getState()
   if (newCount(suggestions[bot.id] ?? [], suggestionsSeenAt[bot.id] ?? 0) > 0) markSuggestionsSeen(bot.id)
   const home = toBotHome(current, facts(), Date.now())
-  shownHomes.set(bot.id, JSON.stringify(home))
-  return ok({ type: 'getBotHome', home: withNextRuns(home, next) })
+  shownHomes.set(bot.id, new Set([...(shownHomes.get(bot.id) ?? []), homeVersion(home, current)]))
+  return ok({ type: 'getBotHome', home: await withFingerprints(withNextRuns(home, next), current) })
 }
 
 type Thumbnail = { id: string; mediaType: string; dataBase64: string }
@@ -94,11 +110,11 @@ const partsOf = (dataUrl: string) => {
   return match?.[1] && match[2] ? { mediaType: match[1], dataBase64: match[2] } : null
 }
 
-const thumbnailOf = async (bot: Bot, dataUrl: string) => {
-  const id = pictureId(dataUrl)
+const thumbnailOf = async (bot: Bot, face: Extract<Face, { type: 'picture' }>) => {
+  const id = pictureId(face)
   const known = thumbnails.get(bot.id)
   if (known?.id === id) return known
-  const saved = partsOf(dataUrl)
+  const saved = partsOf(face.dataUrl)
   if (!saved) return null
   const bytes = Uint8Array.from(atob(saved.dataBase64), (char) => char.charCodeAt(0))
   const small = partsOf(await pictureFrom(new Blob([bytes], { type: saved.mediaType })))
@@ -111,7 +127,7 @@ const thumbnailOf = async (bot: Bot, dataUrl: string) => {
 const getPicture = async (bot: Bot): Promise<Outcome> => {
   const face = faceOf(bot)
   if (face.type === 'drawn') return failure('invalidState', 'This bot has a drawn face.')
-  const picture = await thumbnailOf(bot, face.dataUrl)
+  const picture = await thumbnailOf(bot, face)
   if (!picture) return failure('internal', 'The picture could not be read.')
   const { id, mediaType, dataBase64 } = picture
   return ok({ type: 'getBotPicture', pictureId: id, mediaType, dataBase64 })
@@ -122,12 +138,28 @@ const openSuggestion = (botId: string, suggestionId: string) => {
   return found?.state === 'open' ? found : undefined
 }
 
-const answerTrigger = async (bot: Bot, { triggerId, approve }: CommandOf<'answerBotTrigger'>): Promise<Outcome> => {
+// A phone whose answer was lost asks again. It gets the same chat until somebody writes in it.
+const startedBefore = (botId: string, suggestionId: string) => {
+  const found = useBots.getState().suggestions[botId]?.find((suggestion) => suggestion.id === suggestionId)
+  if (found?.state !== 'started' || found.chatId === undefined) return null
+  const chat = useWorkspace.getState().threads.find((thread) => thread.id === found.chatId)
+  const isUnused = chat?.archivedAt === null && chat.items.length + chat.queue.length === 0
+  return isUnused ? { threadId: chat.id, text: found.ask } : null
+}
+
+const answerTrigger = async (
+  bot: Bot,
+  { triggerId, approve, fingerprint }: CommandOf<'answerBotTrigger'>
+): Promise<Outcome> => {
   const trigger = bot.triggers.find((candidate) => candidate.id === triggerId)
   if (!trigger) return failure('notFound', 'That trigger no longer exists.')
   if (!trigger.proposal) return failure('invalidState', 'That trigger does not wait for an answer.')
-  if (approve) await applyTriggerApproval(bot.id, triggerId)
-  else await removeTrigger(bot.id, triggerId)
+  if (approve) {
+    if (fingerprint !== (await proposalFingerprint(bot, trigger))) {
+      return failure('invalidState', 'That trigger changed since you read it. Read it again, then answer.')
+    }
+    await applyTriggerApproval(bot.id, triggerId, trigger)
+  } else await removeTrigger(bot.id, triggerId)
   return ok({ type: 'answerBotTrigger' })
 }
 
@@ -168,10 +200,12 @@ const runBotCommand = async (command: Exclude<BotCommand, { type: 'listBots' }>,
       setBotUnread(bot, command.unread)
       return ok({ type: 'markBotUnread' })
     case 'startBotSuggestion': {
+      const before = startedBefore(bot.id, command.suggestionId)
+      if (before) return ok({ type: 'startBotSuggestion', ...before })
       const suggestion = openSuggestion(bot.id, command.suggestionId)
       if (!suggestion) return failure('notFound', 'That suggestion is no longer open.')
       const threadId = emptyBotChat(bot)
-      settleSuggestion(bot.id, suggestion.id, 'started')
+      settleSuggestion(bot.id, suggestion.id, 'started', threadId)
       return ok({ type: 'startBotSuggestion', threadId, text: suggestion.ask })
     }
     case 'dismissBotSuggestion':
@@ -253,7 +287,10 @@ const homeEvents = (now: number): Array<Event> => {
   const known = facts()
   return [...shownHomes].flatMap(([botId, shown]): Array<Event> => {
     const bot = findBot(botId)
-    if (bot && JSON.stringify(toBotHome(bot, known, now)) === shown) return []
+    if (bot) {
+      const current = homeVersion(toBotHome(bot, known, now), bot)
+      if ([...shown].every((version) => version === current)) return []
+    }
     shownHomes.delete(botId)
     return [{ type: 'botHomeChanged', botId }]
   })
@@ -273,6 +310,7 @@ export const stopBotEvents = () => {
   publishedBots = null
   listInput = []
   shownHomes.clear()
+  homesCheckedAt = 0
   isHomeCheckLate = false
 }
 

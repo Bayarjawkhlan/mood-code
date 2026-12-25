@@ -14,6 +14,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 
+use crate::agents::approval::Answerer;
 use crate::agents::{ApprovalDecision, SessionHost};
 use crate::error::AppResult;
 use policy::{Coordinator, CoordinatorDecision};
@@ -340,7 +341,13 @@ pub async fn threads_approve(
         CoordinatorDecision::Allow => ApprovalDecision::Once,
         CoordinatorDecision::Deny => ApprovalDecision::Deny,
     };
-    match host.answer_approval(&query.thread_id, &query.request_id, answer, Some(&reason)) {
+    match host.answer_approval(
+        &query.thread_id,
+        &query.request_id,
+        answer,
+        Some(&reason),
+        Answerer::Coordinator(&query.parent_id),
+    ) {
         Ok(()) => Ok(ApprovalVerdict::Answered { exact: facts.exact }),
         Err(_) => Ok(ApprovalVerdict::Gone),
     }

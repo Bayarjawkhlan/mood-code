@@ -19,7 +19,7 @@ pub use protocol::{Guard, Start, catalog};
 
 use self::parse::StreamParser;
 use self::protocol::Incoming;
-use super::approval::{self, Ask, PendingApproval, Replies};
+use super::approval::{self, Answerer, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
 use super::provider::Runtime;
 use super::question::{self, PendingQuestion};
@@ -238,6 +238,12 @@ impl ClaudeProcess {
                             )
                         };
                         if approval {
+                            approval::log_answer(
+                                &sink.thread_id(),
+                                &request_id,
+                                None,
+                                Answerer::Cli,
+                            );
                             sink.emit(SessionEvent::ApprovalResolved {
                                 request_id,
                                 decision: None,

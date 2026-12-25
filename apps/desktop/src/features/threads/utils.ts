@@ -106,6 +106,7 @@ import { useNow as useTickingNow } from '@/hooks/use-now'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
+  Access,
   AgentKind,
   ApprovalDecision,
   InstanceRef,
@@ -300,8 +301,13 @@ export const useSkillNames = (threadId: string) => {
 export const useThreadField = <K extends keyof Thread>(threadId: string, key: K) =>
   useWorkspace((state) => state.threads.find((thread) => thread.id === threadId)?.[key])
 
-export const promptHistory = (items: Array<ChatItem>) =>
-  items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
+// What the composer sends counts as the owner's, so words that came from anyone else must not get into it.
+export const mayReturnToComposer = (bot: Thread['bot'], item: UserItem) => worksForOf(bot, item).request === undefined
+
+export const promptHistory = (bot: Thread['bot'], items: Array<ChatItem>) =>
+  items
+    .filter((item): item is UserItem => item.kind === 'user' && mayReturnToComposer(bot, item))
+    .map((item) => item.text)
 
 export const revertBlockedReason = (snapshot: FileSnapshot) => {
   switch (snapshot.kind) {
@@ -426,8 +432,8 @@ type LiveState = {
   autoResumedFor: number | null
   // New attached folders that the open CLI process has not been told about yet.
   dirsChanged: boolean
-  // The open CLI process runs below the thread's own access, for a bot chat turn someone else asked for.
-  accessCapped: boolean
+  // The most the open CLI process may use, for a turn someone else asked for; null at the thread's own access.
+  accessCap: Access | null
   // Set while the first turn after moving to another account of the same agent runs: if it fails before any reply,
   // the session did not survive the copy and the thread is handed off instead.
   continuation: { interruptedId: string | null } | null
@@ -453,7 +459,7 @@ const liveState = (threadId: string) => {
       limit: null,
       autoResumedFor: null,
       dirsChanged: false,
-      accessCapped: false,
+      accessCap: null,
       continuation: null,
       simulatedLimit: null
     }
@@ -962,6 +968,9 @@ export const onPromptGate = (gate: PromptGate) => {
 // Goes on with what a limit cut off, for whoever that turn worked.
 const resumePrompt = (thread: Thread): Prompt => ({ text: LIMIT_RESUME_PROMPT, images: [], ...worksFor(thread) })
 
+const underCap = (choice: ModelChoice, cap: Access | null): ModelChoice =>
+  cap === null ? choice : { ...choice, access: lowerAccess(choice.access, cap) }
+
 const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'user') => {
   const before = findThread(threadId)
   const typed = before && promptGate(before, asked)
@@ -1051,13 +1060,18 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     const cwd = await resolveCwd(thread)
     await ensureOpen(threadId)
     const cap = prompt.request?.access ?? null
-    if (live.dirsChanged || cap !== null || live.accessCapped) {
+    if (live.dirsChanged || cap !== null || live.accessCap !== null) {
       const current = findThread(threadId) ?? thread
-      const choice = threadChoice(current)
-      const access = cap === null ? choice.access : lowerAccess(choice.access, cap)
-      await ipc.sessionSetOptions(threadId, optionsOf({ ...choice, access }, current))
+      const previousCap = live.accessCap
+      // Set before the call: a choice made while it runs has to keep to the cap too.
+      live.accessCap = cap
+      try {
+        await ipc.sessionSetOptions(threadId, optionsOf(underCap(threadChoice(current), cap), current))
+      } catch (error) {
+        live.accessCap = previousCap
+        throw error
+      }
       live.dirsChanged = false
-      live.accessCapped = access !== choice.access
     }
     const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.id)
     change(threadId, (current) => ({
@@ -1403,12 +1417,13 @@ export const answerApproval = async (
   threadId: string,
   requestId: string,
   decision: ApprovalDecision,
-  denyReason: string | null = null
+  denyReason: string | null = null,
+  deviceId: string | null = null
 ) => {
   if (isRemoteThread(threadId)) return remoteAnswerApproval(threadId, requestId, decision)
   if (await answerApprovalOnEnvironment(threadId, requestId, decision)) return
   try {
-    await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
+    await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason, deviceId)
   } catch (error) {
     useApprovals.getState().remove(threadId, requestId)
     const coordinator = coordinatorAnswer(threadId, requestId)
@@ -1604,7 +1619,8 @@ const promptToChange = (threadId: string, itemId: string) => {
   return { ok: true as const, thread, item, index }
 }
 
-type Rewound = { ok: true; prompt: Pick<UserItem, 'text' | 'images'>; filesProblem: string | null }
+// `prompt` is null when someone else asked for it.
+type Rewound = { ok: true; prompt: Pick<UserItem, 'text' | 'images'> | null; filesProblem: string | null }
 
 export const rewindThread = async (
   threadId: string,
@@ -1636,7 +1652,8 @@ export const rewindThread = async (
       filesProblem = String(error)
     }
   }
-  return { ok: true, prompt: { text: item.text, images: item.images }, filesProblem }
+  const prompt = mayReturnToComposer(thread.bot, item) ? { text: item.text, images: item.images } : null
+  return { ok: true, prompt, filesProblem }
 }
 
 // Returns the rewound prompt so it can go back into the composer.
@@ -1805,9 +1822,10 @@ export const applyChoice = async (threadId: string, next: ModelChoice): Promise<
   const isHome = thread.fallback?.home.instanceId === next.instanceId
   useWorkspace.getState().updateThread(threadId, { choice: next, ...(isHome && { fallback: undefined }) })
   if (!opened.has(threadId)) return null
-  // A capped turn keeps its cap; the next turn sends the new options.
-  if (liveState(threadId).accessCapped && isRunning(thread)) return null
-  ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId))).catch((error: unknown) => {
+  const latest = findThread(threadId)
+  // A turn someone else asked for keeps its cap; the next turn sends the options without it.
+  const cap = latest && isRunning(latest) ? liveState(threadId).accessCap : null
+  ipc.sessionSetOptions(threadId, optionsOf(underCap(next, cap), latest)).catch((error: unknown) => {
     const reason = String(error)
     toast.error(t`Could not apply the model options: ${reason}`)
   })

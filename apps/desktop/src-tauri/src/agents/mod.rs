@@ -429,6 +429,14 @@ impl SinkSlot {
         }
     }
 
+    fn thread_id(&self) -> String {
+        self.memory
+            .lock()
+            .ok()
+            .and_then(|memory| memory.thread_id.clone())
+            .unwrap_or_default()
+    }
+
     fn emit(&self, event: SessionEvent) {
         let sink = match self.sink.read() {
             Ok(slot) => slot.clone(),

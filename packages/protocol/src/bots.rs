@@ -164,13 +164,17 @@ pub struct PromptRequestView {
     pub access: AccessLevel,
 }
 
-// A thread of the bot that waits for an answer: `answerApproval` and `answerQuestion` take its id.
+// A thread of the bot that waits for an answer: `answerApproval` and `answerQuestion` take its id. `request` is null
+// when the owner asked for the work; `access` is what the turn runs with.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct BotWaitingView {
     pub thread_id: String,
     pub title: String,
+    #[serde(default)]
+    pub request: Option<PromptRequestView>,
+    pub access: AccessLevel,
     pub approvals: Vec<ApprovalView>,
     pub questions: Vec<QuestionView>,
 }
@@ -317,7 +321,7 @@ pub struct BotTriggerRunView {
 
 // `when` and `prompt` are texts to show. `access` is the most a run gets, with the bot's own limit applied; events of
 // other people get `accessOthers` of the bot at most. `proposedBy`: someone else asked for it, and it never fires before
-// `answerBotTrigger`. `nextRunAt` is null for a GitHub trigger and for one that does not fire now.
+// `answerBotTrigger`; such a trigger's `prompt` is whole, and its `fingerprint` names this version of it. `nextRunAt` is null for a GitHub trigger and for one that does not fire now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -330,6 +334,9 @@ pub struct BotTriggerView {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub prompt_truncated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub fingerprint: Option<String>,
     pub works_in: BotWorkPlace,
     pub access: AccessLevel,
     pub enabled: bool,

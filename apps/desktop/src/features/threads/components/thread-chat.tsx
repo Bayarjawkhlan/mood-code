@@ -29,6 +29,7 @@ import {
   changeRunsOn,
   defaultChoice,
   itemsOfTurns,
+  mayReturnToComposer,
   moveQueued,
   promptHistory,
   refusesSharedRewind,
@@ -76,6 +77,7 @@ export const ThreadChat = ({
   const items = useThreadField(threadId, 'items')
   const subThreads = useThreadField(threadId, 'subThreads')
   const queue = useThreadField(threadId, 'queue')
+  const bot = useThreadField(threadId, 'bot')
   const agent = useThreadField(threadId, 'agent')
   const savedChoice = useThreadField(threadId, 'choice') ?? null
   const turnStartedAt = useThreadField(threadId, 'turnStartedAt') ?? null
@@ -298,7 +300,7 @@ export const ThreadChat = ({
           projectPath={projectPath}
           isRunning={isRunning}
           threadId={threadId}
-          history={promptHistory(items)}
+          history={promptHistory(bot, items)}
           threadProvider={agent}
           environmentId={environmentId}
           hasSideQuestion={!isCard && askedId === undefined}
@@ -322,6 +324,7 @@ export const ThreadChat = ({
           fileSnapshot={rewindItem.fileSnapshot}
           isStart={rewindRequest.isStart}
           canRewindChat={canRewindChat}
+          returnsPrompt={mayReturnToComposer(bot, rewindItem)}
           onOpenChange={(open) => {
             if (!open) closeRewind()
           }}

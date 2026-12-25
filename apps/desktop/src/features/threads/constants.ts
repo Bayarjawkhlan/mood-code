@@ -99,3 +99,5 @@ export const FIND_SCOPES: ReadonlyArray<{ id: FindScope; label: MessageDescripto
   { id: 'messages', label: msg`My messages` },
   { id: 'everything', label: msg`Everything` }
 ]
+
+export const APPROVAL_KEYS_WAIT_MS = 1_000

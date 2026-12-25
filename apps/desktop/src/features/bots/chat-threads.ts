@@ -90,6 +90,18 @@ export const chatForTrigger = (bot: Bot, trigger: { id: string; name: string }) 
   return isHeldUp(home) ? chatAbout(bot, `trigger:${trigger.id}`, trigger.name) : home
 }
 
+// A sync sets every chat back to the bot's own model and access, so a change of anything else must not cause one.
+export const chatsRunOther = (before: Bot, after: Bot) =>
+  before.instanceId !== after.instanceId ||
+  before.model !== after.model ||
+  before.accessOwner !== after.accessOwner ||
+  before.homeFolder !== after.homeFolder
+
+export const renameHomeChat = (bot: Bot) => {
+  const home = homeChatOf(threadsNow(), bot.id)
+  if (home) useWorkspace.getState().updateThread(home.id, { title: bot.name })
+}
+
 // A chat on another provider cannot resume there. The home chat starts again, the others stay on the agent they
 // began with.
 export const syncChats = (bot: Bot) => {

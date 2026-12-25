@@ -30,7 +30,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::error::{AppError, AppResult, blocking};
 use crate::system::keys::store_for;
 use crate::terminal::{Mirrored, Terminals};
-use bridge::{Bridge, BridgeMessage};
+use bridge::{Bridge, BridgeMessage, WatcherEvent};
 use config::{ConfigPatch, DeviceKind, ListenMode, PairedDevice, RemoteConfig};
 use hub::Hub;
 use net::{NetAddress, PeerKind};
@@ -901,8 +901,12 @@ fn outcome(result: Result<CommandResult, mood_protocol::ProtocolError>) -> Outco
 }
 
 #[tauri::command]
-pub async fn remote_publish(remote: State<'_, Remote>, events: Vec<Event>) -> AppResult<()> {
-    bridge::publish(&remote, events);
+pub async fn remote_publish(
+    remote: State<'_, Remote>,
+    events: Vec<Event>,
+    for_watchers: Vec<WatcherEvent>,
+) -> AppResult<()> {
+    bridge::publish(&remote, events, for_watchers);
     Ok(())
 }
 

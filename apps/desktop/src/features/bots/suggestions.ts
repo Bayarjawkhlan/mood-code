@@ -74,6 +74,7 @@ export const parseSuggestion = (raw: unknown): Suggestion | null => {
     link: safeLink(stringOr(raw.link, null)),
     at: numberOr(raw.at, 0),
     lookId: stringOr(raw.lookId, ''),
-    state: oneOf(raw.state, ['open', 'started', 'dismissed'], 'open')
+    state: oneOf(raw.state, ['open', 'started', 'dismissed'], 'open'),
+    ...(typeof raw.chatId === 'string' && { chatId: raw.chatId })
   }
 }

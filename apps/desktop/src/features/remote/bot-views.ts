@@ -13,7 +13,7 @@ import type {
   ThreadBotView
 } from '@mood-code/protocol'
 import { isStale } from '@/features/bots/board'
-import { askerName, lowerAccess } from '@/features/bots/caps'
+import { askerName, lowerAccess, worksFor } from '@/features/bots/caps'
 import { githubLink, isOnBotPage, workersOf } from '@/features/bots/chats'
 import { BOARD_COLUMNS } from '@/features/bots/constants'
 import { faceOf, hash } from '@/features/bots/faces'
@@ -25,9 +25,9 @@ import type { BoardColumn, BoardItem, Look, Suggestion, TriggerRun } from '@/fea
 import { activityLabel, botNeedsYou, botRing, isBotMuted, isBotWorking, triggerWhenLabel } from '@/features/bots/utils'
 import { providerLabel } from '@/features/models/utils'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
-import { isRunning } from '@/features/threads/utils'
-import type { PromptRequest, Thread } from '@/features/workspace/types'
-import type { Bot, ChannelStatus, ProviderInstance, Trigger, WorkIn } from '@/lib/ipc'
+import { isRunning, threadChoice } from '@/features/threads/utils'
+import type { PromptRequest, Thread, UserItem } from '@/features/workspace/types'
+import type { Bot, ChannelStatus, Face, ProviderInstance, Trigger, WorkIn } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
 import { clipBytes } from './clip'
 import {
@@ -54,11 +54,22 @@ export type BotFacts = {
   github: Readonly<Record<string, ChannelStatus | undefined>>
 }
 
-export const pictureId = (dataUrl: string) => `${hash(dataUrl).toString(36)}-${dataUrl.length.toString(36)}`
+type Picture = Extract<Face, { type: 'picture' }>
+
+const pictureIds = new WeakMap<Picture, string>()
+
+export const pictureId = (face: Picture) => {
+  const known = pictureIds.get(face)
+  if (known !== undefined) return known
+  const { dataUrl } = face
+  const id = `${hash(dataUrl).toString(36)}-${dataUrl.length.toString(36)}`
+  pictureIds.set(face, id)
+  return id
+}
 
 const toFaceView = (bot: Bot): BotFaceView => {
   const face = faceOf(bot)
-  return face.type === 'drawn' ? face : { type: 'picture', pictureId: pictureId(face.dataUrl) }
+  return face.type === 'drawn' ? face : { type: 'picture', pictureId: pictureId(face) }
 }
 
 const clipLine = (text: string) =>
@@ -115,6 +126,14 @@ export const toPromptRequestView = (request: PromptRequest): PromptRequestView =
   access: request.access
 })
 
+// Whose work it is comes from the whole thread, but only the prompt that runs lowers the access.
+const askedFor = (thread: Thread): Pick<BotWaitingView, 'request' | 'access'> => {
+  const { request } = worksFor(thread)
+  const own = threadChoice(thread).access
+  const cap = thread.items.findLast((item): item is UserItem => item.kind === 'user')?.request?.access
+  return { request: request ? toPromptRequestView(request) : null, access: cap ? lowerAccess(own, cap) : own }
+}
+
 const toWaitingViews = (bot: Bot, { threads, approvals, questions }: BotFacts): Array<BotWaitingView> =>
   threads.flatMap((thread) => {
     if (thread.bot?.botId !== bot.id) return []
@@ -125,6 +144,7 @@ const toWaitingViews = (bot: Bot, { threads, approvals, questions }: BotFacts): 
       {
         threadId: thread.id,
         title: thread.title,
+        ...askedFor(thread),
         approvals: pending.map(toApprovalView),
         questions: asked.map(toQuestionView)
       }
@@ -184,8 +204,35 @@ const toWorkPlace = (bot: Bot, workIn: WorkIn): BotWorkPlace => {
   return { type: workIn.type, projectName: project?.name ?? t`a removed project` }
 }
 
+// All of the proposal that matters for a yes to it. `anchorAt` moves by itself when the bot resumes.
+export const proposalText = (bot: Bot, { anchorAt: _moves, ...trigger }: Trigger) =>
+  JSON.stringify([trigger, toWorkPlace(bot, trigger.workIn), lowerAccess(trigger.access, bot.accessOwner)])
+
+// Whoever asked for the trigger could aim for a collision, so `hash` is not enough here.
+export const proposalFingerprint = async (bot: Bot, trigger: Trigger) => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proposalText(bot, trigger)))
+  return Array.from(new Uint8Array(digest, 0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export const withFingerprints = async (home: BotHomeView, bot: Bot): Promise<BotHomeView> => {
+  const waiting = bot.triggers.filter((trigger) => trigger.proposal !== null)
+  const found = new Map(
+    await Promise.all(waiting.map(async (trigger) => [trigger.id, await proposalFingerprint(bot, trigger)] as const))
+  )
+  return {
+    ...home,
+    triggers: home.triggers.map((trigger) => {
+      const fingerprint = found.get(trigger.id)
+      return fingerprint === undefined ? trigger : { ...trigger, fingerprint }
+    })
+  }
+}
+
 const toTriggerView = (bot: Bot, trigger: Trigger, run: TriggerRun | undefined): BotTriggerView => {
-  const prompt = clipBytes(trigger.prompt, BOT_TEXT_MAX_BYTES)
+  // The owner answers a proposal by what it says, so nothing of it may be left out.
+  const prompt = trigger.proposal
+    ? { text: trigger.prompt, truncated: false }
+    : clipBytes(trigger.prompt, BOT_TEXT_MAX_BYTES)
   return {
     id: trigger.id,
     name: trigger.name,

@@ -84,7 +84,7 @@ const rewind = async (thread: Thread, { itemId, restoreFiles }: CommandOf<'rewin
   if (!rewound.ok) return refusal(rewound)
   return ok({
     type: 'rewindThread',
-    prompt: toRewoundPrompt(rewound.prompt),
+    prompt: rewound.prompt && toRewoundPrompt(rewound.prompt),
     filesRestored: restoreFiles && rewound.filesProblem === null,
     filesProblem: rewound.filesProblem
   })

@@ -79,10 +79,26 @@ const whenOf = ({ whenKind, repeat, github, linear, slack }: TriggerForm): Trigg
 export const mayOpenPullRequests = (bot: Pick<Bot, 'commitsWork'>, { workIn }: Pick<TriggerForm, 'workIn'>) =>
   bot.commitsWork && workIn.type === 'worktree'
 
-export const draftOfForm = (form: TriggerForm): TriggerDraft => {
+// Where the trigger opens them already. For another project the owner turns it on again.
+export const pinnedRepository = (trigger: Trigger | null, { workIn }: Pick<TriggerForm, 'workIn'>) =>
+  trigger !== null && JSON.stringify(trigger.workIn) === JSON.stringify(workIn) ? trigger.pullRequestsIn : null
+
+export const draftOfForm = (form: TriggerForm, repository: string | null): TriggerDraft => {
   const { name, prompt, workIn, access, enabled, overlap, retries } = form
   const opensPullRequests = form.opensPullRequests && workIn.type === 'worktree'
-  return { name, when: whenOf(form), prompt, workIn, access, enabled, overlap, retries, opensPullRequests }
+  const pullRequestsIn = opensPullRequests ? repository : null
+  return {
+    name,
+    when: whenOf(form),
+    prompt,
+    workIn,
+    access,
+    enabled,
+    overlap,
+    retries,
+    opensPullRequests,
+    pullRequestsIn
+  }
 }
 
 export const isSameForm = (one: TriggerForm, other: TriggerForm) => JSON.stringify(one) === JSON.stringify(other)

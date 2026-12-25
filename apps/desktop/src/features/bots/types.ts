@@ -103,7 +103,7 @@ export type TriggerSelection =
   | null
 
 // `when` as the form holds it: every kind, so switching between them loses none.
-export type TriggerForm = Omit<TriggerDraft, 'when'> & {
+export type TriggerForm = Omit<TriggerDraft, 'when' | 'pullRequestsIn'> & {
   whenKind: TriggerWhen['type']
   repeat: Repeat
   github: Extract<TriggerWhen, { type: 'github' }>

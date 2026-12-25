@@ -532,6 +532,7 @@ pub fn run() {
             bots::bots_package_read,
             bots::bots_package_fetch,
             bots::bots_trigger_create,
+            bots::bots_pull_request_repo,
             bots::bots_trigger_update,
             bots::bots_trigger_approve,
             bots::bots_starter_drop,

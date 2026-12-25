@@ -1,7 +1,7 @@
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { FormEvent, ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Segmented } from '@/components/segmented'
 import { StatusRing } from '@/components/status-ring'
@@ -32,6 +32,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { formatCost } from '@/features/threads/tool-runs'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
+import { ipc } from '@/lib/ipc'
 import type { Bot, StarterTrigger, Trigger, WorkIn } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowLeftIcon, PlayIcon, ShieldIcon, XIcon } from 'lucide-react'
@@ -45,7 +46,15 @@ import {
   WORK_IN_KINDS
 } from '../constants'
 import { useBots } from '../store'
-import { defaultsFor, draftOfForm, isSameForm, mayOpenPullRequests, triggerForm, withLabel } from '../trigger-form'
+import {
+  defaultsFor,
+  draftOfForm,
+  isSameForm,
+  mayOpenPullRequests,
+  pinnedRepository,
+  triggerForm,
+  withLabel
+} from '../trigger-form'
 import { testTrigger } from '../trigger-runs'
 import type { TriggerForm, TriggerKind, TriggerRun, WorkInKind } from '../types'
 import {
@@ -85,6 +94,33 @@ type TriggerEditorProps = {
   onCreated: (triggerId: string) => void
 }
 
+type Found = {
+  projectId: string
+  repository: string | null
+  problem: string | null
+}
+
+const useRepository = (botId: string, projectId: string | null) => {
+  const [found, setFound] = useState<Found | null>(null)
+
+  useEffect(() => {
+    if (projectId === null) return
+    let isCurrent = true
+    const show = (repository: string | null, problem: string | null) => {
+      if (isCurrent) setFound({ projectId, repository, problem })
+    }
+    ipc.botsPullRequestRepo(botId, projectId).then(
+      (repository) => show(repository, null),
+      (error: unknown) => show(null, error instanceof Error ? error.message : String(error))
+    )
+    return () => {
+      isCurrent = false
+    }
+  }, [botId, projectId])
+
+  return found !== null && found.projectId === projectId ? found : null
+}
+
 export const TriggerEditor = ({
   bot,
   trigger,
@@ -114,6 +150,15 @@ export const TriggerEditor = ({
   const enabled = trigger?.enabled ?? form.enabled
   const preview = useRepeatPreview(repeat)
 
+  const mayOpen = mayOpenPullRequests(bot, form)
+  const opensPullRequests = form.opensPullRequests && mayOpen
+  const pinned = pinnedRepository(trigger, form)
+  const found = useRepository(
+    bot.id,
+    mayOpen && pinned === null && workIn.type === 'worktree' ? workIn.projectId : null
+  )
+  const repository = pinned ?? found?.repository ?? null
+
   // A new trigger keeps all of its fields, because what it started from can go away.
   const change = (patch: Partial<TriggerForm>) => {
     const next = trigger ? { ...draft, ...patch } : { ...form, ...patch }
@@ -124,7 +169,7 @@ export const TriggerEditor = ({
     event.preventDefault()
     if (isSaving) return
     setIsSaving(true)
-    const fields = draftOfForm({ ...form, enabled })
+    const fields = draftOfForm({ ...form, enabled }, repository)
     const done = trigger
       ? await updateTrigger(bot.id, trigger.id, fields)
       : await createTrigger(bot.id, fields, starter)
@@ -179,9 +224,6 @@ export const TriggerEditor = ({
   const variables = (
     whenKind === 'linear' || whenKind === 'slack' ? SERVICE_VARIABLES[whenKind] : TRIGGER_VARIABLES[github.event]
   ).join(' ')
-  const mayOpen = mayOpenPullRequests(bot, form)
-  const opensPullRequests = form.opensPullRequests && mayOpen
-  const pullRequestsIn = trigger?.pullRequestsIn ?? null
   const shownName = trigger?.name ?? t`New trigger`
   const botName = bot.name
   const shownRuns = (runs ?? []).slice(0, RUNS_SHOWN)
@@ -327,22 +369,48 @@ export const TriggerEditor = ({
               <Trans>{botName} leaves its changes uncommitted. Turn on Commits its work in its settings first.</Trans>
             ) : workIn.type !== 'worktree' ? (
               <Trans>Needs a new worktree for each run.</Trans>
-            ) : pullRequestsIn !== null && opensPullRequests ? (
-              <Trans>
-                After a run that changed files, Mood Code puts them into one commit on a new branch in {pullRequestsIn}{' '}
-                and opens a draft there. {botName} itself cannot push, and nothing is merged.
-              </Trans>
             ) : (
-              <Trans>
-                After a run that changed files, Mood Code puts them into one commit on a new branch in the GitHub
-                repository of the project and opens a draft there. {botName} itself cannot push, and nothing is merged.
-              </Trans>
+              <span className='flex flex-col gap-1.5'>
+                {repository !== null ? (
+                  <span>
+                    <Trans>
+                      After a run that changed files, Mood Code puts them into one commit on a new branch in{' '}
+                      <span className='font-mono text-foreground'>{repository}</span> and opens a draft there. Nothing
+                      is merged.
+                    </Trans>
+                  </span>
+                ) : found?.problem ? (
+                  <span className='text-warn'>{found.problem}</span>
+                ) : (
+                  <span>
+                    <Trans>Looking for the project’s repository…</Trans>
+                  </span>
+                )}
+                <span>
+                  <Trans>GitHub can run the changed code, for example its tests, as soon as the draft is open.</Trans>
+                </span>
+                <span>
+                  <Trans>
+                    {botName} can put local work you have not pushed, such as another branch, into its changes.
+                  </Trans>
+                </span>
+                <span>
+                  {access === 'auto' || access === 'full' ? (
+                    <Trans>
+                      Mood Code tells {botName} not to push and blocks the usual ways, but with this access it could
+                      still find one.
+                    </Trans>
+                  ) : (
+                    <Trans>{botName} itself does not push, unless you approve a command that does.</Trans>
+                  )}
+                </span>
+              </span>
             )
           }
         >
           <Switch
             checked={opensPullRequests}
-            disabled={!mayOpen}
+            disabled={!mayOpen || (repository === null && !opensPullRequests)}
             aria-label={t`Open a draft pull request`}
             onCheckedChange={(next) => change({ opensPullRequests: next })}
           />
@@ -442,7 +510,12 @@ export const TriggerEditor = ({
           <Button
             type='submit'
             disabled={
-              isSaving || (trigger !== null && !isDirty) || name.trim() === '' || prompt.trim() === '' || !isWhenReady
+              isSaving ||
+              (trigger !== null && !isDirty) ||
+              name.trim() === '' ||
+              prompt.trim() === '' ||
+              !isWhenReady ||
+              (opensPullRequests && repository === null)
             }
           >
             {trigger ? <Trans>Save</Trans> : <Trans>Create trigger</Trans>}

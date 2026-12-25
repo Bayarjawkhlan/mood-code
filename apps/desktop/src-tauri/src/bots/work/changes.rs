@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, HashSet};
 use std::io::ErrorKind;
 
 use super::folder::{Entry, Folder, Kind, Opened};
-use super::ignored::Rules;
+use super::ignored::{RULES_MAX_BYTES, Rules};
 use super::object::{Format, Mode};
-use super::record::{DEPTH_MAX, RULES_MAX_BYTES, Record, Was};
+use super::record::{DEPTH_MAX, Record, Was};
 use super::rules::{Hold, Settled, Stop, hold};
 use crate::error::AppError;
 use crate::user_plugins::is_git_name;
@@ -192,8 +192,8 @@ impl Looking<'_> {
             .iter()
             .any(|entry| entry.name == ".gitignore" && entry.kind == Kind::File)
         {
-            let text = folder.file(".gitignore")?.read(RULES_MAX_BYTES)?;
-            self.is_ignored.add(at, &String::from_utf8_lossy(&text));
+            let text = folder.file(".gitignore")?.read(RULES_MAX_BYTES as u64)?;
+            self.is_ignored.add(at, &String::from_utf8_lossy(&text))?;
         }
         for entry in entries {
             let path = join(at, &entry.name);
@@ -233,9 +233,9 @@ pub fn look(record: &Record, format: Format) -> Settled<Look> {
     if top.identity()? != record.identity {
         return hold(Hold::NoRecord);
     }
-    let mut was_ignored = Rules::new(&record.ignored);
+    let mut was_ignored = Rules::new(&record.ignored)?;
     for (folder, text) in &record.rules {
-        was_ignored.add(folder, text);
+        was_ignored.add(folder, text)?;
     }
     let folders = record
         .files
@@ -247,7 +247,7 @@ pub fn look(record: &Record, format: Format) -> Settled<Look> {
         format,
         folders,
         was_ignored,
-        is_ignored: Rules::new(&record.ignored),
+        is_ignored: Rules::new(&record.ignored)?,
         seen: HashSet::new(),
         entries_left: ENTRIES_MAX,
         bytes_left: ALL_MAX_BYTES,

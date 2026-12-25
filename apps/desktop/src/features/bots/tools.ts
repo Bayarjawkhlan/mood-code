@@ -86,7 +86,8 @@ const draftOf = (bot: Bot, fields: TriggerFields, before: Trigger | null): Trigg
     enabled: fields.enabled ?? before?.enabled ?? true,
     overlap: fields.overlap ?? before?.overlap ?? (when.type === 'schedule' ? 'skip' : 'wait'),
     retries: fields.retries ?? before?.retries ?? 0,
-    opensPullRequests
+    opensPullRequests,
+    pullRequestsIn: opensPullRequests ? before.pullRequestsIn : null
   }
 }
 

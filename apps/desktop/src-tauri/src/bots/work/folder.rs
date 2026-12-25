@@ -139,13 +139,29 @@ mod system {
 
 #[cfg(windows)]
 mod system {
+    use std::fs::File;
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use std::os::windows::io::AsRawHandle;
     use std::path::PathBuf;
+
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
 
     use super::*;
 
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    // Without it Windows opens no folder.
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
     const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+
+    fn facts(file: &File) -> Result<BY_HANDLE_FILE_INFORMATION> {
+        let mut found = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: the handle is open for as long as `file` is, and `found` is written before it is read.
+        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut found) }?;
+        Ok(found)
+    }
 
     pub struct Folder {
         path: PathBuf,
@@ -171,8 +187,15 @@ mod system {
         }
 
         pub fn identity(&self) -> Result<String> {
-            let found = self.path.symlink_metadata()?;
-            Ok(format!("{}", found.creation_time()))
+            let folder = std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+                .open(&self.path)?;
+            let found = facts(&folder)?;
+            Ok(format!(
+                "{}:{}:{}",
+                found.dwVolumeSerialNumber, found.nFileIndexHigh, found.nFileIndexLow
+            ))
         }
 
         pub fn entries(&self, max: usize) -> Result<Vec<Entry>> {
@@ -222,9 +245,9 @@ mod system {
             }
             Ok(Opened {
                 size: found.len(),
+                is_shared: facts(&file)?.nNumberOfLinks > 1,
                 file,
                 is_runnable: false,
-                is_shared: false,
             })
         }
 

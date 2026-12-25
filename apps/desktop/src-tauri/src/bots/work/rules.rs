@@ -4,7 +4,7 @@ use regex::Regex;
 use serde::Serialize;
 
 use crate::error::AppError;
-use crate::memory::contains_secret;
+use crate::memory::{SECRET_NAMES, contains_secret, holds_key};
 use crate::user_plugins::text::fold_name;
 use crate::user_plugins::{is_git_name, is_secret_name};
 
@@ -25,6 +25,10 @@ pub enum Hold {
     Secret { file: String },
     SecretInWords,
     Filter { file: String },
+    // Something from the owner's own ignored files is in it.
+    OwnersFile { file: String },
+    // A list of ignored files that is too large or cannot be read.
+    IgnoreList { file: String },
     // A pipe, a link that leads out of the repository, or a file with a second name.
     NotPlain { file: String },
     Nested { folder: String },
@@ -80,17 +84,32 @@ pattern!(
     CODE,
     r"(?i)\.(?:[cm]?[jt]sx?|vue|svelte|astro|rs|go|py|rb|java|kts?|swift|mm?|c|h|cc|cpp|hpp|cs|php|exs?|dart|lua|scala)$"
 );
-// A name or a call after `token =`, which is code. A secret written into code stands in quotes.
+// Names and calls after `token =`, which are code. A secret written into code stands in quotes.
 pattern!(
-    NAMED_VALUE,
-    r"(?i)(\b(?:api[_-]?key|secret|token|passw(?:or)?d|bearer)\b\s*[:=]\s*)[&*!(\[<]*[a-z_$][\w$.:?!<>()\[\]&,;|]*"
+    NAMED_CODE,
+    &format!(
+        r#"(?i)({SECRET_NAMES}["']?\s*(?::=|=>|[:=])\s*)(?:[&*!({{\[<]*[a-z_$][\w$.:?!<>()\[\]{{}}&,;|]*\s*)+"#
+    )
 );
 pattern!(
     ENV_SAMPLE,
     r"(?i)^\.env.*\.(?:example|sample|template|dist)$"
 );
 
-// Every way to write the name that a Mac or Windows takes for the same folder.
+// What other services run by themselves when a branch arrives.
+pattern!(
+    OTHER_CI,
+    r"(?x)^(?:
+        \.(?:circleci|buildkite|semaphore|teamcity|woodpecker|azure-pipelines|gitlab|harness)(?:/.*)?
+        | \.(?:gitea|forgejo)/workflows(?:/.*)?
+        | (?:.*/)?(?:\.gitlab-ci | \.?azure-pipelines[^/]* | \.travis | \.?appveyor | \.cirrus | \.drone | \.woodpecker
+            | bitbucket-pipelines | codefresh | buildspec | cloudbuild | bitrise | codemagic | wercker | \.shippable
+            | \.vela )\.(?:ya?ml|star|jsonnet|json)
+        | (?:.*/)?jenkinsfile(?:\.[^/]*)?
+    )$"
+);
+
+// Every way to write the name that a Mac or Windows takes for the same file.
 pub fn runs_on_github(path: &str) -> bool {
     let parts: Vec<String> = path
         .split('/')
@@ -98,7 +117,9 @@ pub fn runs_on_github(path: &str) -> bool {
         .collect();
     let path = parts.join("/");
     let is_under = parts[0] == ".github";
-    (is_under && !GITHUB_WORDS.is_match(&path)) || ACTION.is_match(&path)
+    (is_under && !GITHUB_WORDS.is_match(&path))
+        || ACTION.is_match(&path)
+        || OTHER_CI.is_match(&path)
 }
 
 // Judged by its text alone. A `..` after a folder is refused too, since that folder can be a link itself.
@@ -120,8 +141,12 @@ pub fn leads_out(path: &str, target: &str) -> bool {
     false
 }
 
+fn looks_private(text: &str) -> bool {
+    contains_secret(text) || holds_key(text)
+}
+
 fn has_secret(path: &str, line: &str) -> bool {
-    if !contains_secret(line) {
+    if !looks_private(line) {
         return false;
     }
     let mut line = LABELED_DIGEST.replace_all(line, " ").into_owned();
@@ -130,18 +155,34 @@ fn has_secret(path: &str, line: &str) -> bool {
         line = GO_DIGEST.replace_all(&line, " ").into_owned();
     }
     if CODE.is_match(path) {
-        line = NAMED_VALUE.replace_all(&line, "$1").into_owned();
+        line = NAMED_CODE.replace_all(&line, "$1; ").into_owned();
     }
-    contains_secret(&line)
+    looks_private(&line)
 }
 
 pub fn text_has_secret(text: &str) -> bool {
     text.lines().any(|line| has_secret("", line))
 }
 
+// Files that programs read a sign-in from. Many projects have some of these without one, so other parts of the app do
+// not close them.
+pattern!(
+    SIGN_IN,
+    r"(?x)(?:^|/)(?:\.npmrc|\.pypirc|\.htpasswd|\.dockercfg|\.docker/config\.json|credentials(?:[^/]*\.json)?|\.aws/.*|\.ssh/.*)$"
+);
+
 pub fn is_private(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
-    is_secret_name(name) && !ENV_SAMPLE.is_match(name)
+    let folded = path.split('/').map(fold_name).collect::<Vec<_>>().join("/");
+    (is_secret_name(name) && !is_env_sample(name)) || SIGN_IN.is_match(&folded)
+}
+
+pub fn is_env_sample(name: &str) -> bool {
+    ENV_SAMPLE.is_match(name)
+}
+
+pub fn is_code(path: &str) -> bool {
+    CODE.is_match(path)
 }
 
 // The lines that look like a password or key. A byte order mark says how the text is written.
@@ -172,6 +213,16 @@ mod tests {
             ".github/work\u{fb02}ows/ci.yml",
             ".git\u{200c}hub/work\u{206b}flows/ci.yml",
             ".github./workflows /ci.yml",
+            ".circleci/config.yml",
+            ".gitlab-ci.yml",
+            "apps/site/.gitlab-ci.yml",
+            ".gitlab/ci/build.yml",
+            "azure-pipelines-release.yml",
+            "Jenkinsfile",
+            "ci/Jenkinsfile.release",
+            ".travis.yml",
+            ".buildkite/pipeline.yml",
+            ".Drone.yml",
         ] {
             assert!(runs_on_github(path), "{path}");
         }
@@ -181,6 +232,10 @@ mod tests {
             ".github/pull_request_template.md",
             "docs/.github.md",
             "src/transaction.yml",
+            "src/drone.yml",
+            "docs/jenkinsfile-notes.md",
+            "src/gitlab/ci.ts",
+            ".gitignore",
         ] {
             assert!(!runs_on_github(path), "{path}");
         }

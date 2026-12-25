@@ -270,6 +270,9 @@ pub struct TriggerDraft {
     pub retries: u8,
     #[serde(default)]
     pub opens_pull_requests: bool,
+    // The repository the owner saw beside the switch.
+    #[serde(default)]
+    pub pull_requests_in: Option<String>,
 }
 
 fn check_name(raw: &str) -> AppResult<String> {
@@ -550,6 +553,7 @@ mod tests {
             overlap: Overlap::Skip,
             retries: 0,
             opens_pull_requests: false,
+            pull_requests_in: None,
         }
     }
 

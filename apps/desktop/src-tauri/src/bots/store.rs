@@ -975,12 +975,20 @@ fn pull_requests_in(
     if known.is_some() || !bot.commits_work {
         return Ok(known);
     }
-    let project = draft
-        .work_in
-        .project_id()
+    let found = repository_of(bot, draft.work_in.project_id())?;
+    if draft.pull_requests_in.as_ref() != Some(&found) {
+        return Err(AppError::msg(format!(
+            "The project’s repository on GitHub is {found}. Look at it beside the switch, and save again."
+        )));
+    }
+    Ok(Some(found))
+}
+
+pub fn repository_of(bot: &Bot, project_id: Option<&str>) -> AppResult<String> {
+    let project = project_id
         .and_then(|id| bot.projects.iter().find(|project| project.id == id))
         .ok_or_else(|| AppError::msg("That project is no longer one of the bot's"))?;
-    work::github_repo_of(Path::new(&project.path)).map(Some)
+    work::github_repo_of(Path::new(&project.path))
 }
 
 fn trigger_slot<'a>(bot: &'a mut Bot, trigger_id: &str) -> AppResult<&'a mut Trigger> {
@@ -1395,6 +1403,7 @@ mod tests {
             overlap: Overlap::Skip,
             retries: 0,
             opens_pull_requests: false,
+            pull_requests_in: None,
         }
     }
 
@@ -1427,6 +1436,47 @@ mod tests {
         assert_eq!(bot.notify, Notify::All);
         assert!(bot.starter_triggers.is_empty());
         assert!(bot.people.is_empty() && bot.commits_work);
+    }
+
+    #[test]
+    fn pull_requests_go_only_to_the_repository_the_owner_saw() {
+        use crate::jobs::repo::testing::repo_line;
+        let f = fixture();
+        let path = f.root.join("cors");
+        std::fs::create_dir(&path).unwrap();
+        repo_line(&path, &["init", "-q"]);
+        let point_to = |name: &str| {
+            let url = format!("https://github.com/{name}.git");
+            repo_line(&path, &["config", "remote.origin.url", &url]);
+        };
+        point_to("rs/cors");
+        let mut bot = settings("Moss");
+        bot.commits_work = true;
+        bot.projects = vec![BotProject {
+            id: "p1".into(),
+            name: "cors".into(),
+            path: path.to_string_lossy().into_owned(),
+        }];
+        f.store.create(bot, contents(), "b1".into(), 1).unwrap();
+        let opens = |id: &str, seen: Option<&str>| {
+            let mut new = new_trigger("Fix", id.into());
+            new.draft.work_in = WorkIn::Worktree {
+                project_id: "p1".into(),
+            };
+            new.draft.opens_pull_requests = true;
+            new.draft.pull_requests_in = seen.map(str::to_string);
+            new
+        };
+        let make = |new| f.store.create_trigger("b1", new, 10);
+        assert!(make(opens("t0", None)).is_err());
+        assert!(make(opens("t0", Some("evil/cors"))).is_err());
+        let made = make(opens("t1", Some("rs/cors"))).unwrap();
+        assert_eq!(made.pull_requests_in.as_deref(), Some("rs/cors"));
+        // It stays there, whatever the project says later.
+        point_to("evil/cors");
+        let draft = opens("t1", Some("evil/cors")).draft;
+        let kept = f.store.update_trigger("b1", "t1", draft, 20).unwrap();
+        assert_eq!(kept.pull_requests_in.as_deref(), Some("rs/cors"));
     }
 
     #[test]

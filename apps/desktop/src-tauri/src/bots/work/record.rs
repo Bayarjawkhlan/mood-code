@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -7,14 +8,17 @@ use sha2::{Digest, Sha256};
 use super::changes::{ENTRIES_MAX, FILE_MAX_BYTES, is_under, join};
 use super::folder::{Folder, Kind};
 use super::git::users_ignore_file;
+use super::ignored::{Everywhere, RULES_MAX_BYTES};
 use super::object::{Format, Mode, with_unix_lines};
+use super::owners::Owners;
+use super::rules::is_env_sample;
 use crate::error::{AppError, AppResult};
+use crate::git::worktrees::owner_files;
 use crate::user_plugins::is_git_name;
 use crate::workspace::fs::write_atomic;
 
 const FOLDER: &str = "bot-runs";
 const NOTE_MAX_BYTES: u64 = 64 * 1024;
-pub const RULES_MAX_BYTES: u64 = 1024 * 1024;
 pub const DEPTH_MAX: usize = 64;
 
 // A file as the checkout wrote it, by the name Git would give its content.
@@ -46,7 +50,8 @@ pub struct Record {
     // The text of each `.gitignore`, by its folder.
     pub rules: BTreeMap<String, String>,
     // The project's own list of ignored files, then the user's.
-    pub ignored: Vec<String>,
+    pub ignored: Vec<Everywhere>,
+    pub owners: Owners,
 }
 
 pub struct Begun<'a> {
@@ -74,8 +79,31 @@ fn text_at(path: &Path) -> Option<String> {
     )
 }
 
+fn list_at(file: &str, path: &Path) -> AppResult<Option<Everywhere>> {
+    let there = match std::fs::metadata(path) {
+        Ok(found) if found.is_file() => std::fs::File::open(path)?,
+        // Git takes a folder or a device there for no list.
+        Ok(_) => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let mut bytes = Vec::new();
+    // One byte more than counts, so that a list that is too long is seen to be.
+    there
+        .take(RULES_MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(Some(Everywhere {
+        file: file.to_string(),
+        text: String::from_utf8_lossy(&bytes).into_owned(),
+    }))
+}
+
+fn no_commit() -> AppError {
+    AppError::msg("The start of the run is not a commit")
+}
+
 impl Record {
-    fn read(begun: &Begun) -> AppResult<Self> {
+    fn read(data: &Path, begun: &Begun) -> AppResult<Self> {
         let lost = || AppError::msg("The Git folder of the worktree could not be found");
         let worktree = begun.worktree.canonicalize()?;
         let top = Folder::open(&worktree)?;
@@ -90,8 +118,15 @@ impl Record {
             .iter()
             .filter_map(|path| Some(slashes(folder.join(path).strip_prefix(&worktree).ok()?)))
             .collect();
-        let users = users_ignore_file().and_then(|path| std::fs::read_to_string(path).ok());
-        let ignored = [text_at(&common_dir.join("info/exclude")), users];
+        let users = match users_ignore_file(data) {
+            Some(path) => list_at(&path.to_string_lossy(), &path)?,
+            None => None,
+        };
+        let own = list_at(".git/info/exclude", &common_dir.join("info/exclude"))?;
+        let (top_of_owner, private) = owner_files(begun.project)?;
+        let format = Format::of(begun.start).ok_or_else(no_commit)?;
+        let mut owners = Owners::read(&top_of_owner, &private, format);
+        owners.join(Owners::read(&folder, begun.copied, format));
         let mut record = Self {
             project: begun.project.canonicalize()?,
             identity: top.identity()?,
@@ -100,19 +135,21 @@ impl Record {
             copied,
             files: BTreeMap::new(),
             rules: BTreeMap::new(),
-            ignored: ignored.into_iter().flatten().collect(),
+            ignored: own.into_iter().chain(users).collect(),
+            owners,
             worktree,
             git_dir,
             common_dir,
         };
-        let format = record.format()?;
         let mut left = ENTRIES_MAX;
         record.note(&top, "", format, DEPTH_MAX, &mut left)?;
+        let published = record.files.values().map(|was| was.id.as_str());
+        record.owners.forget_files(published);
         Ok(record)
     }
 
     pub fn format(&self) -> AppResult<Format> {
-        Format::of(&self.start).ok_or_else(|| AppError::msg("The start of the run is not a commit"))
+        Format::of(&self.start).ok_or_else(no_commit)
     }
 
     pub fn is_copied(&self, path: &str) -> bool {
@@ -154,12 +191,18 @@ impl Record {
                     let file = folder.file(&entry.name)?;
                     let (size, is_runnable) = (file.size, file.is_runnable);
                     let (id, unix) = if size > FILE_MAX_BYTES {
+                        if entry.name == ".gitignore" {
+                            return Err(AppError::msg("A list of ignored files is too large"));
+                        }
                         (format.id_of_large(file.file, size)?, None)
                     } else {
                         let bytes = file.read(FILE_MAX_BYTES)?;
                         if entry.name == ".gitignore" {
                             let text = String::from_utf8_lossy(&bytes).into_owned();
                             self.rules.insert(at.to_string(), text);
+                        }
+                        if is_env_sample(&entry.name) {
+                            self.owners.forget(&bytes);
                         }
                         let unix = with_unix_lines(&bytes).map(|bytes| format.id(&bytes));
                         (format.id(&bytes), unix)
@@ -226,8 +269,8 @@ fn drop_old(data: &Path) {
 
 pub fn begin(data: &Path, begun: &Begun) -> AppResult<()> {
     drop_old(data);
-    let record = Record::read(begun)?;
     std::fs::create_dir_all(data.join(FOLDER))?;
+    let record = Record::read(&data.join(FOLDER), begun)?;
     write_atomic(
         &path_of(data, &record.worktree),
         &serde_json::to_vec(&record)?,

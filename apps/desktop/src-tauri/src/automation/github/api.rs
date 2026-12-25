@@ -147,6 +147,7 @@ pub async fn post_comment(repo: &str, number: u64, body: &str) -> AppResult<Opti
 pub struct Repository {
     pub full_name: String,
     pub default_branch: String,
+    pub private: Option<bool>,
 }
 
 pub async fn repository(repo: &str) -> AppResult<Repository> {

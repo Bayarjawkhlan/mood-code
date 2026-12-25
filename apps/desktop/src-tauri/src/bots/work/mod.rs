@@ -3,11 +3,13 @@ mod folder;
 mod git;
 mod ignored;
 mod object;
+mod owners;
 mod publish;
 mod record;
 mod rules;
 #[cfg(test)]
 mod tests;
+mod words;
 
 use std::path::{Path, PathBuf};
 
@@ -74,45 +76,73 @@ pub struct About {
     words: Option<Words>,
 }
 
+// How the pull request names things. Whoever can read the repository can read these too.
+struct Told {
+    title: String,
+    // The branch is named after it.
+    about: String,
+    body: String,
+}
+
 impl About {
-    fn subject(&self) -> String {
-        let title = field(Some(&self.title)).unwrap_or_else(|| "Work of a bot".into());
-        match &self.reference {
+    fn subject(&self) -> Option<String> {
+        let title = field(Some(&self.title))?;
+        Some(match field(self.reference.as_deref()) {
             Some(reference) if !title.contains(reference.as_str()) => {
-                format!("{}: {title}", field(Some(reference)).unwrap_or_default())
+                format!("{reference}: {title}")
             }
             _ => title,
-        }
+        })
     }
 
-    fn title(&self) -> String {
-        self.words
-            .as_ref()
-            .map(|words| text::line(&words.title.replace(['\n', '\t'], " "), TITLE_MAX_CHARS))
-            .filter(|title| !title.is_empty())
-            .unwrap_or_else(|| clip(&self.subject(), TITLE_MAX_CHARS))
-    }
-
-    fn body(&self, name: &str, handle: &str) -> String {
-        let mut lines = Vec::new();
-        if let Some(words) = &self.words {
-            // Without the start of a comment it cannot hide text or forge the mark at the end.
-            let said = text::block(&words.text).replace("<!--", "");
-            lines.push(clip(said.trim(), TEXT_MAX_CHARS));
+    fn told(&self, name: &str, handle: &str, is_public: bool) -> Told {
+        let private = words::Private {
+            title: &self.title,
+            reference: self.reference.as_deref(),
+            requester: self.requester.as_deref(),
+        };
+        // First without the characters nobody sees, or one of them could keep a name from being found.
+        let own = |text: String| {
+            if is_public {
+                private.left_out_of(&text)
+            } else {
+                text
+            }
+        };
+        let given = self.words.as_ref();
+        let title = given
+            .map(|words| own(text::block(&words.title)))
+            .map(|title| title.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|title| !title.is_empty());
+        let subject = self.subject().filter(|_| !is_public);
+        let nothing_said = || format!("Changes by {name}");
+        let about = subject
+            .clone()
+            .or_else(|| title.clone())
+            .unwrap_or_else(nothing_said);
+        let title = title.or(subject).unwrap_or_else(nothing_said);
+        // The bot's words come last, so that nothing in them can hide who made this.
+        let mut lines = vec![format!("Made by {}, a Mood Code bot.", words::plain(name))];
+        if !is_public {
+            let url = self.url.as_deref().filter(|url| {
+                let is_plain = |char: char| char.is_ascii_graphic() && !"<>()[]\"'`".contains(char);
+                url.starts_with("https://") && url.chars().all(is_plain)
+            });
+            lines.extend(url.map(|url| format!("For {url}")));
+            let requester = field(self.requester.as_deref());
+            lines.extend(requester.map(|who| format!("Asked for by {}.", words::plain(&who))));
         }
-        lines.push(format!("Made by {name}, a Mood Code bot."));
-        if let Some(url) = self
-            .url
-            .as_deref()
-            .filter(|url| url.starts_with("https://"))
-        {
-            lines.push(format!("For {url}"));
-        }
-        if let Some(requester) = field(self.requester.as_deref()) {
-            lines.push(format!("Asked for by {requester}."));
+        lines.push(format!("{MARKER}:{handle} -->"));
+        if let Some(words) = given {
+            let said = own(text::block(&words.text));
+            lines.push(words::plain(&clip(said.trim(), TEXT_MAX_CHARS)));
         }
         lines.retain(|line| !line.is_empty());
-        format!("{}\n\n{MARKER}:{handle} -->", lines.join("\n\n"))
+        Told {
+            title: words::plain(&clip(&title, TITLE_MAX_CHARS)),
+            about,
+            body: lines.join("\n\n"),
+        }
     }
 }
 
@@ -198,10 +228,6 @@ async fn end(
     let Some(mut found) = found else {
         return Ok(());
     };
-    let (title, body) = (about.title(), about.body(&bot.name, &bot.handle));
-    if text_has_secret(&title) || text_has_secret(&body) || text_has_secret(&about.subject()) {
-        return hold(Hold::SecretInWords);
-    }
     let known = api::repository(&target).await?;
     if !same_repo(&known.full_name, &target) {
         return Err(AppError::msg(format!(
@@ -210,6 +236,17 @@ async fn end(
         ))
         .into());
     }
+    // Without a clear answer it counts as public.
+    let told = about.told(&bot.name, &bot.handle, known.private != Some(true));
+    let owners = record.owners.known(record.format()?);
+    let all = [&told.title, &told.about, &told.body];
+    if all
+        .iter()
+        .any(|text| text_has_secret(text) || owners.are_in(text.as_bytes()))
+    {
+        return hold(Hold::SecretInWords);
+    }
+    let Told { title, about, body } = told;
     let user = api::signed_in_user().await?;
     let (address, handle) = (
         format!("https://github.com/{target}.git"),
@@ -222,7 +259,7 @@ async fn end(
             address: &address,
             default_branch: &known.default_branch,
             handle: &handle,
-            about: &about.subject(),
+            about: &about,
             message: &message,
             author: Author {
                 email: format!("{}+{}@users.noreply.github.com", user.id, user.login),

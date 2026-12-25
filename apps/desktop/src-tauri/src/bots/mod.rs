@@ -416,6 +416,17 @@ pub async fn bots_trigger_create(
 }
 
 #[tauri::command]
+pub async fn bots_pull_request_repo(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bot_id: String,
+    project_id: String,
+) -> AppResult<String> {
+    let store = open_store(&app, &memory)?;
+    blocking(move || store::repository_of(&store.get(&bot_id)?, Some(&project_id))).await
+}
+
+#[tauri::command]
 pub async fn bots_trigger_update(
     app: AppHandle,
     memory: State<'_, Memory>,

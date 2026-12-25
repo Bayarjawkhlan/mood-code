@@ -7,6 +7,7 @@ use unicode_normalization::char::is_combining_mark;
 use super::changes::{Look, Put, is_under};
 use super::git::{Author, GITHUB, Private};
 use super::object::{Format, Mode, with_unix_lines};
+use super::owners::Known;
 use super::record::Record;
 use super::rules::{Hold, Settled, hold, is_private, leads_out, runs_on_github, secret_lines};
 use crate::error::{AppError, AppResult};
@@ -248,6 +249,7 @@ fn on_top(
 
 fn check(
     private: &Private,
+    owners: &Known,
     files: &HashMap<String, Entry>,
     changes: &BTreeMap<String, Option<Put>>,
 ) -> Settled<()> {
@@ -263,16 +265,24 @@ fn check(
         if put.mode == Mode::Link && leads_out(path, &String::from_utf8_lossy(&put.bytes)) {
             return hold(Hold::NotPlain { file: file() });
         }
+        if owners.are_in(path.as_bytes()) {
+            return hold(Hold::OwnersFile { file: file() });
+        }
+        let is_owners = owners.are_in(&put.bytes);
         let mut found = secret_lines(path, &put.bytes);
-        if found.is_empty() {
+        if found.is_empty() && !is_owners {
             continue;
         }
-        // Lines GitHub has already give nothing away.
-        if let Some(entry) = files.get(path) {
-            let before = private.online(&["cat-file", "blob", &entry.id], b"")?;
-            let before = secret_lines(path, &before);
-            found.retain(|line| !before.contains(line));
+        // What GitHub has already gives nothing away.
+        let before = match files.get(path) {
+            Some(entry) => private.online(&["cat-file", "blob", &entry.id], b"")?,
+            None => Vec::new(),
+        };
+        if is_owners && owners.are_new_in(&put.bytes, &before) {
+            return hold(Hold::OwnersFile { file: file() });
         }
+        let before = secret_lines(path, &before);
+        found.retain(|line| !before.contains(line));
         if !found.is_empty() {
             return hold(Hold::Secret { file: file() });
         }
@@ -415,7 +425,7 @@ pub fn prepare(
     if changes.is_empty() {
         return Ok(None);
     }
-    check(&private, &files, &changes)?;
+    check(&private, &record.owners.known(format), &files, &changes)?;
     let tree = tree_of(&private, start, format, &files, &changes)?;
     let commit = private.commit(&tree, start, wanted.message, &wanted.author)?;
     confirm(&private, start, &commit, format, &changes)?;

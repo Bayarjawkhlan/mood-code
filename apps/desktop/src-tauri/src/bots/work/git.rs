@@ -1,7 +1,7 @@
-use std::fs::File;
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use super::object::Format;
@@ -11,6 +11,8 @@ use crate::system::process::kill_group;
 
 const FOLDER: &str = "bot-pulls";
 const LIMIT: Duration = Duration::from_secs(5 * 60);
+// A program Git started can hold its output open after Git has ended.
+const CLOSE_LIMIT: Duration = Duration::from_secs(10);
 // The name the pinned address has in the private repository.
 pub const GITHUB: &str = "github";
 
@@ -34,23 +36,28 @@ fn pair(key: &str, value: &str) -> (String, String) {
     (key.to_string(), value.to_string())
 }
 
-fn bytes_of(file: &mut File) -> AppResult<Vec<u8>> {
-    file.seek(SeekFrom::Start(0))?;
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes)?;
-    Ok(bytes)
+// What a pipe brings, read on a thread of its own so that neither side waits for the other.
+fn drain(mut from: impl Read + Send + 'static) -> Receiver<std::io::Result<Vec<u8>>> {
+    let (send, bytes) = channel();
+    std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let _ = send.send(from.read_to_end(&mut all).map(|_| all));
+    });
+    bytes
 }
 
+fn drained(bytes: &Receiver<std::io::Result<Vec<u8>>>) -> AppResult<Vec<u8>> {
+    let kept_open = |_| AppError::msg("Git did not close its output");
+    Ok(bytes.recv_timeout(CLOSE_LIMIT).map_err(kept_open)??)
+}
+
+// Everything goes through pipes. A file, also one that is unlinked at once, can be opened and changed by a program an
+// agent left running when it lies where that program may write.
 fn finish(mut command: Command, name: &str, input: &[u8]) -> AppResult<Vec<u8>> {
-    let mut stdin = tempfile::tempfile()?;
-    stdin.write_all(input)?;
-    stdin.seek(SeekFrom::Start(0))?;
-    let mut out = tempfile::tempfile()?;
-    let mut said = tempfile::tempfile()?;
     command
-        .stdin(stdin)
-        .stdout(out.try_clone()?)
-        .stderr(said.try_clone()?);
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -59,6 +66,17 @@ fn finish(mut command: Command, name: &str, input: &[u8]) -> AppResult<Vec<u8>> 
     let mut child = command
         .spawn()
         .map_err(|error| AppError::msg(format!("Could not run git: {error}")))?;
+    let (Some(mut stdin), Some(out), Some(said)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        return Err(AppError::msg("Could not talk to git"));
+    };
+    let (out, said) = (drain(out), drain(said));
+    let input = input.to_vec();
+    // One that ends before it read everything is judged by how it ended.
+    std::thread::spawn(move || {
+        let _ = stdin.write_all(&input);
+    });
     let until = Instant::now() + LIMIT;
     let mut pause = Duration::from_millis(2);
     let status = loop {
@@ -73,24 +91,31 @@ fn finish(mut command: Command, name: &str, input: &[u8]) -> AppResult<Vec<u8>> 
         std::thread::sleep(pause);
         pause = (pause * 2).min(Duration::from_millis(50));
     };
+    let out = drained(&out)?;
     if status.success() {
-        return bytes_of(&mut out);
+        return Ok(out);
     }
-    let said = String::from_utf8_lossy(&bytes_of(&mut said)?).into_owned();
+    let said = String::from_utf8_lossy(&drained(&said)?).into_owned();
     Err(AppError::msg(format!(
         "git {name} failed: {}",
         clip(said.trim(), 500)
     )))
 }
 
-fn git() -> Command {
+// `folder` is Mood Code's own: Git starts there and puts what it needs for a moment there, never into the folder for
+// temporary files that every program on the computer shares.
+fn git(folder: &Path) -> Command {
     let mut command = Command::new("git");
     for (name, _) in std::env::vars_os() {
         if name.to_string_lossy().starts_with("GIT_") {
             command.env_remove(name);
         }
     }
+    for name in ["TMPDIR", "TMP", "TEMP"] {
+        command.env(name, folder);
+    }
     command
+        .current_dir(folder)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_PAGER", "cat")
         .env("LC_ALL", "C");
@@ -98,15 +123,18 @@ fn git() -> Command {
 }
 
 // The user's own list for every project, from the settings in their home folder and from no project's.
-pub fn users_ignore_file() -> Option<PathBuf> {
-    let mut command = git();
-    command.current_dir(std::env::temp_dir()).args([
-        "config",
-        "--global",
-        "--type=path",
-        "--get",
-        "core.excludesFile",
-    ]);
+pub fn users_ignore_file(folder: &Path) -> Option<PathBuf> {
+    let mut command = git(folder);
+    command
+        // Git would look for a repository in this folder and all above it.
+        .env("GIT_DIR", folder.join("no-repository"))
+        .args([
+            "config",
+            "--global",
+            "--type=path",
+            "--get",
+            "core.excludesFile",
+        ]);
     if let Ok(path) = finish(command, "config", b"") {
         let path = String::from_utf8(path).ok()?;
         return Some(path.trim_end_matches(['\n', '\r']).into());
@@ -156,7 +184,7 @@ impl Private {
 
     // The settings go through the environment, because `-c` takes a name with "=" in it for another one.
     fn command(&self, more: Pairs) -> Command {
-        let mut command = git();
+        let mut command = git(self.folder.path());
         let nothing = self.at("nothing");
         let mut pairs = vec![
             pair("core.hooksPath", &self.at("empty").to_string_lossy()),
@@ -173,11 +201,12 @@ impl Private {
         ];
         pairs.extend(more);
         command
-            .current_dir(self.folder.path())
             .env("GIT_DIR", self.at("repo"))
             .env("GIT_INDEX_FILE", self.at("index"))
             .env("GIT_CONFIG_GLOBAL", nothing)
             .env("GIT_ATTR_NOSYSTEM", "1")
+            // On Windows the system's settings say how Git checks certificates.
+            .env("GIT_CONFIG_NOSYSTEM", if cfg!(windows) { "0" } else { "1" })
             .env("GIT_CONFIG_COUNT", pairs.len().to_string());
         for (at, (key, value)) in pairs.iter().enumerate() {
             command
@@ -226,8 +255,7 @@ impl Private {
         Ok(String::from_utf8_lossy(&out).trim().to_string())
     }
 
-    // Reaches the pinned address and nothing else. The system's settings count here: on Windows they say how Git
-    // reaches the network.
+    // Reaches the pinned address and nothing else.
     pub fn online(&self, args: &[&str], input: &[u8]) -> AppResult<Vec<u8>> {
         let mut command = self.command(vec![
             pair("protocol.https.allow", "always"),

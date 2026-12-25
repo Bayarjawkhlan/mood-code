@@ -51,7 +51,10 @@ impl Work {
     }
 
     fn with(setup: &Setup) -> Self {
-        let dir = tempfile::tempdir().unwrap();
+        Self::within(tempfile::tempdir().unwrap(), setup)
+    }
+
+    fn within(dir: tempfile::TempDir, setup: &Setup) -> Self {
         let root = dir.path().canonicalize().unwrap();
         let (main, github) = (root.join("main"), root.join("github.git"));
         let (worktree, data) = (root.join("x"), root.join("data"));
@@ -877,13 +880,159 @@ fn bot_words(title: &str, words: &str) -> About {
 
 #[test]
 fn the_bots_words_are_only_text_in_the_pull_request() {
-    let about = bot_words("fix: let\npeople in\u{202e}", "It works.\n<!-- hidden -->");
-    assert_eq!(about.title(), "fix: let people in");
-    assert_eq!(about.subject(), "ENG-12: Login broken");
-    assert_eq!(bot_words(" ", "").title(), "ENG-12: Login broken");
-    let body = about.body("Moss", "moss");
-    assert!(body.starts_with("It works.\n hidden -->\n\nMade by Moss, a Mood Code bot."));
-    assert_eq!(body.matches("<!--").count(), 1);
-    assert!(body.ends_with(&format!("{MARKER}:moss -->")));
-    assert!(body.contains("For https://linear.app/x/issue/ENG-12\n\nAsked for by Ana."));
+    let about = bot_words(
+        "fix: let\npeople in\u{202e} for @bo",
+        "It works.\n<!<!---- hidden\n&lt;<!--",
+    );
+    let told = about.told("Moss", "moss", false);
+    assert_eq!(told.title, "fix: let people in for @\u{200b}bo");
+    assert_eq!(told.about, "ENG-12: Login broken");
+    assert_eq!(
+        bot_words(" ", "").told("Moss", "moss", false).title,
+        "ENG-12: Login broken"
+    );
+    let start = format!(
+        "Made by Moss, a Mood Code bot.\n\nFor https://linear.app/x/issue/ENG-12\n\nAsked for by Ana.\n\n{MARKER}:moss -->\n\nIt works."
+    );
+    assert!(told.body.starts_with(&start), "{}", told.body);
+    assert_eq!(told.body.matches("<!").count(), 1);
+}
+
+#[test]
+fn a_public_pull_request_does_not_say_where_the_request_came_from() {
+    let about = bot_words(
+        "fix: login, ENG-12",
+        "Ana wrote it in https://x.slack.com/archives/C1/p2.",
+    );
+    let empty = About {
+        words: None,
+        ..bot_words("", "")
+    };
+    for (about, title) in [(about, "fix: login,"), (empty, "Changes by Moss")] {
+        let told = about.told("Moss", "moss", true);
+        assert_eq!(told.title, title);
+        for text in [told.title, told.about, told.body] {
+            for private in ["Ana", "ENG-12", "slack.com", "linear.app", "Login broken"] {
+                assert!(!text.contains(private), "{text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn files_of_the_owner_do_not_go_out_under_another_name() {
+    let env = ".env";
+    let copied = [
+        (env, "DB_PASSWORD=plumtree-seven\nPORT=3000\n"),
+        ("notes/plan.txt", "Nobody may know of the launch in May.\n"),
+    ];
+    let setup = || Setup {
+        copied: &copied,
+        ..Setup::default()
+    };
+    for (from, to, more) in [
+        (env, "setup.txt", ""),
+        (env, "setup.txt", "x"),
+        ("notes/plan.txt", "docs.md", "x"),
+    ] {
+        let work = Work::with(&setup());
+        let held = std::fs::read_to_string(work.tree().join(from)).unwrap();
+        work.remove(from);
+        work.write(&[(to, &format!("{more}{held}"))]);
+        assert_eq!(work.held(), Hold::OwnersFile { file: to.into() });
+    }
+    for (path, text) in [
+        ("src/a.ts", "const a = 'plumtree-seven'\n"),
+        ("plumtree-seven.txt", "x\n"),
+    ] {
+        let work = Work::with(&setup());
+        work.write(&[(path, text)]);
+        let held = work.held();
+        assert_eq!(held, Hold::OwnersFile { file: path.into() });
+    }
+    let work = Work::with(&setup());
+    work.write(&[("a.txt", "PORT=3000 password\n")]);
+    assert_eq!(work.sent().1, ["M a.txt"]);
+}
+
+#[test]
+fn files_the_owner_kept_out_of_the_worktree_are_known_too() {
+    let work = Work::with(&Setup {
+        files: &[
+            (".gitignore", ".env*\nlocal.json\n"),
+            (".worktreeinclude", "local.json\n"),
+            ("a.txt", "1\n"),
+        ],
+        unpublished: &|main| write(main, &[(".env.local", "API_TOKEN=plumtree-seven\n")]),
+        ..Setup::default()
+    });
+    assert!(!work.tree().join(".env.local").exists());
+    work.write(&[("a.txt", "plumtree-seven\n")]);
+    let file = "a.txt".to_string();
+    assert_eq!(work.held(), Hold::OwnersFile { file });
+}
+
+#[test]
+fn an_ignore_list_too_large_to_read_holds_the_run() {
+    let long = "a/b/*.tmp\n".repeat(30_000);
+    let file = ".gitignore".to_string();
+    let work = Work::new(&[("a.txt", "1\n")]);
+    work.write(&[(".gitignore", &long)]);
+    assert_eq!(work.held(), Hold::IgnoreList { file: file.clone() });
+    let work = Work::new(&[(".gitignore", &long)]);
+    work.write(&[(".gitignore", ""), ("a.txt", "2\n")]);
+    assert_eq!(work.held(), Hold::IgnoreList { file });
+}
+
+// Runs one of the tests again as a program of its own, with a folder for temporary files that is not there.
+#[cfg(unix)]
+#[test]
+fn nothing_goes_through_the_folder_for_temporary_files() {
+    const NAME: &str = "nothing_goes_through_the_folder_for_temporary_files";
+    const AT: &str = "MOOD_CODE_TEST_WORK_AT";
+    if let Some(at) = std::env::var_os(AT) {
+        assert!(!std::env::temp_dir().exists());
+        let work = Work::within(
+            tempfile::tempdir_in(at).unwrap(),
+            &Setup {
+                copied: &[(".env", "DB_PASSWORD=plumtree-seven\n")],
+                ..Setup::default()
+            },
+        );
+        let users = &work.record.ignored.last().unwrap().text;
+        assert_eq!(users, "*.mine\n");
+        work.write(&[("a.txt", "2\n"), ("b.mine", "x\n")]);
+        assert_eq!(work.sent().1, ["M a.txt"]);
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let at = dir.path().canonicalize().unwrap();
+    write(
+        &at,
+        &[
+            (".gitconfig", "[core]\n\texcludesFile = ~/mine\n"),
+            ("mine", "*.mine\n"),
+        ],
+    );
+    let mut again = std::process::Command::new(std::env::current_exe().unwrap());
+    again
+        .args([
+            &format!("bots::work::tests::{NAME}"),
+            "--exact",
+            "--nocapture",
+        ])
+        .env(AT, &at)
+        .env("HOME", &at)
+        .env_remove("XDG_CONFIG_HOME");
+    for name in ["TMPDIR", "TMP", "TEMP"] {
+        again.env(name, at.join("not-there"));
+    }
+    let said = again.output().unwrap();
+    assert!(
+        said.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&said.stdout),
+        String::from_utf8_lossy(&said.stderr)
+    );
+    assert!(String::from_utf8_lossy(&said.stdout).contains("1 passed"));
 }

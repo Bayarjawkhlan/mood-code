@@ -328,10 +328,11 @@ export const dropDrafts = async (docIds: ReadonlyArray<string>) => {
   await Promise.all(writes.values())
 }
 
-const flushBeforeLeaving = async () => {
+const flushBeforeLeaving = async (saveState: () => Promise<void>) => {
   // Said before the work: turning a big text into a message keeps the window from answering.
   await ipc.editorFlushed(true, 0)
-  await flushEditor()
+  const saved = saveState().catch((error: unknown) => console.error('Could not save state', error))
+  await Promise.all([flushEditor(), saved])
   await ipc.editorFlushed(false, unkeptTabs().length)
 }
 
@@ -340,7 +341,7 @@ const dropClosed = () => {
   for (const docId of [...kept, ...waiting.keys(), ...failed]) if (!open.has(docId)) dropDraft(docId)
 }
 
-const watch = () => {
+const watch = (saveState: () => Promise<void>) => {
   onEdit(noteEdit)
   onMove(noteSession)
   onRename(renameDraft)
@@ -353,12 +354,12 @@ const watch = () => {
   window.addEventListener('blur', () => void flushEditor())
   ipc
     .onEditorFlush(() => {
-      flushBeforeLeaving().catch((error: unknown) => console.error('Could not keep the open files', error))
+      flushBeforeLeaving(saveState).catch((error: unknown) => console.error('Could not keep the open files', error))
     })
     .catch((error: unknown) => console.error('Could not listen for the end of the app', error))
 }
 
-export const restoreEditor = async () => {
+export const restoreEditor = async (saveState: () => Promise<void>) => {
   const { session, drafts } = await ipc.editorStateLoad().catch((error: unknown) => {
     console.error('Could not read the open files', error)
     return { session: null, drafts: [] }
@@ -392,6 +393,6 @@ export const restoreEditor = async () => {
     open.add(id)
     restoreDraft(id, toDraft(draft))
   }
-  watch()
+  watch(saveState)
   void openDrafts()
 }

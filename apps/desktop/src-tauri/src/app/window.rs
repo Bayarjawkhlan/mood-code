@@ -386,6 +386,12 @@ pub async fn window_show_page(app: AppHandle, page: String) -> AppResult<()> {
     Ok(())
 }
 
+pub fn on_second_launch<R: Runtime>(app: &AppHandle<R>, args: &[String]) {
+    if !args.iter().any(|arg| arg == HIDDEN_FLAG) {
+        super::tray::show_main(app);
+    }
+}
+
 // Brings back a hidden or minimized window, as a click on a notification does.
 #[tauri::command]
 pub fn window_show(app: AppHandle) {

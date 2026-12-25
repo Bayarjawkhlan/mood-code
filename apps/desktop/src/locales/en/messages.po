@@ -222,6 +222,11 @@ msgstr "{0, plural, one {# file is not ticked:} other {# files are not ticked:}}
 msgid "{0, plural, one {# file may not be changed:} other {# files may not be changed:}}"
 msgstr "{0, plural, one {# file may not be changed:} other {# files may not be changed:}}"
 
+#. placeholder {0}: kept.length
+#: src/features/environments/compute.ts:170
+msgid "{0, plural, one {# file on {name} was changed by a turn that was cut off. It is not in your project; compare it with yours.} other {# files on {name} were changed by a turn that was cut off. They are not in your project; compare them with yours.}}"
+msgstr "{0, plural, one {# file on {name} was changed by a turn that was cut off. It is not in your project; compare it with yours.} other {# files on {name} were changed by a turn that was cut off. They are not in your project; compare them with yours.}}"
+
 #. placeholder {0}: left.length
 #: src/features/search/components/report-card.tsx:55
 msgid "{0, plural, one {# file was left as it is} other {# files were left as they are}}"
@@ -625,7 +630,7 @@ msgstr "{agent} asks"
 msgid "{agent} can read any file on this Mac, and its answers are public. While this is off, {name} tells them it cannot answer yet. Claude Code and Codex stay inside the folder they work in."
 msgstr "{agent} can read any file on this Mac, and its answers are public. While this is off, {name} tells them it cannot answer yet. Claude Code and Codex stay inside the folder they work in."
 
-#: src/features/bots/trigger-runs.ts:236
+#: src/features/bots/trigger-runs.ts:237
 msgid "{agent} can read any file on this Mac, so other people’s events do not run on it yet"
 msgstr "{agent} can read any file on this Mac, so other people’s events do not run on it yet"
 
@@ -1232,7 +1237,7 @@ msgstr "{count} tokens"
 msgid "{count} working"
 msgstr "{count} working"
 
-#: src/features/environments/compute.ts:418
+#: src/features/environments/compute.ts:428
 msgid "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 
@@ -1273,7 +1278,7 @@ msgstr "{displayName} is signed in"
 msgid "{displayName} is still on version {version}"
 msgstr "{displayName} is still on version {version}"
 
-#: src/features/schedules/runs.ts:370
+#: src/features/schedules/runs.ts:371
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} is turned off in Settings → Providers"
 
@@ -1390,7 +1395,7 @@ msgstr "{folder} is a sparse checkout, which Mood Code leaves alone"
 msgid "{found, plural, one {# suggestion} other {# suggestions}}"
 msgstr "{found, plural, one {# suggestion} other {# suggestions}}"
 
-#: src/features/environments/compute.ts:421
+#: src/features/environments/compute.ts:431
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB free · {cores}"
 
@@ -1604,7 +1609,7 @@ msgstr "{label}: {summaryText}"
 msgid "{leftOut, plural, one {# issue is not shown, because its link or key is not in Linear’s form.} other {# issues are not shown, because their links or keys are not in Linear’s form.}}"
 msgstr "{leftOut, plural, one {# issue is not shown, because its link or key is not in Linear’s form.} other {# issues are not shown, because their links or keys are not in Linear’s form.}}"
 
-#: src/features/schedules/runs.ts:738
+#: src/features/schedules/runs.ts:739
 msgid "{limit, plural, one {ran longer than # minute} other {ran longer than # minutes}}"
 msgstr "{limit, plural, one {ran longer than # minute} other {ran longer than # minutes}}"
 
@@ -1624,7 +1629,7 @@ msgstr "{lines, plural, one {# line} other {# lines}}"
 msgid "{locked, plural, one {# file cannot be changed.} other {# files cannot be changed.}}"
 msgstr "{locked, plural, one {# file cannot be changed.} other {# files cannot be changed.}}"
 
-#: src/features/bots/trigger-runs.ts:232
+#: src/features/bots/trigger-runs.ts:233
 msgid "{login} is no longer on Who can ask"
 msgstr "{login} is no longer on Who can ask"
 
@@ -1665,7 +1670,7 @@ msgstr "{megabytes} MB"
 msgid "{mention} mentioned"
 msgstr "{mention} mentioned"
 
-#: src/features/schedules/runs.ts:691
+#: src/features/schedules/runs.ts:692
 msgid "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 msgstr "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 
@@ -1714,7 +1719,7 @@ msgstr "{more, plural, one {It {risk}, and # more rule holds it} other {It {risk
 msgid "{moreProblems, plural, one {# more problem} other {# more problems}}"
 msgstr "{moreProblems, plural, one {# more problem} other {# more problems}}"
 
-#: src/features/ide-window/utils.ts:26
+#: src/features/ide-window/utils.ts:27
 msgid "{name} — IDE"
 msgstr "{name} — IDE"
 
@@ -1766,7 +1771,7 @@ msgstr "{name} asked Mood Code to wait until {waits}."
 msgid "{name} can no longer connect"
 msgstr "{name} can no longer connect"
 
-#: src/features/voice/dictation.ts:53
+#: src/features/voice/dictation.ts:51
 msgid "{name} can’t hear {language}. Pick another model or language in Settings → Voice."
 msgstr "{name} can’t hear {language}. Pick another model or language in Settings → Voice."
 
@@ -1966,7 +1971,7 @@ msgstr "{name} was not saved"
 msgid "{name} was not saved: line {line} does not parse"
 msgstr "{name} was not saved: line {line} does not parse"
 
-#: src/features/environments/compute.ts:399
+#: src/features/environments/compute.ts:409
 msgid "{name} went offline during this turn. Nothing from it was applied here."
 msgstr "{name} went offline during this turn. Nothing from it was applied here."
 
@@ -3619,7 +3624,7 @@ msgstr "A release risk summary from the current state."
 msgid "a removed environment"
 msgstr "a removed environment"
 
-#: src/lib/persist.ts:826
+#: src/lib/persist.ts:842
 msgid "A removed project"
 msgstr "A removed project"
 
@@ -4541,7 +4546,7 @@ msgstr "All plugins"
 #: src/features/sidebar/components/project-filter.tsx:70
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
-#: src/lib/persist.ts:825
+#: src/lib/persist.ts:841
 msgid "All projects"
 msgstr "All projects"
 
@@ -5772,11 +5777,11 @@ msgstr "By hand"
 msgid "By hand (drag them)"
 msgstr "By hand (drag them)"
 
-#: src/features/schedules/runs.ts:387
+#: src/features/schedules/runs.ts:388
 msgid "by its check, exit code {exit}"
 msgstr "by its check, exit code {exit}"
 
-#: src/features/schedules/runs.ts:385
+#: src/features/schedules/runs.ts:386
 msgid "by its check, it took too long"
 msgstr "by its check, it took too long"
 
@@ -7845,11 +7850,11 @@ msgstr "Could not be read"
 msgid "Could not be written"
 msgstr "Could not be written"
 
-#: src/features/environments/compute.ts:196
+#: src/features/environments/compute.ts:205
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Could not bring the changes back from {name}; nothing was applied. {reason}"
 
-#: src/features/voice/utils.ts:76
+#: src/features/voice/utils.ts:85
 msgid "Could not cancel the download"
 msgstr "Could not cancel the download"
 
@@ -7881,6 +7886,7 @@ msgid "Could not check the sign-in: {detail}"
 msgstr "Could not check the sign-in: {detail}"
 
 #: src/features/settings/components/voice-models-card.tsx:36
+#: src/features/voice/anywhere.ts:73
 msgid "Could not check the speech models"
 msgstr "Could not check the speech models"
 
@@ -7979,7 +7985,7 @@ msgid "Could not download {name}"
 msgstr "Could not download {name}"
 
 #: src/features/voice/utils.ts:69
-#: src/features/voice/utils.ts:103
+#: src/features/voice/utils.ts:112
 msgid "Could not download the speech model"
 msgstr "Could not download the speech model"
 
@@ -8119,7 +8125,7 @@ msgstr "Could not open settings"
 msgid "Could not open the browser: {reason}"
 msgstr "Could not open the browser: {reason}"
 
-#: src/features/ide-window/utils.ts:28
+#: src/features/ide-window/utils.ts:29
 msgid "Could not open the IDE window"
 msgstr "Could not open the IDE window"
 
@@ -8173,7 +8179,7 @@ msgid "Could not pause the bot"
 msgstr "Could not pause the bot"
 
 #: src/features/bots/requests.ts:38
-#: src/features/bots/trigger-runs.ts:541
+#: src/features/bots/trigger-runs.ts:542
 msgid "Could not post {name}’s reply on GitHub"
 msgstr "Could not post {name}’s reply on GitHub"
 
@@ -8202,7 +8208,7 @@ msgstr "Could not read that image"
 msgid "Could not read the file"
 msgstr "Could not read the file"
 
-#: src/features/schedules/runs.ts:357
+#: src/features/schedules/runs.ts:358
 msgid "Could not read the instructions: {detail}"
 msgstr "Could not read the instructions: {detail}"
 
@@ -8306,7 +8312,7 @@ msgstr "Could not rewind: {reason}"
 msgid "Could not run {title}"
 msgstr "Could not run {title}"
 
-#: src/features/environments/compute.ts:298
+#: src/features/environments/compute.ts:308
 msgid "Could not run this turn on {name}: {reason}"
 msgstr "Could not run this turn on {name}: {reason}"
 
@@ -8373,7 +8379,7 @@ msgid "Could not search the sessions"
 msgstr "Could not search the sessions"
 
 #: src/features/voice/anywhere.ts:56
-#: src/features/voice/components/dictate-anywhere-switch.tsx:26
+#: src/features/voice/components/dictate-anywhere-switch.tsx:24
 msgid "Could not set up dictate anywhere"
 msgstr "Could not set up dictate anywhere"
 
@@ -10012,7 +10018,7 @@ msgstr "Enter to rename, Esc to cancel"
 msgid "Entries for the command palette, and texts for the message box."
 msgstr "Entries for the command palette, and texts for the message box."
 
-#: src/lib/persist.ts:827
+#: src/lib/persist.ts:843
 msgid "Entries that could not be read"
 msgstr "Entries that could not be read"
 
@@ -10024,7 +10030,7 @@ msgstr "Environment"
 msgid "Environment name"
 msgstr "Environment name"
 
-#: src/features/schedules/runs.ts:419
+#: src/features/schedules/runs.ts:420
 msgid "Environment offline"
 msgstr "Environment offline"
 
@@ -10185,7 +10191,7 @@ msgstr "Every thread gets these tools from Mood Code, so its agent can start sub
 msgid "Every token, live"
 msgstr "Every token, live"
 
-#: src/features/schedules/runs.ts:584
+#: src/features/schedules/runs.ts:585
 msgid "Every try failed"
 msgstr "Every try failed"
 
@@ -10349,7 +10355,7 @@ msgstr "failed"
 #: src/features/orchestration/labels.ts:64
 #: src/features/pull-requests/constants.ts:60
 #: src/features/schedules/labels.ts:181
-#: src/features/schedules/runs.ts:523
+#: src/features/schedules/runs.ts:524
 #: src/features/threads/components/tool-call-content.tsx:33
 #: src/features/threads/constants.ts:44
 #: src/features/threads/utils.ts:1796
@@ -10817,7 +10823,7 @@ msgstr "Finish…"
 #: src/features/jobs/labels.ts:61
 #: src/features/jobs/labels.ts:812
 #: src/features/jobs/utils.ts:852
-#: src/features/schedules/runs.ts:520
+#: src/features/schedules/runs.ts:521
 #: src/features/threads/utils.ts:1796
 msgid "Finished"
 msgstr "Finished"
@@ -13614,7 +13620,7 @@ msgstr "Its page could not be loaded."
 msgid "Its plan waits for your yes"
 msgstr "Its plan waits for your yes"
 
-#: src/features/bots/trigger-runs.ts:254
+#: src/features/bots/trigger-runs.ts:255
 msgid "Its project is no longer one of the bot’s projects"
 msgstr "Its project is no longer one of the bot’s projects"
 
@@ -13632,11 +13638,11 @@ msgstr "Its project was removed. Give the job another one first."
 msgid "Its project was removed. Give the job another one."
 msgstr "Its project was removed. Give the job another one."
 
-#: src/features/bots/trigger-runs.ts:364
+#: src/features/bots/trigger-runs.ts:365
 msgid "its prompt was removed"
 msgstr "its prompt was removed"
 
-#: src/features/schedules/runs.ts:367
+#: src/features/schedules/runs.ts:368
 msgid "Its provider instance was deleted; edit the automation to pick another"
 msgstr "Its provider instance was deleted; edit the automation to pick another"
 
@@ -13701,8 +13707,8 @@ msgstr "Its thread is settled, and the work it did stays where it is."
 msgid "Its thread is settled. A worktree with nothing to lose goes as your settings say."
 msgstr "Its thread is settled. A worktree with nothing to lose goes as your settings say."
 
-#: src/features/bots/trigger-runs.ts:358
-#: src/features/schedules/runs.ts:650
+#: src/features/bots/trigger-runs.ts:359
+#: src/features/schedules/runs.ts:651
 msgid "its thread was deleted"
 msgstr "its thread was deleted"
 
@@ -14096,7 +14102,7 @@ msgid "Kill Terminal"
 msgstr "Kill Terminal"
 
 #: src/features/jobs/components/job-editor.tsx:307
-#: src/lib/persist.ts:823
+#: src/lib/persist.ts:839
 msgid "Kind"
 msgstr "Kind"
 
@@ -15482,7 +15488,7 @@ msgstr "Mood Code keeps this text itself. An agent cannot change it, and you are
 msgid "Mood Code may not use the microphone. Allow it in the system settings."
 msgstr "Mood Code may not use the microphone. Allow it in the system settings."
 
-#: src/lib/persist.ts:820
+#: src/lib/persist.ts:836
 msgid "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 msgstr "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 
@@ -15531,7 +15537,7 @@ msgstr "Mood Code uses only its bundled schemas and does not download others."
 msgid "Mood Code uses your ssh, its keys and ~/.ssh/config, and starts Mood Code over there when it is not running. Log in with a key; passwords are not asked for."
 msgstr "Mood Code uses your ssh, its keys and ~/.ssh/config, and starts Mood Code over there when it is not running. Log in with a key; passwords are not asked for."
 
-#: src/features/bots/trigger-runs.ts:466
+#: src/features/bots/trigger-runs.ts:467
 msgid "Mood Code was closed"
 msgstr "Mood Code was closed"
 
@@ -17200,7 +17206,7 @@ msgid "Not available for files on another computer."
 msgstr "Not available for files on another computer."
 
 #: src/features/environments/constants.ts:5
-#: src/features/ide-window/utils.ts:22
+#: src/features/ide-window/utils.ts:23
 msgid "Not available on remote environments yet"
 msgstr "Not available on remote environments yet"
 
@@ -18087,7 +18093,7 @@ msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 #: src/features/previews/components/thread-page.tsx:108
 #: src/features/schedules/components/automation-proposal-card.tsx:53
 #: src/features/schedules/components/run-record.tsx:60
-#: src/features/schedules/runs.ts:534
+#: src/features/schedules/runs.ts:535
 #: src/features/settings/constants.ts:255
 #: src/features/sidebar/components/rail-nav.tsx:203
 #: src/features/simulators/components/device-row.tsx:101
@@ -18152,7 +18158,7 @@ msgstr "Open a file to see its classes, functions and headings here."
 msgid "Open a project first"
 msgstr "Open a project first"
 
-#: src/features/ide-window/utils.ts:34
+#: src/features/ide-window/utils.ts:35
 msgid "Open a project to use the IDE window"
 msgstr "Open a project to use the IDE window"
 
@@ -18176,7 +18182,7 @@ msgstr "Open a thread or pick a project above to see its files here."
 msgid "Open again"
 msgstr "Open again"
 
-#: src/features/ide-window/utils.ts:60
+#: src/features/ide-window/utils.ts:61
 msgid "Open an IDE window to move its sidebar"
 msgstr "Open an IDE window to move its sidebar"
 
@@ -19563,7 +19569,7 @@ msgstr "Projects on this Mac"
 #: src/features/orchestration/components/orchestration-section.tsx:84
 #: src/features/threads/utils.ts:2451
 #: src/features/user-plugins/components/plugin-agent-box.tsx:49
-#: src/lib/persist.ts:821
+#: src/lib/persist.ts:837
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -21136,7 +21142,7 @@ msgstr "Reveal"
 #: src/features/threads/components/thread-actions-menu.tsx:138
 #: src/features/worktrees/components/project-worktrees-group.tsx:182
 #: src/features/worktrees/components/project-worktrees-group.tsx:186
-#: src/lib/persist.ts:862
+#: src/lib/persist.ts:878
 msgid "Reveal in Finder"
 msgstr "Reveal in Finder"
 
@@ -21821,11 +21827,11 @@ msgstr "Saved in the keychain"
 msgid "Saved it paused, so the test has a place in History"
 msgstr "Saved it paused, so the test has a place in History"
 
-#: src/lib/persist.ts:819
+#: src/lib/persist.ts:835
 msgid "Saved prompts"
 msgstr "Saved prompts"
 
-#: src/lib/persist.ts:857
+#: src/lib/persist.ts:873
 msgid "Saved prompts were removed"
 msgstr "Saved prompts were removed"
 
@@ -21892,7 +21898,7 @@ msgid "Scheme"
 msgstr "Scheme"
 
 #: src/features/memory/constants.ts:21
-#: src/lib/persist.ts:824
+#: src/lib/persist.ts:840
 msgid "Scope"
 msgstr "Scope"
 
@@ -23511,7 +23517,7 @@ msgstr "Speech model"
 msgid "Speech model download"
 msgstr "Speech model download"
 
-#: src/features/voice/utils.ts:85
+#: src/features/voice/utils.ts:94
 msgid "Speech model ready. Click the microphone to dictate."
 msgstr "Speech model ready. Click the microphone to dictate."
 
@@ -24586,7 +24592,7 @@ msgstr "Terminal {number}"
 msgid "Terminal bell"
 msgstr "Terminal bell"
 
-#: src/lib/persist.ts:822
+#: src/lib/persist.ts:838
 msgid "Terminal command"
 msgstr "Terminal command"
 
@@ -24905,7 +24911,7 @@ msgid "the automation “{name}”"
 msgstr "the automation “{name}”"
 
 #: src/features/schedules/runs.ts:220
-#: src/features/schedules/runs.ts:831
+#: src/features/schedules/runs.ts:832
 msgid "the automation was paused"
 msgstr "the automation was paused"
 
@@ -24929,7 +24935,7 @@ msgstr "the bot {name}"
 msgid "The bot gets its own copy, so later changes to one do not reach the other."
 msgstr "The bot gets its own copy, so later changes to one do not reach the other."
 
-#: src/features/bots/trigger-runs.ts:253
+#: src/features/bots/trigger-runs.ts:254
 msgid "The bot’s chat could not be opened"
 msgstr "The bot’s chat could not be opened"
 
@@ -25179,7 +25185,7 @@ msgstr "The first lines of the class and function you are in stay at the top whi
 msgid "The fix for #512 waits for a review from you. After that, one thing is left."
 msgstr "The fix for #512 waits for a review from you. After that, one thing is left."
 
-#: src/features/schedules/runs.ts:309
+#: src/features/schedules/runs.ts:310
 msgid "The folder has no branch to start a worktree from"
 msgstr "The folder has no branch to start a worktree from"
 
@@ -25263,7 +25269,7 @@ msgstr "The incident channel you choose, and what you tell it in chat"
 msgid "The input dictation records from. Test shows its level."
 msgstr "The input dictation records from. Test shows its level."
 
-#: src/features/schedules/runs.ts:414
+#: src/features/schedules/runs.ts:415
 msgid "The instructions are empty"
 msgstr "The instructions are empty"
 
@@ -25505,7 +25511,7 @@ msgstr "The other computer did not copy them."
 msgid "The other computer did not list its folders."
 msgstr "The other computer did not list its folders."
 
-#: src/features/environments/compute.ts:274
+#: src/features/environments/compute.ts:283
 msgid "The other computer did not make the mirror folder."
 msgstr "The other computer did not make the mirror folder."
 
@@ -25525,7 +25531,7 @@ msgstr "The other computer did not send the file."
 msgid "The other computer did not send the thread."
 msgstr "The other computer did not send the thread."
 
-#: src/features/environments/compute.ts:236
+#: src/features/environments/compute.ts:245
 msgid "The other computer did not start the thread."
 msgstr "The other computer did not start the thread."
 
@@ -25905,7 +25911,7 @@ msgstr "The tool’s page has no network at all: no `fetch`, no remote scripts, 
 msgid "the trigger was deleted"
 msgstr "the trigger was deleted"
 
-#: src/features/bots/trigger-runs.ts:272
+#: src/features/bots/trigger-runs.ts:273
 msgid "The trigger was deleted"
 msgstr "The trigger was deleted"
 
@@ -26325,7 +26331,7 @@ msgstr "This Mac"
 msgid "This Mac runs on battery: it sleeps when its lid is closed, and an empty battery stops everything."
 msgstr "This Mac runs on battery: it sleeps when its lid is closed, and an empty battery stops everything."
 
-#: src/features/schedules/runs.ts:809
+#: src/features/schedules/runs.ts:810
 msgid "this Mac was asleep or Mood Code was closed"
 msgstr "this Mac was asleep or Mood Code was closed"
 
@@ -26440,7 +26446,7 @@ msgstr "This thread is settled. Sending a prompt brings it back."
 msgid "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 msgstr "This thread runs in a scratch folder. Pick a project above to see and run its scripts."
 
-#: src/features/environments/compute.ts:272
+#: src/features/environments/compute.ts:281
 #: src/features/threads/utils.ts:714
 #: src/features/threads/utils.ts:769
 msgid "This thread’s project was removed."
@@ -26641,7 +26647,7 @@ msgstr "Time limit in minutes"
 
 #: src/features/agent-hub/components/hook-form.tsx:35
 #: src/features/schedules/labels.ts:183
-#: src/features/schedules/runs.ts:522
+#: src/features/schedules/runs.ts:523
 msgid "Timed out"
 msgstr "Timed out"
 
@@ -26896,7 +26902,7 @@ msgstr "Trigger"
 msgid "Trigger “{detail}” fired on {where}"
 msgstr "Trigger “{detail}” fired on {where}"
 
-#: src/features/bots/trigger-runs.ts:325
+#: src/features/bots/trigger-runs.ts:326
 msgid "Trigger {name} failed"
 msgstr "Trigger {name} failed"
 
@@ -26935,7 +26941,7 @@ msgstr "Try a shorter or different word."
 #: src/features/updates/components/about-section.tsx:221
 #: src/features/updates/components/update-item.tsx:189
 #: src/features/voice/components/dictate-anywhere-status.tsx:132
-#: src/features/voice/utils.ts:105
+#: src/features/voice/utils.ts:114
 #: src/routes/usage.tsx:59
 msgid "Try again"
 msgstr "Try again"
@@ -29137,6 +29143,10 @@ msgstr "Your chosen microphone is not connected. Testing the system default."
 msgid "Your commits, pull requests and the branches of your agents"
 msgstr "Your commits, pull requests and the branches of your agents"
 
+#: src/lib/persist.ts:929
+msgid "Your data was saved by a newer version of Mood Code. It is safe, but this version can’t open it, and changes in this run are not saved. Update Mood Code to get your projects back."
+msgstr "Your data was saved by a newer version of Mood Code. It is safe, but this version can’t open it, and changes in this run are not saved. Update Mood Code to get your projects back."
+
 #: src/features/voice/components/dictate-anywhere-status.tsx:188
 msgid "Your desktop asks you which keys to use. {name} is only a proposal."
 msgstr "Your desktop asks you which keys to use. {name} is only a proposal."
@@ -29153,7 +29163,7 @@ msgstr "Your memory at nine in the morning."
 msgid "Your messages"
 msgstr "Your messages"
 
-#: src/lib/persist.ts:904
+#: src/lib/persist.ts:939
 msgid "Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. {reason}"
 msgstr "Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. {reason}"
 
@@ -29169,19 +29179,23 @@ msgstr "Your plugins"
 msgid "your prompt named “{word}”"
 msgstr "your prompt named “{word}”"
 
-#: src/lib/persist.ts:859
+#: src/lib/persist.ts:915
+msgid "Your saved data could not be read this time. It was left as it is, and changes in this run are not saved. Restart Mood Code to try again. {reason}"
+msgstr "Your saved data could not be read this time. It was left as it is, and changes in this run are not saved. Restart Mood Code to try again. {reason}"
+
+#: src/lib/persist.ts:875
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 
-#: src/lib/persist.ts:918
+#: src/lib/persist.ts:953
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 
-#: src/lib/persist.ts:913
+#: src/lib/persist.ts:948
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Your saved state could not be read, so Mood Code started fresh."
 
-#: src/lib/persist.ts:912
+#: src/lib/persist.ts:947
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::ssh::SshTarget;
+use crate::app::store::{check_not_blocked, read_own_file};
 use crate::error::{AppError, AppResult};
 use crate::workspace::fs::write_atomic;
 
@@ -41,6 +42,8 @@ pub struct SavedEnvironment {
 pub struct EnvironmentsConfig {
     pub version: u32,
     pub environments: Vec<SavedEnvironment>,
+    #[serde(skip)]
+    pub blocked: Option<String>,
 }
 
 impl Default for EnvironmentsConfig {
@@ -48,6 +51,7 @@ impl Default for EnvironmentsConfig {
         Self {
             version: VERSION,
             environments: Vec::new(),
+            blocked: None,
         }
     }
 }
@@ -60,51 +64,20 @@ impl EnvironmentsConfig {
     }
 }
 
-pub fn parse(bytes: &[u8]) -> AppResult<EnvironmentsConfig> {
-    let config: EnvironmentsConfig = serde_json::from_slice(bytes)?;
-    if config.version > VERSION {
-        return Err(AppError::msg(
-            "environments.json was written by a newer Mood Code; update the app to change environments",
-        ));
-    }
-    Ok(config)
-}
-
 fn path(data_dir: &Path) -> PathBuf {
     data_dir.join(FILE)
 }
 
-// A missing file is no environments; an unreadable one is set aside so the app still starts.
 pub fn load(data_dir: &Path) -> EnvironmentsConfig {
-    let file = path(data_dir);
-    let bytes = match std::fs::read(&file) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return EnvironmentsConfig::default();
-        }
-        Err(error) => {
-            eprintln!("environments.json could not be read: {error}");
-            return EnvironmentsConfig::default();
-        }
-    };
-    match parse(&bytes) {
-        Ok(config) => config,
-        Err(error) => {
-            let backup = data_dir.join(format!("{FILE}.bad-{}", crate::remote::now_millis()));
-            if let Err(rename) = std::fs::rename(&file, &backup) {
-                eprintln!("environments.json could not be read ({error}) or set aside ({rename})");
-            } else {
-                eprintln!(
-                    "environments.json could not be read ({error}); moved it to {}",
-                    backup.display()
-                );
-            }
-            EnvironmentsConfig::default()
-        }
+    let file = read_own_file::<EnvironmentsConfig>(&path(data_dir), VERSION);
+    EnvironmentsConfig {
+        blocked: file.blocked,
+        ..file.value.unwrap_or_default()
     }
 }
 
 pub fn save(data_dir: &Path, config: &EnvironmentsConfig) -> AppResult<()> {
+    check_not_blocked(config.blocked.as_ref())?;
     std::fs::create_dir_all(data_dir)?;
     write_atomic(&path(data_dir), &serde_json::to_vec_pretty(config)?)
 }
@@ -128,6 +101,10 @@ pub fn clean_name(name: &str) -> AppResult<String> {
 mod tests {
     use super::*;
 
+    fn parse(bytes: &[u8]) -> serde_json::Result<EnvironmentsConfig> {
+        serde_json::from_slice(bytes)
+    }
+
     #[test]
     fn an_empty_object_reads_as_no_environments() {
         let config = parse(b"{}").unwrap();
@@ -146,7 +123,6 @@ mod tests {
             parse(&serde_json::to_vec(&config).unwrap()).unwrap(),
             config
         );
-        assert!(parse(br#"{"version":2}"#).is_err());
         assert!(parse(b"not json").is_err());
     }
 

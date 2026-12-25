@@ -6,6 +6,8 @@
   <string>Mood Code uses the microphone for dictation in the composer.</string>
   <key>NSCameraUsageDescription</key>
   <string>Tools Mood Code runs, such as simulators and agents, may use the camera.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Agents and tools Mood Code runs may control other apps with AppleScript.</string>
   <key>NSDocumentsFolderUsageDescription</key>
   <string>The terminal, editor and agents work in the projects you keep in Documents.</string>
   <key>NSDesktopFolderUsageDescription</key>

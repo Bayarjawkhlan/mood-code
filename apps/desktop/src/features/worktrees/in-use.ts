@@ -3,6 +3,7 @@ import { openDocuments } from '@/features/editor/tabs'
 import { askToClose, busyFolders, onTerminalActivity, openFolders } from '@/features/terminal/utils'
 import { ipc } from '@/lib/ipc'
 import type { InUse } from '@/lib/ipc'
+import { isAbsolutePath } from '@/lib/parse'
 import { ideWindowKey } from '@/lib/window'
 import { isInside } from './targets'
 
@@ -32,7 +33,7 @@ export const closeSetupTabs = (target: string) => {
 
 const openHere = () => {
   const documents = openDocuments(useEditor.getState().groups).map((tab) => tab.path)
-  const window = ideWindowKey?.startsWith('/') ? [ideWindowKey] : []
+  const window = isAbsolutePath(ideWindowKey) ? [ideWindowKey] : []
   return [...new Set([...documents, ...openFolders(new Set(setupTabs.keys())), ...window])]
 }
 
@@ -72,7 +73,7 @@ const logFailure = (error: unknown) => console.error('Could not share what is in
 
 // An IDE window that opens again may have unsaved text in any of its tabs until it says what it has.
 export const expectInUse = (windowKey: string, paths: Array<string>) =>
-  void elsewhere.set(windowKey, { paths, open: windowKey.startsWith('/') ? [windowKey] : [] })
+  void elsewhere.set(windowKey, { paths, open: isAbsolutePath(windowKey) ? [windowKey] : [] })
 
 // Runs in the main window, which does every cleanup.
 export const watchInUseElsewhere = () => {

@@ -457,7 +457,7 @@ impl Vault {
             .first_line()
             .unwrap_or_else(|| format!("What {title} is"));
         let line = index_line(&rel, &first);
-        let index_text = self.read(&index).unwrap_or_default();
+        let index_text = self.index_text_to_edit(&index)?;
         let after = format!("{head}\n{}", soul.body());
         self.write(&format!("{rel}.md"), &after)?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));

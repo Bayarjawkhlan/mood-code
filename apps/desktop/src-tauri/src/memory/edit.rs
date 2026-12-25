@@ -221,7 +221,7 @@ impl Vault {
             };
             let index = self.index_of(&rel)?;
             self.ensure_scope(scope)?;
-            let index_text = self.read(&index).unwrap_or_default();
+            let index_text = self.index_text_to_edit(&index)?;
             if entry_count(&index_text) >= INDEX_CAP {
                 return Err(full(&index));
             }
@@ -419,10 +419,7 @@ impl Vault {
             return Err(AppError::msg(format!("There is already a note at {rel}")));
         }
         let previous = undo.previous.clone().unwrap_or_default();
-        let mut indexes = vec![(
-            undo.index.clone(),
-            self.read(&undo.index).unwrap_or_default(),
-        )];
+        let mut indexes = vec![(undo.index.clone(), self.index_text_to_edit(&undo.index)?)];
         match (&undo.line_before, to_index == undo.index) {
             (Some(line), true) => indexes[0].1 = replace_line(&indexes[0].1, &to, line),
             (line, same) => {
@@ -430,7 +427,7 @@ impl Vault {
                 if same {
                     indexes[0].1 = set_line(&indexes[0].1, &to, None).0;
                 } else {
-                    let text = self.read(&to_index).unwrap_or_default();
+                    let text = self.index_text_to_edit(&to_index)?;
                     indexes.push((to_index, set_line(&text, &to, None).0));
                 }
             }
@@ -517,7 +514,7 @@ impl Vault {
             let scope = scope_of(&rel).ok_or_else(|| AppError::msg("Not a memory note"))?;
             let kind = note_kind(front_value(&previous, "type").as_deref());
             let target = self.renamed(&rel, &title);
-            let index_text = self.read(&index).unwrap_or_default();
+            let index_text = self.index_text_to_edit(&index)?;
             let listed = index_text
                 .lines()
                 .any(|line| line_target(line) == Some(rel.as_str()));
@@ -571,11 +568,11 @@ impl Vault {
             };
             let target_index = self.index_of(&target)?;
             self.ensure_scope(to)?;
-            let target_text = self.read(&target_index).unwrap_or_default();
+            let target_text = self.index_text_to_edit(&target_index)?;
             if entry_count(&target_text) >= INDEX_CAP {
                 return Err(full(&target_index));
             }
-            let index_text = self.read(&index).unwrap_or_default();
+            let index_text = self.index_text_to_edit(&index)?;
             let label = index_text
                 .lines()
                 .find(|line| line_target(line) == Some(rel.as_str()))

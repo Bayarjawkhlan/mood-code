@@ -86,6 +86,8 @@ pub struct SyncOutReport {
     pub sent: usize,
     pub deleted: usize,
     pub full: bool,
+    // The agent's versions from turns that were cut off, saved here before the mirror is reset.
+    pub kept: Vec<Conflict>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -429,11 +431,17 @@ pub fn apply(
     (report, done)
 }
 
+// Without a readable state nobody knows what the mirror holds, so it counts as having work this Mac never got.
 fn load_state(state_dir: &Path) -> SyncState {
-    std::fs::read(state_dir.join(STATE_FILE))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+    let unknown = || SyncState {
+        dirty: true,
+        ..SyncState::default()
+    };
+    match std::fs::read(state_dir.join(STATE_FILE)) {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| unknown()),
+        Err(error) if error.kind() == ErrorKind::NotFound => SyncState::default(),
+        Err(_) => unknown(),
+    }
 }
 
 fn save_state(state_dir: &Path, state: &SyncState) -> AppResult<()> {
@@ -612,12 +620,63 @@ fn ensure_open(state: &mut SyncState, turn_id: &str) -> AppResult<()> {
     Ok(())
 }
 
+async fn pull(target: &SshTarget, paths: &Paths, env_files: bool) -> AppResult<PathBuf> {
+    let staging = paths.state_dir.join(STAGING);
+    std::fs::create_dir_all(&staging)?;
+    let root = paths.root.clone();
+    let excludes = blocking(move || exclude_file(&root, env_files)).await?;
+    let mut args = vec![
+        "-a".into(),
+        "--delete".into(),
+        format!("--exclude-from={}", excludes.path().to_string_lossy()),
+    ];
+    args.extend([
+        "-e".into(),
+        rsync_shell(target),
+        remote_spec(target, &paths.remote_dir)?,
+        format!("{}/", staging.to_string_lossy()),
+    ]);
+    // Nothing is compared or applied unless the whole pull finished.
+    run("rsync", args, None, RSYNC_WAIT, &target.host).await?;
+    Ok(staging)
+}
+
+// Applies nothing: the user was told that turn changed nothing here, so its files only become copies to compare.
+fn keep_unsent(
+    staging: &Path,
+    copies: &Path,
+    base: &Manifest,
+    staged: &Manifest,
+    local: &Manifest,
+) -> AppResult<Vec<Conflict>> {
+    let mut kept = Vec::new();
+    for action in plan(base, staged, local) {
+        let (Action::Write(path) | Action::Conflict(path, ConflictKind::Changed)) = action else {
+            continue;
+        };
+        let copy = save_copy(&staging.join(&path), copies, &path).ok_or_else(|| {
+            AppError::msg(format!(
+                "The agent's version of {path} could not be saved, so its folder was not reset."
+            ))
+        })?;
+        kept.push(Conflict {
+            path,
+            kind: ConflictKind::Changed,
+            copy: Some(copy),
+        });
+    }
+    Ok(kept)
+}
+
 pub async fn sync_out(
     target: &SshTarget,
     paths: &Paths,
     env_files: bool,
     turn_id: &str,
 ) -> AppResult<SyncOutReport> {
+    if !is_key(turn_id) {
+        return Err(AppError::msg("That turn cannot be synced."));
+    }
     let state = load_state(&paths.state_dir);
     let root = paths.root.clone();
     let cache = state.base.clone();
@@ -631,6 +690,16 @@ pub async fn sync_out(
         ..SyncOutReport::default()
     };
     if full {
+        if state.dirty {
+            let staging = pull(target, paths, env_files).await?;
+            let copies = paths.state_dir.join(CONFLICTS).join(turn_id);
+            let (base, cache, local) = (state.base.clone(), state.staged.clone(), local.clone());
+            report.kept = blocking(move || {
+                let staged = scan(&staging, &cache, env_files)?;
+                keep_unsent(&staging, &copies, &base, &staged, &local)
+            })
+            .await?;
+        }
         let root = paths.root.clone();
         let excludes = blocking(move || exclude_file(&root, env_files)).await?;
         let mut args = vec![
@@ -694,23 +763,7 @@ pub async fn sync_back(
     if !is_key(turn_id) {
         return Err(AppError::msg("That turn cannot be synced."));
     }
-    let staging = paths.state_dir.join(STAGING);
-    std::fs::create_dir_all(&staging)?;
-    let root = paths.root.clone();
-    let excludes = blocking(move || exclude_file(&root, env_files)).await?;
-    let mut args = vec![
-        "-a".into(),
-        "--delete".into(),
-        format!("--exclude-from={}", excludes.path().to_string_lossy()),
-    ];
-    args.extend([
-        "-e".into(),
-        rsync_shell(target),
-        remote_spec(target, &paths.remote_dir)?,
-        format!("{}/", staging.to_string_lossy()),
-    ]);
-    // Nothing is compared or applied unless the whole pull finished.
-    run("rsync", args, None, RSYNC_WAIT, &target.host).await?;
+    let staging = pull(target, paths, env_files).await?;
 
     let state_dir = paths.state_dir.clone();
     let root = paths.root.clone();
@@ -819,6 +872,41 @@ mod tests {
         assert_eq!(hash_at(&next, "same"), Some("3"));
         assert_eq!(hash_at(&next, "conflict"), Some("1"));
         assert_eq!(hash_at(&next, "gone"), None);
+    }
+
+    #[test]
+    fn work_from_a_cut_off_turn_is_copied_and_not_applied() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, staging, copies) = (
+            dir.path().join("root"),
+            dir.path().join("staging"),
+            dir.path().join("copies"),
+        );
+        write(&root, "same.ts", "one");
+        write(&root, "edited.ts", "before");
+        let base = scan(&root, &Manifest::new(), false).unwrap();
+        write(&staging, "same.ts", "one");
+        write(&staging, "edited.ts", "by the agent");
+        write(&staging, "src/new.ts", "new");
+        let staged = scan(&staging, &Manifest::new(), false).unwrap();
+
+        let kept = keep_unsent(&staging, &copies, &base, &staged, &base).unwrap();
+
+        let paths: Vec<&str> = kept.iter().map(|file| file.path.as_str()).collect();
+        assert_eq!(paths, ["edited.ts", "src/new.ts"]);
+        let copy = std::fs::read_to_string(kept[0].copy.as_ref().unwrap()).unwrap();
+        assert_eq!(copy, "by the agent");
+        let here = std::fs::read_to_string(root.join("edited.ts")).unwrap();
+        assert_eq!(here, "before");
+        assert!(!root.join("src/new.ts").exists());
+    }
+
+    #[test]
+    fn a_sync_state_that_cannot_be_read_counts_as_unsent_work() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!load_state(dir.path()).dirty);
+        std::fs::write(dir.path().join(STATE_FILE), "{ broken").unwrap();
+        assert!(load_state(dir.path()).dirty);
     }
 
     #[test]

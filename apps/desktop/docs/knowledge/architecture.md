@@ -60,6 +60,13 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   thread's worktree folder (`thread.worktree.path`); `worktreeOfKey` finds the thread and its project behind one.
 - While its server listens, Rust writes `listening.json` (pid, port, key, name, version) to the data dir for SSH
   clients, and removes it when the server stops.
+- A `state.json` from a newer version, or one that fails to read, is never moved or written: the app starts empty, says
+  so, and saves nothing in that run. Rust's own files follow the same rule through `read_own_file` (`app/store.rs`);
+  only a file that is not valid is set aside as `<name>.bad-<time>`.
+- A dev build (`tauri dev`, or any debug build) adds `.dev` to the app identifier and uses `~/.mood-code-dev`
+  (`app/store.rs`, `tauri.dev.conf.json`). It keeps its keys in files instead of the keychain and never updates itself.
+- One copy runs per identifier (`tauri-plugin-single-instance`): opening the app again shows the running window. A copy
+  with its own `MOOD_CODE_DATA_DIR` may run beside it.
 - `MOOD_CODE_DATA_DIR` moves both folders, so a test run never touches real data.
 - `MOOD_CODE_MACHINE_NAME` replaces the macOS computer name the app shows to paired devices and other computers.
 

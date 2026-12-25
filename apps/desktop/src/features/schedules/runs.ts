@@ -231,7 +231,8 @@ const pump = () => {
         status: 'running',
         retryAt: null,
         reason: null,
-        ...(isRetry ? {} : { startedAt: now })
+        // The failed try's thread would end this one before its own starts; `failedTries` keeps it.
+        ...(isRetry ? { threadId: null } : { startedAt: now })
       })
       void launch(id, run.id)
     }

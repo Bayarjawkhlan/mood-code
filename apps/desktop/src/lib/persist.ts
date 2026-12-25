@@ -81,7 +81,7 @@ import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { migrateSettledRule, migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { CLI_SOURCES, ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
-import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
+import { isAbsolutePath, isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
 import type { Json } from './parse'
 
 const STATE_VERSION = 8
@@ -162,7 +162,11 @@ type LoadedState = Omit<
   search: unknown
 }
 
-type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
+type Parsed =
+  | { kind: 'empty' }
+  | { kind: 'loaded'; state: LoadedState }
+  | { kind: 'newer' }
+  | { kind: 'unreadable'; reason: string }
 
 const RIGHT_SIDEBAR_TAB_IDS = RIGHT_SIDEBAR_TABS.map((tab) => tab.id)
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
@@ -209,7 +213,7 @@ const parseProject = (raw: unknown): Project | null => {
 const isCommit = (raw: unknown): raw is string => typeof raw === 'string' && /^[0-9a-f]{40,64}$/.test(raw)
 
 const parseExact = (raw: unknown): Pick<RemovedWorktree, 'exact'> =>
-  isRecord(raw) && typeof raw.root === 'string' && raw.root.startsWith('/') && isCommit(raw.start)
+  isRecord(raw) && isAbsolutePath(raw.root) && isCommit(raw.start)
     ? { exact: { root: raw.root, start: raw.start } }
     : {}
 
@@ -220,14 +224,13 @@ const parseRemovedWorktree = (raw: unknown): { removedWorktree?: RemovedWorktree
 
 const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
   if (!isRecord(raw) || typeof raw.base !== 'string' || typeof raw.branch !== 'string') return {}
-  const path = stringOr(raw.path, null)
-  const isAbsolute = path?.startsWith('/') === true
+  const path = isAbsolutePath(raw.path) ? raw.path : null
   return {
     worktree: {
       base: raw.base,
       branch: raw.branch,
-      path: isAbsolute ? path : null,
-      root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null,
+      path,
+      root: path === null ? null : stringOr(raw.root, path),
       ...(typeof raw.remadeAt === 'number' && { remadeAt: raw.remadeAt }),
       ...(isCommit(raw.start) && { start: raw.start, ...(raw.unused === true && { unused: true as const }) })
     }
@@ -431,7 +434,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     lastTurnStatus: interruptedAt === null ? oneOf(raw.lastTurnStatus, TURN_STATUSES, null) : 'stopped',
     choice: parseChoice(raw.choice),
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
-    ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
+    ...(isAbsolutePath(raw.cwd) ? { cwd: raw.cwd } : {}),
     ...(isRecord(raw.worktree) ? parseWorktree(raw.worktree) : parseRemovedWorktree(raw.removedWorktree)),
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
@@ -701,9 +704,11 @@ const migrateThreadKeys = (raw: Json): Json => ({
 
 const parseState = (stored: unknown, home: string | null): Parsed => {
   if (stored === null || stored === undefined) return { kind: 'empty' }
+  if (typeof stored === 'string') return { kind: 'unreadable', reason: stored }
   if (!isRecord(stored)) return { kind: 'unreadable', reason: 'state is not an object' }
   const { version } = stored
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > STATE_VERSION)
+  if (typeof version === 'number' && Number.isInteger(version) && version > STATE_VERSION) return { kind: 'newer' }
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1)
     return { kind: 'unreadable', reason: `unknown version ${String(version)}` }
   const raw = migrateThreadKeys(stored)
   return {
@@ -810,9 +815,20 @@ const backUpOldState = () => {
   return backingUp
 }
 
-const writeState = async () => {
-  if (needsBackup) await backUpOldState()
-  await ipc.saveState(snapshot())
+const SAVE_DELAY_MS = 400
+// Streamed text changes the state all the time, so a save that only waits for a pause might never come.
+const SAVE_AT_LEAST_EVERY_MS = 5000
+
+let lastWrite: Promise<void> = Promise.resolve()
+
+// One at a time: two saves on their way to Rust together could land in the wrong order.
+const writeState = () => {
+  const write = lastWrite.then(async () => {
+    if (needsBackup) await backUpOldState()
+    await ipc.saveState(snapshot())
+  })
+  lastWrite = write.catch(() => undefined)
+  return write
 }
 
 const savedPromptsLabels = () => ({
@@ -885,13 +901,32 @@ const moveImageToFile = async (project: Project): Promise<Project> => {
 // An IDE window reads the state but never writes it: the main window owns state.json, and settings reach it through
 // `state-sync` instead.
 export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {}): Promise<string | null> => {
+  lastWrite = Promise.resolve()
   let parsed: Parsed
+  let raw: unknown
   try {
-    const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
+    raw = await ipc.loadState()
+  } catch (error) {
+    console.error('Could not read the saved state', error)
+    void initProviders()
+    const reason = String(error)
+    return readOnly
+      ? null
+      : t`Your saved data could not be read this time. It was left as it is, and changes in this run are not saved. Restart Mood Code to try again. ${reason}`
+  }
+  try {
+    const home = await ipc.homeDir().catch(() => null)
     parsed = parseState(raw, home)
     needsBackup = !readOnly && parsed.kind === 'loaded' && isRecord(raw) && raw.version !== STATE_VERSION
   } catch (error) {
     parsed = { kind: 'unreadable', reason: String(error) }
+  }
+
+  if (parsed.kind === 'newer') {
+    void initProviders()
+    return readOnly
+      ? null
+      : t`Your data was saved by a newer version of Mood Code. It is safe, but this version can’t open it, and changes in this run are not saved. Update Mood Code to get your projects back.`
   }
 
   let notice: string | null = null
@@ -954,14 +989,22 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   if (readOnly) return null
 
   let timer: ReturnType<typeof setTimeout> | undefined
+  let unsavedSince: number | null = null
   const save = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      writeState().catch((error: unknown) => console.error('Could not save state', error))
-    }, 400)
+    unsavedSince ??= Date.now()
+    const longest = unsavedSince + SAVE_AT_LEAST_EVERY_MS - Date.now()
+    timer = setTimeout(
+      () => {
+        unsavedSince = null
+        writeState().catch((error: unknown) => console.error('Could not save state', error))
+      },
+      Math.max(0, Math.min(SAVE_DELAY_MS, longest))
+    )
   }
   saveNow = async () => {
     clearTimeout(timer)
+    unsavedSince = null
     await writeState()
   }
   useSettings.subscribe(save)

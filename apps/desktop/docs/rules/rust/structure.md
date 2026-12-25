@@ -52,15 +52,16 @@ src/
     restart; off in development builds and while the updater key in `tauri.conf.json` is the placeholder.
   - `notifications.rs`: notification sounds (synthesized by `scripts/sounds/generate.ts` into `sounds/`, built into
     the binary, played with `NSSound`), macOS notification permission, and opening its System Settings page.
-  - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code), both honouring `MOOD_CODE_DATA_DIR`;
+  - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code, ~/.mood-code-dev in dev builds), both honouring
+    `MOOD_CODE_DATA_DIR`;
     `saved_prompts_export` writes the removed saved prompts to `saved-prompts.md` once, never replacing a file.
 - `system/`: OS helpers the other domains share.
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
   - `shell_env.rs`: copies the login shell's `PATH` at startup.
   - `power.rs`: `power_keep_awake`.
   - `permissions.rs`: Settings → Permissions; each OS's statuses, prompts and settings links in its own `os` module.
-  - `keys.rs`: the one store for secrets Mood Code keeps itself: the macOS keychain, a private file elsewhere and
-    under `MOOD_CODE_DATA_DIR`. The pairing keys and the connections' keys go through it.
+  - `keys.rs`: the one store for secrets Mood Code keeps itself: the macOS keychain, a private file elsewhere, in
+    dev builds and under `MOOD_CODE_DATA_DIR`. The pairing keys and the connections' keys go through it.
   - `guarded.rs`: reading and copying a file for the web view, the phone or a project. It refuses the key files whatever
     path or link leads to them, so a path from outside is never opened with `std::fs` directly.
   - `load.rs`: free memory, CPUs and load average, answered to `desktopLoad`.

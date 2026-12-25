@@ -8,6 +8,26 @@ use crate::error::{AppError, AppResult, blocking};
 use crate::workspace::fs::write_atomic;
 
 const DATA_DIR_ENV: &str = "MOOD_CODE_DATA_DIR";
+const DEV_SUFFIX: &str = ".dev";
+
+pub const fn is_dev_build() -> bool {
+    tauri::is_dev() || cfg!(debug_assertions)
+}
+
+// A dev build saves formats the installed app can't read yet, so it must never open the installed app's folders.
+pub fn separate_dev_build(config: &mut tauri::Config) {
+    if is_dev_build() && !config.identifier.ends_with(DEV_SUFFIX) {
+        config.identifier.push_str(DEV_SUFFIX);
+    }
+}
+
+const fn user_folder(is_dev: bool) -> &'static str {
+    if is_dev {
+        ".mood-code-dev"
+    } else {
+        ".mood-code"
+    }
+}
 
 fn data_dir_override(value: Option<OsString>) -> Option<PathBuf> {
     value.filter(|dir| !dir.is_empty()).map(PathBuf::from)
@@ -15,6 +35,10 @@ fn data_dir_override(value: Option<OsString>) -> Option<PathBuf> {
 
 pub fn data_dir_overridden() -> bool {
     data_dir_override(std::env::var_os(DATA_DIR_ENV)).is_some()
+}
+
+pub fn uses_installed_app_data() -> bool {
+    !is_dev_build() && !data_dir_overridden()
 }
 
 pub fn data_dir(app: &AppHandle) -> AppResult<PathBuf> {
@@ -28,8 +52,93 @@ pub fn data_dir(app: &AppHandle) -> AppResult<PathBuf> {
 pub fn user_dir(app: &AppHandle) -> AppResult<PathBuf> {
     match data_dir_override(std::env::var_os(DATA_DIR_ENV)) {
         Some(dir) => Ok(dir),
-        None => Ok(app.path().home_dir()?.join(".mood-code")),
+        None => Ok(app.path().home_dir()?.join(user_folder(is_dev_build()))),
     }
+}
+
+pub struct OwnFile<T> {
+    pub value: Option<T>,
+    // Why the file on disk must not be saved over: it still holds what the user had.
+    pub blocked: Option<String>,
+}
+
+// Only a file that is broken for good is set aside. A read error or a newer version leaves it where it is.
+pub fn read_own_file<T: serde::de::DeserializeOwned>(path: &Path, newest: u32) -> OwnFile<T> {
+    let name = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let blocked = |reason: String| {
+        eprintln!("{reason}");
+        OwnFile {
+            value: None,
+            blocked: Some(reason),
+        }
+    };
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return OwnFile {
+                value: None,
+                blocked: None,
+            };
+        }
+        Err(error) => {
+            return blocked(format!(
+                "{name} could not be read, so changes to it are not saved. Restart Mood Code to try again. {error}"
+            ));
+        }
+    };
+    let parsed = serde_json::from_slice::<serde_json::Value>(&bytes).and_then(|value| {
+        let is_newer = value["version"]
+            .as_u64()
+            .is_some_and(|version| version > u64::from(newest));
+        if is_newer {
+            Ok(None)
+        } else {
+            serde_json::from_value(value).map(Some)
+        }
+    });
+    match parsed {
+        Ok(Some(value)) => OwnFile {
+            value: Some(value),
+            blocked: None,
+        },
+        Ok(None) => blocked(format!(
+            "{name} was written by a newer Mood Code. Update the app to make changes."
+        )),
+        Err(error) => {
+            let backup = path.with_file_name(format!("{name}.bad-{}", crate::remote::now_millis()));
+            match std::fs::rename(path, &backup) {
+                Ok(()) => {
+                    eprintln!(
+                        "{name} could not be read ({error}); moved it to {}",
+                        backup.display()
+                    );
+                    OwnFile {
+                        value: None,
+                        blocked: None,
+                    }
+                }
+                Err(rename) => blocked(format!(
+                    "{name} could not be read ({error}) or set aside ({rename})"
+                )),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub fn was_set_aside(dir: &Path, name: &str) -> bool {
+    std::fs::read_dir(dir).unwrap().any(|entry| {
+        let file = entry.unwrap().file_name();
+        file.to_string_lossy().starts_with(&format!("{name}.bad-"))
+    })
+}
+
+pub fn check_not_blocked(blocked: Option<&String>) -> AppResult<()> {
+    blocked.map_or(Ok(()), |reason| Err(AppError::msg(reason.clone())))
 }
 
 pub fn state_file(app: &AppHandle) -> AppResult<PathBuf> {
@@ -46,7 +155,11 @@ pub async fn load_state(app: AppHandle) -> AppResult<Option<serde_json::Value>> 
 
 pub fn read_state(path: &Path) -> AppResult<Option<serde_json::Value>> {
     match std::fs::read(path) {
-        Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
+        // Text instead of an object tells the page to set the file aside; an error tells it to leave the file alone.
+        Ok(bytes) => Ok(Some(
+            serde_json::from_slice(&bytes)
+                .unwrap_or_else(|error| serde_json::Value::String(error.to_string())),
+        )),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
     }
@@ -166,6 +279,73 @@ mod tests {
         let kept = std::fs::read_to_string(dir.path().join("state.v7.json")).unwrap();
         assert_eq!(kept, r#"{"version":7,"a":1}"#);
         assert!(path.exists());
+    }
+
+    fn names_in(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn only_a_broken_file_is_set_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("own.json");
+        let read = || read_own_file::<serde_json::Value>(&path, 1);
+
+        let missing = read();
+        assert!(missing.value.is_none() && missing.blocked.is_none());
+
+        std::fs::write(&path, r#"{"version":1,"a":1}"#).unwrap();
+        assert_eq!(read().value.unwrap()["a"], 1);
+
+        std::fs::write(&path, r#"{"version":2}"#).unwrap();
+        let newer = read();
+        assert!(newer.value.is_none());
+        assert!(check_not_blocked(newer.blocked.as_ref()).is_err());
+        assert_eq!(names_in(dir.path()), ["own.json"]);
+
+        std::fs::write(&path, "{ broken").unwrap();
+        let broken = read();
+        assert!(broken.value.is_none() && broken.blocked.is_none());
+        let names = names_in(dir.path());
+        assert!(names.len() == 1 && names[0].starts_with("own.json.bad-"));
+
+        // A folder in its place fails to read, as a permission or disk error does.
+        std::fs::create_dir(&path).unwrap();
+        assert!(read().blocked.is_some());
+        assert!(path.is_dir());
+    }
+
+    #[test]
+    fn a_state_that_is_not_json_reads_as_text() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.json");
+        std::fs::write(&path, "{ broken").unwrap();
+        assert!(read_state(&path).unwrap().unwrap().is_string());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(read_state(&path).is_err());
+    }
+
+    #[test]
+    fn a_dev_build_never_shares_the_installed_apps_folders() {
+        let mut config: tauri::Config =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let installed = config.identifier.clone();
+        separate_dev_build(&mut config);
+        let dev = config.identifier.clone();
+        assert_eq!(dev, format!("{installed}.dev"));
+        separate_dev_build(&mut config);
+        assert_eq!(config.identifier, dev);
+        assert_ne!(user_folder(true), user_folder(false));
+
+        let bundle: serde_json::Value =
+            serde_json::from_str(include_str!("../../tauri.dev.conf.json")).unwrap();
+        assert_eq!(bundle["identifier"], dev);
     }
 
     #[test]

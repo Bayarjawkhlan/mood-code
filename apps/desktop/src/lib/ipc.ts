@@ -2413,14 +2413,22 @@ export type SyncRequest = {
   turnId: string
 }
 
-export type SyncOutReport = { files: number; sent: number; deleted: number; full: boolean }
-
 type SyncConflictKind = 'changed' | 'deleted' | 'unsafe'
+
+type SyncConflict = { path: string; kind: SyncConflictKind; copy: string | null }
+
+export type SyncOutReport = {
+  files: number
+  sent: number
+  deleted: number
+  full: boolean
+  kept: Array<SyncConflict>
+}
 
 export type SyncBackReport = {
   written: Array<string>
   deleted: Array<string>
-  conflicts: Array<{ path: string; kind: SyncConflictKind; copy: string | null }>
+  conflicts: Array<SyncConflict>
 }
 
 export type SshProbe = {

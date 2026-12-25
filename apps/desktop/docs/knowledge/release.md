@@ -49,7 +49,8 @@ them to use ad hoc signing.
 
 The two `TAURI_SIGNING_*` secrets are required: with the updater on, a build without them fails. When all Apple
 secrets are unset, macOS builds use ad hoc signing and Gatekeeper may require the user to allow the app in System
-Settings → Privacy & Security. If any Apple secret is set, the Release workflow requires all six before building.
+Settings → Privacy & Security. Ad hoc releases also lose their granted macOS permissions on every update, because macOS
+ties a grant to the signature; only Developer ID signing prevents that. If any Apple secret is set, the Release workflow requires all six before building.
 Windows builds are not code signed, so SmartScreen warns on first run.
 
 ## Cutting a release
@@ -106,7 +107,14 @@ TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/mood-code.key)" TAURI_SIGNING_PRIVATE_
   pnpm tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
 ```
 
-Development builds (`pnpm desktop`) never check for updates.
+On a Mac, `pnpm tauri build` signs with the first Apple Development certificate in the keychain, so granted permissions
+survive a rebuild. `APPLE_SIGNING_IDENTITY` overrides it. Without a certificate the build is ad hoc signed. Switching
+between a local build and a downloaded release still changes the signature: press **Request** in Settings → Permissions
+for screen recording and accessibility; for Full Disk Access, remove Mood Code from the list and add it again.
+
+`pnpm tauri build --debug` makes **Mood Code Dev**, with its own data and permissions. Under `pnpm desktop` there is no app bundle, so macOS may check the terminal's permissions instead of Mood Code's.
+
+Dev builds never check for updates.
 
 ## CI
 

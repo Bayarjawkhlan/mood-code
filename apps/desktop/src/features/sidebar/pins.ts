@@ -1,6 +1,6 @@
 import { parseRemoteKey } from '@/features/environments/mirror'
 import type { MadeWorktree } from '@/features/workspace/types'
-import { isRecord, numberOr, parseList } from '@/lib/parse'
+import { isAbsolutePath, isRecord, numberOr, parseList } from '@/lib/parse'
 import { branchKey } from './tree'
 
 // `worktree` null is the project's own folder. The worktree is kept whole, as its last thread may be gone.
@@ -29,12 +29,12 @@ export const orderPins = <T extends { key: string; pinnedAt: number }>(
 
 const parseMadeWorktree = (raw: unknown): MadeWorktree | null => {
   if (!isRecord(raw) || typeof raw.base !== 'string' || typeof raw.branch !== 'string') return null
-  if (typeof raw.path !== 'string' || !raw.path.startsWith('/')) return null
+  if (!isAbsolutePath(raw.path)) return null
   return {
     base: raw.base,
     branch: raw.branch,
     path: raw.path,
-    root: typeof raw.root === 'string' && raw.root.startsWith('/') ? raw.root : raw.path
+    root: isAbsolutePath(raw.root) ? raw.root : raw.path
   }
 }
 

@@ -91,12 +91,15 @@ You need:
 
 ```sh
 pnpm install
-pnpm desktop                                  # the desktop app (tauri dev)
+pnpm desktop                                  # the desktop app (tauri dev), on its own dev data
 MOOD_CODE_DATA_DIR=/tmp/mood-dev pnpm desktop # the same, with a throwaway data folder
 ```
 
+`pnpm desktop` and `pnpm tauri build --debug` make **Mood Code Dev**. Its data is in `~/.mood-code-dev` and in an app data
+folder ending in `.moodcode.dev`, so it never opens the installed app's threads, bots or memory.
+
 `MOOD_CODE_DATA_DIR` works in dev and release builds. The app keeps `state.json` and its scratch folders there, so
-use it whenever you test and your real threads stay untouched.
+use it whenever you test and your threads stay untouched.
 
 | Command | What it does |
 | --- | --- |

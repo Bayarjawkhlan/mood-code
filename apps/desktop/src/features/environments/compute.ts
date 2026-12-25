@@ -6,7 +6,7 @@ import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, NoticeAction, Project, Prompt, SubThread, Thread, TurnStatus } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import type { ApprovalDecision, SyncBackReport, SyncRequest } from '@/lib/ipc'
+import type { ApprovalDecision, SyncBackReport, SyncOutReport, SyncRequest } from '@/lib/ipc'
 import {
   applyItemChange,
   folderMirrorKey,
@@ -165,6 +165,15 @@ const reportItems = (report: SyncBackReport, run: ComputeRun): Array<ChatItem> =
   return items
 }
 
+const keptItem = (kept: SyncOutReport['kept'], run: ComputeRun): ChatItem => {
+  const name = environmentName(run.environmentId)
+  const text = plural(kept.length, {
+    one: `# file on ${name} was changed by a turn that was cut off. It is not in your project; compare it with yours.`,
+    other: `# files on ${name} were changed by a turn that was cut off. They are not in your project; compare them with yours.`
+  })
+  return { id: newId(), kind: 'notice', tone: 'info', text, conflicts: kept, root: run.request?.root }
+}
+
 const finish = (run: ComputeRun) => {
   runs.delete(run.threadId)
   if (run.shadowId) {
@@ -282,7 +291,8 @@ export const runOnEnvironment = async (threadId: string, prompt: Prompt, handler
         envFiles: target.envFiles,
         turnId: newId()
       }
-      await ipc.environmentSyncOut(run.request)
+      const { kept } = await ipc.environmentSyncOut(run.request)
+      if (kept.length > 0) appendItems(threadId, [keptItem(kept, run)])
     }
     if (runs.get(threadId) !== run) return
     if (run.isStopRequested) {

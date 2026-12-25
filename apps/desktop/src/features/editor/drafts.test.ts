@@ -54,7 +54,7 @@ vi.spyOn(ipc, 'editorDraftDrop').mockImplementation((id) => {
   return Promise.resolve()
 })
 vi.stubGlobal('window', { addEventListener: () => undefined })
-await restoreEditor()
+await restoreEditor(() => Promise.resolve())
 
 const PATH = '/p/a.ts'
 

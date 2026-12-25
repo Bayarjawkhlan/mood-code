@@ -699,6 +699,20 @@ impl Vault {
         crate::system::guarded::read_to_string(path).ok()
     }
 
+    // Empty only when the file is not there. Any other failure stops the change, which would replace what can't be read.
+    pub(super) fn index_text_to_edit(&self, rel: &str) -> AppResult<String> {
+        let path = self.root.join(rel);
+        self.confine(&path)?;
+        if !path.try_exists()? {
+            return Ok(String::new());
+        }
+        crate::system::guarded::read_to_string(path).map_err(|error| {
+            AppError::msg(format!(
+                "{rel} in the memory vault could not be read, so nothing was changed: {error}"
+            ))
+        })
+    }
+
     // Vault folder → the project's real path.
     pub(super) fn project_map(&self) -> AppResult<BTreeMap<String, String>> {
         match std::fs::read(self.root.join(PROJECTS_FILE)) {
@@ -787,14 +801,13 @@ impl Vault {
     }
 
     fn ensure_index(&self, rel: &str, title: &str) -> AppResult<String> {
-        match self.read(rel) {
-            Some(text) => Ok(text),
-            None => {
-                let text = format!("# {title}\n\n");
-                self.write(rel, &text)?;
-                Ok(text)
-            }
+        let text = self.index_text_to_edit(rel)?;
+        if !text.is_empty() {
+            return Ok(text);
         }
+        let text = format!("# {title}\n\n");
+        self.write(rel, &text)?;
+        Ok(text)
     }
 
     fn ensure_line(&self, index: &str, title: &str, target: &str, label: &str) -> AppResult<()> {
@@ -1040,7 +1053,7 @@ impl Vault {
         };
         let index = self.index_of(&rel)?;
         self.ensure_scope(scope)?;
-        let index_text = self.read(&index).unwrap_or_default();
+        let index_text = self.index_text_to_edit(&index)?;
         let replacing = index_text
             .lines()
             .any(|line| line_target(line) == Some(rel.as_str()));
@@ -1108,7 +1121,7 @@ impl Vault {
             None if listed.is_empty() => split_related(&previous).1,
             None => listed,
         };
-        let index_text = self.read(&index).unwrap_or_default();
+        let index_text = self.index_text_to_edit(&index)?;
         let old_label = index_text
             .lines()
             .find(|line| line_target(line) == Some(rel.as_str()))
@@ -1164,7 +1177,7 @@ impl Vault {
         let file = self.file(&rel)?;
         let previous = crate::system::guarded::read_to_string(&file)
             .map_err(|_| AppError::msg(format!("{rel} is not in the memory vault")))?;
-        let index_text = self.read(&index).unwrap_or_default();
+        let index_text = self.index_text_to_edit(&index)?;
         let (text, line_before) = set_line(&index_text, &rel, None);
         let label = line_before
             .as_deref()
@@ -1279,7 +1292,7 @@ impl Vault {
                 _ => {}
             },
         }
-        let index_text = self.read(&index).unwrap_or_default();
+        let index_text = self.index_text_to_edit(&index)?;
         let (text, _) = set_line(&index_text, &rel, undo.line_before.as_deref());
         if text != index_text {
             self.write(&index, &text)?;

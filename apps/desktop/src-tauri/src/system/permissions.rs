@@ -28,8 +28,8 @@ pub async fn permissions_list() -> AppResult<Vec<Permission>> {
 }
 
 #[tauri::command]
-pub async fn permission_request(id: String) -> AppResult<()> {
-    os::request(&id).await
+pub async fn permission_request<R: Runtime>(app: AppHandle<R>, id: String) -> AppResult<()> {
+    os::request(&app, &id).await
 }
 
 #[tauri::command]
@@ -48,6 +48,7 @@ pub async fn allow_microphone() -> bool {
 #[cfg(target_os = "macos")]
 mod os {
     use std::ffi::c_void;
+    use std::path::Path;
     use std::time::Duration;
 
     use block2::RcBlock;
@@ -58,6 +59,7 @@ mod os {
     use objc2_foundation::{NSDictionary, NSNumber, NSString};
     use tauri::{AppHandle, Runtime};
     use tauri_plugin_opener::OpenerExt;
+    use tokio::process::Command;
 
     use super::{Permission, PermissionStatus, unknown_permission};
     use crate::error::{AppError, AppResult};
@@ -134,13 +136,9 @@ mod os {
         }
     }
 
-    // TCC.db always exists and only a process with Full Disk Access may open it.
+    // Only a process with Full Disk Access may open this file. Newer macOS versions have no copy in the home folder.
     fn full_disk_access() -> PermissionStatus {
-        let Some(home) = crate::providers::accounts::home() else {
-            return PermissionStatus::Unknown;
-        };
-        let path = home.join("Library/Application Support/com.apple.TCC/TCC.db");
-        match std::fs::File::open(&path) {
+        match std::fs::File::open("/Library/Application Support/com.apple.TCC/TCC.db") {
             Ok(_) => PermissionStatus::Granted,
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
                 PermissionStatus::NotGranted
@@ -226,10 +224,44 @@ mod os {
         media_status("microphone") == PermissionStatus::Granted
     }
 
-    pub async fn request(id: &str) -> AppResult<()> {
+    fn is_bundled(executable: &Path) -> bool {
+        executable.ancestors().any(|folder| {
+            folder
+                .extension()
+                .is_some_and(|extension| extension == "app")
+        })
+    }
+
+    // A grant given to a build with another signature keeps its switch on in System Settings but never applies,
+    // and macOS won't ask again until that record is gone.
+    async fn forget_stale_grant(identifier: &str, service: &str) -> AppResult<()> {
+        // `tauri dev` shares the installed app's identifier, so a reset there would remove the real app's grant.
+        if !is_bundled(&std::env::current_exe()?) {
+            return Ok(());
+        }
+        let output = Command::new("/usr/bin/tccutil")
+            .args(["reset", service, identifier])
+            .output()
+            .await?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(AppError::msg(
+                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            ))
+        }
+    }
+
+    pub async fn request<R: Runtime>(app: &AppHandle<R>, id: &str) -> AppResult<()> {
+        let identifier = &app.config().identifier;
         match id {
             "microphone" | "camera" => request_media(id).await,
             "screenRecording" => {
+                // SAFETY: plain C call with no arguments.
+                if unsafe { CGPreflightScreenCaptureAccess() } {
+                    return Ok(());
+                }
+                forget_stale_grant(identifier, "ScreenCapture").await?;
                 // SAFETY: plain C call; macOS prompts once, later calls only list the app in Settings.
                 unsafe { CGRequestScreenCaptureAccess() };
                 Ok(())
@@ -239,6 +271,11 @@ mod os {
                 Ok(())
             }
             "accessibility" => {
+                // SAFETY: plain C call with no arguments.
+                if unsafe { AXIsProcessTrusted() } {
+                    return Ok(());
+                }
+                forget_stale_grant(identifier, "Accessibility").await?;
                 let key = NSString::from_str("AXTrustedCheckOptionPrompt");
                 let options = NSDictionary::from_slices(&[&*key], &[&*NSNumber::new_bool(true)]);
                 let pointer = std::ptr::from_ref(&*options).cast::<c_void>();
@@ -283,6 +320,16 @@ mod os {
             for permission in list() {
                 assert!(pane(permission.id).is_some(), "{}", permission.id);
             }
+        }
+
+        #[test]
+        fn only_an_app_bundle_may_reset_its_grants() {
+            assert!(is_bundled(Path::new(
+                "/Applications/Mood Code.app/Contents/MacOS/mood-code"
+            )));
+            assert!(!is_bundled(Path::new(
+                "/repo/apps/desktop/src-tauri/target/debug/mood-code"
+            )));
         }
     }
 }
@@ -357,7 +404,7 @@ mod os {
         true
     }
 
-    pub async fn request(_id: &str) -> AppResult<()> {
+    pub async fn request<R: Runtime>(_app: &AppHandle<R>, _id: &str) -> AppResult<()> {
         Err(AppError::msg(
             "This permission can only be granted in Windows Settings.",
         ))
@@ -440,7 +487,7 @@ mod os {
         true
     }
 
-    pub async fn request(_id: &str) -> AppResult<()> {
+    pub async fn request<R: Runtime>(_app: &AppHandle<R>, _id: &str) -> AppResult<()> {
         Err(AppError::msg(
             "This permission can only be granted in your system settings.",
         ))

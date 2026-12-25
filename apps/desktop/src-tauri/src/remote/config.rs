@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::store::{check_not_blocked, read_own_file};
 use crate::error::{AppError, AppResult};
 use crate::workspace::fs::write_atomic;
 
@@ -53,6 +54,8 @@ pub struct RemoteConfig {
     pub listen: ListenMode,
     pub custom_addresses: Vec<String>,
     pub devices: Vec<PairedDevice>,
+    #[serde(skip)]
+    pub blocked: Option<String>,
 }
 
 impl Default for RemoteConfig {
@@ -64,6 +67,7 @@ impl Default for RemoteConfig {
             listen: ListenMode::All,
             custom_addresses: Vec::new(),
             devices: Vec::new(),
+            blocked: None,
         }
     }
 }
@@ -83,47 +87,20 @@ pub struct ConfigPatch {
     pub custom_addresses: Option<Vec<String>>,
 }
 
-pub fn parse(bytes: &[u8]) -> AppResult<RemoteConfig> {
-    let config: RemoteConfig = serde_json::from_slice(bytes)?;
-    if config.version > VERSION {
-        return Err(AppError::msg(
-            "remote.json was written by a newer Mood Code; update the app to change mobile connections",
-        ));
-    }
-    Ok(config)
-}
-
 pub fn path(data_dir: &Path) -> PathBuf {
     data_dir.join(FILE)
 }
 
-// A missing file is the default; an unreadable one is set aside so the app still starts, with the server off.
 pub fn load(data_dir: &Path) -> RemoteConfig {
-    let file = path(data_dir);
-    let error = match std::fs::read(&file) {
-        Ok(bytes) => match parse(&bytes) {
-            Ok(config) => return config,
-            Err(error) => error.to_string(),
-        },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return RemoteConfig::default();
-        }
-        Err(error) => error.to_string(),
-    };
-    // Left in place, the next save would replace it with the defaults and every paired device would be gone.
-    let backup = data_dir.join(format!("{FILE}.bad-{}", super::now_millis()));
-    if let Err(rename) = std::fs::rename(&file, &backup) {
-        eprintln!("remote.json could not be read ({error}) or set aside ({rename})");
-    } else {
-        eprintln!(
-            "remote.json could not be read ({error}); moved it to {}",
-            backup.display()
-        );
+    let file = read_own_file::<RemoteConfig>(&path(data_dir), VERSION);
+    RemoteConfig {
+        blocked: file.blocked,
+        ..file.value.unwrap_or_default()
     }
-    RemoteConfig::default()
 }
 
 pub fn save(data_dir: &Path, config: &RemoteConfig) -> AppResult<()> {
+    check_not_blocked(config.blocked.as_ref())?;
     std::fs::create_dir_all(data_dir)?;
     write_atomic(&path(data_dir), &serde_json::to_vec_pretty(config)?)
 }
@@ -181,6 +158,10 @@ pub fn apply(config: &mut RemoteConfig, patch: ConfigPatch) -> AppResult<()> {
 mod tests {
     use super::*;
 
+    fn parse(bytes: &[u8]) -> serde_json::Result<RemoteConfig> {
+        serde_json::from_slice(bytes)
+    }
+
     #[test]
     fn an_empty_object_reads_as_the_defaults() {
         let config = parse(b"{}").unwrap();
@@ -206,7 +187,6 @@ mod tests {
 
     #[test]
     fn a_newer_version_is_refused() {
-        assert!(parse(br#"{"version":2}"#).is_err());
         assert!(parse(b"not json").is_err());
     }
 

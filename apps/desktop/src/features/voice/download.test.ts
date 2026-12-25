@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { VoiceDownload, VoiceModelInfo } from '@/lib/ipc'
-import { canHear, downloadFraction, downloadOf, downloadResult, isMicWaiting } from './download'
+import { canHear, downloadFraction, downloadOf, downloadResult, isMicWaiting, usableModel } from './download'
 import { useVoice } from './store'
 
 const model = (id: string, installed: boolean, languages: Array<string> | null = null): VoiceModelInfo => ({
@@ -51,6 +51,20 @@ describe('downloadResult', () => {
       installed: false,
       select: null
     })
+  })
+})
+
+describe('usableModel', () => {
+  const models = [model('base', false), model('v2', true, ['en']), model('small', true)]
+
+  it('keeps an installed selection even when it cannot hear the language', () => {
+    expect(usableModel(models, 'v2', 'mn')?.id).toBe('v2')
+  })
+
+  it('takes an installed model that hears the language before any download', () => {
+    expect(usableModel(models, 'base', 'en')?.id).toBe('v2')
+    expect(usableModel(models, 'base', 'mn')?.id).toBe('small')
+    expect(usableModel(models.slice(0, 2), 'base', 'mn')).toBeNull()
   })
 })
 

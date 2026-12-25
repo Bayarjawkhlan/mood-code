@@ -75,8 +75,26 @@ pub enum WorktreeRef {
     },
 }
 
-// `lines` is the desktop's question. `losesWork`: files are deleted that are nowhere else, or commits stay on a branch
-// that is not merged. `confirm` is a second question the desktop asks when changes are lost.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeCommit {
+    pub commit: String,
+    pub summary: String,
+}
+
+// Commits on no branch. `named` has the newest of them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeLooseCommits {
+    pub count: u32,
+    pub named: Vec<WorktreeCommit>,
+}
+
+// `lines` is the desktop's question. `losesWork`: files or `loose` commits are deleted that are nowhere else, or commits
+// stay on a branch that is not merged. `unmergedUnknown`: Git could not compare the branch with its base, and `unmerged`
+// says nothing. `confirm` is a second question the desktop asks when work is lost or another branch is checked out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -89,10 +107,17 @@ pub struct WorktreeLook {
     pub unmerged: u32,
     pub ignored: Option<WorktreeIgnored>,
     pub confirm: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub unmerged_unknown: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub loose: Option<WorktreeLooseCommits>,
 }
 
 // `commits` is null when the desktop could not count them. `squashTitle` names the one commit of a squash. `afterwards`
-// says what happens to the threads and `ignoredText` what is lost when the worktree goes too.
+// says what happens to the threads and `ignoredText` what is lost when the worktree goes too. `removeBlocked` says why the
+// worktree has to stay; a merge that is to remove it is then refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -106,6 +131,9 @@ pub struct WorktreeMergeLook {
     pub squash_title: String,
     pub afterwards: String,
     pub ignored_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub remove_blocked: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

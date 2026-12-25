@@ -17,6 +17,8 @@ import {
 } from './constants'
 import { isLocal } from './desktop'
 import { failure, noProject, ok } from './lookup'
+import { badClient, clientOf, searcherOf, searchersOf } from './searchers'
+import type { Searcher } from './searchers'
 
 type FileSearchCommand = CommandOf<'searchInFiles' | 'cancelSearchInFiles'>
 
@@ -49,12 +51,18 @@ export const hitCollector = (root: string) => {
   const files: Array<FileSearchHit> = []
   let matches = 0
   let bytes = 0
+  let outside = 0
   return {
     files,
+    outside: () => outside,
     count: () => matches,
     // False once there is more than a phone gets.
-    add: ({ path, count, matches: found }: SearchFile) => {
-      if (!path.startsWith(`${root}/`)) return true
+    add: ({ path, count, matches: found, locked }: SearchFile) => {
+      // The desktop's search follows a link out of the project; a phone may not read there.
+      if (locked?.type === 'outside' || !path.startsWith(`${root}/`)) {
+        outside += 1
+        return true
+      }
       const room = FILE_SEARCH_MATCHES_MAX - matches
       if (room <= 0 || files.length >= FILE_SEARCH_FILES_MAX) return false
       const hit: FileSearchHit = {
@@ -76,13 +84,17 @@ export const hitCollector = (root: string) => {
 
 type Running = { projectId: string; searchId: number; stop: () => void }
 
-const running = new Map<string, Running>()
+const running = searchersOf<Running>()
 
 let lastId = 0
 
+const stopOf = (searcher: Searcher) => {
+  running.get(searcher)?.stop()
+  running.delete(searcher)
+}
+
 export const stopFileSearch = (deviceId: string) => {
-  running.get(deviceId)?.stop()
-  running.delete(deviceId)
+  for (const searcher of running.of(deviceId)) stopOf(searcher)
 }
 
 const NOTHING_FOUND: ResultFor<'searchInFiles'> = {
@@ -98,14 +110,14 @@ const NOTHING_FOUND: ResultFor<'searchInFiles'> = {
 const searchHere = async (
   { projectId, searchId, query: asked }: CommandOf<'searchInFiles'>,
   { path: root }: Project,
-  deviceId: string
+  searcher: Searcher
 ): Promise<Outcome> => {
   const query = readFileQuery(asked)
   if (typeof query === 'string') return failure('badRequest', query)
-  stopFileSearch(deviceId)
+  stopOf(searcher)
   const id = ++lastId
   // Two starts can reach Rust in the other order, and the later one ends the rest of its lane: so a lane for each.
-  const lane = `remote:${deviceId}:phone:${id}`
+  const lane = `remote:${searcher.deviceId}:phone:${id}`
   const collector = hitCollector(root)
   let isStopped = false
   let isLimited = false
@@ -130,7 +142,7 @@ const searchHere = async (
       setTimeout(cancel, FILE_SEARCH_CANCEL_AGAIN_MS)
     }
   }
-  running.set(deviceId, entry)
+  running.set(searcher, entry)
   const timer = setTimeout(limit, FILE_SEARCH_STOP_MS)
   try {
     const search = ipc.searchStart(
@@ -153,45 +165,49 @@ const searchHere = async (
       matches: collector.count(),
       limited: isLimited || summary.limited,
       stopped: summary.cancelled && !isLimited,
-      leftOut: summary.leftOut.reduce((total, { count }) => total + count, 0),
+      leftOut: summary.leftOut.reduce((total, { count }) => total + count, collector.outside()),
       problem: null
     })
   } finally {
     clearTimeout(timer)
-    if (running.get(deviceId) === entry) running.delete(deviceId)
+    if (running.get(searcher) === entry) running.delete(searcher)
   }
 }
 
 const searchThere = async (
   command: CommandOf<'searchInFiles'>,
   key: { environmentId: string; id: string },
-  deviceId: string
+  searcher: Searcher
 ): Promise<Outcome> => {
   const { projectId, searchId } = command
-  stopFileSearch(deviceId)
+  stopOf(searcher)
+  const client = clientOf(searcher)
+  const there = { projectId: key.id, client }
   const entry: Running = {
     projectId,
     searchId,
-    stop: () => void relayToEnvironment(key.environmentId, { type: 'cancelSearchInFiles', projectId: key.id, searchId })
+    stop: () => void relayToEnvironment(key.environmentId, { type: 'cancelSearchInFiles', searchId, ...there })
   }
-  running.set(deviceId, entry)
+  running.set(searcher, entry)
   try {
-    return await relayToEnvironment(key.environmentId, { ...command, projectId: key.id })
+    return await relayToEnvironment(key.environmentId, { ...command, ...there })
   } finally {
-    if (running.get(deviceId) === entry) running.delete(deviceId)
+    if (running.get(searcher) === entry) running.delete(searcher)
   }
 }
 
 export const handleFileSearchCommand = async (command: FileSearchCommand, deviceId: string): Promise<Outcome> => {
+  const searcher = searcherOf(command, deviceId)
+  if (!searcher) return badClient()
   if (command.type === 'cancelSearchInFiles') {
     const { projectId, searchId } = command
-    const entry = running.get(deviceId)
-    if (entry?.projectId === projectId && entry.searchId === searchId) stopFileSearch(deviceId)
+    const entry = running.get(searcher)
+    if (entry?.projectId === projectId && entry.searchId === searchId) stopOf(searcher)
     return ok({ type: 'cancelSearchInFiles' })
   }
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === command.projectId)
   if (!project) return noProject(command.projectId)
-  if (isLocal(project)) return searchHere(command, project, deviceId)
+  if (isLocal(project)) return searchHere(command, project, searcher)
   const key = parseRemoteKey(project.id)
-  return key ? searchThere(command, key, deviceId) : noProject(command.projectId)
+  return key ? searchThere(command, key, searcher) : noProject(command.projectId)
 }

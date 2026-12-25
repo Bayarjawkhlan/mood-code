@@ -96,7 +96,10 @@ vi.mock('@/lib/ipc', async (original) => {
         exists: true,
         uncommitted: app.uncommitted,
         unmerged: commitsOn('main', branch).length,
-        ignored: { count: 0, complete: true }
+        ignored: { count: 0, complete: true },
+        head: branch,
+        loose: { count: 0, named: [] },
+        tips: { branch: null, base: null }
       }
     },
     jobFingerprint: (path: string) => {
@@ -500,6 +503,42 @@ describe('adding and changing jobs', () => {
     )
   })
 
+  it('counts a job that needs the user in the Inbox once, also without a thread', async () => {
+    const failed = (id: string) => queued(id, 1, { startError: 'No Git here' })
+    const thread = threadFor('a')
+    put([{ ...failed('a'), threadId: thread.id }, failed('b')], [thread])
+    expect([groupOf('a'), groupOf('b')]).toEqual(['needsYou', 'needsYou'])
+    const { inbox } = await resultOf<'getInbox'>({ type: 'getInbox' })
+    expect(inbox).toMatchObject({ needsYou: [{ threadId: thread.id, jobId: 'a' }], jobs: ['b'], count: 2 })
+  })
+
+  it('makes one job of a thread that is sent twice', async () => {
+    const thread = { ...threadFor('t'), projectId: P1 }
+    put([], [thread])
+    const command = { type: 'addJobFromThread', threadId: thread.id, requestId: 'r1' } as const
+    const first = await resultOf<'addJobFromThread'>(command)
+    useJobs.setState({ jobs: [] })
+    expect(await resultOf<'addJobFromThread'>(command)).toEqual(first)
+    expect(useJobs.getState().jobs).toEqual([])
+  })
+
+  it('gives a merge of a worktree that is sent again its first answer', async () => {
+    put([])
+    const merge = {
+      type: 'mergeWorktree',
+      threadId: 'gone',
+      lookId: 'l',
+      squash: true,
+      removeWorktree: false,
+      deleteBranch: false,
+      requestId: 'm1'
+    } as const
+    expect(await refusalOf(merge)).toBe('notFound')
+    useWorkspace.setState({ threads: [{ ...threadFor('a'), id: 'gone' }] })
+    expect(await refusalOf(merge)).toBe('notFound')
+    expect(await refusalOf({ ...merge, requestId: 'm2' })).toBe('invalidState')
+  })
+
   it('keeps a job with a thread in its project', async () => {
     const other = { ...project, id: 'p2' as ProjectId, name: 'p2', path: '/code/p2' }
     put([handedIn('a')], [threadFor('a')])
@@ -512,6 +551,10 @@ describe('adding and changing jobs', () => {
     put([handedIn('a', { handIn, request: fromAna, textBy: 'ana-k' })], [threadFor('a')])
     const { jobIds } = await resultOf<'addJobFollowUps'>({ type: 'addJobFollowUps', jobId: 'a', at: 5, picks: [1] })
     expect(jobIds.map(must)).toMatchObject([{ title: 'Two', request: fromAna, textBy: 'ana-k' }])
+    const { job } = await resultOf<'getJob'>({ type: 'getJob', jobId: 'a' })
+    expect(job.handIn).toMatchObject({ followUps: ['One', 'Two'], addedFollowUps: [1] })
+    expect(job.card.askedBy).toEqual(job.askedBy)
+    expect(job.card.askedBy?.access).toBe(fromAna.access)
     const again = { type: 'addJobFollowUps', jobId: 'a' } as const
     expect(await refusalOf({ ...again, at: 4, picks: [0] })).toBe('invalidState')
     expect(await refusalOf({ ...again, at: 5, picks: [2] })).toBe('badRequest')

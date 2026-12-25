@@ -90,6 +90,8 @@ export type HandIn = {
   summary: string
   checks: Array<HandInCheck>
   followUps: Array<string>
+  // Those that were made into jobs.
+  added?: Array<string>
   // Why the job is done although no file changed.
   noChange: string | null
 }

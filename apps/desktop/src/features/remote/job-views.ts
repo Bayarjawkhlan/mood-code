@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import type {
+  JobAsker,
   JobCard,
   JobCheckView,
   JobCounts,
@@ -95,8 +96,14 @@ const mainOf = (job: Job, view: JobView): JobCard['main'] => {
   return main === null || main.kind === 'read' ? null : { action: main.kind, label: main.label }
 }
 
+const askerOf = (job: Job): JobAsker | null => {
+  const asker = outsiderOf(job)
+  return asker && { name: askerName(asker), access: asker.access, url: asker.url }
+}
+
 export const toJobCard = (job: Job, view: JobView, known: JobCardFacts): JobCard => {
   const { rules, facts, hasThread, now } = known
+  const asker = askerOf(job)
   const note = view.column === 'implementing' ? (job.note?.text.trim() ?? '') : ''
   return {
     id: job.id,
@@ -125,7 +132,8 @@ export const toJobCard = (job: Job, view: JobView, known: JobCardFacts): JobCard
     open: view.isOpen,
     readOnly: job.isReadOnly,
     main: mainOf(job, view),
-    actions: jobActions(job, view, hasThread)
+    actions: jobActions(job, view, hasThread),
+    ...(asker && { askedBy: asker })
   }
 }
 
@@ -182,13 +190,15 @@ const originOf = (source: JobSource | null): JobOrigin | null => {
 
 const handInOf = ({ handIn, lastHandIn }: Job): JobHandIn | null => {
   const shown = handIn ?? lastHandIn
+  const added = shown?.followUps.flatMap((title, at) => (shown.added?.includes(title) ? [at] : [])) ?? []
   return shown
     ? {
         at: shown.at,
         summary: clip(shown.summary),
         followUps: shown.followUps.map((title) => clip(title, JOB_NOTE_MAX_BYTES)),
         noChange: shown.noChange,
-        outdated: handIn === null
+        outdated: handIn === null,
+        ...(added.length > 0 && { addedFollowUps: added })
       }
     : null
 }
@@ -276,7 +286,6 @@ export const toJobDetail = (job: Job, view: JobView, facts: JobDetailFacts): Job
   const { known, recipeLabel, hasChanges, hasReviewThread, titleOf } = facts
   const { quote, work, plan, report, choice } = job
   const description = clipBytes(job.description, JOB_TEXT_MAX_BYTES)
-  const asker = outsiderOf(job)
   const picked: ModelPick | null = choice && toModelPick(choice)
   return {
     card: toJobCard(job, view, known),
@@ -292,7 +301,7 @@ export const toJobDetail = (job: Job, view: JobView, facts: JobDetailFacts): Job
     reviewWanted: job.wantsReview,
     choice: picked,
     origin: originOf(job.source),
-    askedBy: asker && { name: askerName(asker), access: asker.access, url: asker.url },
+    askedBy: askerOf(job),
     textBy: job.textBy,
     after: refsOf(job.after, titleOf),
     startAt: job.startAt,

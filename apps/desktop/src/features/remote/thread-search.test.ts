@@ -35,8 +35,10 @@ const page = (query: string, after: string | null = null, patch: Partial<SearchL
 
 const summaryOf = (thread: Thread) => ({ id: thread.id, title: thread.title }) as ThreadSummary
 
-const search = (query: string, patch: { cursor?: string; limit?: number; environmentId?: string } = {}) =>
-  searchThreads({ type: 'searchThreads', query, ...patch }, 'phone', summaryOf)
+const search = (
+  query: string,
+  patch: { cursor?: string; limit?: number; environmentId?: string; client?: string } = {}
+) => searchThreads({ type: 'searchThreads', query, ...patch }, 'phone', summaryOf)
 
 const resultOf = (outcome: Outcome) => {
   if (outcome.status !== 'ok' || outcome.result.type !== 'searchThreads') throw new Error(JSON.stringify(outcome))
@@ -157,5 +159,7 @@ describe('searchThreads', () => {
     const third = search('needle')
     stopThreadSearch('phone')
     expect(codeOf(await third)).toBe('invalidState')
+    const [one, other] = [search('lorem', { limit: 1, client: 'a' }), search('lorem', { limit: 1, client: 'b' })]
+    expect([codeOf(await one), codeOf(await other)]).toEqual(['ok', 'ok'])
   })
 })

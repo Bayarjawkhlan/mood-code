@@ -3,24 +3,17 @@ import { useMemo } from 'react'
 import { useWorkspace } from '@/features/workspace/store'
 import { reasonLabel } from '../labels'
 import { openJobOnBoard } from '../open'
+import { jobsWithoutThread } from '../rules'
 import { useJobs } from '../store'
 import { JobProject } from './job-card'
 
-// A job that needs the user is listed with its thread; these have none that could stand for them.
 export const InboxJobs = ({ now }: { now: number }) => {
   const { t } = useLingui()
   const jobs = useJobs((state) => state.jobs)
   const views = useJobs((state) => state.views)
   const threads = useWorkspace((state) => state.threads)
 
-  const shown = useMemo(() => {
-    const known = new Set(threads.map((thread) => thread.id))
-    return jobs.flatMap((job) => {
-      const view = views.get(job.id)
-      const hasThread = job.threadId !== null && known.has(job.threadId)
-      return view?.group === 'needsYou' && view.reason && !hasThread ? [{ job, reason: view.reason }] : []
-    })
-  }, [jobs, views, threads])
+  const shown = useMemo(() => jobsWithoutThread(jobs, views, threads), [jobs, views, threads])
   const count = shown.length
   if (count === 0) return null
   return (

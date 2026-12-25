@@ -294,7 +294,38 @@ export const createSchedule = async (draft: ScheduleDraft, enabled = true, id: s
   return schedule
 }
 
-export const saveSchedule = async (id: string, draft: ScheduleDraft, enabled?: boolean) => {
+const writing = new Map<string, Promise<unknown>>()
+
+// A save writes the instructions first and the rest after it, so a second one must not start in between.
+const inTurn = async <T>(id: string, write: () => Promise<T>): Promise<T> => {
+  const turn = (writing.get(id) ?? Promise.resolve()).then(write)
+  const ended = turn.catch(() => undefined)
+  writing.set(id, ended)
+  try {
+    return await turn
+  } finally {
+    if (writing.get(id) === ended) writing.delete(id)
+  }
+}
+
+const isStill = async (id: string, read: ScheduleDraft) => {
+  const { instructions } = await ipc.scheduleFiles(id)
+  const schedule = findSchedule(id)
+  return schedule !== undefined && JSON.stringify(draftOf(schedule, instructions)) === JSON.stringify(read)
+}
+
+// False when the automation is not what was `read` anymore, and then nothing is saved.
+export const saveScheduleAsRead = (id: string, draft: ScheduleDraft, read: ScheduleDraft) =>
+  inTurn(id, async () => {
+    if (!(await isStill(id, read))) return false
+    await writeSchedule(id, draft)
+    return true
+  })
+
+export const saveSchedule = (id: string, draft: ScheduleDraft, enabled?: boolean) =>
+  inTurn(id, () => writeSchedule(id, draft, enabled))
+
+const writeSchedule = async (id: string, draft: ScheduleDraft, enabled?: boolean) => {
   const schedule = findSchedule(id)
   if (!schedule) return
   if (!isSameScope(schedule, draft)) await ipc.automationRulesClear(id)
@@ -807,8 +838,9 @@ export const improveFromRun = async (scheduleId: string, runId: string) => {
   }
 }
 
-export const applyImprovement = async (scheduleId: string, apply: boolean) => {
-  await ipc.scheduleResolveProposal(scheduleId, apply)
+// With `shown` it throws when either text is another one.
+export const applyImprovement = async (scheduleId: string, apply: boolean, shown?: ScheduleFiles) => {
+  await inTurn(scheduleId, () => ipc.scheduleResolveProposal(scheduleId, apply, shown))
   useSchedules.getState().bumpFiles(scheduleId)
   dropImproveThread(scheduleId)
 }

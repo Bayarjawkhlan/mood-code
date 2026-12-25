@@ -503,6 +503,8 @@ const restart = async () => {
 
 let isHydrated = false
 
+const ON_BRANCH = { head: 'job/a', loose: { count: 0, named: [] }, tips: { branch: null, base: null } }
+
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-12-23T22:00:00'))
@@ -520,7 +522,8 @@ beforeEach(async () => {
     exists: true,
     uncommitted: 0,
     unmerged: 0,
-    ignored: { count: 0, complete: true }
+    ignored: { count: 0, complete: true },
+    ...ON_BRANCH
   }
   app.worktreeProblem = null
   app.fingerprint = 'files-1'
@@ -748,12 +751,22 @@ describe('moving a running job', () => {
     expect(must('a').handIn).toBeNull()
   })
 
+  it('keeps the work while commits in its worktree are on no branch', async () => {
+    await begin([queued('a')])
+    const shown = await remainsOf('a')
+    app.remains = { ...app.remains, head: null, loose: { count: 1, named: [{ commit: 'c1', summary: 'Only here' }] } }
+    await throwAwayWork('a', shown)
+    expect(toasts.at(-1)?.text).toContain('on no branch')
+    expect(app.removed).toEqual([])
+  })
+
   it('keeps the work when there is more than the dialog named, or another thread uses it', async () => {
     app.remains = {
       exists: true,
       uncommitted: 2,
       unmerged: 0,
-      ignored: { count: 1, complete: true }
+      ignored: { count: 1, complete: true },
+      ...ON_BRANCH
     }
     await begin([queued('a'), queued('b')])
     const shown = await remainsOf('a')

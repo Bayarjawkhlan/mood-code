@@ -45,7 +45,18 @@ import {
 import { canRunOnAuto, mayStopToAsk } from './several'
 import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, movedParts, useJobs, withEvent } from './store'
-import type { Job, JobColumn, JobDraft, JobEditor, JobPhase, JobSource, JobView, LandMode, QueuePlan } from './types'
+import type {
+  HandIn,
+  Job,
+  JobColumn,
+  JobDraft,
+  JobEditor,
+  JobPhase,
+  JobSource,
+  JobView,
+  LandMode,
+  QueuePlan
+} from './types'
 
 const store = () => useJobs.getState()
 
@@ -251,8 +262,29 @@ export const followUpDrafts = (job: Job, titles: ReadonlyArray<string>): Array<J
   return titles.map((title) => ({ ...emptyDraft(job.projectId ?? undefined), title, quote, request, textBy }))
 }
 
+const withAdded = (handIn: HandIn, titles: ReadonlyArray<string>): HandIn => ({
+  ...handIn,
+  added: [...new Set([...(handIn.added ?? []), ...titles])]
+})
+
+// Null when the board has no room for all of them.
+export const putFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
+  const made = putJobs(followUpDrafts(job, titles))
+  if (made === null) return null
+  store().change(job.id, (current) => {
+    const { handIn, lastHandIn } = current
+    if (handIn) return { ...current, handIn: withAdded(handIn, titles) }
+    return lastHandIn ? { ...current, lastHandIn: withAdded(lastHandIn, titles) } : current
+  })
+  return made
+}
+
 export const addFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
-  const added = addJobs(followUpDrafts(job, titles))
+  const added = putFollowUps(job, titles)
+  if (added === null) {
+    toast.error(boardIsFull())
+    return
+  }
   if (added.length === 1) tellAdded(added[0])
   else if (added.length > 1) toast(plural(added.length, { other: 'Added # jobs to Pending' }))
 }

@@ -1,11 +1,11 @@
 use std::path::Path;
-use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 use tauri::State;
 
 use super::repo::{self, Hooked, branch_commit, line, run, tree_of};
 use crate::error::{AppError, AppResult, blocking};
+use crate::git::fingerprint::fingerprint;
 use crate::git::snapshots::{start_commit, whole_tree};
 use crate::git::source_control::GitProbe;
 use crate::git::worktrees::upstream_ref;
@@ -206,24 +206,6 @@ pub async fn job_holds(
         repo::is_ancestor(Path::new(&folder), &commit, "HEAD")
     })
     .await
-}
-
-// Changes with every commit and file that a deleted worktree would take along, but for the files Git ignores. Large new
-// files are not in the tree, so their size and time stand for them. Null when the folder is not there.
-fn fingerprint(worktree: &Path) -> AppResult<Option<String>> {
-    if !worktree.is_dir() {
-        return Ok(None);
-    }
-    let (commit, _) = head_of(worktree)?;
-    let whole = whole_tree(worktree)?;
-    let mut parts = vec![commit, whole.id];
-    for path in whole.skipped {
-        let meta = std::fs::symlink_metadata(worktree.join(&path))?;
-        let modified = meta.modified()?.duration_since(UNIX_EPOCH);
-        let nanos = modified.map_or(0, |since| since.as_nanos());
-        parts.push(format!("{path}:{}:{nanos}", meta.len()));
-    }
-    Ok(Some(parts.join("\n")))
 }
 
 #[tauri::command]

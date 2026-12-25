@@ -1,20 +1,20 @@
 import type { CommandOf, Outcome, WorktreeRef, WorktreeView } from '@mood-code/protocol'
 import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
 import { relayToEnvironment } from '@/features/environments/utils'
-import { mergeFilesIntoParent, parentMergeBusyText } from '@/features/orchestration/utils'
+import { canMergeIntoParent, mergeFilesIntoParent, parentMergeBusyText } from '@/features/orchestration/utils'
 import { useSettings } from '@/features/settings/store'
 import { isWorktreePinned, useRail } from '@/features/sidebar/store'
 import { bringBackWorktree, isRunning } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
 import { localProjects } from '@/features/workspace/utils'
-import { listWorktrees } from '@/features/worktrees/listing'
-import { removalBlock } from '@/features/worktrees/questions'
+import { listWorktrees, unpushedOf } from '@/features/worktrees/listing'
+import { mergeRemovalBlock, removalBlock } from '@/features/worktrees/questions'
 import { isMade, threadsOn, unusedTargets, worktreeTarget } from '@/features/worktrees/targets'
 import {
   localProjectOf,
   mergeThreadWorktree,
-  readWorktreeState,
+  readWorktree,
   removeThreadWorktree,
   removeThreadlessWorktree,
   runningProblem
@@ -58,7 +58,7 @@ type Found = {
   target: string | null
   branch: string | null
   base: string | null
-  unpushed: number
+  unpushed: number | null
   threads: ReadonlyArray<Thread>
   // The thread whose worktree it is; undefined for one that no thread uses anymore.
   owner: Thread | undefined
@@ -97,7 +97,8 @@ const listedWorktree = async (projectId: string, worktreeId: string): Promise<Lo
     const threads = threadsOn(threadsNow(), entry.path)
     const owner = threads.find((thread) => thread.worktree)
     if (owner) return ownWorktree(owner, owner.id)
-    const { path, branch, unpushed } = entry
+    const { path, branch } = entry
+    const unpushed = unpushedOf(entry)
     return { ok: true, found: { project, path, target: path, branch, base: null, unpushed, threads, owner: undefined } }
   }
   return refused(failure('notFound', 'That worktree is no longer there. Load the list again.'))
@@ -137,14 +138,14 @@ const askRemoval = async (ref: WorktreeRef): Promise<Asked> => {
   if (!lookup.ok) return lookup
   const { found } = lookup
   const { project, path, target, base, branch, unpushed, owner } = found
-  const state = await readWorktreeState(project.path, path, base)
-  if (state === null && path !== null) return { ok: false, refusal: cannotRead() }
+  const { state, fingerprint, problem } = await readWorktree(project.path, { path, target, base, branch })
+  if (problem !== null || (state === null && path !== null)) return { ok: false, refusal: cannotRead() }
   const threads = target === null ? found.threads : threadsOn(threadsNow(), target)
   const running = owner && runningProblem(owner)
   if (running) return { ok: false, refusal: failure('invalidState', running) }
   const block = ref.type === 'listed' ? removalBlock(threads) : null
   if (block !== null) return { ok: false, refusal: failure('invalidState', block) }
-  return { ok: true, found, facts: { path, branch, state, unpushed, threads } }
+  return { ok: true, found, facts: { path, branch, base, state, fingerprint, unpushed, threads } }
 }
 
 const looks = lookShelf()
@@ -153,37 +154,54 @@ const refKey = (ref: WorktreeRef) =>
   ref.type === 'thread' ? `thread ${ref.threadId}` : `listed ${ref.projectId} ${ref.worktreeId}`
 
 const removalKey = (facts: RemovalFacts) =>
-  JSON.stringify([facts.path, facts.state, facts.threads.map((thread) => thread.id), removalLook(facts)])
+  JSON.stringify([
+    facts.path,
+    facts.fingerprint,
+    // A base that moved on takes nothing away.
+    facts.state && { ...facts.state, tips: null },
+    facts.threads.map((thread) => thread.id),
+    removalLook(facts)
+  ])
 
 const showRemoval = (ref: WorktreeRef, facts: RemovalFacts) => ({
   id: looks.put(`remove ${refKey(ref)}`, removalKey(facts)),
   ...removalLook(facts)
 })
 
+const removalAsksAgain = (ref: WorktreeRef, facts: RemovalFacts) =>
+  ok({ type: 'removeWorktree', done: false, look: showRemoval(ref, facts), branchDeleted: false })
+
+// Rust compares the content once more as it deletes. What it kept because of a change is a new question, not an error.
+const removalFailed = async (ref: WorktreeRef, agreed: string, problem: string): Promise<Outcome> => {
+  const again = await askRemoval(ref)
+  return again.ok && removalKey(again.facts) !== agreed
+    ? removalAsksAgain(ref, again.facts)
+    : failure('invalidState', problem)
+}
+
 const remove = async ({ worktree: ref, lookId }: CommandOf<'removeWorktree'>): Promise<Outcome> => {
   const asked = await askRemoval(ref)
   if (!asked.ok) return asked.refusal
   const { found, facts } = asked
-  if (looks.find(lookId, `remove ${refKey(ref)}`) !== removalKey(facts)) {
-    return ok({ type: 'removeWorktree', done: false, look: showRemoval(ref, facts), branchDeleted: false })
-  }
-  const force = (facts.state?.uncommitted ?? 0) > 0
+  const agreed = removalKey(facts)
+  if (looks.find(lookId, `remove ${refKey(ref)}`) !== agreed) return removalAsksAgain(ref, facts)
+  const how = { force: (facts.state?.uncommitted ?? 0) > 0, shown: facts.fingerprint }
   const { project, path, branch, owner } = found
   let branchDeleted = false
   if (owner) {
     const problem = await removeThreadWorktree(owner.id, {
-      force,
+      ...how,
       onRemoved: (deleted) => {
         branchDeleted = deleted
       }
     })
-    if (problem !== null) return failure('invalidState', problem)
+    if (problem !== null) return removalFailed(ref, agreed, problem)
   } else if (path !== null) {
     try {
-      const removed = await removeThreadlessWorktree(project, { path, branch }, force)
+      const removed = await removeThreadlessWorktree(project, { path, branch }, how)
       branchDeleted = removed.branchDeleted
     } catch (error) {
-      return failure('invalidState', errorText(error))
+      return removalFailed(ref, agreed, errorText(error))
     }
   }
   return ok({ type: 'removeWorktree', done: true, look: null, branchDeleted })
@@ -192,17 +210,26 @@ const remove = async ({ worktree: ref, lookId }: CommandOf<'removeWorktree'>): P
 const askMerge = async (threadId: string) => {
   const lookup = ownWorktree(threadHere(threadId), threadId)
   if (!lookup.ok) return lookup
-  const { project, path, owner, threads } = lookup.found
+  const { project, path, target, owner, threads } = lookup.found
   if (!owner?.worktree || path === null) {
     return { ok: false as const, refusal: failure('invalidState', 'Its worktree is not made yet.') }
   }
   const running = runningProblem(owner)
   if (running !== null) return { ok: false as const, refusal: failure('invalidState', running) }
   const { worktree, title } = owner
-  const state = await readWorktreeState(project.path, path, worktree.base)
+  const { base, branch } = worktree
+  const { state, fingerprint } = await readWorktree(project.path, { path, target, base, branch })
   if (state === null) return { ok: false as const, refusal: cannotRead() }
   const look = mergeLook({ worktree, title, state, threads: threads.length })
-  return { ok: true as const, look, key: JSON.stringify([path, state, look]) }
+  const block = mergeRemovalBlock(state, branch)
+  // The state has the commits of both branches.
+  return {
+    ok: true as const,
+    look,
+    key: JSON.stringify([path, fingerprint, state, look]),
+    shown: { fingerprint, tips: state.tips },
+    block
+  }
 }
 
 type AskedMerge = Extract<Awaited<ReturnType<typeof askMerge>>, { ok: true }>
@@ -219,7 +246,8 @@ const merge = async (command: CommandOf<'mergeWorktree'>): Promise<Outcome> => {
   }
   const asked = await askMerge(threadId)
   if (!asked.ok) return asked.refusal
-  if (looks.find(lookId, `merge ${threadId}`) !== asked.key) {
+  if (removeWorktree && asked.block !== null) return failure('invalidState', asked.block)
+  if (looks.take(lookId, `merge ${threadId}`) !== asked.key) {
     return ok({
       type: 'mergeWorktree',
       done: false,
@@ -229,16 +257,25 @@ const merge = async (command: CommandOf<'mergeWorktree'>): Promise<Outcome> => {
       problem: null
     })
   }
+  const { fingerprint, tips } = asked.shown
   let commit: string
   try {
-    const result = await mergeThreadWorktree(threadId, squash)
+    const result = await mergeThreadWorktree(threadId, squash, tips)
     if (result === null) return failure('invalidState', 'An agent works in this worktree. Stop it first.')
     commit = result.commit
   } catch (error) {
     return failure('invalidState', errorText(error))
   }
+  let branchDeleted = false as boolean
   const problem = removeWorktree
-    ? await removeThreadWorktree(threadId, { force: false, keepBranch: !deleteBranch })
+    ? await removeThreadWorktree(threadId, {
+        force: false,
+        shown: fingerprint,
+        keepBranch: !deleteBranch,
+        onRemoved: (deleted) => {
+          branchDeleted = deleted
+        }
+      })
     : null
   return ok({
     type: 'mergeWorktree',
@@ -246,12 +283,20 @@ const merge = async (command: CommandOf<'mergeWorktree'>): Promise<Outcome> => {
     look: null,
     commit,
     removed: removeWorktree && problem === null,
-    problem
+    problem,
+    ...(branchDeleted && { branchDeleted })
   })
 }
 
 const intoParent = async (threadId: string): Promise<Outcome> => {
-  if (!threadHere(threadId)) return noThread(threadId)
+  const thread = threadHere(threadId)
+  if (!thread) return noThread(threadId)
+  if (!canMergeIntoParent(thread, threadsNow())) {
+    return failure(
+      'invalidState',
+      'Only a sub-thread with a worktree of its own can be merged into the thread above it.'
+    )
+  }
   try {
     const result = await mergeFilesIntoParent(threadId)
     switch (result.kind) {

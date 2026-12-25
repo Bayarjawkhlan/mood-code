@@ -8,11 +8,12 @@ import type {
 } from '@mood-code/protocol'
 import { canMergeIntoParent } from '@/features/orchestration/utils'
 import type { Thread, ThreadWorktree } from '@/features/workspace/types'
-import { isUnreadable } from '@/features/worktrees/listing'
+import { isUnreadable, unpushedOf } from '@/features/worktrees/listing'
 import type { ListedWorktree } from '@/features/worktrees/listing'
 import {
   afterwardsNote,
   mergeQuestion,
+  mergeRemovalBlock,
   removalBlock,
   removalQuestion,
   worktreeStateParts
@@ -65,7 +66,7 @@ export const toWorktreeView = (
     ...(cannotRead && { unreadable: true }),
     merged: entry.merged,
     uncommitted: entry.uncommitted,
-    unpushed: cannotRead ? 0 : entry.unpushed,
+    unpushed: unpushedOf(entry) ?? 0,
     ignored: entry.ignored,
     size: entry.size,
     threads: sharers.map(toThreadView),
@@ -91,25 +92,39 @@ export const toRemovedViews = (threads: ReadonlyArray<Thread>, projectIds: Reado
 export type RemovalFacts = {
   path: string | null
   branch: string | null
+  base: string | null
   state: WorktreeState | null
-  // Commits that are on no remote, which a worktree without a thread has no base to compare with.
-  unpushed: number
+  // Another one for every other state of its commits and files, those Git ignores left out.
+  fingerprint: string | null
+  // Commits that are on no remote, which a worktree without a thread has no base to compare with. Null when Git could not
+  // count them.
+  unpushed: number | null
   threads: ReadonlyArray<Thread>
 }
 
-export const removalLook = ({ branch, state, unpushed, threads }: RemovalFacts): Omit<WorktreeLook, 'id'> => {
-  const uncommitted = state?.uncommitted ?? 0
-  const unmerged = state?.unmerged ?? unpushed
-  const { title, lines, confirm } = removalQuestion({ state: state && { ...state, unmerged }, branch, threads })
-  const ignored = state?.exists ? state.ignored : null
+export const removalLook = (facts: RemovalFacts): Omit<WorktreeLook, 'id'> => {
+  const { branch, base, state, unpushed, threads } = facts
+  const here = state?.exists ? state : null
+  const uncommitted = here?.uncommitted ?? 0
+  const unmerged = here === null ? 0 : base === null ? unpushed : here.unmerged
+  const loose = here?.loose.count ?? 0
+  const { title, lines, confirm } = removalQuestion({ state, branch, unmerged, threads })
+  const ignored = here?.ignored ?? null
   return {
     title,
     lines: lines.map(({ text }) => text),
-    losesWork: uncommitted > 0 || unmerged > 0 || (ignored !== null && (ignored.count > 0 || !ignored.complete)),
+    losesWork:
+      uncommitted > 0 ||
+      loose > 0 ||
+      unmerged === null ||
+      unmerged > 0 ||
+      (ignored !== null && (ignored.count > 0 || !ignored.complete)),
     uncommitted,
-    unmerged,
+    unmerged: unmerged ?? 0,
     ignored,
-    confirm
+    confirm,
+    ...(unmerged === null && { unmergedUnknown: true }),
+    ...(here !== null && loose > 0 && { loose: here.loose })
   }
 }
 
@@ -122,6 +137,7 @@ type MergeFacts = {
 
 export const mergeLook = ({ worktree, title, state, threads }: MergeFacts): Omit<WorktreeMergeLook, 'id'> => {
   const { branch, base } = worktree
+  const block = mergeRemovalBlock(state, branch)
   return {
     ...mergeQuestion({ branch, base }),
     branch,
@@ -129,6 +145,7 @@ export const mergeLook = ({ worktree, title, state, threads }: MergeFacts): Omit
     commits: state?.unmerged ?? null,
     squashTitle: title,
     afterwards: afterwardsNote(threads),
-    ignoredText: state ? ignoredLabel(state.ignored) : null
+    ignoredText: state ? ignoredLabel(state.ignored) : null,
+    ...(block !== null && { removeBlocked: block })
   }
 }

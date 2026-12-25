@@ -426,7 +426,17 @@ pub async fn request(handle_tx: mpsc::Sender<Request>, command: Command, name: &
         | Command::ForkThread { .. }
         | Command::RewindThread { .. }
         | Command::GetChanges { .. }
-        | Command::GetChangePatch { .. } => Duration::from_secs(65),
+        | Command::GetChangePatch { .. }
+        | Command::ListWorktrees { .. }
+        | Command::PreviewWorktreeRemoval { .. }
+        | Command::RemoveWorktree { .. }
+        | Command::PreviewWorktreeMerge { .. }
+        | Command::MergeIntoParent { .. }
+        | Command::BringBackWorktree { .. }
+        | Command::SearchThreads { .. }
+        | Command::SearchInFiles { .. } => Duration::from_secs(65),
+        // And 7 minutes for one that runs the project's hooks.
+        Command::MergeWorktree { .. } => Duration::from_secs(7 * 60 + 5),
         _ => Duration::from_secs(30),
     };
     if handle_tx.send(Request { command, reply }).await.is_err() {

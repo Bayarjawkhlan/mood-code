@@ -177,6 +177,10 @@ pub struct JobCard {
     pub read_only: bool,
     pub main: Option<JobMainAction>,
     pub actions: Vec<JobActionKind>,
+    // Somebody else, as in `JobDetail`: the job runs with their access.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub asked_by: Option<JobAsker>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -379,7 +383,8 @@ pub struct JobAsker {
     pub url: Option<String>,
 }
 
-// `outdated`: the last hand-in from before the work went on. `at` names it in `addJobFollowUps`.
+// `outdated`: the last hand-in from before the work went on. `at` names it in `addJobFollowUps`, and `addedFollowUps` are
+// the places in `followUps` that were made into jobs already.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -390,6 +395,9 @@ pub struct JobHandIn {
     // Why the job is done although no file changed.
     pub no_change: Option<String>,
     pub outdated: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<u32>>", optional))]
+    pub added_follow_ups: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

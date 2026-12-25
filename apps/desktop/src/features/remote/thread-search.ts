@@ -16,6 +16,8 @@ import { lastActivityAt } from '@/features/workspace/utils'
 import { MATCH_AFTER_CHARS, MATCH_BEFORE_CHARS, THREAD_SEARCH_PAGE_MS, THREAD_SEARCH_SLICE_MS } from './constants'
 import { isLocal } from './desktop'
 import { failure, ok } from './lookup'
+import { badClient, clientOf, searcherOf, searchersOf } from './searchers'
+import type { Searcher } from './searchers'
 
 // Titles come first, and each group has the newest thread first.
 type Place = { group: 0 | 1; at: number; id: string }
@@ -141,9 +143,11 @@ export const searchPage = async (
   return { found, next: null }
 }
 
-const current = new Map<string, symbol>()
+const current = searchersOf<symbol>()
 
-export const stopThreadSearch = (deviceId: string) => void current.delete(deviceId)
+export const stopThreadSearch = (deviceId: string) => {
+  for (const searcher of current.of(deviceId)) current.delete(searcher)
+}
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -152,13 +156,14 @@ type SummaryOf = (thread: Thread) => ThreadSummary
 const relaySearch = async (
   environmentId: string,
   command: CommandOf<'searchThreads'>,
+  searcher: Searcher,
   summaryOf: SummaryOf
 ): Promise<Outcome> => {
   if (!useEnvironments.getState().environments.some((environment) => environment.id === environmentId)) {
     return failure('notFound', 'That computer is not connected to this one.')
   }
   const { environmentId: _here, ...there } = command
-  const outcome = await relayToEnvironment(environmentId, there)
+  const outcome = await relayToEnvironment(environmentId, { ...there, client: clientOf(searcher) })
   if (outcome.status !== 'ok' || outcome.result.type !== 'searchThreads') return outcome
   const { threads } = useWorkspace.getState()
   const known = new Map(threads.map((thread) => [thread.id, thread]))
@@ -179,15 +184,17 @@ export const searchThreads = async (
   if (query.length > MAX_THREAD_SEARCH_CHARS) {
     return failure('badRequest', `Search for at most ${MAX_THREAD_SEARCH_CHARS} characters.`)
   }
+  const searcher = searcherOf(command, deviceId)
+  if (!searcher) return badClient()
   const phrase = phraseOf(query)
   if (!phrase) return failure('badRequest', 'Say what to search for.')
   const after = cursor === undefined ? null : readCursor(cursor)
   if (cursor !== undefined && environmentId === undefined && !after) {
     return failure('staleCursor', 'Search again from the start.')
   }
-  if (environmentId !== undefined) return relaySearch(environmentId, command, summaryOf)
+  if (environmentId !== undefined) return relaySearch(environmentId, command, searcher, summaryOf)
   const token = Symbol(query)
-  current.set(deviceId, token)
+  current.set(searcher, token)
   const threads = useWorkspace.getState().threads.filter((thread) => !isHiddenThread(thread) && !isUnlisted(thread))
   try {
     const { found, next } = await searchPage(threads, phrase, after, {
@@ -195,7 +202,7 @@ export const searchThreads = async (
       pageMs: THREAD_SEARCH_PAGE_MS,
       pause: async () => {
         await nextTask()
-        return current.get(deviceId) === token
+        return current.get(searcher) === token
       },
       now: () => performance.now()
     })
@@ -218,6 +225,6 @@ export const searchThreads = async (
     if (error instanceof Stopped) return failure('invalidState', 'A newer search took its place.')
     throw error
   } finally {
-    if (current.get(deviceId) === token) current.delete(deviceId)
+    if (current.get(searcher) === token) current.delete(searcher)
   }
 }

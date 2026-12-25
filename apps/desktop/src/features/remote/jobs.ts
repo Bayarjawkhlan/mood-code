@@ -18,13 +18,13 @@ import {
   draftOfJob,
   dropHowQuestion,
   emptyDraft,
-  followUpDrafts,
   jobProjects,
   keepReview,
   mayStop,
   offersAuto,
   planAfterAll,
   pointsOf,
+  putFollowUps,
   putJobs,
   queueAs,
   remembersReview,
@@ -158,7 +158,7 @@ const addFollowUps = (job: Job, { at, picks }: CommandOf<'addJobFollowUps'>): Ou
   if (titles.length === 0 || titles.length < picks.length || !titles.every((title) => title !== undefined)) {
     return failure('badRequest', 'Pick follow-ups from the list.')
   }
-  const jobs = putJobs(followUpDrafts(job, titles))
+  const jobs = putFollowUps(job, titles)
   return jobs === null ? boardFull() : ok({ type: 'addJobFollowUps', jobIds: jobs.map(({ id }) => id) })
 }
 

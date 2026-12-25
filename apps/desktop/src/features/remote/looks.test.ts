@@ -15,6 +15,14 @@ describe('lookShelf', () => {
     expect(shelf.find('other', 'project a')).toBeNull()
   })
 
+  it('gives what must not happen twice only once, and never for something else', () => {
+    const shelf = lookShelf()
+    const id = shelf.put('merge a', 'facts')
+    expect(shelf.take(id, 'merge b')).toBeNull()
+    expect(shelf.take(id, 'merge a')).toBe('facts')
+    expect(shelf.take(id, 'merge a')).toBeNull()
+  })
+
   it('forgets one that is old or that many came after', () => {
     vi.useFakeTimers()
     const shelf = lookShelf()

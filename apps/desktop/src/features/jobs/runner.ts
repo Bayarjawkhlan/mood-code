@@ -916,7 +916,7 @@ const dropWorktree = async (job: Pick<Job, 'threadId' | 'projectId'>, shown: Job
   }
   if (remains && !isCoveredBy(remains, shown)) return t`Its worktree changed since you looked, so its work was kept.`
   if (job.threadId === null || !findThread(job.threadId)?.worktree) return null
-  const problem = await removeThreadWorktree(job.threadId, { force: true })
+  const problem = await removeThreadWorktree(job.threadId, { force: true, shown: shown.fingerprint })
   return problem === null ? null : t`Its worktree could not be deleted, so its work was kept: ${problem}`
 }
 

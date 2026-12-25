@@ -68,6 +68,8 @@ const context = (waiting: Array<string> = []): RunContext => ({
   environmentName: (environmentId) => (environmentId === 'env-1' ? 'Build box' : environmentId)
 })
 
+const NO_JOBS = { byThread: new Map<string, string>(), alone: [] }
+
 describe('inboxView', () => {
   it('sends thread ids with their reason and counts needs you plus unread', () => {
     const inbox: Inbox = {
@@ -78,7 +80,7 @@ describe('inboxView', () => {
       working: [{ thread: thread('c'), reason: 'running' }],
       unread: [{ thread: thread('d'), reason: 'done' }]
     }
-    expect(inboxView(inbox)).toEqual({
+    expect(inboxView(inbox, NO_JOBS)).toEqual({
       needsYou: [
         { threadId: 'a', reason: 'approval' },
         { threadId: 'b', reason: 'failed' }
@@ -91,8 +93,9 @@ describe('inboxView', () => {
 
   it('sends a job that needs the user as a question, not as a failure', () => {
     const entry = { thread: thread('j'), reason: 'job' as const }
-    const sent = inboxView({ needsYou: [entry], working: [], unread: [] })
-    expect(sent.needsYou).toEqual([{ threadId: 'j', reason: 'question' }])
+    const jobs = { byThread: new Map([['j', 'job-1']]), alone: [] }
+    const sent = inboxView({ needsYou: [entry], working: [], unread: [] }, jobs)
+    expect(sent).toMatchObject({ needsYou: [{ threadId: 'j', reason: 'question', jobId: 'job-1' }], count: 1 })
   })
 })
 
@@ -117,6 +120,11 @@ describe('toScheduleRunView', () => {
     const skipped = run({ threadId: null, status: 'skipped', reason: 'still running' })
     expect(toScheduleRunView(skipped, context(['t1']))).toMatchObject({ needsYou: false, reason: 'still running' })
     expect(toScheduleRunView(skipped, context())).not.toHaveProperty('environmentName')
+  })
+
+  it('never sends what a check printed', () => {
+    const skipped = run({ threadId: null, status: 'skipped', reason: 'by its check, exit code 1', result: 'TOKEN=abc' })
+    expect(JSON.stringify(toScheduleRunView(skipped, context()))).not.toContain('TOKEN')
   })
 })
 

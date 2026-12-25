@@ -12,6 +12,9 @@ const UNREADABLE = 0xffffffff
 
 export const isUnreadable = (entry: WorktreeEntry) => entry.unpushed === UNREADABLE
 
+// Null when Git could not count them.
+export const unpushedOf = (entry: WorktreeEntry) => (isUnreadable(entry) ? null : entry.unpushed)
+
 export const isClean = ({ missing, uncommitted, unpushed, ignored }: WorktreeEntry) =>
   !missing && uncommitted === 0 && unpushed === 0 && ignored.count === 0 && ignored.complete
 

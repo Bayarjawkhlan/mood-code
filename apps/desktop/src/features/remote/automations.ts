@@ -27,7 +27,7 @@ import {
   filledPluginTemplate,
   filledTemplate,
   newDraft,
-  saveSchedule,
+  saveScheduleAsRead,
   setAllPaused,
   templateFields,
   testDraft,
@@ -234,18 +234,20 @@ const create = async ({ draft: input, templateId, paused }: CommandOf<'createAut
   return ok({ type: 'createAutomation', scheduleId: id })
 }
 
+const changedMeanwhile = () => failure('invalidState', 'It was changed in the meantime. Open it again.')
+
 const save = async ({ version, draft: input }: CommandOf<'saveAutomation'>, schedule: Schedule): Promise<Outcome> => {
   const base = await storedDraft(schedule)
   if ((await draftVersion(base)) !== version) {
-    return failure('invalidState', 'It was changed on the desktop in the meantime. Open it again.')
+    return changedMeanwhile()
   }
   const read = await readDraft(input, base)
   if (!read.ok) return failure('badRequest', read.message)
   const problem = await saveProblem(read.draft, schedule.id)
   if (problem !== null) return failure('badRequest', problem)
   if (!findSchedule(schedule.id)) return noSchedule(schedule.id)
-  await saveSchedule(schedule.id, read.draft)
-  return ok({ type: 'saveAutomation' })
+  // Another save can have gone through since the version was compared.
+  return (await saveScheduleAsRead(schedule.id, read.draft, base)) ? ok({ type: 'saveAutomation' }) : changedMeanwhile()
 }
 
 const test = async (command: CommandOf<'testAutomation'>): Promise<Outcome> => {
@@ -297,7 +299,11 @@ const answerImprovement = async (
   if ((await improvementFingerprint(files)) !== fingerprint) {
     return failure('invalidState', 'The instructions changed in the meantime. Read them again.')
   }
-  await applyImprovement(schedule.id, apply)
+  try {
+    await applyImprovement(schedule.id, apply, files)
+  } catch (error) {
+    return failure('invalidState', errorText(error))
+  }
   return ok({ type: 'answerAutomationImprovement' })
 }
 

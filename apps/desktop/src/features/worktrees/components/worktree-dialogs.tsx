@@ -17,14 +17,14 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
-import type { WorktreeState } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { GitMergeIcon } from 'lucide-react'
-import { afterwardsNote, mergeQuestion, removalQuestion } from '../questions'
+import { afterwardsNote, mergeQuestion, mergeRemovalBlock, removalQuestion } from '../questions'
 import { useWorktreeDialog } from '../store'
 import { threadsOn, worktreeTarget } from '../targets'
 import type { UnusedWorktree } from '../types'
-import { deleteListedWorktree, deleteThreadWorktree, ignoredLabel, mergeWorktree, readWorktreeState } from '../utils'
+import { deleteListedWorktree, deleteThreadWorktree, ignoredLabel, mergeWorktree, readWorktree } from '../utils'
+import type { WorktreeReading } from '../utils'
 
 export const WorktreeDialogs = () => {
   const request = useWorktreeDialog((state) => state.request)
@@ -62,23 +62,19 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
   const sharers = useSharers(thread)
 
   const [mode, setMode] = useState<'merge' | 'squash'>('squash')
-  const [deletesWorktree, setDeletesWorktree] = useState(true)
+  const [wantsDelete, setWantsDelete] = useState(true)
   const [deletesBranch, setDeletesBranch] = useState(false)
-  const [state, setState] = useState<WorktreeState | null>(null)
   const [isBusy, setIsBusy] = useState(false)
 
   const root = useProjectPath(thread)
   const path = thread.worktree?.path ?? null
+  const target = thread.worktree ? worktreeTarget(thread.worktree) : null
   const base = thread.worktree?.base ?? ''
-  useEffect(() => {
-    let isCurrent = true
-    void readWorktreeState(root, path, base).then((next) => {
-      if (isCurrent) setState(next)
-    })
-    return () => {
-      isCurrent = false
-    }
-  }, [root, path, base])
+  const branch = thread.worktree?.branch ?? ''
+  const { reading } = useReading({ root, path, target, base, branch })
+  const state = reading?.state ?? null
+  const block = mergeRemovalBlock(state, branch)
+  const deletesWorktree = wantsDelete && block === null
 
   const handleMerge = async () => {
     setIsBusy(true)
@@ -90,7 +86,6 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
 
   const unmerged = state?.unmerged ?? null
   const ignored = state ? ignoredLabel(state.ignored) : null
-  const branch = thread.worktree?.branch ?? ''
   const title = thread.title
   const question = mergeQuestion({ branch, base })
   return (
@@ -129,12 +124,13 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
           <Label className='flex items-start gap-2 font-normal'>
             <Checkbox
               checked={deletesWorktree}
-              onCheckedChange={(checked) => setDeletesWorktree(checked === true)}
+              disabled={block !== null}
+              onCheckedChange={(checked) => setWantsDelete(checked === true)}
               className='mt-0.5'
             />
             <span className='flex flex-col gap-0.5'>
               <Trans>Delete the worktree</Trans>
-              <span className='text-xs text-muted-foreground'>{afterwardsNote(sharers.length)}</span>
+              <span className='text-xs text-muted-foreground'>{block ?? afterwardsNote(sharers.length)}</span>
               {deletesWorktree && ignored !== null ? <span className='text-xs text-warn'>{ignored}</span> : null}
             </span>
           </Label>
@@ -190,10 +186,11 @@ const DeleteThreadWorktreeDialog = ({ thread, onClose }: DialogProps) => {
     <DeleteDialog
       root={root}
       path={thread.worktree?.path ?? null}
+      target={thread.worktree ? worktreeTarget(thread.worktree) : null}
       base={thread.worktree?.base ?? null}
       branch={thread.worktree?.branch ?? ''}
       threads={sharers}
-      onDelete={(force) => deleteThreadWorktree(thread.id, force)}
+      onDelete={({ force, shown }) => deleteThreadWorktree(thread.id, force, { shown })}
       onClose={onClose}
     />
   )
@@ -205,60 +202,83 @@ const DeleteUnusedDialog = ({ project, entry, onClose }: DeleteUnusedDialogProps
   <DeleteDialog
     root={project.path}
     path={entry.path}
+    target={entry.path}
     base={null}
     branch={entry.branch}
     threads={[]}
-    onDelete={(force) => deleteListedWorktree(project, entry, force)}
+    onDelete={(agreed) => deleteListedWorktree(project, entry, agreed)}
     onClose={onClose}
   />
 )
 
-type DeleteDialogProps = {
+type Place = {
   root: string | null
   path: string | null
+  target: string | null
   base: string | null
   branch: string | null
-  threads: Array<Thread>
-  onDelete: (force: boolean) => Promise<boolean>
-  onClose: () => void
 }
 
-const DeleteDialog = ({ root, path, base, branch, threads, onDelete, onClose }: DeleteDialogProps) => {
-  const [state, setState] = useState<WorktreeState | null>(null)
-  const [isLoaded, setIsLoaded] = useState(false)
-  const [isConfirming, setIsConfirming] = useState(false)
-  const [isBusy, setIsBusy] = useState(false)
+const useReading = ({ root, path, target, base, branch }: Place) => {
+  const [reading, setReading] = useState<WorktreeReading | null>(null)
+  const [check, setCheck] = useState(0)
+  const [checked, setChecked] = useState<number | null>(null)
 
   useEffect(() => {
     let isCurrent = true
-    void readWorktreeState(root, path, base).then((next) => {
+    void readWorktree(root, { path, target, base, branch }).then((next) => {
       if (!isCurrent) return
-      setState(next)
-      setIsLoaded(true)
+      setReading(next)
+      setChecked(check)
     })
     return () => {
       isCurrent = false
     }
-  }, [root, path, base])
+  }, [root, path, target, base, branch, check])
+
+  const readAgain = () => setCheck((current) => current + 1)
+  return { reading, isReading: checked !== check, readAgain }
+}
+
+type DeleteDialogProps = Place & {
+  threads: Array<Thread>
+  onDelete: (agreed: { force: boolean; shown: string | null }) => Promise<boolean>
+  onClose: () => void
+}
+
+const DeleteDialog = ({ root, path, target, base, branch, threads, onDelete, onClose }: DeleteDialogProps) => {
+  const { reading, isReading, readAgain } = useReading({ root, path, target, base, branch })
+  const [isConfirming, setIsConfirming] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
 
   useCatalog()
 
+  const state = reading?.state ?? null
+  const problem = reading?.problem ?? null
+  const unmerged = base === null || !state?.exists ? 0 : state.unmerged
+  const { title, lines, confirm } = removalQuestion({ state, problem, branch, unmerged, threads })
   const uncommitted = state?.uncommitted ?? 0
-  const needsSecondConfirm = uncommitted > 0 && !isConfirming
+  const losesWork = uncommitted > 0 || (state?.loose.count ?? 0) > 0
 
   const handleDelete = async () => {
-    if (needsSecondConfirm) {
+    if (confirm !== null && !isConfirming) {
       setIsConfirming(true)
       return
     }
     setIsBusy(true)
-    const deleted = await onDelete(uncommitted > 0)
+    const deleted = await onDelete({ force: uncommitted > 0, shown: reading?.fingerprint ?? null })
     setIsBusy(false)
-    if (deleted) onClose()
+    if (deleted) {
+      onClose()
+      return
+    }
+    // It may have been kept because it changed, so what is asked has to be true again.
+    setIsConfirming(false)
+    readAgain()
   }
 
   const isRunning = threads.some((thread) => thread.turnStartedAt !== null)
-  const { title, lines, confirm } = removalQuestion({ state, branch, threads })
+  const canDelete = !isReading && problem === null && !isBusy && !isRunning
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
@@ -277,8 +297,8 @@ const DeleteDialog = ({ root, path, base, branch, threads, onDelete, onClose }: 
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
           </AlertDialogCancel>
-          <Button variant='destructive' disabled={!isLoaded || isBusy || isRunning} onClick={() => void handleDelete()}>
-            {isConfirming ? <Trans>Delete and lose changes</Trans> : <Trans>Delete worktree</Trans>}
+          <Button variant='destructive' disabled={!canDelete} onClick={() => void handleDelete()}>
+            {isConfirming && losesWork ? <Trans>Delete and lose changes</Trans> : <Trans>Delete worktree</Trans>}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

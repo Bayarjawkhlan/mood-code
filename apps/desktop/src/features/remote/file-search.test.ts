@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileSearchQuery, Outcome } from '@mood-code/protocol'
 import '@/lib/test-page'
+import { remoteKey } from '@/features/environments/mirror'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
@@ -14,13 +15,20 @@ const app = vi.hoisted(() => ({
   problem: null as unknown,
   // Holds a search open until it is cancelled.
   waits: false,
-  ends: new Map<number, () => void>()
+  ends: new Map<number, () => void>(),
+  relayed: [] as Array<unknown>
 }))
 
 vi.mock('@/lib/ipc', async (original) => {
   const actual = await original<typeof Ipc>()
   const ipc = {
     ...actual.ipc,
+    environmentRequest: (_id: string, command: { type: string }) => {
+      app.relayed.push(command)
+      return command.type === 'searchInFiles'
+        ? new Promise<never>(() => {})
+        : Promise.resolve({ status: 'ok', result: { type: command.type } })
+    },
     searchCancel: (id: number, lane: string) => {
       app.cancelled.push(lane)
       app.ends.get(id)?.()
@@ -71,7 +79,7 @@ const resultOf = (outcome: Outcome) => {
 }
 
 beforeEach(() => {
-  Object.assign(app, { files: [], cancelled: [], problem: null, waits: false, ends: new Map() })
+  Object.assign(app, { files: [], cancelled: [], problem: null, waits: false, ends: new Map(), relayed: [] })
   const project: Project = {
     id: 'p1' as ProjectId,
     name: 'App',
@@ -132,6 +140,13 @@ describe('searchInFiles', () => {
     })
   })
 
+  it('gives no text of a file that a link leads to outside the project', async () => {
+    app.files = [{ ...file(`${ROOT}/link.ts`), locked: { type: 'outside' } }, file(`${ROOT}/a.ts`), file('/etc/passwd')]
+    const result = resultOf(await search())
+    expect(result.files.map(({ path }) => path)).toEqual(['a.ts'])
+    expect(result).toMatchObject({ matches: 1, leftOut: 4 })
+  })
+
   it('says what is wrong with a pattern', async () => {
     app.problem = { type: 'pattern', message: 'unclosed group' }
     expect(resultOf(await search(1, { pattern: '(', isRegex: true })).problem).toContain('unclosed group')
@@ -158,6 +173,37 @@ describe('searchInFiles', () => {
     expect(new Set(app.cancelled).size).toBe(2)
     stopFileSearch('phone')
     expect(resultOf(await newer).stopped).toBe(true)
+  })
+
+  it('keeps the searches of two phones behind one desktop apart', async () => {
+    app.waits = true
+    const searchFor = (client: string) =>
+      handleFileSearchCommand(
+        { type: 'searchInFiles', projectId: 'p1', searchId: 1, query: { pattern: 'TODO' }, client },
+        'desktop'
+      )
+    const [first, second] = [searchFor('phone-a'), searchFor('phone-b')]
+    expect(app.cancelled).toEqual([])
+    const again = searchFor('phone-a')
+    expect(resultOf(await first).stopped).toBe(true)
+    expect(new Set(app.cancelled).size).toBe(1)
+    stopFileSearch('desktop')
+    expect(resultOf(await second).stopped).toBe(true)
+    expect(resultOf(await again).stopped).toBe(true)
+  })
+
+  it('names the phone when it passes a search or its cancel on', () => {
+    const id = remoteKey('env', 'p9')
+    useWorkspace.setState(({ projects }) => ({
+      projects: projects.map((project) => ({ ...project, id: id as ProjectId, environmentId: 'env' }))
+    }))
+    const query = { pattern: 'TODO' }
+    void handleFileSearchCommand({ type: 'searchInFiles', projectId: id, searchId: 1, query }, 'phone-a')
+    stopFileSearch('phone-a')
+    expect(app.relayed).toMatchObject([
+      { type: 'searchInFiles', projectId: 'p9', client: 'phone-a' },
+      { type: 'cancelSearchInFiles', projectId: 'p9', searchId: 1, client: 'phone-a' }
+    ])
   })
 
   it('cancels once more, for a cancel that came before the start', async () => {

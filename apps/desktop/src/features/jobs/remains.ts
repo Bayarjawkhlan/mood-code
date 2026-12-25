@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { useWorkspace } from '@/features/workspace/store'
 import { threadsOn, worktreeTarget } from '@/features/worktrees/targets'
 import { ipc } from '@/lib/ipc'
@@ -27,6 +27,12 @@ export type Remains = JobRemains | { problem: string } | null
 export const isReadable = (remains: Remains | undefined): remains is JobRemains =>
   remains != null && !('problem' in remains)
 
+const looseProblem = (count: number) =>
+  plural(count, {
+    one: '# commit in it is on no branch. Delete the worktree from its thread, which names it.',
+    other: '# commits in it are on no branch. Delete the worktree from its thread, which names them.'
+  })
+
 export const readRemains = async (job: Pick<Job, 'threadId' | 'projectId'>): Promise<Remains> => {
   const { projects, threads } = useWorkspace.getState()
   const worktree = threads.find((thread) => thread.id === job.threadId)?.worktree
@@ -41,7 +47,9 @@ export const readRemains = async (job: Pick<Job, 'threadId' | 'projectId'>): Pro
     // Before the counts, so that nothing written in between passes for something that was shown.
     const fingerprint = await ipc.jobFingerprint(target)
     if (fingerprint === null) return null
-    const { uncommitted, ignored, unmerged } = await ipc.worktreeState(root, target, base)
+    const { uncommitted, ignored, unmerged, loose } = await ipc.worktreeState(root, target, base, branch)
+    // Throwing a job away keeps or names what is on its branch, and nothing asks about these.
+    if (loose.count > 0) return { problem: looseProblem(loose.count) }
     const only = (unmerged ?? 0) > 0 ? await ipc.jobCommits(root, base, branch) : []
     return { fingerprint, branch, uncommitted, ignored, commits: unmerged, only, sharers }
   } catch (error) {

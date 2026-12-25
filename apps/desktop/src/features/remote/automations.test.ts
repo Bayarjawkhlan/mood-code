@@ -18,7 +18,7 @@ const app = vi.hoisted(() => ({
   cleared: [] as Array<string>,
   proposals: new Map<string, AutomationChange>(),
   answered: [] as Array<boolean>,
-  resolved: [] as Array<boolean>
+  resolved: [] as Array<{ apply: boolean; shown: unknown }>
 }))
 
 vi.mock('@/lib/ipc', async (original) => {
@@ -28,8 +28,8 @@ vi.mock('@/lib/ipc', async (original) => {
     scheduleWriteInstructions: (id: string, instructions: string) => {
       app.files.set(id, { instructions, proposed: null })
     },
-    scheduleResolveProposal: (_id: string, apply: boolean) => {
-      app.resolved.push(apply)
+    scheduleResolveProposal: (_id: string, apply: boolean, shown: unknown) => {
+      app.resolved.push({ apply, shown })
     },
     schedulePreview: (repeat: { type: string; cron?: string }) => {
       if (repeat.cron === '9 9 9 9 9') throw new Error('No such day')
@@ -169,6 +169,15 @@ describe('an automation on the phone', () => {
     expect(saved()?.check?.command).toBe('other')
   })
 
+  it('takes one of two saves that were made from the same version', async () => {
+    const { draft, version } = await detail()
+    const save = (name: string) =>
+      handleAutomationCommand({ type: 'saveAutomation', scheduleId: 's1', version, draft: { ...draft, name } })
+    const outcomes = await Promise.all([save('First'), save('Second')])
+    expect(outcomes.map(codeOf).toSorted()).toEqual(['invalidState', 'ok'])
+    expect(saved()?.name).toBe(codeOf(outcomes[0]) === 'ok' ? 'First' : 'Second')
+  })
+
   it('names the rules a save would take away, and what is wrong with a draft', async () => {
     app.rules = 3
     const { draft } = await detail()
@@ -241,7 +250,7 @@ describe('an automation on the phone', () => {
       await handleAutomationCommand({ ...answer, fingerprint: again.improvement?.fingerprint ?? '' }),
       'answerAutomationImprovement'
     )
-    expect(app.resolved).toEqual([true])
+    expect(app.resolved).toEqual([{ apply: true, shown: { instructions: 'a', proposed: 'c' } }])
   })
 })
 

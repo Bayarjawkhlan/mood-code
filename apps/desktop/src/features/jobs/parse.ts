@@ -185,6 +185,7 @@ const parseHandIn = (raw: unknown): HandIn | null =>
         summary: raw.summary,
         checks: parseList(raw.checks, parseHandInCheck),
         followUps: textsOf(raw.followUps),
+        ...(Array.isArray(raw.added) && { added: textsOf(raw.added) }),
         noChange: stringOr(raw.noChange, null)
       }
     : null

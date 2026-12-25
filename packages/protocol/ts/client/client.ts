@@ -16,8 +16,65 @@ const SLOW_COMMANDS: ReadonlySet<CommandType> = new Set([
   'forkThread',
   'rewindThread',
   'getChanges',
-  'getChangePatch'
+  'getChangePatch',
+  'getJob',
+  'getJobChanges',
+  'getJobChangePatch',
+  'previewJob',
+  'actOnJob',
+  'previewJobsMerge',
+  'mergeJobs',
+  'undoJobsMerge',
+  'getIssueSources',
+  'listIssues',
+  'listIssueLabels',
+  'getIssue',
+  'addJobsFromIssues',
+  'getAutomation',
+  'newAutomationDraft',
+  'reviewAutomation',
+  'createAutomation',
+  'saveAutomation',
+  'testAutomation',
+  'answerAutomationProposal',
+  'listFolders',
+  'addProject',
+  'listWorktrees',
+  'previewWorktreeRemoval',
+  'removeWorktree',
+  'previewWorktreeMerge',
+  'mergeIntoParent',
+  'bringBackWorktree',
+  'searchThreads',
+  'searchInFiles',
+  'searchSessions',
+  'getSession',
+  'importSession',
+  'setServerSetting',
+  'listAccountModels',
+  'setAccountModel',
+  'listSimulators',
+  'shutDownSimulator',
+  'watchSimulator'
 ])
+// These run the project's hooks, and the desktop gives itself 7 minutes.
+const HOOKED_REQUEST_TIMEOUT_MS = 7 * 60_000 + 5_000
+const HOOKED_COMMANDS: ReadonlySet<CommandType> = new Set([
+  'gitGenerateMessage',
+  'gitCommit',
+  'gitPush',
+  'mergeWorktree',
+  // A first boot moves the simulator's data over, and the desktop gives it 6 minutes.
+  'openSimulator'
+])
+// Longer than the 10 minutes the desktop gives an input, whose first one may have to build the tool that taps.
+const SIMULATOR_INPUT_TIMEOUT_MS = 10 * 60_000 + 5_000
+
+const usualTimeout = (type: CommandType) => {
+  if (type === 'sendSimulatorInput') return SIMULATOR_INPUT_TIMEOUT_MS
+  if (HOOKED_COMMANDS.has(type)) return HOOKED_REQUEST_TIMEOUT_MS
+  return SLOW_COMMANDS.has(type) ? SLOW_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS
+}
 
 export type RequestOptions = { timeoutMs?: number }
 
@@ -52,8 +109,7 @@ function localError(code: ProtocolError['code'], message: string, retryable: boo
 
 export function createClient(channel: SecureChannel, options: ClientOptions = {}): ProtocolClient {
   const randomBytes = options.randomBytes ?? systemRandomBytes
-  const timeoutOf = (type: CommandType) =>
-    options.requestTimeoutMs ?? (SLOW_COMMANDS.has(type) ? SLOW_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS)
+  const timeoutOf = (type: CommandType) => options.requestTimeoutMs ?? usualTimeout(type)
   const pending = new Map<string, Pending>()
   const eventListeners = new Set<(event: Event) => void>()
   const closeListeners = new Set<(code: number, reason: string) => void>()

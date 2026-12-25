@@ -1,7 +1,7 @@
 import type { CommandOf, InboxView, Outcome, ScheduleView } from '@mood-code/protocol'
 import { useEnvironments } from '@/features/environments/store'
 import { inboxOf } from '@/features/inbox/sections'
-import { jobThreadStates } from '@/features/jobs/rules'
+import { jobThreadStates, jobsWithoutThread } from '@/features/jobs/rules'
 import { useJobs } from '@/features/jobs/store'
 import { scheduleStatusLabel } from '@/features/schedules/labels'
 import { nextTimeOf } from '@/features/schedules/next-times'
@@ -20,16 +20,20 @@ type ScheduleCommand = CommandOf<
   'listSchedules' | 'getScheduleHistory' | 'runSchedule' | 'setScheduleEnabled' | 'markScheduleRead'
 >
 
-export const currentInbox = (now: number): InboxView =>
-  inboxView(
-    inboxOf(
-      useWorkspace.getState().threads,
-      useApprovals.getState().byThread,
-      useQuestions.getState().byThread,
-      now,
-      jobThreadStates(useJobs.getState().jobs, useJobs.getState().views)
+export const currentInbox = (now: number): InboxView => {
+  const { threads } = useWorkspace.getState()
+  const { jobs, views } = useJobs.getState()
+  const states = jobThreadStates(jobs, views)
+  const byThread = new Map(
+    jobs.flatMap(({ id, threadId }) =>
+      threadId !== null && states.get(threadId) === 'needsYou' ? [[threadId, id]] : []
     )
   )
+  return inboxView(inboxOf(threads, useApprovals.getState().byThread, useQuestions.getState().byThread, now, states), {
+    byThread,
+    alone: jobsWithoutThread(jobs, views, threads).map(({ job }) => job.id)
+  })
+}
 
 const runContext = (): RunContext => {
   const approvals = useApprovals.getState().byThread

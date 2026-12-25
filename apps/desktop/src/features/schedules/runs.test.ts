@@ -7,7 +7,7 @@ import type { Project, ProjectId } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
 import type { AutomationEvent, SessionEvent } from '@/lib/ipc'
 import { PULSE_MS, SETTLE_DELAY_MS } from './constants'
-import { requestBy, requestRun, runNow, startRuns } from './runs'
+import { lastResultOf, requestBy, requestRun, runNow, startRuns } from './runs'
 import { useSchedules } from './store'
 import type { Schedule, ScheduleDraft, ScheduleRun } from './types'
 import {
@@ -408,5 +408,15 @@ describe('always-allow rules', () => {
       await saveSchedule('s', { ...base, ...change })
       expect(app.log).toEqual(['clear s'])
     }
+  })
+})
+
+describe('lastResultOf', () => {
+  it('is never what the check of a skipped run printed', () => {
+    const run = (id: string, status: ScheduleRun['status'], result: string | null) =>
+      ({ id, status, result }) as ScheduleRun
+    const runs = [run('now', 'running', null), run('b', 'skipped', 'TOKEN=abc'), run('a', 'done', 'All good.')]
+    expect(lastResultOf({ history: runs }, 'now')).toBe('All good.')
+    expect(lastResultOf({ history: runs.slice(0, 2) }, 'now')).toBeNull()
   })
 })

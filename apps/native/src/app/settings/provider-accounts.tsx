@@ -11,6 +11,7 @@ import { errorMessage, request } from '@/connection/session'
 import { Footnote } from '@/features/settings/rows'
 import { ServerNotice, useServerSettingsScreen } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { heldAct } from '@/lib/ask-first'
 import { useActiveDesktop, useCapability } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
@@ -57,7 +58,7 @@ function AccountCard({ account, machine, hasModels, separator }: CardProps) {
       t`New threads on ${machine} cannot use this account until it signs in again.`,
       [
         { text: t`Cancel`, style: 'cancel' },
-        { text: t`Sign out`, style: 'destructive', onPress: () => void run('signOut') }
+        { text: t`Sign out`, style: 'destructive', onPress: heldAct(() => void run('signOut')) }
       ]
     )
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { Alert, Keyboard, Pressable, View } from 'react-native'
+import { Keyboard, Pressable, View } from 'react-native'
 
 import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import { plural } from '@lingui/core/macro'
@@ -23,10 +23,11 @@ import {
   dropTrigger,
   formOf,
   isEqual,
+  rebase,
   setWhen,
   suggestedName
 } from '@/features/automations/draft'
-import { type Editing, keepEditing, keptEditing } from '@/features/automations/kept'
+import { type Editing, editingKeeper, keptEditing } from '@/features/automations/kept'
 import { TRIGGER_KINDS, VARIABLES, optionsText } from '@/features/automations/labels'
 import { OptionFields } from '@/features/automations/options'
 import { CommandBox, Summary } from '@/features/automations/summary'
@@ -39,6 +40,7 @@ import { Field } from '@/features/jobs/form-parts'
 import { FormSheet } from '@/features/jobs/form-sheet'
 import { CancelHeader, Label } from '@/features/jobs/sheet'
 import { confirmFullAccess } from '@/features/security/confirm-full-access'
+import { askFirst } from '@/lib/ask-first'
 import { useBusy } from '@/lib/use-busy'
 import { useConnection } from '@/stores/connection'
 import { useSchedules } from '@/stores/schedules'
@@ -74,6 +76,7 @@ export default function AutomationEditorSheet() {
   const { scheduleId, templateId, projectId } = params
   const what = scheduleId ?? `new ${templateId ?? ''} ${projectId ?? ''}`
   const [editing, setEditing] = useState<Editing | null>(() => keptEditing(what))
+  const [keep] = useState(() => editingKeeper(what))
   const [note, setNote] = useState<Note>(editing ? 'kept' : null)
   const [error, setError] = useState<string | null>(null)
 
@@ -112,13 +115,14 @@ export default function AutomationEditorSheet() {
     <Editor
       title={title}
       what={what}
+      onKeep={keep}
       templateId={templateId}
       editing={editing}
       note={note}
       onNote={setNote}
       onChange={setEditing}
       onStartOver={() => {
-        keepEditing(what, null)
+        keep(null)
         setNote(null)
         setEditing(null)
       }}
@@ -132,12 +136,14 @@ type EditorProps = {
   templateId: string | undefined
   editing: Editing
   note: Note
+  onKeep: (editing: Editing | null) => void
   onNote: (note: Note) => void
   onChange: (editing: Editing) => void
   onStartOver: () => void
 }
 
-function Editor({ title, what, templateId, editing, note, onNote, onChange, onStartOver }: EditorProps) {
+function Editor(props: EditorProps) {
+  const { title, what, templateId, editing, note, onKeep, onNote, onChange, onStartOver } = props
   const theme = useTheme()
   const { t } = useLingui()
   const connected = useConnection((state) => state.status.kind === 'connected')
@@ -151,6 +157,8 @@ function Editor({ title, what, templateId, editing, note, onNote, onChange, onSt
   const [showsOptions, setShowsOptions] = useState(false)
   const [isFullConfirmed, setIsFullConfirmed] = useState(false)
   const [busy, run] = useBusy()
+  // A save closes the sheet, so what is typed while it runs would be lost.
+  const [saving, setSaving] = useState(false)
   // An answer can come after more was typed, so what is on screen is read here and not from the closure.
   const latest = useRef(editing)
   const isDone = useRef(false)
@@ -161,12 +169,9 @@ function Editor({ title, what, templateId, editing, note, onNote, onChange, onSt
   useEffect(
     () => () => {
       const { current } = latest
-      keepEditing(
-        what,
-        isDone.current || isEqual(draftOf(current.form), draftOf(formOf(current.base))) ? null : current
-      )
+      onKeep(isDone.current || isEqual(draftOf(current.form), draftOf(formOf(current.base))) ? null : current)
     },
-    [what]
+    [onKeep]
   )
 
   const setForm = (next: typeof form) => {
@@ -206,47 +211,51 @@ function Editor({ title, what, templateId, editing, note, onNote, onChange, onSt
   const finish = (id: string) => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     isDone.current = true
-    keepEditing(what, null)
+    onKeep(null)
     if (what === id) router.back()
     else openPage(id)
   }
 
   const save = async () => {
     if (!(await isAccessConfirmed(draft))) return
+    if (review && review.losesRules > 0 && saved !== null && !(await losesRules(review.losesRules))) return
+    Keyboard.dismiss()
+    setSaving(true)
+    await send().finally(() => setSaving(false))
+  }
+
+  const send = async () => {
     if (saved === null) {
       const id = await createAutomation(draft, templateId)
       if (id !== null) finish(id)
       return
     }
-    if (review && review.losesRules > 0 && !(await losesRules(review.losesRules))) return
     const outcome = await saveAutomation(saved, base, draft)
     if (outcome.type === 'saved') return finish(saved.scheduleId)
     if (outcome.type === 'failed') return
     const { draft: merged, base: theirs, version } = outcome
-    onChange({ ...editing, form: formOf(merged), base: theirs, saved: { scheduleId: saved.scheduleId, version } })
+    // Closing the keyboard can still hand over a last word that `draft` does not have.
+    const newest = rebase(draft, draftOf(latest.current.form), merged)
+    onChange({ ...editing, form: formOf(newest), base: theirs, saved: { scheduleId: saved.scheduleId, version } })
     onNote('changed')
   }
 
   const losesRules = (count: number) =>
-    new Promise<boolean>((resolve) => {
-      Alert.alert(
-        t`Forget what it may always do?`,
-        t`${plural(count, {
-          one: 'You allowed it # kind of request for good. This change removes that, so it asks again.',
-          other: 'You allowed it # kinds of requests for good. This change removes them, so it asks again.'
-        })}`,
-        [
-          { text: t`Cancel`, style: 'cancel', onPress: () => resolve(false) },
-          { text: t`Save and forget`, style: 'destructive', onPress: () => resolve(true) }
-        ],
-        { cancelable: true, onDismiss: () => resolve(false) }
-      )
+    askFirst({
+      title: t`Forget what it may always do?`,
+      message: t`${plural(count, {
+        one: 'You allowed it # kind of request for good. This change removes that, so it asks again.',
+        other: 'You allowed it # kinds of requests for good. This change removes them, so it asks again.'
+      })}`,
+      yes: t`Save and forget`,
+      destructive: true
     })
 
   const test = async () => {
     if (!(await isAccessConfirmed(draft))) return
-    const outcome = await testAutomation(saved, draft, templateId)
+    const outcome = await testAutomation(saved, base, draft, templateId)
     if (!outcome) return
+    Keyboard.dismiss()
     const now = latest.current
     const adopted: Saved = outcome.saved
     onChange({ ...now, saved: adopted, base: outcome.base })
@@ -300,150 +309,152 @@ function Editor({ title, what, templateId, editing, note, onNote, onChange, onSt
         </>
       }
     >
-      {note === 'kept' ? (
-        <View style={{ paddingHorizontal: 17, paddingBottom: 14 }}>
-          <Banner icon='info'>
-            <Txt variant='meta'>{t`This is what you had typed before the sheet was closed.`}</Txt>
-            <Button label={t`Start over`} fill onPress={onStartOver} />
-          </Banner>
-        </View>
-      ) : null}
-      {review && review.sentence !== '' && hasInstructions ? (
-        <Summary sentence={review.sentence} times={review.nextTimes} timeZone={timeZone} />
-      ) : null}
-
-      <View style={{ paddingHorizontal: 17, paddingTop: 14, gap: 10 }}>
-        <Field
-          tall
-          label={t`Instructions`}
-          value={form.draft.instructions}
-          placeholder={t`What should the agent do each time? For example: look at new issues and say which ones are urgent.`}
-          maxLength={MAX_AUTOMATION_INSTRUCTIONS_CHARS}
-          autoFocus={saved === null && !hasInstructions}
-          onChangeText={(instructions) => patch({ instructions })}
-        />
-        <Field
-          label={t`Name`}
-          value={form.draft.name}
-          placeholder={guess === '' ? t`Name` : guess}
-          maxLength={MAX_AUTOMATION_NAME_CHARS}
-          submitBehavior='blurAndSubmit'
-          returnKeyType='done'
-          onChangeText={(name) => patch({ name: name.replace(/\n/g, ' ') })}
-        />
-        {check === null ? null : <CommandBox command={check} />}
-      </View>
-
-      <Label>{t`When`}</Label>
-      <View style={{ gap: 12 }}>
-        {triggers.map(({ key, trigger }) => (
-          <TriggerCard
-            key={key}
-            when={trigger.when}
-            ownId={scheduleId}
-            offeredRepos={repos}
-            onChange={(when) => setForm(setWhen(latest.current.form, key, when))}
-            onRemove={() => setForm(dropTrigger(latest.current.form, key))}
-          />
-        ))}
-        {triggers.length === 0 ? (
-          <Txt variant='meta' tone='secondary' style={{ paddingHorizontal: 23 }}>
-            {t`Only when you start it.`}
-          </Txt>
+      <View pointerEvents={saving ? 'none' : 'auto'} style={{ opacity: saving ? 0.6 : 1 }}>
+        {note === 'kept' ? (
+          <View style={{ paddingHorizontal: 17, paddingBottom: 14 }}>
+            <Banner icon='info'>
+              <Txt variant='meta'>{t`This is what you had typed before the sheet was closed.`}</Txt>
+              <Button label={t`Start over`} fill onPress={onStartOver} />
+            </Banner>
+          </View>
         ) : null}
-        {addActions.length === 0 ? null : (
-          <View style={{ paddingHorizontal: 17 }}>
-            <MenuView
-              title={t`When should it run?`}
-              actions={addActions}
-              colorScheme={theme.scheme}
-              onPressAction={({ nativeEvent }) => add(nativeEvent.event)}
-            >
-              <View
-                accessible
-                accessibilityRole='button'
-                accessibilityLabel={triggers.length === 0 ? t`Choose when it runs` : t`Add another time or event`}
-                style={{
-                  minHeight: 48,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                  paddingHorizontal: 14,
-                  borderRadius: RADIUS,
-                  borderWidth: HAIRLINE,
-                  borderColor: theme.line2
+        {review && review.sentence !== '' && hasInstructions ? (
+          <Summary sentence={review.sentence} times={review.nextTimes} timeZone={timeZone} />
+        ) : null}
+
+        <View style={{ paddingHorizontal: 17, paddingTop: 14, gap: 10 }}>
+          <Field
+            tall
+            label={t`Instructions`}
+            value={form.draft.instructions}
+            placeholder={t`What should the agent do each time? For example: look at new issues and say which ones are urgent.`}
+            maxLength={MAX_AUTOMATION_INSTRUCTIONS_CHARS}
+            autoFocus={saved === null && !hasInstructions}
+            onChangeText={(instructions) => patch({ instructions })}
+          />
+          <Field
+            label={t`Name`}
+            value={form.draft.name}
+            placeholder={guess === '' ? t`Name` : guess}
+            maxLength={MAX_AUTOMATION_NAME_CHARS}
+            submitBehavior='blurAndSubmit'
+            returnKeyType='done'
+            onChangeText={(name) => patch({ name: name.replace(/\n/g, ' ') })}
+          />
+          {check === null ? null : <CommandBox command={check} />}
+        </View>
+
+        <Label>{t`When`}</Label>
+        <View style={{ gap: 12 }}>
+          {triggers.map(({ key, trigger }) => (
+            <TriggerCard
+              key={key}
+              when={trigger.when}
+              ownId={scheduleId}
+              offeredRepos={repos}
+              onChange={(when) => setForm(setWhen(latest.current.form, key, when))}
+              onRemove={() => setForm(dropTrigger(latest.current.form, key))}
+            />
+          ))}
+          {triggers.length === 0 ? (
+            <Txt variant='meta' tone='secondary' style={{ paddingHorizontal: 23 }}>
+              {t`Only when you start it.`}
+            </Txt>
+          ) : null}
+          {addActions.length === 0 ? null : (
+            <View style={{ paddingHorizontal: 17 }}>
+              <MenuView
+                title={t`When should it run?`}
+                actions={addActions}
+                colorScheme={theme.scheme}
+                onPressAction={({ nativeEvent }) => add(nativeEvent.event)}
+              >
+                <View
+                  accessible
+                  accessibilityRole='button'
+                  accessibilityLabel={triggers.length === 0 ? t`Choose when it runs` : t`Add another time or event`}
+                  style={{
+                    minHeight: 48,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    borderRadius: RADIUS,
+                    borderWidth: HAIRLINE,
+                    borderColor: theme.line2
+                  }}
+                >
+                  <Icon name='plus' size={15} color={theme.tint} weight='semibold' />
+                  <Txt tone='tint'>{triggers.length === 0 ? t`Choose when it runs` : t`Add another time or event`}</Txt>
+                </View>
+              </MenuView>
+            </View>
+          )}
+        </View>
+
+        <Label>{t`Where and who`}</Label>
+        <WhereFields
+          draft={form.draft}
+          environments={environments}
+          providers={providers}
+          onChange={(change) => {
+            if (change.access === 'full') setIsFullConfirmed(true)
+            patch(change)
+          }}
+        />
+
+        <Pressable
+          onPress={() => setShowsOptions((current) => !current)}
+          accessibilityRole='button'
+          accessibilityState={{ expanded: showsOptions }}
+          style={({ pressed }) => ({
+            minHeight: 56,
+            marginTop: 12,
+            paddingHorizontal: 23,
+            paddingVertical: 8,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            opacity: pressed ? 0.6 : 1
+          })}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt weight='medium'>{t`More options`}</Txt>
+            <Txt variant='caption' tone='secondary' numberOfLines={showsOptions ? 1 : 3}>
+              {options.length === 0 ? t`Overlap, missed runs, tries, what to tell you` : options.join(' · ')}
+            </Txt>
+          </View>
+          <Icon name={showsOptions ? 'chevronUp' : 'chevronDown'} size={13} color={theme.chevron} weight='semibold' />
+        </Pressable>
+        {showsOptions ? (
+          <View style={{ gap: 0 }}>
+            <OptionFields draft={form.draft} hasSchedule={hasSchedule} onChange={patch} />
+            <View style={{ paddingHorizontal: 17, paddingTop: 12 }}>
+              <MenuView
+                title={t`Put into the instructions`}
+                actions={VARIABLES.map(({ id, label }) => ({ id, title: t(label) }))}
+                colorScheme={theme.scheme}
+                onPressAction={({ nativeEvent }) => {
+                  const { instructions } = latest.current.form.draft
+                  patch({
+                    instructions: `${instructions}${/\s$|^$/.test(instructions) ? '' : ' '}{${nativeEvent.event}}`
+                  })
                 }}
               >
-                <Icon name='plus' size={15} color={theme.tint} weight='semibold' />
-                <Txt tone='tint'>{triggers.length === 0 ? t`Choose when it runs` : t`Add another time or event`}</Txt>
-              </View>
-            </MenuView>
+                <View
+                  accessible
+                  accessibilityRole='button'
+                  accessibilityLabel={t`Add a value to the instructions`}
+                  style={{ minHeight: 44, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                >
+                  <Icon name='braces' size={15} color={theme.tint} />
+                  <Txt variant='meta' tone='tint'>{t`Add a value to the instructions`}</Txt>
+                </View>
+              </MenuView>
+            </View>
           </View>
-        )}
+        ) : null}
       </View>
-
-      <Label>{t`Where and who`}</Label>
-      <WhereFields
-        draft={form.draft}
-        environments={environments}
-        providers={providers}
-        onChange={(change) => {
-          if (change.access === 'full') setIsFullConfirmed(true)
-          patch(change)
-        }}
-      />
-
-      <Pressable
-        onPress={() => setShowsOptions((current) => !current)}
-        accessibilityRole='button'
-        accessibilityState={{ expanded: showsOptions }}
-        style={({ pressed }) => ({
-          minHeight: 56,
-          marginTop: 12,
-          paddingHorizontal: 23,
-          paddingVertical: 8,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          opacity: pressed ? 0.6 : 1
-        })}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt weight='medium'>{t`More options`}</Txt>
-          <Txt variant='caption' tone='secondary' numberOfLines={showsOptions ? 1 : 3}>
-            {options.length === 0 ? t`Overlap, missed runs, tries, what to tell you` : options.join(' · ')}
-          </Txt>
-        </View>
-        <Icon name={showsOptions ? 'chevronUp' : 'chevronDown'} size={13} color={theme.chevron} weight='semibold' />
-      </Pressable>
-      {showsOptions ? (
-        <View style={{ gap: 0 }}>
-          <OptionFields draft={form.draft} hasSchedule={hasSchedule} onChange={patch} />
-          <View style={{ paddingHorizontal: 17, paddingTop: 12 }}>
-            <MenuView
-              title={t`Put into the instructions`}
-              actions={VARIABLES.map(({ id, label }) => ({ id, title: t(label) }))}
-              colorScheme={theme.scheme}
-              onPressAction={({ nativeEvent }) => {
-                const { instructions } = latest.current.form.draft
-                patch({
-                  instructions: `${instructions}${/\s$|^$/.test(instructions) ? '' : ' '}{${nativeEvent.event}}`
-                })
-              }}
-            >
-              <View
-                accessible
-                accessibilityRole='button'
-                accessibilityLabel={t`Add a value to the instructions`}
-                style={{ minHeight: 44, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}
-              >
-                <Icon name='braces' size={15} color={theme.tint} />
-                <Txt variant='meta' tone='tint'>{t`Add a value to the instructions`}</Txt>
-              </View>
-            </MenuView>
-          </View>
-        </View>
-      ) : null}
     </FormSheet>
   )
 }

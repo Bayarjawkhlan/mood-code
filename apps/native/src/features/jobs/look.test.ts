@@ -1,7 +1,7 @@
 import type { JobLook, JobLookFacts, JobLoss, JobProof } from '@mood-code/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { asksNothing, lookButtons } from './look'
+import { asksNothing, lookButtons, lookLines } from './look'
 
 const proof: JobProof = {
   commit: 'abc123',
@@ -69,6 +69,20 @@ describe('lookButtons', () => {
     ])
     expect(asking(both)).toEqual(['worktree', 'branch'])
     expect(acts({ action: 'throwAway', loss, canThrowAway: false })).toEqual([])
+  })
+
+  it('leaves out a line that a button says itself', () => {
+    const look: JobLook = {
+      id: 'look-1',
+      jobId: 'job-1',
+      title: 'Stop?',
+      lines: [
+        { text: 'Its agent stops.', warn: false },
+        { text: 'Files go.', warn: false }
+      ],
+      facts: { action: 'stop', loss, worktreeText: 'Files go.', branchText: null }
+    }
+    expect(lookLines(look).map((line) => line.text)).toEqual(['Its agent stops.'])
   })
 
   it('keeps starting as my own apart, and asks who holds the phone for it', () => {

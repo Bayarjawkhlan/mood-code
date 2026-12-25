@@ -12,7 +12,7 @@ export async function tellFailure(title: string, error: unknown, refresh: () => 
   const isLost = isUnanswered(error)
   if (isLost) await refresh().catch(() => undefined)
   Alert.alert(
-    title,
+    isLost ? i18n._(msg`The computer did not confirm it`) : title,
     isLost
       ? i18n._(
           msg`The answer of the computer got lost, so it may be done already. What you see was read again. Look before you try again.`

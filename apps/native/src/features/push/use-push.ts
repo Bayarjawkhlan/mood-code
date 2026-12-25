@@ -4,7 +4,7 @@ import { AppState } from 'react-native'
 
 import { CAN_PUSH, listen } from '@/features/push/notifications'
 import { openPushed } from '@/features/push/open'
-import { forgetToken, syncPush } from '@/features/push/register'
+import { forgetToken, stopPush, syncPush } from '@/features/push/register'
 import { useConnection } from '@/stores/connection'
 
 let listening = false
@@ -30,6 +30,9 @@ export function usePushNotifications() {
     })
     AppState.addEventListener('change', (state) => {
       if (state === 'active') void syncPush()
+    })
+    useConnection.subscribe(({ desktops }, before) => {
+      if (desktops.length === 0 && before.desktops.length > 0) stopPush()
     })
   }, [])
 

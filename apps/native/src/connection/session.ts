@@ -29,8 +29,10 @@ import {
 } from '@/connection/storage'
 import { attachClient, detachClient } from '@/connection/sync'
 import { keyFingerprint } from '@/lib/fingerprint'
+import { dropHeldActs } from '@/lib/held-act'
 import { type PairLink, isTailscaleHost, socketUrl } from '@/lib/pair-link'
 import { randomBytes, randomFraction } from '@/lib/random'
+import { useAlerts } from '@/stores/alerts'
 import { resetBots } from '@/stores/bots'
 import { resetChanges } from '@/stores/changes'
 import { resetComposer } from '@/stores/composer'
@@ -183,6 +185,9 @@ function routeFor(host: string) {
 }
 
 function resetDesktopData() {
+  dropHeldActs()
+  // Its Undo belongs to the computer before.
+  useAlerts.setState({ alert: null })
   resetThreads()
   resetTranscripts()
   resetPullRequests()

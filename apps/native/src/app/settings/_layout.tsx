@@ -1,14 +1,20 @@
 import { Stack } from 'expo-router'
 
+import { perDesktop } from '@/components/per-desktop'
 import { useTheme } from '@/theme/use-theme'
 
 // Usage and Environments also open straight from the drawer; Back then leads to Settings.
 export const unstable_settings = { anchor: 'index' }
 
+const layout = perDesktop()
+
 export default function SettingsLayout() {
   const theme = useTheme()
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
+    <Stack
+      screenLayout={layout}
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}
+    >
       <Stack.Screen name='index' />
       <Stack.Screen name='environments' />
       <Stack.Screen name='notifications' />

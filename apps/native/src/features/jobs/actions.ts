@@ -1,5 +1,3 @@
-import { Alert } from 'react-native'
-
 import { msg, plural } from '@lingui/core/macro'
 import type {
   JobAct,
@@ -12,6 +10,7 @@ import type {
   JobWhen,
   ReviewNoteInput
 } from '@mood-code/protocol'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 import * as Haptics from 'expo-haptics'
 import { type Href, router } from 'expo-router'
 
@@ -24,24 +23,11 @@ import type { PlainAction } from '@/features/jobs/answers'
 import { asksNothing } from '@/features/jobs/look'
 import { tellFailure } from '@/features/jobs/request'
 import { confirmIdentity } from '@/features/security/confirm-identity'
+import { askFirst } from '@/lib/ask-first'
 import { openJob, openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
 import { jobTitle, setDeletedHere, setPendingLook } from '@/stores/jobs'
-
-function confirmed(title: string, message: string, yes: string, destructive = false) {
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
-        { text: yes, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) }
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    )
-  })
-}
 
 async function undo(undoId: string) {
   try {
@@ -123,11 +109,11 @@ async function finishOrAsk(jobId: string) {
 }
 
 async function stopForReview(card: JobCard) {
-  const isSure = await confirmed(
-    i18n._(msg`Stop its agent and review what is there?`),
-    i18n._(msg`Its work so far waits under To review.`),
-    i18n._(msg`Stop and review`)
-  )
+  const isSure = await askFirst({
+    title: i18n._(msg`Stop its agent and review what is there?`),
+    message: i18n._(msg`Its work so far waits under To review.`),
+    yes: i18n._(msg`Stop and review`)
+  })
   if (isSure) await act(card.id, { type: 'stopForReview' })
 }
 
@@ -223,15 +209,16 @@ export async function allowCheck(detail: JobDetail) {
   const { card, check } = detail
   const asks = check?.asksFor
   if (!asks) return
-  const { by } = asks
-  const command = check.command
-  const isSure = await confirmed(
-    i18n._(msg`Run the check for this state of the files?`),
-    command === null
-      ? i18n._(msg`${by} asked for this job. The check runs what is in its files on your computer.`)
-      : i18n._(msg`${by} asked for this job. “${command}” runs what is in its files on your computer.`),
-    i18n._(msg`Run the check`)
-  )
+  const by = withHiddenNamed(asks.by)
+  const command = check.command === null ? null : withHiddenNamed(check.command)
+  const isSure = await askFirst({
+    title: i18n._(msg`Run the check for this state of the files?`),
+    message:
+      command === null
+        ? i18n._(msg`${by} asked for this job. The check runs what is in its files on your computer.`)
+        : i18n._(msg`${by} asked for this job. “${command}” runs what is in its files on your computer.`),
+    yes: i18n._(msg`Run the check`)
+  })
   if (!isSure || !(await confirmIdentity(i18n._(msg`Run the check of this job`)))) return
   const outcome = await act(card.id, { type: 'allowCheck', tree: asks.tree, at: asks.at })
   if (outcome === 'failed') await loadJob(card.id)
@@ -338,13 +325,13 @@ export function openMergeAll(projectId: string, branch: string | null) {
 }
 
 export async function undoMerge(projectId: string, commit: string, target: string) {
-  const isSure = await confirmed(
-    i18n._(msg`Undo the merge into ${target}?`),
-    i18n._(msg`${target} goes back to the commit it had before the merge.`),
-    i18n._(msg`Undo the merge`),
-    true
-  )
-  if (!isSure) return
+  const isSure = await askFirst({
+    title: i18n._(msg`Undo the merge into ${target}?`),
+    message: i18n._(msg`${target} goes back to the commit it had before the merge.`),
+    yes: i18n._(msg`Undo the merge`),
+    destructive: true
+  })
+  if (!isSure || !(await confirmIdentity(i18n._(msg`Undo the merge into ${target}`)))) return
   try {
     await request({ type: 'undoJobsMerge', projectId, commit }, SLOW_TIMEOUT_MS)
     // The card on the board says how it goes on.

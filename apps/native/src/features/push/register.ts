@@ -72,8 +72,13 @@ export async function syncPush() {
   running = false
 }
 
-export function turnPushOff() {
-  setSettings({ push: false })
+// A computer that was removed while it was out of reach still has the token, so the phone itself stops taking them.
+export function stopPush() {
   forgetToken()
   void stopReceiving().catch(() => undefined)
+}
+
+export function turnPushOff() {
+  setSettings({ push: false })
+  stopPush()
 }

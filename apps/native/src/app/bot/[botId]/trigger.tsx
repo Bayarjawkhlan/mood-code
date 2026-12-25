@@ -115,12 +115,12 @@ export default function BotTriggerSheet() {
     <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       {header}
       <View style={{ paddingHorizontal: 20, gap: 16 }}>
-        <Txt variant='stateTitle' weight='semibold' selectable>
+        <Txt variant='stateTitle' weight='semibold' selectable showsHidden>
           {trigger.name}
         </Txt>
         {hasChanged ? changedNotice : null}
         {isProposal ? (
-          <Txt variant='meta' tone='secondary'>
+          <Txt variant='meta' tone='secondary' showsHidden>
             {t`${by} asked for this trigger, not you. It never runs before you approve it. The answer is below its whole text.`}
           </Txt>
         ) : (
@@ -144,7 +144,7 @@ export default function BotTriggerSheet() {
               backgroundColor: theme.surfaceGroup
             }}
           >
-            <Txt variant='meta' selectable>
+            <Txt variant='meta' selectable showsHidden>
               {trigger.prompt}
             </Txt>
           </View>

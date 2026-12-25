@@ -16,6 +16,7 @@ import { Banner } from '@/features/bots/parts'
 import { CancelHeader } from '@/features/jobs/sheet'
 import { LookBody } from '@/features/looks/look-body'
 import { useLook } from '@/features/looks/use-look'
+import { confirmIdentity } from '@/features/security/confirm-identity'
 import { useConnection } from '@/stores/connection'
 
 export default function RemoveProjectSheet() {
@@ -29,6 +30,7 @@ export default function RemoveProjectSheet() {
   const remove = async () => {
     if (!look) return
     const isDone = await answer(async () => {
+      if (!(await confirmIdentity(t`Remove the project and its threads`))) return null
       const { done, look: next } = await request({ type: 'removeProject', projectId, lookId: look.id })
       return done ? { done } : { done, look: next }
     })
@@ -42,7 +44,7 @@ export default function RemoveProjectSheet() {
     <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <CancelHeader title={t`Remove project`} />
       <LookBody title={look?.title} error={error} isChanged={isChanged} sending={sending} onRetry={() => void ask()}>
-        <Txt>{look?.text}</Txt>
+        <Txt showsHidden>{look?.text}</Txt>
         {look && look.running > 0 ? (
           <Banner icon='warning'>
             {plural(look.running, {

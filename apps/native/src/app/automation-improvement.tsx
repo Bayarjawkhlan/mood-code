@@ -4,6 +4,7 @@ import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-nat
 
 import { useLingui } from '@lingui/react/macro'
 import type { AutomationImprovement } from '@mood-code/protocol'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 import * as Haptics from 'expo-haptics'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -96,7 +97,7 @@ export default function AutomationImprovementSheet() {
           <Banner icon='warning'>{t`The suggestion changed since you opened it. This is the new one.`}</Banner>
         ) : null}
         {name ? (
-          <Txt variant='stateTitle' weight='semibold'>
+          <Txt variant='stateTitle' weight='semibold' showsHidden>
             {name}
           </Txt>
         ) : null}
@@ -113,7 +114,8 @@ export default function AutomationImprovementSheet() {
             paddingVertical: 6
           }}
         >
-          {read.lines.map(({ kind, text }, index) => {
+          {read.lines.map(({ kind, text: line }, index) => {
+            const text = withHiddenNamed(line)
             const tone = kind === 'added' ? theme.success : kind === 'removed' ? theme.danger : null
             return (
               <View
@@ -128,8 +130,8 @@ export default function AutomationImprovementSheet() {
                 <Txt variant='codeSmall' mono color={tone ?? theme.textTertiary} style={{ lineHeight: 19, width: 10 }}>
                   {kind === 'added' ? '+' : kind === 'removed' ? '−' : ' '}
                 </Txt>
-                <Txt variant='codeSmall' mono selectable style={{ flex: 1, lineHeight: 19 }}>
-                  {text}
+                <Txt variant='codeSmall' mono selectable showsHidden style={{ flex: 1, lineHeight: 19 }}>
+                  {line}
                 </Txt>
               </View>
             )

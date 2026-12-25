@@ -13,6 +13,11 @@ export type LookButton = {
   identity?: MessageDescriptor
 }
 
+export function lookLines(look: JobLook) {
+  const details = new Set(lookButtons(look).map((button) => button.detail))
+  return look.lines.filter((line) => !details.has(line.text))
+}
+
 // Every answer a look allows. What it does not allow is not here, so nothing the desktop would refuse can be pressed.
 export function lookButtons({ id: lookId, facts }: JobLook): LookButton[] {
   switch (facts.action) {

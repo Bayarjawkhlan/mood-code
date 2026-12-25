@@ -20,6 +20,7 @@ import { CancelHeader, Choice, Label } from '@/features/jobs/sheet'
 import { tellFailure } from '@/features/looks/tell-failure'
 import { addFolder } from '@/features/projects/actions'
 import { confirmIdentity } from '@/features/security/confirm-identity'
+import { holdAct } from '@/lib/held-act'
 import { openThread } from '@/lib/open-thread'
 import { useBusy } from '@/lib/use-busy'
 import { useCapability, useConnection } from '@/stores/connection'
@@ -56,7 +57,8 @@ export default function ImportSessionSheet() {
   const importIt = async () => {
     if (where === 'addFolder') {
       if (addable === null || !(await confirmIdentity(t`Add a project`))) return
-      if (!(await addFolder(addable, null))) return
+      const isSame = holdAct()
+      if (!(await addFolder(addable, null)) || !isSame()) return
     }
     const place: SessionPlace =
       where === 'project' && picked !== null

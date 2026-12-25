@@ -36,7 +36,13 @@ export function withChange(settings: ServerSettingsView, change: SettingChange):
   }
 }
 
-export type Risk = 'removesWorktrees' | 'removesSooner' | 'agentsApprove'
+export type Risk = 'removesWorktrees' | 'removesSooner' | 'removesInactive' | 'removesMerged' | 'agentsApprove'
+
+const TOGGLE_RISKS: Record<string, Risk> = {
+  coordinatorsApprove: 'agentsApprove',
+  worktreeDeleteInactive: 'removesInactive',
+  worktreeDeleteMerged: 'removesMerged'
+}
 
 const numberOf = ({ agents }: ServerSettingsView, key: string) =>
   agents?.numbers.find((number) => number.key === key)?.value
@@ -49,7 +55,7 @@ const removesSettled = ({ agents }: ServerSettingsView) =>
 export function riskOf(settings: ServerSettingsView, change: SettingChange): Risk | null {
   switch (change.setting) {
     case 'toggle':
-      return change.key === 'coordinatorsApprove' && change.value ? 'agentsApprove' : null
+      return change.value ? (TOGGLE_RISKS[change.key] ?? null) : null
     case 'pick':
       return change.key === 'worktreeWhenSettled' && change.value === 'remove' ? 'removesWorktrees' : null
     case 'number': {

@@ -48,10 +48,10 @@ function Preview({ template, onBack }: { template: AutomationTemplateView; onBac
         left={<GlassCircle icon='chevronLeft' label={t`All templates`} onPress={onBack} />}
       />
       <View style={{ paddingHorizontal: 20, gap: 16 }}>
-        <Txt variant='stateTitle' weight='semibold' accessibilityRole='header'>
+        <Txt variant='stateTitle' weight='semibold' showsHidden accessibilityRole='header'>
           {template.name}
         </Txt>
-        <Txt>{template.description}</Txt>
+        <Txt showsHidden>{template.description}</Txt>
         <Fact label={t`When`}>{template.when}</Fact>
         <Fact label={t`Works in`}>{template.worksIn}</Fact>
         {template.plugin === null ? null : <Fact label={t`From the plugin`}>{template.plugin}</Fact>}

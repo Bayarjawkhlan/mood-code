@@ -256,11 +256,12 @@ impl Remote {
 
     fn add_device(&self, id: &str, device: server::NewDevice, generation: u64) -> AppResult<()> {
         let now = now_millis();
+        let mut replaced = Vec::new();
         self.update_config(|config| {
             if self.generation() != generation {
                 return Err(AppError::msg("The pairing key was reset."));
             }
-            config.devices.push(PairedDevice {
+            replaced = config.add_device(PairedDevice {
                 id: id.to_owned(),
                 name: device.name,
                 platform: device.platform,
@@ -271,6 +272,12 @@ impl Remote {
             });
             Ok(())
         })?;
+        for old in replaced {
+            if let Err(error) = self.0.push.forget(&old) {
+                eprintln!("Could not remove the notifications of a phone: {error}");
+            }
+            self.0.hub.close_device(&old, close_code::REPLACED, None);
+        }
         self.changed();
         Ok(())
     }

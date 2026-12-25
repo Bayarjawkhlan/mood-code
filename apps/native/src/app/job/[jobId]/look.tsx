@@ -19,7 +19,7 @@ import { Banner } from '@/features/bots/parts'
 import { act } from '@/features/jobs/actions'
 import { JobAsked } from '@/features/jobs/asked'
 import { CheckInputs } from '@/features/jobs/check-inputs'
-import { type LookButton, lookButtons, lossOf, proofOf } from '@/features/jobs/look'
+import { type LookButton, lookButtons, lookLines, lossOf, proofOf } from '@/features/jobs/look'
 import { Box, CommitLines, FileNames, JobNames, LookLines, ProofBox } from '@/features/jobs/look-parts'
 import { useJobDetail } from '@/features/jobs/use-job'
 import { confirmIdentity } from '@/features/security/confirm-identity'
@@ -136,20 +136,20 @@ export default function JobLookSheet() {
         ) : null}
         <View style={{ gap: 4 }}>
           {card && !look.title.includes(card.title) ? (
-            <Txt variant='meta' tone='secondary' numberOfLines={2}>
+            <Txt variant='meta' tone='secondary' showsHidden numberOfLines={2}>
               {card.title}
             </Txt>
           ) : null}
-          <Txt variant='stateTitle' weight='semibold' accessibilityRole='header'>
+          <Txt variant='stateTitle' weight='semibold' showsHidden accessibilityRole='header'>
             {look.title}
           </Txt>
         </View>
         {action === 'takeAsIs' && detail?.reasonText ? (
-          <Txt color={theme.warn} selectable>
+          <Txt color={theme.warn} selectable showsHidden>
             {detail.reasonText}
           </Txt>
         ) : null}
-        <LookLines lines={look.lines} />
+        <LookLines lines={lookLines(look)} />
         {action === 'takeAsIs' && detail?.check ? <CheckInputs inputs={detail.check.inputs} /> : null}
         <Facts look={look} />
         {buttons.length === 0 ? (

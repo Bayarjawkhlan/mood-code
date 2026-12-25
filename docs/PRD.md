@@ -1134,7 +1134,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   thread or job, or to the Inbox when it is gone. A build without an EAS project id has none of this.
   **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, letting coordinators approve, giving new threads,
   one thread, a project, an automation or a bot's trigger Full access, adding a folder as a project, deleting a worktree
-  whose work would be lost, merging a pull request or jobs, running a job's check that waits for a yes, taking a job as it is, starting somebody else's job as one's own, deleting a job's work, discarding a file and restoring files. One check counts for five minutes, also while the app is in
+  whose work would be lost, merging a pull request, jobs, a worktree or a sub-thread into its parent, undoing a merge of jobs, deleting an automation, removing a project with its threads, running a job's check that waits for a yes, taking a job as it is, starting somebody else's job as one's own, deleting a job's work, discarding a file and restoring files. One check counts for five minutes, also while the app is in
   the background, and a phone without a lock is let through.
   **Inbox** (`inbox.v1`) lists the desktop Inbox's
   Needs you, Working and Unread groups live; a swipe or a long press marks a

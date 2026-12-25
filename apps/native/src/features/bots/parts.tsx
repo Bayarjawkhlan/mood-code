@@ -77,6 +77,7 @@ export function Row(props: RowProps) {
         <View style={{ flex: 1, gap: 2 }}>
           <Txt
             variant='meta'
+            showsHidden
             weight={strong ? 'semibold' : 'medium'}
             tone={quiet ? 'secondary' : 'primary'}
             numberOfLines={titleLines}
@@ -84,7 +85,7 @@ export function Row(props: RowProps) {
             {title}
           </Txt>
           {detail ? (
-            <Txt variant='caption' color={detailColor ?? theme.textSecondary} numberOfLines={2}>
+            <Txt variant='caption' showsHidden color={detailColor ?? theme.textSecondary} numberOfLines={2}>
               {detail}
             </Txt>
           ) : null}
@@ -142,7 +143,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
         {label}
       </Txt>
       {typeof children === 'string' ? (
-        <Txt variant='meta' selectable>
+        <Txt variant='meta' selectable showsHidden>
           {children}
         </Txt>
       ) : (

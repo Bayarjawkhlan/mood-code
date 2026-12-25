@@ -1,7 +1,7 @@
+import { withoutHidden } from '@mood-code/protocol/hidden'
 import type { Thread } from '@/features/workspace/types'
 import type { ChannelRequest } from '@/lib/ipc'
 import { TITLE_MAX_CHARS } from './constants'
-import { withoutHidden } from './hidden'
 
 type BotLink = Pick<Thread, 'bot'>
 

@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native'
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import type { JobDetail, JobOrigin, ProjectView } from '@mood-code/protocol'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 
 import { ProjectIcon } from '@/components/project-icon'
 import { StatusRing } from '@/components/status-ring'
@@ -91,7 +92,7 @@ export function JobText({ detail }: { detail: JobDetail }) {
       <View style={{ paddingHorizontal: 17, gap: 12 }}>
         {quote ? (
           <Box title={quote.label}>
-            <Txt variant='meta' selectable numberOfLines={12}>
+            <Txt variant='meta' selectable showsHidden numberOfLines={12}>
               {quote.text}
             </Txt>
             <LinkLine url={quote.url} />
@@ -101,8 +102,12 @@ export function JobText({ detail }: { detail: JobDetail }) {
           <View
             style={textBy ? { borderLeftWidth: 2, borderLeftColor: theme.line2, paddingLeft: 12, gap: 6 } : { gap: 6 }}
           >
-            {textBy ? <Txt variant='caption' tone='secondary'>{t`Written by ${textBy}`}</Txt> : null}
-            <Markdown text={description} />
+            {textBy ? (
+              <Txt variant='caption' tone='secondary' showsHidden>
+                {t`Written by ${textBy}`}
+              </Txt>
+            ) : null}
+            <Markdown text={withHiddenNamed(description)} />
           </View>
         ) : quote ? null : (
           <Txt variant='meta' tone='secondary'>{t`It has only its title.`}</Txt>

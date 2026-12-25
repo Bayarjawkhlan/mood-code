@@ -13750,8 +13750,8 @@ msgid "Its folder is already gone."
 msgstr "Its folder is already gone."
 
 #: src/features/worktrees/questions.ts:93
-msgid "Its folder is deleted with {changes}, which are lost."
-msgstr "Its folder is deleted with {changes}, which are lost."
+msgid "Its folder is deleted, and {changes} with it."
+msgstr "Its folder is deleted, and {changes} with it."
 
 #: src/features/worktrees/questions.ts:94
 msgid "Its folder is deleted. It has no uncommitted changes."

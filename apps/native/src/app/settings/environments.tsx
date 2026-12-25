@@ -81,7 +81,7 @@ function confirmForget(t: Translate, desktop: DesktopRecord) {
   Alert.alert(
     t(msg`Forget ${name}?`),
     t(
-      msg`This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Also remove this phone there.`
+      msg`This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Remove this phone there too, or it can keep sending notifications here.`
     ),
     [
       { text: t(msg`Cancel`), style: 'cancel' },

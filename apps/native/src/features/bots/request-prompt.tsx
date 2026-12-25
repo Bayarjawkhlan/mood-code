@@ -45,11 +45,11 @@ export function RequestPrompt({ item, request, onHold }: Props) {
       >
         <AskedLine request={request} access={request.access} />
         {via ? (
-          <Txt variant='caption' tone='secondary'>
+          <Txt variant='caption' tone='secondary' showsHidden>
             {via}
           </Txt>
         ) : null}
-        <Txt variant='chat' selectable={!onHold} numberOfLines={folds && !open ? FOLDED_LINES : undefined}>
+        <Txt variant='chat' showsHidden selectable={!onHold} numberOfLines={folds && !open ? FOLDED_LINES : undefined}>
           {text}
         </Txt>
         {folds ? (
@@ -79,7 +79,7 @@ export function RequestPrompt({ item, request, onHold }: Props) {
             })}
           >
             {link ? <Icon name='link' size={12} color={theme.tint} /> : null}
-            <Txt variant='caption' mono numberOfLines={1} color={link ? theme.tint : theme.textSecondary}>
+            <Txt variant='caption' mono showsHidden numberOfLines={1} color={link ? theme.tint : theme.textSecondary}>
               {reference}
             </Txt>
           </Pressable>

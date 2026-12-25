@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 
 import { AlertBanner } from '@/components/alert-banner'
+import { perDesktop } from '@/components/per-desktop'
 import { initSession } from '@/connection/session'
 import { usePushNotifications } from '@/features/push/use-push'
 import { activateLanguage, i18n } from '@/locales/i18n'
@@ -34,6 +35,16 @@ async function bootstrap() {
 
 let started = false
 
+// `pair` is on screen while the computer changes. The drawer and Settings do this for their own screens.
+const layout = perDesktop(
+  '(main)',
+  'settings',
+  'pair',
+  '(onboarding)/welcome',
+  '(onboarding)/scan',
+  'simulator/[deviceId]'
+)
+
 function AppStack({ theme }: { theme: Palette }) {
   const { t } = useLingui()
   usePushNotifications()
@@ -48,6 +59,7 @@ function AppStack({ theme }: { theme: Palette }) {
 
   return (
     <Stack
+      screenLayout={layout}
       screenOptions={{
         contentStyle: { backgroundColor: theme.background },
         headerShadowVisible: false,

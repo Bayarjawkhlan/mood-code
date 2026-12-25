@@ -90,7 +90,7 @@ const removalLines = ({ state, problem, branch, unmerged, threads }: RemovalFact
     {
       text:
         state.uncommitted > 0
-          ? t`Its folder is deleted with ${changes}, which are lost.`
+          ? t`Its folder is deleted, and ${changes} with it.`
           : t`Its folder is deleted. It has no uncommitted changes.`
     },
     ...(ignored === null

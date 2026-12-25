@@ -4,6 +4,7 @@ import type {
   BotHomeView,
   BotItemView,
   BotTriggerView,
+  BotWaitingView,
   ChatItemView,
   PromptRequestView,
   ThreadSummary
@@ -54,25 +55,50 @@ export function lowerAccess(a: AccessLevel, b: AccessLevel) {
   return ACCESS_ORDER.indexOf(a) <= ACCESS_ORDER.indexOf(b) ? a : b
 }
 
-export type AskedFor = { request: PromptRequestView | null; access: AccessLevel }
+// A null request is the owner's own; a null access is one the phone could not read.
+export type AskedFor = { request: PromptRequestView | null | 'unknown'; access: AccessLevel | null }
 
-// Null when it can't be told from what the phone has: the running prompt is older than the loaded part of the chat.
-export function askedFor(
-  thread: ThreadSummary | undefined,
-  items: readonly ChatItemView[],
+type Asking = {
+  thread: ThreadSummary | undefined
+  items: readonly ChatItemView[]
   access: AccessLevel | undefined
-): AskedFor | null {
-  if (!thread?.bot || access === undefined) return null
+  waiting: readonly BotWaitingView[]
+  // The approvals and questions on screen: an entry of the bot's page about an older one may name somebody else.
+  open: readonly string[]
+}
+
+// What is not known is never taken for the owner's own.
+export function askedFor({ thread, items, access, waiting, open }: Asking): AskedFor | null {
+  if (!thread?.bot) return null
   const prompt = items.findLast((item) => item.kind === 'user')
-  if (prompt?.kind !== 'user') return null
-  if (prompt.request) return { request: prompt.request, access: lowerAccess(access, prompt.request.access) }
-  const { bot } = thread
-  if (bot.role !== 'worker' || bot.requester === null) return { request: null, access }
-  const { source, requester } = bot
-  return {
-    request: { source, requester, trigger: null, reference: null, url: null, text: null, asker: null, access },
-    access
+  const entry = waiting.find(
+    ({ threadId, approvals, questions }) =>
+      threadId === thread.id && [...approvals, ...questions].some(({ requestId }) => open.includes(requestId))
+  )
+  const level = access ?? entry?.access ?? null
+  if (prompt?.kind === 'user' && prompt.request) {
+    const { request } = prompt
+    return { request, access: level === null ? request.access : lowerAccess(level, request.access) }
   }
+  if (entry && (prompt === undefined || entry.request !== null)) return { request: entry.request, access: entry.access }
+  const { bot } = thread
+  if (bot.role === 'worker' && bot.requester !== null) {
+    const { source, requester } = bot
+    return {
+      request: {
+        source,
+        requester,
+        trigger: null,
+        reference: null,
+        url: null,
+        text: null,
+        asker: null,
+        access: level ?? 'supervised'
+      },
+      access: level
+    }
+  }
+  return { request: prompt === undefined ? 'unknown' : null, access: level }
 }
 
 export function isOwnRequest(request: PromptRequestView | null) {

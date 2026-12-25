@@ -7,7 +7,8 @@ The phone ↔ desktop protocol, defined once in Rust and shared with TypeScript.
   (`cipher.rs`), pure functions over bytes with no sockets.
 - **TypeScript package `@mood-code/protocol`** (`ts/`): `.` exports the generated types plus the version constants,
   capability strings and `ResultFor<T>`. `./client` exports the same handshake and cipher on tweetnacl, the WebSocket
-  handshake driver, and a client with typed `request()` and event subscriptions. Source TypeScript, no build step.
+  handshake driver, and a client with typed `request()` and event subscriptions. `./hidden` finds the characters a
+  reader does not see, so both apps name them in what a person approves. Source TypeScript, no build step.
 
 ## Regenerating the TypeScript types
 
@@ -82,6 +83,9 @@ environments to a phone.
 subagents today, and sub-threads the turn creates later, in the same two numbers. A desktop leaves it out when no turn
 runs or the turn started nothing, and older desktops never send it, so a client treats a missing field as nothing to
 show. `subThreadsRunning` stays for older phones.
+
+`ApprovalView.truncated` is true when the desktop cut `detail` to fit: the client then says that the rest can only be read
+on the desktop. An older desktop cuts without saying so.
 
 A desktop that lists `newThread.v1` answers `newThreadOptions` (its provider accounts and their models, the choice a new
 thread would start with, the project's branch) and takes `startThread` without a `projectId` (a thread with no

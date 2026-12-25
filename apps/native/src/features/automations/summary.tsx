@@ -53,7 +53,9 @@ export function Summary({ sentence, times, timeZone }: { sentence: string } & Ti
         backgroundColor: theme.surfaceGroup
       }}
     >
-      <Txt weight='medium'>{sentence}</Txt>
+      <Txt weight='medium' showsHidden>
+        {sentence}
+      </Txt>
       <NextTimes times={times} timeZone={timeZone} />
     </View>
   )
@@ -79,7 +81,7 @@ export function CommandBox({ command }: { command: string }) {
           {t`Before each run this command runs on the computer. The agent starts only if it succeeds.`}
         </Txt>
       </View>
-      <Txt variant='codeSmall' mono selectable style={{ lineHeight: 18 }}>
+      <Txt variant='codeSmall' mono selectable showsHidden style={{ lineHeight: 18 }}>
         {command}
       </Txt>
     </View>

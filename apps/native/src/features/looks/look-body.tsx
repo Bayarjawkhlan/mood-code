@@ -36,7 +36,7 @@ export function LookBody({ title, error, isChanged, sending, onRetry, children }
       {isChanged ? (
         <Banner icon='warning'>{t`Something changed since you looked, so nothing was done. Look again.`}</Banner>
       ) : null}
-      <Txt variant='stateTitle' weight='semibold' accessibilityRole='header'>
+      <Txt variant='stateTitle' weight='semibold' showsHidden accessibilityRole='header'>
         {title}
       </Txt>
       {children}

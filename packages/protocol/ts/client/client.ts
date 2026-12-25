@@ -70,7 +70,7 @@ const HOOKED_COMMANDS: ReadonlySet<CommandType> = new Set([
 // Longer than the 10 minutes the desktop gives an input, whose first one may have to build the tool that taps.
 const SIMULATOR_INPUT_TIMEOUT_MS = 10 * 60_000 + 5_000
 
-const usualTimeout = (type: CommandType) => {
+export const usualTimeout = (type: CommandType) => {
   if (type === 'sendSimulatorInput') return SIMULATOR_INPUT_TIMEOUT_MS
   if (HOOKED_COMMANDS.has(type)) return HOOKED_REQUEST_TIMEOUT_MS
   return SLOW_COMMANDS.has(type) ? SLOW_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS

@@ -28,11 +28,11 @@ function Lines({ lines }: { lines: readonly JobMergeLine[] }) {
     <>
       {lines.map(({ jobId, title, commit, text }) => (
         <View key={jobId} style={{ gap: 1 }}>
-          <Txt variant='meta' numberOfLines={2}>
+          <Txt variant='meta' showsHidden numberOfLines={2}>
             {title}
           </Txt>
           {text || commit ? (
-            <Txt variant='caption' tone='secondary'>
+            <Txt variant='caption' tone='secondary' showsHidden>
               {[commit?.slice(0, 7), text].filter(Boolean).join(' · ')}
             </Txt>
           ) : null}
@@ -105,7 +105,7 @@ export default function JobsMergeSheet() {
           {isChanged ? (
             <Banner icon='warning'>{t`Something changed since you looked, so nothing was done. Look again.`}</Banner>
           ) : null}
-          <Txt variant='stateTitle' weight='semibold' accessibilityRole='header'>
+          <Txt variant='stateTitle' weight='semibold' showsHidden accessibilityRole='header'>
             {look.title}
           </Txt>
           <LookLines lines={look.lines} />

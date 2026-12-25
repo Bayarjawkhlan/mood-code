@@ -5,12 +5,16 @@ import type { Thread } from '@/features/workspace/types'
 import { clipBytes } from './clip'
 import { APPROVAL_DETAIL_MAX_BYTES } from './constants'
 
-export const toApprovalView = (approval: PendingApproval): ApprovalView => ({
-  requestId: approval.requestId,
-  kind: approval.kind,
-  tool: approval.tool,
-  detail: clipBytes(approval.detail, APPROVAL_DETAIL_MAX_BYTES).text
-})
+export const toApprovalView = (approval: PendingApproval): ApprovalView => {
+  const { text, truncated } = clipBytes(approval.detail, APPROVAL_DETAIL_MAX_BYTES)
+  return {
+    requestId: approval.requestId,
+    kind: approval.kind,
+    tool: approval.tool,
+    detail: text,
+    ...(truncated && { truncated })
+  }
+}
 
 export const toQuestionView = (question: PendingQuestion): QuestionView => ({
   requestId: question.requestId,

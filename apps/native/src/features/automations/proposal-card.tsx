@@ -39,7 +39,7 @@ export function ProposalCard({ threadId, proposal, text }: Props) {
     >
       <Icon name='clock' size={17} color={theme.text} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Txt variant='meta' weight='medium'>
+        <Txt variant='meta' weight='medium' showsHidden>
           {text}
         </Txt>
         <Txt variant='caption' color={isAsking ? theme.warning : theme.textSecondary}>

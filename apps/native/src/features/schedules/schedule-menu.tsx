@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react'
 
+import { Alert } from 'react-native'
+
 import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import { useLingui } from '@lingui/react/macro'
 import { type AutomationDetail, CAPABILITY_AUTOMATIONS, type ScheduleView } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 
+import { errorMessage } from '@/connection/session'
 import {
   deleteAutomation,
   duplicateAutomation,
@@ -77,9 +80,15 @@ export function ScheduleMenu({ schedule, detail, onDeleted, children }: Props) {
   ]
 
   // The row knows only the list's part of it, so its question and its version are read first.
-  const withDetail = async (act: (detail: AutomationDetail) => Promise<unknown>) => {
-    const current = await loadAutomation(schedule.id).catch(() => null)
-    if (current) await act(current)
+  const withDetail = async (failedTitle: string, act: (detail: AutomationDetail) => Promise<unknown>) => {
+    let current: AutomationDetail
+    try {
+      current = await loadAutomation(schedule.id)
+    } catch (error) {
+      Alert.alert(failedTitle, errorMessage(error))
+      return
+    }
+    await act(current)
   }
 
   const choose = async (id: string) => {
@@ -92,7 +101,7 @@ export function ScheduleMenu({ schedule, detail, onDeleted, children }: Props) {
       case 'edit':
         return openEditor(schedule.id)
       case 'test':
-        return withDetail(testSaved)
+        return withDetail(t`Could not start the test run`, testSaved)
       case 'duplicate': {
         const copy = await duplicateAutomation(schedule.id)
         if (copy !== null) openEditor(copy)
@@ -101,7 +110,7 @@ export function ScheduleMenu({ schedule, detail, onDeleted, children }: Props) {
       case 'suggests':
         return setSuggests(schedule.id, detail?.suggestsImprovements !== true)
       case 'delete':
-        return withDetail(async (current) => {
+        return withDetail(t`Could not delete the automation`, async (current) => {
           if (await deleteAutomation(current)) onDeleted?.()
         })
     }

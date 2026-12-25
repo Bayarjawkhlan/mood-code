@@ -37,6 +37,7 @@ import { GitMenu } from '@/features/git/git-menu'
 import { JobAsked } from '@/features/jobs/asked'
 import { JobBar } from '@/features/jobs/job-bar'
 import { useJobDetail } from '@/features/jobs/use-job'
+import { OfflineBanner } from '@/features/pairing/offline-banner'
 import { confirmIdentity } from '@/features/security/confirm-identity'
 import { markOpenedRead } from '@/features/threads/thread-actions'
 import { ThreadControls } from '@/features/threads/thread-controls'
@@ -281,6 +282,7 @@ function ThreadScreen({ threadId }: { threadId: string }) {
               <SubagentsPill counts={subagents} onPress={() => transcript.current?.showSubagents()} />
             ) : null}
           </View>
+          <OfflineBanner style={{ marginHorizontal: 0, marginTop: 0, marginBottom: 10 }} />
           {queue && queue.length > 0 ? <QueueList threadId={threadId} queue={queue} running={running} /> : null}
           {isLook ? (
             <LookFooter threadId={threadId} running={running} />

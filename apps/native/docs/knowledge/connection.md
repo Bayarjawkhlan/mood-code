@@ -44,7 +44,19 @@ Close codes and `hsError` frames travel in plaintext and can be forged: they are
 Only the encrypted `deviceRevoked` event removes a desktop automatically.
 
 Forgetting a desktop on the phone first asks it to stop push (`unregisterPush`, 3 s at most). A desktop that cannot be
-reached keeps the phone's push address until it revokes the phone.
+reached keeps the phone's push address until it revokes the phone, so the app says to remove the phone there too. When
+no desktop is left, the phone itself stops receiving.
+
+## An act belongs to one desktop
+
+What a person confirms goes to the desktop it was shown for, or nowhere.
+
+- `resetDesktopData()` runs whenever another desktop takes over (switch, forget, revoke, pairing) and calls
+  `dropHeldActs()`. Whatever waited across that is void: `holdAct()` (`src/lib/held-act.ts`) is taken before a wait and
+  asked after it. `askFirst()`, `showActions()`, `confirmIdentity()` and `requestOnce()` do it themselves; a bare
+  `Alert.alert` whose button sends something wraps it in `heldAct()`.
+- `perDesktop()` (`src/components/per-desktop.tsx`) starts every screen over after a switch, so no button still holds
+  what was read from the desktop before.
 
 ## Sync
 

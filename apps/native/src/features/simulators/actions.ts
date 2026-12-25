@@ -6,6 +6,7 @@ import { router } from 'expo-router'
 
 import { errorMessage, request } from '@/connection/session'
 import { deviceOfThread, runningFirst } from '@/features/simulators/watch'
+import { heldAct } from '@/lib/ask-first'
 import { i18n } from '@/locales/i18n'
 import { activeDesktop } from '@/stores/connection'
 import { useSimulators } from '@/stores/simulators'
@@ -50,7 +51,7 @@ export function confirmShutDown({ id, name, usedBy = [] }: SimulatorView) {
       : i18n._(msg`“${user}” is using it. What its agent does there ends.`),
     [
       { text: i18n._(msg`Cancel`), style: 'cancel' },
-      { text: i18n._(msg`Shut down`), style: 'destructive', onPress: () => void shutDown() }
+      { text: i18n._(msg`Shut down`), style: 'destructive', onPress: heldAct(() => void shutDown()) }
     ]
   )
 }

@@ -2,6 +2,7 @@ import { Alert } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
 import type { BotSuggestionView, BotTriggerView, BotView } from '@mood-code/protocol'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 import * as Haptics from 'expo-haptics'
 
 import { errorMessage, request } from '@/connection/session'
@@ -9,6 +10,7 @@ import { loadBotHome, loadDetail } from '@/connection/sync'
 import { accessLabel, placeLabel } from '@/features/bots/labels'
 import { homeChatOf } from '@/features/bots/utils'
 import { confirmFullAccess } from '@/features/security/confirm-full-access'
+import { askFirst } from '@/lib/ask-first'
 import { openThread } from '@/lib/open-thread'
 import { type Translate, i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
@@ -111,40 +113,26 @@ export async function dismissSuggestion(botId: string, { id }: BotSuggestionView
 }
 
 function howItRuns(trigger: BotTriggerView) {
-  const { when } = trigger
-  const place = placeLabel(t, trigger.worksIn)
+  const when = withHiddenNamed(trigger.when)
+  const place = withHiddenNamed(placeLabel(t, trigger.worksIn))
   const access = accessLabel(t, trigger.access)
   return i18n._(msg`When: ${when}\nWorks in: ${place}\nAccess: ${access}`)
 }
 
 function promptPreview(trigger: BotTriggerView) {
-  const short = trigger.prompt.replace(/\s+/g, ' ').trim()
+  const short = withHiddenNamed(trigger.prompt).replace(/\s+/g, ' ').trim()
   return short.length > PROMPT_PREVIEW_CHARS ? `${short.slice(0, PROMPT_PREVIEW_CHARS)}…` : short
 }
 
-function confirmed(title: string, message: string, yes: string) {
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
-        { text: yes, onPress: () => resolve(true) }
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    )
-  })
-}
-
 export async function setTriggerEnabled(botId: string, trigger: BotTriggerView, enabled: boolean) {
-  const { name } = trigger
+  const name = withHiddenNamed(trigger.name)
   if (enabled) {
     const title = i18n._(msg`Turn on “${name}”?`)
     const message = `${howItRuns(trigger)}\n\n${promptPreview(trigger)}`
     const isAllowed =
       trigger.access === 'full'
         ? await confirmFullAccess(title, message, i18n._(msg`Turn on with Full access`))
-        : await confirmed(title, message, i18n._(msg`Turn on`))
+        : await askFirst({ title, message, yes: i18n._(msg`Turn on`) })
     if (!isAllowed) return
   }
   const done = await attempt(i18n._(msg`Could not change the trigger`), () =>
@@ -168,13 +156,14 @@ const withoutTrigger = (botId: string, triggerId: string) =>
 
 // `trigger` is the one on screen: its fingerprint tells the desktop which text this yes is for.
 export async function approveTrigger(botId: string, trigger: BotTriggerView) {
-  const { id, name, fingerprint } = trigger
+  const { id, fingerprint } = trigger
+  const name = withHiddenNamed(trigger.name)
   const title = i18n._(msg`Approve “${name}”?`)
   const message = howItRuns(trigger)
   const isAllowed =
     trigger.access === 'full'
       ? await confirmFullAccess(title, message, i18n._(msg`Approve with Full access`))
-      : await confirmed(title, message, i18n._(msg`Approve`))
+      : await askFirst({ title, message, yes: i18n._(msg`Approve`) })
   if (!isAllowed) return false
   const done = await attempt(i18n._(msg`Not approved`), () =>
     request({ type: 'answerBotTrigger', botId, triggerId: id, approve: true, ...(fingerprint && { fingerprint }) })
@@ -185,12 +174,12 @@ export async function approveTrigger(botId: string, trigger: BotTriggerView) {
 }
 
 export async function declineTrigger(botId: string, trigger: BotTriggerView) {
-  const { name } = trigger
-  const isSure = await confirmed(
-    i18n._(msg`Turn down “${name}”?`),
-    i18n._(msg`The trigger is removed. It never runs.`),
-    i18n._(msg`Turn down`)
-  )
+  const name = withHiddenNamed(trigger.name)
+  const isSure = await askFirst({
+    title: i18n._(msg`Turn down “${name}”?`),
+    message: i18n._(msg`The trigger is removed. It never runs.`),
+    yes: i18n._(msg`Turn down`)
+  })
   if (!isSure) return false
   const done = await attempt(i18n._(msg`Could not turn it down`), () =>
     request({ type: 'answerBotTrigger', botId, triggerId: trigger.id, approve: false })

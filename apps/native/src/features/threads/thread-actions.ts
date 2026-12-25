@@ -10,6 +10,7 @@ import { chatTitle } from '@/features/bots/labels'
 import { makeJobOfThread } from '@/features/jobs/actions'
 import { canMakeJob } from '@/features/jobs/board'
 import { showActions } from '@/lib/action-sheet'
+import { askFirst } from '@/lib/ask-first'
 import { openJob, openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
 import { dismissAlert, showToast } from '@/stores/alerts'
@@ -29,19 +30,8 @@ async function run(action: () => Promise<unknown>) {
   }
 }
 
-function confirmed(title: string) {
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      i18n._(msg`Settle this thread?`),
-      title,
-      [
-        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
-        { text: i18n._(msg`Settle`), onPress: () => resolve(true) }
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    )
-  })
-}
+const confirmed = (title: string) =>
+  askFirst({ title: i18n._(msg`Settle this thread?`), message: title, yes: i18n._(msg`Settle`) })
 
 // Settling moves the row into the Settled section at once; the desktop's update confirms it, a failure puts it back.
 export async function settle(thread: ThreadSummary, settled: boolean) {

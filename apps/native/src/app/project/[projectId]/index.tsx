@@ -32,6 +32,7 @@ import { confirmFullAccess } from '@/features/security/confirm-full-access'
 import { ACCESS_LEVELS } from '@/features/settings/access-levels'
 import { useModelOptions } from '@/features/settings/server-settings'
 import { ModelMenu } from '@/features/threads/model-menu'
+import { heldAct } from '@/lib/ask-first'
 import { useCapability, useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
@@ -88,7 +89,7 @@ export default function ProjectScreen() {
     }
     Alert.alert(t`Replace its picture?`, t`A picture can only be chosen on the computer again.`, [
       { text: t`Cancel`, style: 'cancel' },
-      { text: t`Replace`, onPress: save }
+      { text: t`Replace`, onPress: heldAct(save) }
     ])
   }
   const openName = (field: 'name' | 'shortName') =>

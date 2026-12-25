@@ -15,6 +15,7 @@ import { RequestError } from '@mood-code/protocol/client'
 
 import { errorMessage, request } from '@/connection/session'
 import { confirmIdentity } from '@/features/security/confirm-identity'
+import { askFirst } from '@/lib/ask-first'
 import { i18n } from '@/locales/i18n'
 import { useCapability, useConnection } from '@/stores/connection'
 import { setServerSettings, useServerSettings } from '@/stores/server-settings'
@@ -45,23 +46,15 @@ export async function changeServerSetting(change: SettingChange) {
   }
 }
 
-function asked(title: string, message: string, yes: string) {
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
-        { text: yes, style: 'destructive', onPress: () => resolve(true) }
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    )
-  })
-}
+const asked = (title: string, message: string, yes: string) => askFirst({ title, message, yes, destructive: true })
 
 async function mayChange(settings: ServerSettingsView, change: SettingChange) {
   const staying = i18n._(
     msg`Their branches stay. A worktree with uncommitted changes, unpushed commits, a running thread or a pin is never removed.`
+  )
+  const ignored = i18n._(msg`Files that Git ignores, such as .env, are deleted with the folder.`)
+  const branches = i18n._(
+    msg`Their branches stay. A worktree with uncommitted changes, a running thread or a pin is never removed.`
   )
   switch (riskOf(settings, change)) {
     case null:
@@ -78,13 +71,40 @@ async function mayChange(settings: ServerSettingsView, change: SettingChange) {
               })}`
             )
       const past = i18n._(msg`That goes for worktrees settled earlier too.`)
-      return asked(i18n._(msg`Remove settled worktrees?`), `${when} ${past} ${staying}`, i18n._(msg`Remove them`))
+      return asked(
+        i18n._(msg`Remove settled worktrees?`),
+        `${when} ${past} ${ignored} ${staying}`,
+        i18n._(msg`Remove them`)
+      )
     }
     case 'removesSooner':
       return asked(
         i18n._(msg`Remove worktrees sooner?`),
-        `${i18n._(msg`Worktrees that are older than this are deleted within the hour.`)} ${staying}`,
+        `${i18n._(msg`Worktrees that are older than this are deleted within the hour.`)} ${ignored} ${staying}`,
         i18n._(msg`Remove sooner`)
+      )
+    case 'removesInactive': {
+      const days = settings.agents?.numbers.find(({ key }) => key === 'worktreeInactiveDays')?.value
+      const when =
+        days === undefined
+          ? i18n._(msg`The computer deletes the folder of a worktree when its threads had no activity for some days.`)
+          : i18n._(
+              msg`${plural(days, {
+                one: 'The computer deletes the folder of a worktree when its threads had no activity for # day.',
+                other: 'The computer deletes the folder of a worktree when its threads had no activity for # days.'
+              })}`
+            )
+      return asked(
+        i18n._(msg`Delete worktrees of inactive threads?`),
+        `${when} ${ignored} ${branches}`,
+        i18n._(msg`Delete them`)
+      )
+    }
+    case 'removesMerged':
+      return asked(
+        i18n._(msg`Delete worktrees whose branch is merged?`),
+        `${i18n._(msg`The computer deletes the folder of a worktree once its branch is in the default branch. It looks every hour.`)} ${ignored} ${branches}`,
+        i18n._(msg`Delete them`)
       )
     case 'agentsApprove':
       return (

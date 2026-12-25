@@ -19,7 +19,11 @@ const keyOf = (what: string) => `${useConnection.getState().settings.activeDeskt
 
 export const keptEditing = (what: string) => kept.get(keyOf(what)) ?? null
 
-export function keepEditing(what: string, editing: Editing | null) {
-  if (editing) kept.set(keyOf(what), editing)
-  else kept.delete(keyOf(what))
+// Bound when the sheet opens: by the time it closes another computer can be in use.
+export function editingKeeper(what: string) {
+  const key = keyOf(what)
+  return (editing: Editing | null) => {
+    if (editing) kept.set(key, editing)
+    else kept.delete(key)
+  }
 }

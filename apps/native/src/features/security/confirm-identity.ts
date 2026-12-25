@@ -6,6 +6,8 @@ import { msg } from '@lingui/core/macro'
 import * as LocalAuthentication from 'expo-local-authentication'
 
 import { needsCheck } from '@/features/security/utils'
+import { tellDropped } from '@/lib/ask-first'
+import { holdAct } from '@/lib/held-act'
 import { i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
 
@@ -18,15 +20,20 @@ async function hasLock() {
 export async function confirmIdentity(reason: string, { force = false }: { force?: boolean } = {}) {
   const { identityAsk } = useConnection.getState().settings
   if (!force && !needsCheck(identityAsk, passedAt, Date.now())) return true
+  const isSame = holdAct()
+  const kept = () => {
+    if (!isSame()) tellDropped()
+    return isSame()
+  }
   try {
-    if (!(await hasLock())) return true
+    if (!(await hasLock())) return kept()
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage: reason,
       cancelLabel: i18n._(msg`Cancel`)
     })
     if (result.success) {
       passedAt = Date.now()
-      return true
+      return kept()
     }
     if (result.error === 'user_cancel' || result.error === 'system_cancel' || result.error === 'app_cancel')
       return false

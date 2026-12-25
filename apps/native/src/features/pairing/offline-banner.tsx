@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native'
+import { Pressable, type StyleProp, View, type ViewStyle } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import Animated from 'react-native-reanimated'
@@ -12,7 +12,7 @@ import { useActiveDesktop, useConnection } from '@/stores/connection'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
-export function OfflineBanner() {
+export function OfflineBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const theme = useTheme()
   const { t } = useLingui()
   const status = useConnection((state) => state.status)
@@ -24,14 +24,17 @@ export function OfflineBanner() {
       entering={appear}
       exiting={disappear}
       layout={reflow}
-      style={{
-        marginHorizontal: 17,
-        marginTop: 12,
-        padding: 14,
-        gap: 10,
-        borderRadius: RADIUS,
-        backgroundColor: status.problem === 'unpaired' ? theme.warningSurface : theme.surfaceGroup
-      }}
+      style={[
+        {
+          marginHorizontal: 17,
+          marginTop: 12,
+          padding: 14,
+          gap: 10,
+          borderRadius: RADIUS,
+          backgroundColor: status.problem === 'unpaired' ? theme.warningSurface : theme.surfaceGroup
+        },
+        style
+      ]}
     >
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Icon name={status.problem === 'unreachable' ? 'wifiOff' : 'warning'} size={18} color={theme.textSecondary} />
@@ -46,7 +49,7 @@ export function OfflineBanner() {
               showActions(
                 t`Remove ${name}?`,
                 [{ label: t`Remove desktop`, destructive: true, onPress: () => void forgetDesktop(desktop.id) }],
-                t`The phone forgets this desktop. Pair again from its Settings → Devices.`
+                t`The phone forgets this desktop. Remove this phone in its Settings → Devices too, or it can keep sending notifications here.`
               )
             }
             hitSlop={8}

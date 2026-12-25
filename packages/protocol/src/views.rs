@@ -327,6 +327,10 @@ pub struct ApprovalView {
     pub kind: ApprovalKind,
     pub tool: String,
     pub detail: String,
+    // `detail` was cut short and the rest is only on the desktop. Older desktops cut it without saying so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub truncated: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

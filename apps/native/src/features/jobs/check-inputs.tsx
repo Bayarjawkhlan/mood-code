@@ -15,14 +15,14 @@ export function CheckInputs({ inputs }: { inputs: readonly JobCheckInput[] }) {
     <Box title={t`What it changed for the check`}>
       {inputs.map(({ path, text, detail }) => (
         <View key={`${path}:${text}`} style={{ gap: 1 }}>
-          <Txt variant='caption' mono numberOfLines={2} ellipsizeMode='middle' selectable>
+          <Txt variant='caption' mono showsHidden numberOfLines={2} ellipsizeMode='middle' selectable>
             {path}
           </Txt>
-          <Txt variant='small' color={theme.warn}>
+          <Txt variant='small' showsHidden color={theme.warn}>
             {text}
           </Txt>
           {detail ? (
-            <Txt variant='caption' tone='secondary' selectable>
+            <Txt variant='caption' tone='secondary' selectable showsHidden>
               {detail}
             </Txt>
           ) : null}

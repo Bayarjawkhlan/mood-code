@@ -3476,7 +3476,8 @@ export const results = [
             "requestId": "a1",
             "kind": "command",
             "tool": "Bash",
-            "detail": "ls"
+            "detail": "ls",
+            "truncated": true
           }
         ],
         "questions": []

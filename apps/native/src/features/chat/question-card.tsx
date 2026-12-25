@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 
-import { Alert, Pressable, TextInput, View } from 'react-native'
+import { Pressable, TextInput, View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
 import type { QuestionPrompt, QuestionView } from '@mood-code/protocol'
@@ -8,7 +8,9 @@ import type { QuestionPrompt, QuestionView } from '@mood-code/protocol'
 import { Button } from '@/components/button'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
-import { errorMessage, request } from '@/connection/session'
+import { request } from '@/connection/session'
+import { loadDetail } from '@/connection/sync'
+import { tellFailure } from '@/features/looks/tell-failure'
 import { FONTS } from '@/theme/fonts'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
@@ -86,9 +88,11 @@ function OptionRow({
         )}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt weight='semibold'>{label}</Txt>
+        <Txt weight='semibold' showsHidden>
+          {label}
+        </Txt>
         {description ? (
-          <Txt variant='caption' tone='secondary'>
+          <Txt variant='caption' tone='secondary' showsHidden>
             {description}
           </Txt>
         ) : null}
@@ -125,7 +129,7 @@ export function QuestionCard({ threadId, question, asked }: CardProps) {
       })
     } catch (error) {
       setSending(false)
-      Alert.alert(t`The answer was not sent`, errorMessage(error))
+      await tellFailure(t`The answer was not sent`, error, () => loadDetail(threadId))
     }
   }
 
@@ -154,7 +158,9 @@ export function QuestionCard({ threadId, question, asked }: CardProps) {
                 {prompt.header}
               </Txt>
             ) : null}
-            <Txt selectable>{prompt.question}</Txt>
+            <Txt selectable showsHidden>
+              {prompt.question}
+            </Txt>
             {prompt.options.map((option, optionIndex) => (
               <OptionRow
                 key={optionIndex}

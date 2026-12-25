@@ -4,6 +4,7 @@ import { View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
 import type { BotTriggerView } from '@mood-code/protocol'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 import { router } from 'expo-router'
 
 import { Icon } from '@/components/icon'
@@ -19,6 +20,7 @@ export function TriggerSwitch({ botId, trigger }: { botId: string; trigger: BotT
   const connected = useConnection((state) => state.status.kind === 'connected')
   // The native switch has moved by the time the question comes up, so it needs a new value to move back on Cancel.
   const [asked, setAsked] = useState<boolean | null>(null)
+  const name = withHiddenNamed(trigger.name)
 
   const change = async (enabled: boolean) => {
     setAsked(enabled)
@@ -28,6 +30,7 @@ export function TriggerSwitch({ botId, trigger }: { botId: string; trigger: BotT
 
   return (
     <NativeSwitch
+      label={name}
       value={asked ?? trigger.enabled}
       onValueChange={(enabled) => void change(enabled)}
       disabled={!connected || asked !== null}
@@ -75,11 +78,7 @@ function TriggerRow({ botId, trigger, paused, now }: RowProps) {
             onPress={() => router.push({ pathname: '/bot/[botId]/trigger', params: { botId, triggerId: trigger.id } })}
           />
         </View>
-        <View
-          accessible
-          accessibilityLabel={trigger.name}
-          style={{ minHeight: 44, justifyContent: 'center', paddingRight: 17 }}
-        >
+        <View style={{ minHeight: 44, justifyContent: 'center', paddingRight: 17 }}>
           <TriggerSwitch botId={botId} trigger={trigger} />
         </View>
       </View>

@@ -2,6 +2,7 @@ import type {
   BotBoardColumn,
   BotHomeView,
   BotItemView,
+  BotWaitingView,
   ChatItemView,
   PromptRequestView,
   ThreadBotView,
@@ -127,21 +128,48 @@ describe('isHomeEmpty', () => {
 })
 
 describe('askedFor', () => {
+  const asks = (id: string, from: PromptRequestView | null, requestId = 'r1') =>
+    ({
+      threadId: id,
+      title: id,
+      request: from,
+      access: 'supervised',
+      approvals: [{ requestId, kind: 'command', tool: 'Bash', detail: 'ls' }],
+      questions: []
+    }) as BotWaitingView
+  const ask = (patch: Partial<Parameters<typeof askedFor>[0]>) =>
+    askedFor({ thread: threads.home, items: [], access: 'full', waiting: [], open: ['r1'], ...patch })
+
   it('goes by the last prompt and names the lower of both access levels', () => {
     const items = [prompt('mine'), prompt('hers', request({ access: 'supervised' }))]
-    expect(askedFor(threads.home, items, 'full')).toEqual({ request: request(), access: 'supervised' })
-    expect(askedFor(threads.home, items.toReversed(), 'full')).toEqual({ request: null, access: 'full' })
+    expect(ask({ items })).toEqual({ request: request(), access: 'supervised' })
+    expect(ask({ items: items.toReversed() })).toEqual({ request: null, access: 'full' })
   })
 
   it('names who a worker was started for when its own prompt does not say', () => {
-    const asked = askedFor(thread('w', { bot: worker('ana-k') }), [prompt('p')], 'supervised')
+    const asked = ask({ thread: thread('w', { bot: worker('ana-k') }), items: [prompt('p')], access: 'supervised' })
     expect(asked?.request).toMatchObject({ source: 'github', requester: 'ana-k', asker: null })
-    expect(isOwnRequest(asked?.request ?? null)).toBe(false)
+    expect(ask({ thread: thread('w', { bot: worker('ana-k') }) })?.request).toMatchObject({ requester: 'ana-k' })
   })
 
-  it('says nothing for other threads, or when no prompt is loaded', () => {
-    expect(askedFor(threads.plain, [prompt('p')], 'auto')).toBeNull()
-    expect(askedFor(threads.home, [], 'auto')).toBeNull()
+  it('takes the entry of the bot’s page when no prompt is loaded or the access could not be read', () => {
+    expect(ask({ waiting: [asks('home', request())] })).toEqual({ request: request(), access: 'supervised' })
+    expect(ask({ waiting: [asks('home', null)] })).toEqual({ request: null, access: 'supervised' })
+    const items = [prompt('hers', request({ access: 'auto' }))]
+    expect(ask({ items, access: undefined })).toEqual({ request: request({ access: 'auto' }), access: 'auto' })
+    expect(ask({ items: [prompt('mine')], access: undefined })).toEqual({ request: null, access: null })
+  })
+
+  it('says that it is not known who asked instead of nothing, and never calls it the owner’s own', () => {
+    expect(ask({})).toEqual({ request: 'unknown', access: 'full' })
+    expect(ask({ access: undefined })).toEqual({ request: 'unknown', access: null })
+    expect(ask({ thread: threads.worker })?.request).toBe('unknown')
+    expect(ask({ waiting: [asks('old', null)] })?.request).toBe('unknown')
+    expect(ask({ waiting: [asks('home', null, 'an older one')] })?.request).toBe('unknown')
+  })
+
+  it('says nothing for a thread without a bot', () => {
+    expect(ask({ thread: threads.plain, items: [prompt('p')] })).toBeNull()
   })
 })
 

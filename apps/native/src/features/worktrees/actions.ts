@@ -7,6 +7,8 @@ import * as Haptics from 'expo-haptics'
 import { SLOW_TIMEOUT_MS } from '@/connection/once'
 import { request } from '@/connection/session'
 import { tellFailure } from '@/features/looks/tell-failure'
+import { confirmIdentity } from '@/features/security/confirm-identity'
+import { askFirst } from '@/lib/ask-first'
 import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
 import { EVERY_PROJECT, setWorktrees, useWorktrees } from '@/stores/worktrees'
@@ -52,23 +54,15 @@ export async function bringBack(threadId: string) {
   }
 }
 
-const askMergeIntoParent = () =>
-  new Promise<boolean>((resolve) => {
-    Alert.alert(
-      i18n._(msg`Merge into parent?`),
-      i18n._(
-        msg`What this sub-thread changed goes into the folder of the thread above it, as changes without a commit. Its worktree stays.`
-      ),
-      [
-        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
-        { text: i18n._(msg`Merge`), onPress: () => resolve(true) }
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    )
-  })
-
 export async function mergeIntoParent(threadId: string) {
-  if (!(await askMergeIntoParent())) return false
+  const isSure = await askFirst({
+    title: i18n._(msg`Merge into parent?`),
+    message: i18n._(
+      msg`What this sub-thread changed goes into the folder of the thread above it, as changes without a commit. Its worktree stays.`
+    ),
+    yes: i18n._(msg`Merge`)
+  })
+  if (!isSure || !(await confirmIdentity(i18n._(msg`Merge into parent`)))) return false
   try {
     const { files } = await request({ type: 'mergeIntoParent', threadId }, SLOW_TIMEOUT_MS)
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)

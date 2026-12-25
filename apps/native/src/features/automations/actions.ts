@@ -1,8 +1,9 @@
 import { Alert } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
-import type { AutomationDetail, AutomationDraft } from '@mood-code/protocol'
+import type { AutomationDetail, AutomationDraft, ResultFor } from '@mood-code/protocol'
 import { RequestError } from '@mood-code/protocol/client'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 import * as Haptics from 'expo-haptics'
 
 import { SLOW_TIMEOUT_MS, requestOnce } from '@/connection/once'
@@ -12,6 +13,8 @@ import { isEqual, rebase } from '@/features/automations/draft'
 import { accessLabel } from '@/features/bots/labels'
 import { tellFailure } from '@/features/looks/tell-failure'
 import { confirmFullAccess } from '@/features/security/confirm-full-access'
+import { confirmIdentity } from '@/features/security/confirm-identity'
+import { askFirst } from '@/lib/ask-first'
 import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
 import { setAutomationDetail, useSchedules } from '@/stores/schedules'
@@ -25,20 +28,6 @@ export async function loadAutomation(scheduleId: string): Promise<AutomationDeta
 }
 
 const translate: Parameters<typeof accessLabel>[0] = (descriptor) => i18n._(descriptor)
-
-function asked(title: string, message: string, yes: string, destructive = false) {
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
-        { text: yes, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) }
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    )
-  })
-}
 
 export async function createAutomation(draft: AutomationDraft, templateId: string | undefined) {
   try {
@@ -64,9 +53,11 @@ export async function saveAutomation(
   base: AutomationDraft,
   draft: AutomationDraft
 ): Promise<SaveOutcome> {
-  const { scheduleId, version } = saved
+  const { scheduleId } = saved
+  let { version } = saved
   const failedTitle = i18n._(msg`Could not save the automation`)
   try {
+    if (version === '') ({ version } = await loadAutomation(scheduleId))
     await request({ type: 'saveAutomation', scheduleId, version, draft }, SLOW_TIMEOUT_MS)
     void loadAutomation(scheduleId).catch(() => undefined)
     return { type: 'saved' }
@@ -90,36 +81,46 @@ export async function saveAutomation(
 const githubTriggerOf = (draft: AutomationDraft) =>
   draft.triggers.find(({ id, when }) => id !== undefined && when.type === 'github' && when.repos.length > 0)?.id
 
-export async function testAutomation(saved: Saved | null, draft: AutomationDraft, templateId: string | undefined) {
+export async function testAutomation(
+  saved: Saved | null,
+  base: AutomationDraft,
+  draft: AutomationDraft,
+  templateId: string | undefined
+) {
   const access = accessLabel(translate, draft.access)
-  const isSure = await asked(
-    i18n._(msg`Start a test run?`),
-    saved === null
-      ? i18n._(msg`It runs on the computer now, with the access “${access}”. The automation is added too, paused.`)
-      : i18n._(msg`It runs on the computer now, with the access “${access}”. Your changes are tried, not saved.`),
-    i18n._(msg`Start the test`)
-  )
+  const isSure = await askFirst({
+    title: i18n._(msg`Start a test run?`),
+    message:
+      saved === null
+        ? i18n._(msg`It runs on the computer now, with the access “${access}”. The automation is added too, paused.`)
+        : i18n._(msg`It runs on the computer now, with the access “${access}”. Your changes are tried, not saved.`),
+    yes: i18n._(msg`Start the test`)
+  })
   if (!isSure) return null
   const triggerId = githubTriggerOf(draft)
+  let begun: ResultFor<'testAutomation'>
   try {
-    const { scheduleId, sample } = await requestOnce({
+    begun = await requestOnce({
       type: 'testAutomation',
       draft,
       ...(saved !== null && { scheduleId: saved.scheduleId }),
       ...(saved === null && templateId !== undefined && { templateId }),
       ...(triggerId !== undefined && { triggerId })
     })
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-    const automation = await loadAutomation(scheduleId)
-    return { saved: { scheduleId, version: automation.version }, base: automation.draft, sample }
   } catch (error) {
     await tellFailure(i18n._(msg`Could not start the test run`), error, refreshSchedules)
     return null
   }
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+  const { scheduleId, sample } = begun
+  const automation = await loadAutomation(scheduleId).catch(() => null)
+  if (automation) return { saved: { scheduleId, version: automation.version }, base: automation.draft, sample }
+  // The run began and the automation is there. With no version the next save reads it first instead of adding another.
+  return { saved: saved ?? { scheduleId, version: '' }, base: saved === null ? draft : base, sample }
 }
 
 export async function testSaved({ schedule, version, draft }: AutomationDetail) {
-  if (await testAutomation({ scheduleId: schedule.id, version }, draft, undefined))
+  if (await testAutomation({ scheduleId: schedule.id, version }, draft, draft, undefined))
     showToast('success', i18n._(msg`The test run has begun`), schedule.name)
 }
 
@@ -135,8 +136,14 @@ export async function duplicateAutomation(scheduleId: string) {
 }
 
 export async function deleteAutomation({ schedule, deleteText }: AutomationDetail) {
-  const { name } = schedule
-  if (!(await asked(i18n._(msg`Delete “${name}”?`), deleteText, i18n._(msg`Delete`), true))) return false
+  const name = withHiddenNamed(schedule.name)
+  const isSure = await askFirst({
+    title: i18n._(msg`Delete “${name}”?`),
+    message: withHiddenNamed(deleteText),
+    yes: i18n._(msg`Delete`),
+    destructive: true
+  })
+  if (!isSure || !(await confirmIdentity(i18n._(msg`Delete “${name}”`)))) return false
   try {
     await request({ type: 'deleteAutomation', scheduleId: schedule.id })
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
@@ -171,7 +178,8 @@ export async function setSuggests(scheduleId: string, suggests: boolean) {
 }
 
 // Turning on one that has full access gives it that access, as it does for a bot's trigger.
-export function confirmTurnOn(name: string) {
+export function confirmTurnOn(scheduleName: string) {
+  const name = withHiddenNamed(scheduleName)
   return confirmFullAccess(
     i18n._(msg`Turn on “${name}”?`),
     i18n._(

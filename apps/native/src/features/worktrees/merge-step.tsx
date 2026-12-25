@@ -75,7 +75,9 @@ export function MergeStep({ threadId, onBack, onDone }: Props) {
   return (
     <LookBody title={look?.title} error={error} isChanged={isChanged} sending={sending} onRetry={() => void ask()}>
       <View style={{ gap: 6 }}>
-        <Txt selectable>{look?.text}</Txt>
+        <Txt selectable showsHidden>
+          {look?.text}
+        </Txt>
         {look && look.commits !== null ? (
           <Txt variant='meta' tone='secondary'>
             {plural(look.commits, { one: '# commit', other: '# commits' })}

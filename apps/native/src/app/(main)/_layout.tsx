@@ -7,12 +7,15 @@ import { Redirect, usePathname } from 'expo-router'
 import { Drawer, type DrawerNavigationOptions, getDrawerStatusFromState } from 'expo-router/drawer'
 import type { Gesture } from 'react-native-gesture-handler'
 
+import { perDesktop } from '@/components/per-desktop'
 import { DrawerContent } from '@/features/drawer/drawer-content'
 import { wasOpenedByPush } from '@/features/push/open'
 import { openThread } from '@/lib/open-thread'
 import { useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
+
+const layout = perDesktop('thread/[threadId]', 'bot/[botId]')
 
 const START_PAGES = ['/', '/inbox', '/threads']
 
@@ -58,6 +61,7 @@ export default function MainDrawer() {
   return (
     <Drawer
       backBehavior='history'
+      screenLayout={layout}
       drawerContent={(props) => <DrawerContent {...props} />}
       screenListeners={{
         state: ({ data }) => setOpen(getDrawerStatusFromState(data.state, 'closed') === 'open')

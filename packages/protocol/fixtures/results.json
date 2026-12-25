@@ -437,7 +437,7 @@
     "pending": [
       {
         "threadId": "t1",
-        "approvals": [{ "requestId": "a1", "kind": "command", "tool": "Bash", "detail": "ls" }],
+        "approvals": [{ "requestId": "a1", "kind": "command", "tool": "Bash", "detail": "ls", "truncated": true }],
         "questions": []
       }
     ],

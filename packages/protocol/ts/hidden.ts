@@ -22,6 +22,12 @@ const RANGES: ReadonlyArray<readonly [number, number]> = [
   [0xe0000, 0xe0fff]
 ]
 
+// A cheap first look: nearly every text has none, and a long one is not taken apart for nothing.
+const MAY_HIDE = new RegExp(
+  `[${RANGES.map(([from, to]) => `\\u{${from.toString(16)}}-\\u{${to.toString(16)}}`).join('')}]`,
+  'u'
+)
+
 const ZWJ = 0x200d
 const EMOJI_STYLE = 0xfe0f
 
@@ -46,6 +52,7 @@ const codeOf = (char: string) => `U+${(char.codePointAt(0) ?? 0).toString(16).to
 
 // Hidden characters come out as their code points, so a review shows that they are there.
 export const hiddenRuns = (text: string): Array<Run> => {
+  if (!MAY_HIDE.test(text)) return text === '' ? [] : [{ text, isHidden: false }]
   const chars = [...text]
   const runs: Array<Run> = []
   let plain = ''
@@ -61,6 +68,12 @@ export const hiddenRuns = (text: string): Array<Run> => {
   if (plain !== '') runs.push({ text: plain, isHidden: false })
   return runs
 }
+
+// For places that take plain text only, like a native alert.
+export const withHiddenNamed = (text: string) =>
+  hiddenRuns(text)
+    .map((run) => (run.isHidden ? `[${run.text}]` : run.text))
+    .join('')
 
 export const countHidden = (texts: ReadonlyArray<string>) =>
   texts.reduce((sum, text) => sum + hiddenRuns(text).filter((run) => run.isHidden).length, 0)

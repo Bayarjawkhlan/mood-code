@@ -20,7 +20,7 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated'
 import { Glass } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
-import { errorMessage } from '@/connection/session'
+import { errorMessage, isUnanswered } from '@/connection/session'
 import { ComposerMenu } from '@/features/chat/composer-menu'
 import { SuggestionChips } from '@/features/chat/suggestion-chips'
 import { Thumbnail } from '@/features/chat/thumbnail'
@@ -292,6 +292,13 @@ export function Composer({
       setImages((current) => (current === sent ? [] : current))
     } catch (error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
+      if (isUnanswered(error)) {
+        Alert.alert(
+          t`The computer did not confirm it`,
+          t`Your message may have arrived already. It is still in the box: look for it before you send it again.`
+        )
+        return
+      }
       const reason = errorMessage(error)
       Alert.alert(failedTitle, t`${reason} Your message is still in the box.`)
     } finally {

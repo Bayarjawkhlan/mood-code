@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { Alert, View } from 'react-native'
+import { View } from 'react-native'
 
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
@@ -17,6 +17,7 @@ import { LookBody } from '@/features/looks/look-body'
 import { useLook } from '@/features/looks/use-look'
 import { confirmIdentity } from '@/features/security/confirm-identity'
 import { reloadWorktrees } from '@/features/worktrees/actions'
+import { askFirst } from '@/lib/ask-first'
 import { useConnection } from '@/stores/connection'
 import { HAIRLINE, RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
@@ -34,18 +35,8 @@ export function RemoveStep({ worktree, hasBranch, onBack, onDone }: Props) {
   )
   const { look, error, isChanged, sending, ask, answer } = useLook(load, t`Could not remove the worktree`)
 
-  const askAgain = (question: string) =>
-    new Promise<boolean>((resolve) => {
-      Alert.alert(
-        t`Are you sure?`,
-        question,
-        [
-          { text: t`Cancel`, style: 'cancel', onPress: () => resolve(false) },
-          { text: t`Delete worktree`, style: 'destructive', onPress: () => resolve(true) }
-        ],
-        { cancelable: true, onDismiss: () => resolve(false) }
-      )
-    })
+  const askAgain = (message: string) =>
+    askFirst({ title: t`Are you sure?`, message, yes: t`Delete worktree`, destructive: true })
 
   const remove = async () => {
     if (!look) return
@@ -76,7 +67,7 @@ export function RemoveStep({ worktree, hasBranch, onBack, onDone }: Props) {
               color={look.losesWork ? theme.warning : theme.textSecondary}
               style={{ marginTop: 3 }}
             />
-            <Txt selectable style={{ flex: 1 }}>
+            <Txt selectable showsHidden style={{ flex: 1 }}>
               {line}
             </Txt>
           </View>

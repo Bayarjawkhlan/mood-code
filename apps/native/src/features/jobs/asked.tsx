@@ -2,6 +2,7 @@ import { View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
 import type { JobAsker } from '@mood-code/protocol'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 
 import { AskedFact } from '@/features/bots/asked-line'
 import { accessLabel } from '@/features/bots/labels'
@@ -22,7 +23,7 @@ export function JobAsked({ askedBy, textBy }: Props) {
   return (
     <View
       accessible
-      accessibilityLabel={`${asker}, ${runs}`}
+      accessibilityLabel={withHiddenNamed(`${asker}, ${runs}`)}
       style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}
     >
       <AskedFact icon='person' text={asker} color={theme.text} />

@@ -41,6 +41,15 @@ describe('riskOf', () => {
     expect(riskOf(settingsWith('keep'), change)).toBeNull()
   })
 
+  it('asks before worktrees are deleted by themselves, not when that ends', () => {
+    const settings = settingsWith('keep')
+    const change = (key: string, value: boolean) => ({ setting: 'toggle', key, value }) as const
+    expect(riskOf(settings, change('worktreeDeleteInactive', true))).toBe('removesInactive')
+    expect(riskOf(settings, change('worktreeDeleteMerged', true))).toBe('removesMerged')
+    expect(riskOf(settings, change('worktreeDeleteMerged', false))).toBeNull()
+    expect(riskOf(settings, change('worktreeDeleteWithThread', true))).toBeNull()
+  })
+
   it('asks before agents may approve, not when that ends', () => {
     const settings = settingsWith('keep')
     expect(riskOf(settings, { setting: 'toggle', key: 'coordinatorsApprove', value: true })).toBe('agentsApprove')

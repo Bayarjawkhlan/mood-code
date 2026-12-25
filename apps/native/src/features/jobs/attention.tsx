@@ -2,6 +2,7 @@ import { View, useWindowDimensions } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
 import type { JobDetail } from '@mood-code/protocol'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 
 import { Button } from '@/components/button'
 import { StatusRing } from '@/components/status-ring'
@@ -36,7 +37,7 @@ function Plan({ detail }: { detail: JobDetail }) {
           backgroundColor: theme.background
         }}
       >
-        <Markdown text={plan.text} />
+        <Markdown text={withHiddenNamed(plan.text)} />
       </View>
       <View style={{ gap: 8 }}>
         <Button
@@ -66,7 +67,7 @@ function CheckAsks({ detail }: { detail: JobDetail }) {
   return (
     <View style={{ gap: 12 }}>
       {check.command ? (
-        <Txt variant='codeSmall' mono selectable>
+        <Txt variant='codeSmall' mono selectable showsHidden>
           {check.command}
         </Txt>
       ) : null}
@@ -116,6 +117,7 @@ export function Attention({ detail }: { detail: JobDetail }) {
             weight={isAsking ? 'medium' : 'regular'}
             color={reason?.warn ? theme.warn : theme.text}
             selectable
+            showsHidden
             style={{ flex: 1 }}
           >
             {text}

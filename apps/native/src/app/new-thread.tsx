@@ -369,7 +369,7 @@ export default function NewThreadSheet() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, paddingHorizontal: 18 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
               <Icon name='folder' size={15} color={theme.textSecondary} />
-              <Txt variant='meta' tone='secondary' numberOfLines={1} ellipsizeMode='middle'>
+              <Txt variant='meta' tone='secondary' numberOfLines={1} ellipsizeMode='middle' style={{ flexShrink: 1 }}>
                 {shortenPath(target.path)}
               </Txt>
             </View>
@@ -390,7 +390,12 @@ export default function NewThreadSheet() {
                 })}
               >
                 <Icon name='branch' size={15} color={inWorktree ? theme.text : theme.textSecondary} />
-                <Txt variant='meta' tone={inWorktree ? 'primary' : 'secondary'} numberOfLines={1}>
+                <Txt
+                  variant='meta'
+                  tone={inWorktree ? 'primary' : 'secondary'}
+                  numberOfLines={1}
+                  style={{ flexShrink: 1 }}
+                >
                   {inWorktree ? t`New worktree from ${branch}` : branch}
                 </Txt>
               </Pressable>

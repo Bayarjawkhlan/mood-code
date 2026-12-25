@@ -1,6 +1,7 @@
 import { View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 
 import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
@@ -12,7 +13,7 @@ export function AskedFact({ icon, text, color }: { icon: IconName; text: string;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
       <Icon name={icon} size={13} color={color} />
-      <Txt variant='caption' color={color} style={{ flexShrink: 1 }}>
+      <Txt variant='caption' showsHidden color={color} style={{ flexShrink: 1 }}>
         {text}
       </Txt>
     </View>
@@ -22,18 +23,23 @@ export function AskedFact({ icon, text, color }: { icon: IconName; text: string;
 export function AskedLine({ request, access }: AskedFor) {
   const theme = useTheme()
   const { t } = useLingui()
-  const level = accessLabel(t, access)
-  const isTrigger = request !== null && request.requester === null
-  const asker = askerText(t, request)
-  const runs = t`Runs with ${level}`
+  const isUnknown = request === 'unknown'
+  const level = access === null ? null : accessLabel(t, access)
+  const asker = isUnknown ? t`It is not known who asked` : askerText(t, request)
+  const runs = level === null ? t`Its access could not be read` : t`Runs with ${level}`
+  const icon = isUnknown ? 'warning' : request !== null && request.requester === null ? 'automation' : 'person'
   return (
     <View
       accessible
-      accessibilityLabel={`${asker}, ${runs}`}
+      accessibilityLabel={withHiddenNamed(`${asker}, ${runs}`)}
       style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}
     >
-      <AskedFact icon={isTrigger ? 'automation' : 'person'} text={asker} color={theme.text} />
-      <AskedFact icon='shield' text={runs} color={access === 'full' ? theme.warning : theme.textSecondary} />
+      <AskedFact icon={icon} text={asker} color={isUnknown ? theme.warning : theme.text} />
+      <AskedFact
+        icon='shield'
+        text={runs}
+        color={access === 'full' || access === null ? theme.warning : theme.textSecondary}
+      />
     </View>
   )
 }

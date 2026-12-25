@@ -38,7 +38,7 @@ function WaitingThread({ waiting }: { waiting: BotWaitingView }) {
           opacity: pressed ? 0.6 : 1
         })}
       >
-        <Txt variant='meta' weight='medium' numberOfLines={2} style={{ flexShrink: 1 }}>
+        <Txt variant='meta' weight='medium' showsHidden numberOfLines={2} style={{ flexShrink: 1 }}>
           {title}
         </Txt>
         <Icon name='chevronRight' size={12} color={theme.chevron} weight='semibold' />
@@ -80,12 +80,12 @@ function Proposal({ botId, trigger }: { botId: string; trigger: BotTriggerView }
     >
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Icon name='automation' size={17} color={theme.warning} style={{ marginTop: 3 }} />
-        <Txt weight='semibold' style={{ flex: 1 }}>
+        <Txt weight='semibold' showsHidden style={{ flex: 1 }}>
           {t`${by} asked for the trigger “${name}”`}
         </Txt>
       </View>
       <View style={{ gap: 2 }}>
-        <Txt variant='meta' tone='secondary'>
+        <Txt variant='meta' tone='secondary' showsHidden>
           {when}
         </Txt>
         <Txt variant='meta' tone='secondary'>

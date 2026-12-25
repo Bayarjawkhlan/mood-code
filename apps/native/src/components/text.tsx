@@ -1,4 +1,8 @@
+import { Children } from 'react'
+
 import { Text, type TextProps } from 'react-native'
+
+import { hiddenRuns } from '@mood-code/protocol/hidden'
 
 import { TEXT_SIZE } from '@/lib/text-size'
 import { useConnection } from '@/stores/connection'
@@ -27,9 +31,40 @@ type TextVariant = keyof typeof SIZES
 
 type ToneName = 'primary' | 'secondary' | 'tertiary' | 'disabled' | 'tint' | 'danger' | 'warning' | 'success'
 
-type Props = TextProps & { variant?: TextVariant; weight?: FontWeight; tone?: ToneName; mono?: boolean; color?: string }
+type Props = TextProps & {
+  variant?: TextVariant
+  weight?: FontWeight
+  tone?: ToneName
+  mono?: boolean
+  color?: string
+  // For what a person approves: characters that show as nothing come out as their code points.
+  showsHidden?: boolean
+}
 
-export function Txt({ variant = 'body', weight = 'regular', tone = 'primary', mono, color, style, ...rest }: Props) {
+function VisibleText({ text }: { text: string }) {
+  const theme = useTheme()
+  return hiddenRuns(text).map((run, index) =>
+    run.isHidden ? (
+      <Text key={index} style={{ color: theme.background, backgroundColor: theme.danger }}>
+        {run.text}
+      </Text>
+    ) : (
+      run.text
+    )
+  )
+}
+
+export function Txt({
+  variant = 'body',
+  weight = 'regular',
+  tone = 'primary',
+  mono,
+  color,
+  style,
+  showsHidden,
+  children,
+  ...rest
+}: Props) {
   const label = variant === 'label'
   const theme = useTheme()
   const scale = useConnection((state) => state.settings.textSize) / TEXT_SIZE.default
@@ -56,6 +91,10 @@ export function Txt({ variant = 'body', weight = 'regular', tone = 'primary', mo
         label ? { letterSpacing: LABEL_TRACKING * size.fontSize * scale, textTransform: 'uppercase' } : null,
         style
       ]}
-    />
+    >
+      {showsHidden
+        ? Children.map(children, (child) => (typeof child === 'string' ? <VisibleText text={child} /> : child))
+        : children}
+    </Text>
   )
 }

@@ -5,6 +5,7 @@ import { ScrollView, type ScrollViewInstance, View } from 'react-native'
 import { useLingui } from '@lingui/react/macro'
 import type { AutomationProposalView } from '@mood-code/protocol'
 import { RequestError } from '@mood-code/protocol/client'
+import { withHiddenNamed } from '@mood-code/protocol/hidden'
 import * as Haptics from 'expo-haptics'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -34,7 +35,7 @@ function Detail({ detail: { label, text, risky, exact } }: DetailProps) {
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         {risky ? <Icon name='warning' size={13} color={theme.warning} /> : null}
-        <Txt variant='caption' color={risky ? theme.warning : theme.textSecondary} style={{ flex: 1 }}>
+        <Txt variant='caption' showsHidden color={risky ? theme.warning : theme.textSecondary} style={{ flex: 1 }}>
           {risky ? t`${label}, read this closely` : label}
         </Txt>
       </View>
@@ -48,12 +49,12 @@ function Detail({ detail: { label, text, risky, exact } }: DetailProps) {
             backgroundColor: theme.surfaceCode
           }}
         >
-          <Txt variant='codeSmall' mono selectable style={{ lineHeight: 18 }}>
+          <Txt variant='codeSmall' mono selectable showsHidden style={{ lineHeight: 18 }}>
             {text}
           </Txt>
         </View>
       ) : (
-        <Txt variant='meta' selectable>
+        <Txt variant='meta' selectable showsHidden>
           {text}
         </Txt>
       )}
@@ -109,7 +110,8 @@ export default function AutomationProposalSheet() {
       </View>
     )
 
-  const { action, status, name, sentence, details, fingerprint, scheduleId } = read
+  const { action, status, sentence, details, fingerprint, scheduleId } = read
+  const name = withHiddenNamed(read.name)
   const answer = async (approve: boolean) => {
     if (approve && details.some(({ risky }) => risky) && !(await confirmIdentity(t`Approve “${name}”`))) return
     try {
@@ -143,10 +145,14 @@ export default function AutomationProposalSheet() {
           <Txt variant='caption' tone='secondary'>
             {t(PROPOSAL_TITLES[action])}
           </Txt>
-          <Txt variant='stateTitle' weight='semibold' accessibilityRole='header'>
-            {name}
+          <Txt variant='stateTitle' weight='semibold' showsHidden accessibilityRole='header'>
+            {read.name}
           </Txt>
-          {sentence === '' ? null : <Txt tone='secondary'>{sentence}</Txt>}
+          {sentence === '' ? null : (
+            <Txt tone='secondary' showsHidden>
+              {sentence}
+            </Txt>
+          )}
         </View>
         {status === 'asking' ? null : <Banner icon='info'>{t(PROPOSAL_STATES[status])}</Banner>}
         {details.map((detail, index) => (

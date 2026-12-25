@@ -1,3 +1,4 @@
+import { withoutHidden } from '@mood-code/protocol/hidden'
 import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
 import type { Json } from '@/lib/parse'
 import { safeLink } from './board'
@@ -9,7 +10,6 @@ import {
   SUGGESTIONS_REMEMBERED,
   WHY_MAX_CHARS
 } from './constants'
-import { withoutHidden } from './hidden'
 import type { Suggestion } from './types'
 
 type Refusal = { refusal: string }

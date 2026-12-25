@@ -1,24 +1,41 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { useLingui } from '@lingui/react/macro'
 import { memo, useMemo } from 'react'
+import { useWorkspace } from '@/features/workspace/store'
 import { cn } from '@/lib/utils'
 import type { PinnedEntry } from '../groups'
+import { urgentRing } from '../sections'
 import { useRail } from '../store'
+import { summaryRing } from '../tree'
+import { useNeedsYou } from '../use-needs-you'
+import { useSection } from '../use-section'
 import { BranchGroup } from './branch-row'
 import { CompactCard } from './compact-card'
 import { RailThreadRow } from './rail-thread-row'
+import { SectionHeader } from './section-header'
 
 export const RailPinned = ({ entries, now }: { entries: ReadonlyArray<PinnedEntry>; now: number }) => {
   const { t } = useLingui()
+  const isSearching = useWorkspace((state) => state.search.trim() !== '' || state.projectFilter !== null)
+  const needsYou = useNeedsYou()
 
+  const { isFolded } = useSection('pinned', isSearching)
+  const threads = entries.flatMap((entry) => (entry.kind === 'thread' ? entry.rows : entry.node.rows))
+  const ring = summaryRing(
+    threads.map((row) => row.thread),
+    needsYou
+  )
+  const shown = isFolded ? [] : entries
   return (
     <section aria-label={t`Pinned threads`} className='flex flex-col gap-px'>
-      <div className='flex h-7 items-center gap-1 pr-1 pl-2'>
-        <span className='truncate label'>
-          <Trans>Pinned threads</Trans>
-        </span>
-        <span aria-hidden className='mx-1 h-px min-w-2 flex-1 bg-line' />
-      </div>
-      {entries.map((entry, index) => (
+      <SectionHeader
+        id='pinned'
+        label={t`Pinned threads`}
+        isFolded={isFolded}
+        isLocked={isSearching}
+        count={entries.length}
+        ring={urgentRing([ring])}
+      />
+      {shown.map((entry, index) => (
         <PinnedRow
           key={entry.key}
           entry={entry}

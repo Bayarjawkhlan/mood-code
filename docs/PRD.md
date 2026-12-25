@@ -29,6 +29,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   (Inbox with its count, Threads, Jobs with the number that need you, Automations, then More); **Pinned threads** (spec `desktop/0094`; only while something is pinned): pinned threads as
   two-line cards (project icon, title, worktree, agent, age) and pinned worktrees that open to their threads, ordered by
   dragging or with Move up and Move down, a new pin on top; a pinned item is not repeated under its project;
+  the **Bots**, Pinned threads and Projects headers fold their section on a click. A folded header shows the number and the
+  most urgent ring, and keeps the bots with a tab, or the projects with a thread in a tab, below it. An open Bots or Projects
+  section lists its first 6 rows, the rows that need you and those in a tab, then Show more; folds are kept across launches;
   **Projects** with the project filter and Add project, each
   project with its tile and name (click to collapse; hovering shows New thread and its menu, also on right-click: New
   thread, Pin to top, Collapse, Hide project, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,

@@ -8,7 +8,6 @@ import { revealInFinder } from '@/features/files/utils'
 import { useNewThread } from '@/features/new-thread/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
-import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
@@ -34,6 +33,7 @@ import { isAfterPlaceDrag } from '../place-drag'
 import { useRail } from '../store'
 import { summaryRing } from '../tree'
 import type { BranchNode } from '../tree'
+import { useNeedsYou } from '../use-needs-you'
 import { copyToClipboard, openTerminalAt } from '../utils'
 import { CONTEXT_PARTS, DROPDOWN_PARTS } from './menu-parts'
 import type { MenuParts } from './menu-parts'
@@ -94,8 +94,7 @@ const BranchRow = ({ node, project, isFolded, spot }: BranchRowProps) => {
   const { t } = useLingui()
   const toggleBranch = useRail((state) => state.toggleBranch)
   const openNewThread = useNewThread((state) => state.open)
-  const approvals = useApprovals((state) => state.byThread)
-  const questions = useQuestions((state) => state.byThread)
+  const needsYou = useNeedsYou()
 
   const { worktree, rows } = node
   const threads = rows.map((row) => row.thread)
@@ -109,10 +108,7 @@ const BranchRow = ({ node, project, isFolded, spot }: BranchRowProps) => {
   const branch = worktree ? worktree.branch : homeBranch
   const label = branch ?? t`Project folder`
   const count = threads.length
-  const ring = summaryRing(
-    threads,
-    (threadId) => (approvals[threadId]?.length ?? 0) + (questions[threadId]?.length ?? 0) > 0
-  )
+  const ring = summaryRing(threads, needsYou)
   const threadCount = plural(count, { one: '# thread', other: '# threads' })
   // Another computer starts threads in its own project folder only.
   const canStartHere = isLocal || worktree === null

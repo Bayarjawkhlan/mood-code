@@ -1,8 +1,11 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useShallow } from 'zustand/react/shallow'
 import { memo, useMemo } from 'react'
 import { useNewThread } from '@/features/new-thread/store'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useTabs } from '@/features/tabs/store'
+import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { pickProjectFolder } from '@/features/workspace/utils'
@@ -10,12 +13,17 @@ import { cn } from '@/lib/utils'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
 import { SNOOZED_PAGE_SIZE } from '../constants'
 import type { RailGroup } from '../groups'
+import { sectionRows, urgentRing } from '../sections'
 import { useRail } from '../store'
-import { railNodes } from '../tree'
+import { railNodes, summaryRing } from '../tree'
+import { useNeedsYou } from '../use-needs-you'
+import { useSection } from '../use-section'
 import { BranchGroup } from './branch-row'
 import { ProjectFilter } from './project-filter'
 import { ProjectHeader } from './project-header'
 import { RailThreadRow } from './rail-thread-row'
+import { SectionHeader } from './section-header'
+import { ShowMoreButton } from './show-more-button'
 
 type RailProjectsProps = { groups: ReadonlyArray<RailGroup>; now: number; hasOtherMatches: boolean }
 
@@ -26,20 +34,41 @@ export const RailProjects = ({ groups, now, hasOtherMatches }: RailProjectsProps
   const setFilter = useWorkspace((state) => state.setProjectFilter)
 
   const openNewThread = useNewThread((state) => state.open)
+  const showWholeSection = useRail((state) => state.showWholeSection)
+  const tabs = useTabs((state) => state.threadIds)
+  const opened = useWorkspace(
+    useShallow((state) =>
+      state.threads.filter((thread) => tabs.includes(thread.id)).map((thread): string => thread.projectId ?? NO_PROJECT)
+    )
+  )
+  const rings = useGroupRings(groups)
 
   const handleAddProject = async () => {
     const project = await pickProjectFolder()
-    if (project) openNewThread(project.id)
+    if (!project) return
+    showWholeSection('projects')
+    openNewThread(project.id)
   }
 
   const query = search.trim()
+  const isSearching = query !== '' || filter !== null
+  const { isFolded, showsAll } = useSection('projects', isSearching)
+  const { shown, more } = sectionRows(groups, {
+    isFolded,
+    showsAll,
+    isOpened: (group) => opened.includes(group.key),
+    needsYou: (group) => rings.get(group.key) === 'needsYou'
+  })
   return (
     <section aria-label={t`Projects`} className='flex flex-col gap-px'>
-      <div className='flex h-7 items-center gap-1 pr-1 pl-2'>
-        <span className='label'>
-          <Trans>Projects</Trans>
-        </span>
-        <span aria-hidden className='mx-1 h-px flex-1 bg-line' />
+      <SectionHeader
+        id='projects'
+        label={t`Projects`}
+        isFolded={isFolded}
+        isLocked={isSearching}
+        count={groups.filter((group) => group.project !== null).length}
+        ring={urgentRing([...rings.values()])}
+      >
         <ProjectFilter />
         <IconTooltip label={t`Add project…`} command='general.addProject'>
           <button
@@ -51,11 +80,12 @@ export const RailProjects = ({ groups, now, hasOtherMatches }: RailProjectsProps
             <PlusIcon />
           </button>
         </IconTooltip>
-      </div>
-      {groups.map((group) => (
+      </SectionHeader>
+      {shown.map((group) => (
         <ProjectGroup key={group.key} group={group} now={now} />
       ))}
-      {groups.length === 0 && !(query && hasOtherMatches) ? (
+      {more > 0 ? <ShowMoreButton hidden={more} onClick={() => showWholeSection('projects')} /> : null}
+      {groups.length === 0 && !isFolded && !(query && hasOtherMatches) ? (
         <p className='px-2 py-2 text-[12px] text-muted-foreground'>
           {query ? (
             <Trans>No threads match “{query}”.</Trans>
@@ -69,6 +99,15 @@ export const RailProjects = ({ groups, now, hasOtherMatches }: RailProjectsProps
         </p>
       ) : null}
     </section>
+  )
+}
+
+const useGroupRings = (groups: ReadonlyArray<RailGroup>) => {
+  const needsYou = useNeedsYou()
+
+  return useMemo(
+    () => new Map(groups.map(({ key, active, snoozed }) => [key, summaryRing([...active, ...snoozed], needsYou)])),
+    [groups, needsYou]
   )
 }
 
@@ -149,15 +188,7 @@ const SnoozedGroup = ({ groupKey, threads, now }: SnoozedGroupProps) => {
             <RailThreadRow key={thread.id} thread={thread} now={now} bucket='snoozed' showsBranch />
           ))
         : null}
-      {isOpen && hidden > 0 ? (
-        <button
-          type='button'
-          onClick={() => showAllSnoozed(groupKey)}
-          className='h-8 shrink-0 rounded-[3px] pl-8 text-left text-[12px] text-muted-foreground focus-ring hover:bg-raise/60 hover:text-foreground'
-        >
-          <Trans>Show {hidden} more</Trans>
-        </button>
-      ) : null}
+      {isOpen && hidden > 0 ? <ShowMoreButton hidden={hidden} onClick={() => showAllSnoozed(groupKey)} /> : null}
     </section>
   )
 }

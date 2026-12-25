@@ -23,7 +23,12 @@ type SavedRail = {
   pinnedWorktrees: ReadonlyArray<WorktreePin>
   pinOrder: PinOrder
   settledOpen: boolean
+  foldedSections: ReadonlyArray<SectionId>
 }
+
+const SECTION_IDS = ['bots', 'pinned', 'projects'] as const
+
+export type SectionId = (typeof SECTION_IDS)[number]
 
 const BOT_ORDERS = ['recent', 'name', 'hand'] as const
 
@@ -38,6 +43,8 @@ type RailStore = SavedRail & {
   // Project keys whose Snoozed group is open, and of those showing every row.
   openSnoozed: ReadonlyArray<string>
   allSnoozed: ReadonlyArray<string>
+  // Sections that show every row, not only the first ones.
+  wholeSections: ReadonlyArray<SectionId>
   projectMark: DropMark | null
   pinMark: DropMark | null
   isCustomizing: boolean
@@ -50,6 +57,8 @@ type RailStore = SavedRail & {
   toggleSnoozed: (key: string) => void
   showAllSnoozed: (key: string) => void
   toggleSettled: () => void
+  toggleSection: (id: SectionId) => void
+  showWholeSection: (id: SectionId) => void
   setCustomizing: (isCustomizing: boolean) => void
   setRowsDialog: (tab: RowsDialogTab | null) => void
   toggleBot: (botId: string) => void
@@ -65,7 +74,7 @@ type RailStore = SavedRail & {
   markPin: (mark: DropMark | null) => void
 }
 
-const toggled = (list: ReadonlyArray<string>, key: string) =>
+const toggled = <T extends string>(list: ReadonlyArray<T>, key: T) =>
   list.includes(key) ? list.filter((item) => item !== key) : [...list, key]
 
 const withoutPin = (pins: ReadonlyArray<WorktreePin>, key: string) => pins.filter((pin) => keyOfPin(pin) !== key)
@@ -85,8 +94,10 @@ export const useRail = create<RailStore>()((set) => ({
   pinnedWorktrees: [],
   pinOrder: NO_PIN_ORDER,
   settledOpen: true,
+  foldedSections: [],
   openSnoozed: [],
   allSnoozed: [],
+  wholeSections: [],
   projectMark: null,
   pinMark: null,
   isCustomizing: false,
@@ -106,6 +117,16 @@ export const useRail = create<RailStore>()((set) => ({
     })),
   showAllSnoozed: (key) => set((state) => ({ allSnoozed: [...state.allSnoozed, key] })),
   toggleSettled: () => set((state) => ({ settledOpen: !state.settledOpen })),
+  toggleSection: (id) =>
+    set((state) => ({
+      foldedSections: toggled(state.foldedSections, id),
+      wholeSections: state.wholeSections.filter((item) => item !== id)
+    })),
+  showWholeSection: (id) =>
+    set((state) => ({
+      foldedSections: state.foldedSections.filter((item) => item !== id),
+      wholeSections: [...state.wholeSections.filter((item) => item !== id), id]
+    })),
   setCustomizing: (isCustomizing) => set({ isCustomizing }),
   setRowsDialog: (rowsDialog) => set({ rowsDialog }),
   toggleBot: (botId) => set((state) => ({ openBots: toggled(state.openBots, botId) })),
@@ -146,13 +167,14 @@ export const PERSISTED_RAIL_KEYS = [
   'projectsByHand',
   'pinnedWorktrees',
   'pinOrder',
-  'settledOpen'
+  'settledOpen',
+  'foldedSections'
 ] as const
 
 export const railSnapshot = (): SavedRail => {
   const { expandedProjects, foldedBranches, hiddenOpen, hiddenRemote, openBots, botsBy, botsByHand, projectsByHand } =
     useRail.getState()
-  const { pinnedWorktrees, pinOrder, settledOpen } = useRail.getState()
+  const { pinnedWorktrees, pinOrder, settledOpen, foldedSections } = useRail.getState()
   return {
     expandedProjects,
     foldedBranches,
@@ -164,7 +186,8 @@ export const railSnapshot = (): SavedRail => {
     projectsByHand,
     pinnedWorktrees,
     pinOrder,
-    settledOpen
+    settledOpen,
+    foldedSections
   }
 }
 
@@ -205,7 +228,10 @@ export const parseRail = (
     projectsByHand: parseKeys(stored.projectsByHand, isProject),
     pinnedWorktrees,
     pinOrder: parsePinOrder(stored.pinOrder, new Set(threads.map((thread) => thread.id)), pinnedWorktrees),
-    settledOpen: stored.settledOpen !== false
+    settledOpen: stored.settledOpen !== false,
+    foldedSections: SECTION_IDS.filter(
+      (id) => Array.isArray(stored.foldedSections) && stored.foldedSections.includes(id)
+    )
   }
 }
 

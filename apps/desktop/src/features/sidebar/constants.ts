@@ -42,6 +42,9 @@ export const NO_PROJECT_VALUE = 'no project'
 
 export const SNOOZED_PAGE_SIZE = 10
 
+// How many bots or projects show before Show more.
+export const SECTION_ROWS = 6
+
 export const SETTLED_ROWS = { shown: 5, spare: 5 } as const
 
 export const ROW_ITEM_LABELS: Record<RowSlot, { label: MessageDescriptor; icon: LucideIcon }> = {

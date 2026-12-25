@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { StatusRing } from '@/components/status-ring'
+import type { RingState } from '@/components/status-ring'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import {
@@ -39,9 +40,11 @@ import {
   setBotPaused,
   setBotUnread,
   useBotNeedsYou,
+  useBotRings,
   useBotWorking
 } from '@/features/bots/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useTabs } from '@/features/tabs/store'
 import { isRunning } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { timeAgo, useDateFormat } from '@/lib/dates'
@@ -70,10 +73,14 @@ import {
   Trash2Icon,
   XIcon
 } from 'lucide-react'
+import { sectionRows, urgentRing } from '../sections'
 import { useRail } from '../store'
 import type { BotOrder } from '../store'
+import { useSection } from '../use-section'
 import { CONTEXT_PARTS, DROPDOWN_PARTS } from './menu-parts'
 import type { MenuParts } from './menu-parts'
+import { SectionHeader } from './section-header'
+import { ShowMoreButton } from './show-more-button'
 
 const CHATS_SHOWN = 5
 
@@ -87,6 +94,9 @@ export const RailBots = ({ now }: { now: number }) => {
   const by = useRail((state) => state.botsBy)
   const byHand = useRail((state) => state.botsByHand)
   const placeBots = useRail((state) => state.placeBots)
+  const showWholeSection = useRail((state) => state.showWholeSection)
+  const tabs = useTabs((state) => state.botIds)
+  const rings = useBotRings()
 
   const isLoaded = useBots((state) => state.isLoaded)
   const setDialog = useBots((state) => state.setDialog)
@@ -96,7 +106,13 @@ export const RailBots = ({ now }: { now: number }) => {
   const justDragged = useRef(false)
 
   const ordered = orderedBots(bots, by, byHand, (bot) => rowState(bot, threads).at)
-  const shown = query === null ? ordered : ordered.filter((bot) => matchesSearch(bot, query))
+  const { isFolded, showsAll } = useSection('bots', query !== null)
+  const { shown, more } = sectionRows(query === null ? ordered : ordered.filter((bot) => matchesSearch(bot, query)), {
+    isFolded,
+    showsAll,
+    isOpened: (bot) => tabs.includes(bot.id),
+    needsYou: (bot) => rings.get(bot.id) === 'needsYou'
+  })
 
   // Dragging a row changes any order into the owner's own, starting from what shows.
   const handleDragStart = (id: string) => (event: PointerEvent) => {
@@ -131,7 +147,12 @@ export const RailBots = ({ now }: { now: number }) => {
 
   return (
     <section aria-label={t`Bots`} className='flex flex-col gap-px'>
-      <RailBotsHeader isSearching={query !== null} onSearch={() => setQuery(query === null ? '' : null)} />
+      <RailBotsHeader
+        isFolded={isFolded}
+        ring={urgentRing([...rings.values()])}
+        isSearching={query !== null}
+        onSearch={() => setQuery(query === null ? '' : null)}
+      />
       {query === null ? null : (
         <input
           autoFocus
@@ -157,7 +178,8 @@ export const RailBots = ({ now }: { now: number }) => {
           onPointerDown={handleDragStart(bot.id)}
         />
       ))}
-      {isLoaded && bots.length === 0 ? (
+      {more > 0 ? <ShowMoreButton hidden={more} onClick={() => showWholeSection('bots')} className='pl-13.5' /> : null}
+      {isLoaded && bots.length === 0 && !isFolded ? (
         <div className='flex flex-col items-start gap-2 px-2 py-1.5 text-[12.5px] text-muted-foreground'>
           <p>
             <Trans>None yet. A bot watches a project and works for you on its own.</Trans>
@@ -168,7 +190,7 @@ export const RailBots = ({ now }: { now: number }) => {
           </Button>
         </div>
       ) : null}
-      {shown.length === 0 && bots.length > 0 ? (
+      {query !== null && shown.length === 0 && bots.length > 0 ? (
         <p className='px-2 py-1.5 text-[12.5px] text-muted-foreground'>
           <Trans>No bot has that name.</Trans>
         </p>
@@ -180,20 +202,18 @@ export const RailBots = ({ now }: { now: number }) => {
 const HEADER_BUTTON =
   'flex size-6 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground focus-ring hover:bg-raise hover:text-foreground data-[state=open]:bg-raise [&_svg]:size-3.5'
 
-const RailBotsHeader = ({ isSearching, onSearch }: { isSearching: boolean; onSearch: () => void }) => {
+type RailBotsHeaderProps = { isFolded: boolean; ring: RingState | null; isSearching: boolean; onSearch: () => void }
+
+const RailBotsHeader = ({ isFolded, ring, isSearching, onSearch }: RailBotsHeaderProps) => {
   const { t } = useLingui()
   const setDialog = useBots((state) => state.setDialog)
-  const hasBots = useBots((state) => state.bots.length > 1)
+  const count = useBots((state) => state.bots.length)
   const by = useRail((state) => state.botsBy)
   const orderBots = useRail((state) => state.orderBots)
 
   return (
-    <div className='flex h-7 items-center gap-0.5 pr-1 pl-2'>
-      <span className='label'>
-        <Trans>Bots</Trans>
-      </span>
-      <span aria-hidden className='mx-1.5 h-px flex-1 bg-line' />
-      {hasBots ? (
+    <SectionHeader id='bots' label={t`Bots`} isFolded={isFolded} isLocked={isSearching} count={count} ring={ring}>
+      {count > 1 ? (
         <>
           <IconTooltip label={isSearching ? t`Close search` : t`Search bots`}>
             <button
@@ -259,7 +279,7 @@ const RailBotsHeader = ({ isSearching, onSearch }: { isSearching: boolean; onSea
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </SectionHeader>
   )
 }
 

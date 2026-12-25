@@ -46,9 +46,10 @@ export const SuggestionsRow = () => {
             <Trans>Key and model</Trans>
           </span>
           <SetupEditor id='setup-suggestions-form' describedBy={ABOUT_ID} />
-          <p id={ABOUT_ID} className='text-xs leading-5 text-pretty text-muted-foreground'>
+          <p id={ABOUT_ID} hidden={provider === null} className='text-xs leading-5 text-pretty text-muted-foreground'>
             <Trans>
-              Each provider keeps its own. Keys are stored on this computer and are never part of exported settings.
+              Each provider keeps its own key and model. Keys are stored on this computer and are never part of exported
+              settings.
             </Trans>
           </p>
         </div>

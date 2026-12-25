@@ -1,8 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { installInTerminal, signInInTerminal, useProviders } from '@/features/models/store'
-import { statusLine } from '@/features/models/utils'
+import { errorMessage, statusLine } from '@/features/models/utils'
 import { StatusDot } from '@/features/settings/components/status-dot'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance } from '@/lib/ipc'
@@ -15,7 +16,19 @@ export const AgentRow = ({ instance }: { instance: ProviderInstance }) => {
   const status = useProviders((state) => state.statuses[instance.id])
   const install = useProviders((state) => state.installs[instance.id])
 
+  const update = useProviders((state) => state.update)
+
   const { displayName } = instance
+
+  const handleTurnOn = async () => {
+    try {
+      await update(instance.id, { enabled: true })
+    } catch (error) {
+      const name = displayName
+      toast.error(t`Could not turn ${name} on`, { description: errorMessage(error) })
+    }
+  }
+
   const isMissing = status?.state === 'notInstalled'
   const signInCommand = status?.state === 'notSignedIn' ? status.signInCommand : null
   const hint = isMissing ? status.installHint : null
@@ -49,6 +62,11 @@ export const AgentRow = ({ instance }: { instance: ProviderInstance }) => {
           </p>
         ) : null}
       </div>
+      {status?.state === 'disabled' ? (
+        <Button variant='outline' size='sm' aria-label={t`Turn on ${displayName}`} onClick={() => void handleTurnOn()}>
+          <Trans>Turn on</Trans>
+        </Button>
+      ) : null}
       {canInstall ? (
         <Button
           variant='outline'

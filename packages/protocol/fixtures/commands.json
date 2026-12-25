@@ -111,6 +111,53 @@
   { "type": "listEnvironments" },
   { "type": "setRunsOn", "threadId": "thr-1", "environmentId": "env-1" },
   { "type": "setRunsOn", "threadId": "thr-1", "environmentId": null },
+  { "type": "listComposerCommands", "target": { "type": "thread", "threadId": "thr-1" } },
+  {
+    "type": "listComposerCommands",
+    "target": { "type": "newThread", "projectId": "proj-1", "providerId": "claude:default" }
+  },
+  { "type": "listComposerCommands", "target": { "type": "newThread" } },
+  { "type": "readComposerCommand", "target": { "type": "thread", "threadId": "thr-1" }, "name": "notes:standup" },
+  { "type": "searchFiles", "target": { "type": "thread", "threadId": "thr-1" }, "query": "app.ts" },
+  { "type": "searchFiles", "target": { "type": "newThread", "projectId": "proj-1" }, "query": "", "limit": 40 },
+  { "type": "getSuggestedPrompts", "threadId": "thr-1" },
+  { "type": "listQueued", "threadId": "thr-1" },
+  { "type": "editQueued", "threadId": "thr-1", "queuedId": "q-1", "text": "Run the tests too" },
+  { "type": "removeQueued", "threadId": "thr-1", "queuedId": "q-1" },
+  { "type": "moveQueued", "threadId": "thr-1", "queuedId": "q-2", "beforeId": "q-1" },
+  { "type": "moveQueued", "threadId": "thr-1", "queuedId": "q-1", "beforeId": null },
+  { "type": "sendQueuedNow", "threadId": "thr-1", "queuedId": "q-1" },
+  { "type": "getThreadChoice", "threadId": "thr-1" },
+  {
+    "type": "setThreadChoice",
+    "threadId": "thr-1",
+    "model": { "providerId": "claude:default", "model": "opus", "effort": "high" }
+  },
+  { "type": "setThreadChoice", "threadId": "thr-1", "access": "full" },
+  { "type": "getChanges", "threadId": "thr-1", "scope": { "type": "turn", "turn": 2 } },
+  { "type": "getChanges", "threadId": "thr-1", "scope": { "type": "thread" } },
+  { "type": "getChanges", "threadId": "thr-1", "scope": { "type": "uncommitted" } },
+  { "type": "getChangePatch", "threadId": "thr-1", "scope": { "type": "turn", "turn": 2 }, "path": "src/app.ts" },
+  {
+    "type": "sendReviewNotes",
+    "threadId": "thr-1",
+    "notes": [
+      {
+        "path": "src/app.ts",
+        "side": "new",
+        "from": 12,
+        "to": 13,
+        "quote": ["const port = 80", "listen(port)"],
+        "text": "Read the port from the settings."
+      },
+      { "path": "src/old.ts", "side": "old", "from": 3, "to": 3, "quote": ["return null"], "text": "Why was this removed?" }
+    ]
+  },
+  { "type": "renameThread", "threadId": "thr-1", "title": "Port setting" },
+  { "type": "pinThread", "threadId": "thr-1", "pinned": true },
+  { "type": "forkThread", "threadId": "thr-1" },
+  { "type": "forkThread", "threadId": "thr-1", "itemId": "it-3" },
+  { "type": "rewindThread", "threadId": "thr-1", "itemId": "it-1", "restoreFiles": true },
   { "type": "appUpdate" },
   { "type": "desktopUnpair" }
 ]

@@ -24,7 +24,8 @@ import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { EyeIcon, FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
-import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, JOB_ENTRY, SIDE_QUESTION_ENTRY } from '../constants'
+import { composerEntries } from '../composer-entries'
+import { COMPACT_COMPOSER_PX } from '../constants'
 import { choiceProvider, isSessionOpen, useCatalogCommands, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
 import { StatuslineCell, TurnStats } from './statusline'
@@ -108,14 +109,13 @@ export const ThreadComposer = ({
     return () => observer.disconnect()
   }, [])
 
-  // The other computer handles its own `/` commands.
   const isLocal = environmentId === undefined
-  const commands = [
-    ...(isLocal && hasSideQuestion && capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY] : []),
-    ...(isLocal ? [AUTOMATE_ENTRY, JOB_ENTRY] : []),
-    ...cliCommands,
-    ...pluginPrompts
-  ]
+  const commands = composerEntries({
+    isLocal,
+    hasSideQuestion: hasSideQuestion && capabilities?.sideQuestion === true,
+    cli: cliCommands,
+    plugins: pluginPrompts
+  })
   const handleSubmit = (submission: ComposerSubmission, isOtherWay: boolean) => {
     if (isLocal && takeJobCommand(submission, projectOfThread(threadId))) return true
     const hasTools = (threadProvider ?? choiceProvider(choice)) !== 'opencode' && !runsOn

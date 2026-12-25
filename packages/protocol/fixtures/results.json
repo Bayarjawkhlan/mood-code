@@ -54,7 +54,8 @@
         "turnSubThreads": { "running": 1, "started": 4 },
         "limit": null,
         "preview": "Running the login tests in a loop to catch the flake",
-        "runsOn": { "environmentId": "env-1", "name": "Linux box" }
+        "runsOn": { "environmentId": "env-1", "name": "Linux box" },
+        "actions": { "rename": true, "pin": true, "fork": true, "forkFromPrompt": false, "rewind": "none" }
       },
       {
         "id": "thr-2",
@@ -114,7 +115,7 @@
   {
     "type": "getTranscript",
     "items": [
-      { "kind": "user", "id": "item-1", "text": "Fix the flaky login test", "imageCount": 1, "workFold": { "durationMs": 96000 } },
+      { "kind": "user", "id": "item-1", "text": "Fix the flaky login test", "imageCount": 1, "workFold": { "durationMs": 96000 }, "turnChanges": { "turn": 0, "files": 2, "added": 14, "removed": 3 }, "actions": { "rewind": true, "restoreFiles": true, "fork": true } },
       { "kind": "thinking", "id": "item-1a", "text": "The test waits on a timer.", "textTruncated": true },
       { "kind": "assistant", "id": "item-2", "text": "Looking at the test first.", "textTruncated": true },
       {
@@ -477,6 +478,109 @@
     ]
   },
   { "type": "setRunsOn" },
+  {
+    "type": "listComposerCommands",
+    "commands": [
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the turn",
+        "kind": "command",
+        "argumentHint": "<question>"
+      },
+      { "name": "design-review", "description": "Reviews a design", "kind": "skill", "argumentHint": null },
+      {
+        "name": "notes:standup",
+        "description": "Standup · Notes",
+        "kind": "command",
+        "argumentHint": null,
+        "inserts": true
+      }
+    ]
+  },
+  { "type": "readComposerCommand", "text": "Write my standup from yesterday's commits." },
+  {
+    "type": "searchFiles",
+    "files": [
+      { "path": "src/app.ts", "kind": "file", "mention": "@src/app.ts" },
+      { "path": "src/my app", "kind": "directory", "mention": "@\"src/my app/\"" }
+    ],
+    "hasMore": true
+  },
+  { "type": "getSuggestedPrompts", "prompts": ["Run the tests", "Commit this"] },
+  {
+    "type": "listQueued",
+    "queue": [
+      { "id": "q-1", "text": "Run the tests", "imageCount": 0 },
+      { "id": "q-2", "text": "Match this mock", "textTruncated": true, "imageCount": 2 }
+    ]
+  },
+  { "type": "editQueued" },
+  { "type": "removeQueued" },
+  { "type": "moveQueued" },
+  { "type": "sendQueuedNow" },
+  {
+    "type": "getThreadChoice",
+    "choice": { "providerId": "claude:default", "model": "opus", "effort": "high", "access": "autoEdits" },
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude Code",
+        "agent": "claude",
+        "models": [{ "id": "opus", "name": "Opus", "efforts": ["low", "high"], "defaultEffort": null }]
+      }
+    ],
+    "canChangeAccess": true
+  },
+  {
+    "type": "setThreadChoice",
+    "choice": { "providerId": "claude:default", "model": null, "effort": null, "access": "full" }
+  },
+  {
+    "type": "getChanges",
+    "changes": {
+      "files": [
+        { "path": "src/app.ts", "change": "modified", "added": 4, "removed": 1, "binary": false },
+        {
+          "path": "src/new.ts",
+          "oldPath": "src/old.ts",
+          "change": "renamed",
+          "added": 0,
+          "removed": 0,
+          "binary": false
+        },
+        { "path": "logo.png", "change": "added", "added": null, "removed": null, "binary": true }
+      ],
+      "total": 3,
+      "added": 4,
+      "removed": 1,
+      "omitted": 0,
+      "tooLarge": 0,
+      "live": false
+    }
+  },
+  {
+    "type": "getChangePatch",
+    "path": "src/app.ts",
+    "patch": "@@ -1 +1 @@\n-old\n+new\n",
+    "binary": false,
+    "truncated": false
+  },
+  { "type": "getChangePatch", "path": "logo.png", "patch": null, "binary": true, "truncated": false },
+  { "type": "sendReviewNotes", "disposition": "queued" },
+  { "type": "renameThread", "title": "Port setting" },
+  { "type": "pinThread" },
+  { "type": "forkThread", "threadId": "thr-9" },
+  {
+    "type": "rewindThread",
+    "prompt": {
+      "text": "Match this mock",
+      "images": [{ "name": "mock.png", "mediaType": "image/png", "dataBase64": "iVBORw0KGgo=" }],
+      "imagesOmitted": 0
+    },
+    "filesRestored": true,
+    "filesProblem": null
+  },
+  { "type": "rewindThread", "prompt": null, "filesRestored": true, "filesProblem": null },
   { "type": "appUpdate", "version": "0.4.0" },
   { "type": "appUpdate", "version": null },
   { "type": "desktopUnpair" }

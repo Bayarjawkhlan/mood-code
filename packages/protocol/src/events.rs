@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::commands::DesktopPending;
+use crate::composer::{QueuedPromptView, ThreadChoice};
 use crate::errors::ProtocolError;
 use crate::inbox::InboxView;
 use crate::schedules::ScheduleView;
@@ -154,6 +155,20 @@ pub enum Event {
     SchedulesChanged {
         schedules: Vec<ScheduleView>,
     },
+    // The next three go only to clients watching the thread, and carry the whole new value.
+    QueueChanged {
+        thread_id: String,
+        queue: Vec<QueuedPromptView>,
+    },
+    ThreadChoiceChanged {
+        thread_id: String,
+        choice: ThreadChoice,
+    },
+    // The agent's own guess arrived for the turn that ended last.
+    SuggestedPromptsChanged {
+        thread_id: String,
+        prompts: Vec<String>,
+    },
     // Paths relative to the project root, at most a few hundred per event; a client refreshes what it shows of them.
     FilesChanged {
         project_id: String,
@@ -196,6 +211,9 @@ impl Event {
             | Self::ServerSettingsChanged { .. }
             | Self::InboxChanged { .. }
             | Self::SchedulesChanged { .. }
+            | Self::QueueChanged { .. }
+            | Self::ThreadChoiceChanged { .. }
+            | Self::SuggestedPromptsChanged { .. }
             | Self::Unknown => false,
         }
     }
@@ -213,6 +231,9 @@ impl Event {
             | Self::QuestionRequested { thread_id, .. }
             | Self::QuestionResolved { thread_id, .. }
             | Self::TurnEnded { thread_id, .. }
+            | Self::QueueChanged { thread_id, .. }
+            | Self::ThreadChoiceChanged { thread_id, .. }
+            | Self::SuggestedPromptsChanged { thread_id, .. }
             | Self::DesktopItems { thread_id, .. }
             | Self::DesktopThreadRemoved { thread_id } => Some(thread_id),
             Self::DesktopPending { pending } => Some(&pending.thread_id),

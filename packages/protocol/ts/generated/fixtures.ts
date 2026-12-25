@@ -542,6 +542,189 @@ export const commands = [
     "environmentId": null
   },
   {
+    "type": "listComposerCommands",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    }
+  },
+  {
+    "type": "listComposerCommands",
+    "target": {
+      "type": "newThread",
+      "projectId": "proj-1",
+      "providerId": "claude:default"
+    }
+  },
+  {
+    "type": "listComposerCommands",
+    "target": {
+      "type": "newThread"
+    }
+  },
+  {
+    "type": "readComposerCommand",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    },
+    "name": "notes:standup"
+  },
+  {
+    "type": "searchFiles",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    },
+    "query": "app.ts"
+  },
+  {
+    "type": "searchFiles",
+    "target": {
+      "type": "newThread",
+      "projectId": "proj-1"
+    },
+    "query": "",
+    "limit": 40
+  },
+  {
+    "type": "getSuggestedPrompts",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "listQueued",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "editQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-1",
+    "text": "Run the tests too"
+  },
+  {
+    "type": "removeQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-1"
+  },
+  {
+    "type": "moveQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-2",
+    "beforeId": "q-1"
+  },
+  {
+    "type": "moveQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-1",
+    "beforeId": null
+  },
+  {
+    "type": "sendQueuedNow",
+    "threadId": "thr-1",
+    "queuedId": "q-1"
+  },
+  {
+    "type": "getThreadChoice",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "setThreadChoice",
+    "threadId": "thr-1",
+    "model": {
+      "providerId": "claude:default",
+      "model": "opus",
+      "effort": "high"
+    }
+  },
+  {
+    "type": "setThreadChoice",
+    "threadId": "thr-1",
+    "access": "full"
+  },
+  {
+    "type": "getChanges",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "turn",
+      "turn": 2
+    }
+  },
+  {
+    "type": "getChanges",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "thread"
+    }
+  },
+  {
+    "type": "getChanges",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "uncommitted"
+    }
+  },
+  {
+    "type": "getChangePatch",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "turn",
+      "turn": 2
+    },
+    "path": "src/app.ts"
+  },
+  {
+    "type": "sendReviewNotes",
+    "threadId": "thr-1",
+    "notes": [
+      {
+        "path": "src/app.ts",
+        "side": "new",
+        "from": 12,
+        "to": 13,
+        "quote": [
+          "const port = 80",
+          "listen(port)"
+        ],
+        "text": "Read the port from the settings."
+      },
+      {
+        "path": "src/old.ts",
+        "side": "old",
+        "from": 3,
+        "to": 3,
+        "quote": [
+          "return null"
+        ],
+        "text": "Why was this removed?"
+      }
+    ]
+  },
+  {
+    "type": "renameThread",
+    "threadId": "thr-1",
+    "title": "Port setting"
+  },
+  {
+    "type": "pinThread",
+    "threadId": "thr-1",
+    "pinned": true
+  },
+  {
+    "type": "forkThread",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "forkThread",
+    "threadId": "thr-1",
+    "itemId": "it-3"
+  },
+  {
+    "type": "rewindThread",
+    "threadId": "thr-1",
+    "itemId": "it-1",
+    "restoreFiles": true
+  },
+  {
     "type": "appUpdate"
   },
   {
@@ -618,6 +801,13 @@ export const results = [
         "runsOn": {
           "environmentId": "env-1",
           "name": "Linux box"
+        },
+        "actions": {
+          "rename": true,
+          "pin": true,
+          "fork": true,
+          "forkFromPrompt": false,
+          "rewind": "none"
         }
       },
       {
@@ -694,6 +884,17 @@ export const results = [
         "imageCount": 1,
         "workFold": {
           "durationMs": 96000
+        },
+        "turnChanges": {
+          "turn": 0,
+          "files": 2,
+          "added": 14,
+          "removed": 3
+        },
+        "actions": {
+          "rewind": true,
+          "restoreFiles": true,
+          "fork": true
         }
       },
       {
@@ -1767,6 +1968,208 @@ export const results = [
     "type": "setRunsOn"
   },
   {
+    "type": "listComposerCommands",
+    "commands": [
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the turn",
+        "kind": "command",
+        "argumentHint": "<question>"
+      },
+      {
+        "name": "design-review",
+        "description": "Reviews a design",
+        "kind": "skill",
+        "argumentHint": null
+      },
+      {
+        "name": "notes:standup",
+        "description": "Standup · Notes",
+        "kind": "command",
+        "argumentHint": null,
+        "inserts": true
+      }
+    ]
+  },
+  {
+    "type": "readComposerCommand",
+    "text": "Write my standup from yesterday's commits."
+  },
+  {
+    "type": "searchFiles",
+    "files": [
+      {
+        "path": "src/app.ts",
+        "kind": "file",
+        "mention": "@src/app.ts"
+      },
+      {
+        "path": "src/my app",
+        "kind": "directory",
+        "mention": "@\"src/my app/\""
+      }
+    ],
+    "hasMore": true
+  },
+  {
+    "type": "getSuggestedPrompts",
+    "prompts": [
+      "Run the tests",
+      "Commit this"
+    ]
+  },
+  {
+    "type": "listQueued",
+    "queue": [
+      {
+        "id": "q-1",
+        "text": "Run the tests",
+        "imageCount": 0
+      },
+      {
+        "id": "q-2",
+        "text": "Match this mock",
+        "textTruncated": true,
+        "imageCount": 2
+      }
+    ]
+  },
+  {
+    "type": "editQueued"
+  },
+  {
+    "type": "removeQueued"
+  },
+  {
+    "type": "moveQueued"
+  },
+  {
+    "type": "sendQueuedNow"
+  },
+  {
+    "type": "getThreadChoice",
+    "choice": {
+      "providerId": "claude:default",
+      "model": "opus",
+      "effort": "high",
+      "access": "autoEdits"
+    },
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude Code",
+        "agent": "claude",
+        "models": [
+          {
+            "id": "opus",
+            "name": "Opus",
+            "efforts": [
+              "low",
+              "high"
+            ],
+            "defaultEffort": null
+          }
+        ]
+      }
+    ],
+    "canChangeAccess": true
+  },
+  {
+    "type": "setThreadChoice",
+    "choice": {
+      "providerId": "claude:default",
+      "model": null,
+      "effort": null,
+      "access": "full"
+    }
+  },
+  {
+    "type": "getChanges",
+    "changes": {
+      "files": [
+        {
+          "path": "src/app.ts",
+          "change": "modified",
+          "added": 4,
+          "removed": 1,
+          "binary": false
+        },
+        {
+          "path": "src/new.ts",
+          "oldPath": "src/old.ts",
+          "change": "renamed",
+          "added": 0,
+          "removed": 0,
+          "binary": false
+        },
+        {
+          "path": "logo.png",
+          "change": "added",
+          "added": null,
+          "removed": null,
+          "binary": true
+        }
+      ],
+      "total": 3,
+      "added": 4,
+      "removed": 1,
+      "omitted": 0,
+      "tooLarge": 0,
+      "live": false
+    }
+  },
+  {
+    "type": "getChangePatch",
+    "path": "src/app.ts",
+    "patch": "@@ -1 +1 @@\n-old\n+new\n",
+    "binary": false,
+    "truncated": false
+  },
+  {
+    "type": "getChangePatch",
+    "path": "logo.png",
+    "patch": null,
+    "binary": true,
+    "truncated": false
+  },
+  {
+    "type": "sendReviewNotes",
+    "disposition": "queued"
+  },
+  {
+    "type": "renameThread",
+    "title": "Port setting"
+  },
+  {
+    "type": "pinThread"
+  },
+  {
+    "type": "forkThread",
+    "threadId": "thr-9"
+  },
+  {
+    "type": "rewindThread",
+    "prompt": {
+      "text": "Match this mock",
+      "images": [
+        {
+          "name": "mock.png",
+          "mediaType": "image/png",
+          "dataBase64": "iVBORw0KGgo="
+        }
+      ],
+      "imagesOmitted": 0
+    },
+    "filesRestored": true,
+    "filesProblem": null
+  },
+  {
+    "type": "rewindThread",
+    "prompt": null,
+    "filesRestored": true,
+    "filesProblem": null
+  },
+  {
     "type": "appUpdate",
     "version": "0.4.0"
   },
@@ -2137,6 +2540,34 @@ export const events = [
         "lastRun": null,
         "runCount": 0
       }
+    ]
+  },
+  {
+    "type": "queueChanged",
+    "threadId": "thr-1",
+    "queue": [
+      {
+        "id": "q-1",
+        "text": "Run the tests",
+        "imageCount": 0
+      }
+    ]
+  },
+  {
+    "type": "threadChoiceChanged",
+    "threadId": "thr-1",
+    "choice": {
+      "providerId": "claude:default",
+      "model": "opus",
+      "effort": null,
+      "access": "supervised"
+    }
+  },
+  {
+    "type": "suggestedPromptsChanged",
+    "threadId": "thr-1",
+    "prompts": [
+      "Run the tests"
     ]
   },
   {

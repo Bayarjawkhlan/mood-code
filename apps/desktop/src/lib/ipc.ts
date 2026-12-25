@@ -2450,6 +2450,29 @@ export type SnapshotRef = { type: 'turn'; turn: number } | { type: 'checkpoint';
 
 export type TakenSnapshot = { skipped: Array<{ path: string; bytes: number }> }
 
+// `head` is the last commit, `now` the folder as it is.
+export type SnapshotPoint = { type: 'turn'; turn: number } | { type: 'end'; turn: number } | { type: 'head' | 'now' }
+
+export type TurnTotals = { files: number; added: number; removed: number }
+
+// `added` and `removed` are null for a binary file.
+export type FileDelta = {
+  path: string
+  oldPath: string | null
+  change: 'added' | 'modified' | 'deleted' | 'renamed'
+  added: number | null
+  removed: number | null
+}
+
+// The totals count every file, also past the limit; `tooLarge` counts new files over 20 MB, which are not compared.
+export type SnapshotDiff = {
+  files: Array<FileDelta>
+  total: number
+  added: number
+  removed: number
+  tooLarge: number
+}
+
 export type HandoffRequest = {
   root: string | null
   threadId: string
@@ -2776,6 +2799,12 @@ export const ipc = {
     invoke<TakenSnapshot | null>('snapshot_take', { root, threadId, turn }),
   snapshotRestore: (root: string, threadId: string, snapshot: SnapshotRef) =>
     invoke<void>('snapshot_restore', { root, threadId, snapshot }),
+  snapshotTakeEnd: (root: string, threadId: string, turn: number) =>
+    invoke<TurnTotals | null>('snapshot_take_end', { root, threadId, turn }),
+  snapshotDiff: (root: string, threadId: string, from: SnapshotPoint, to: SnapshotPoint, limit: number) =>
+    invoke<SnapshotDiff>('snapshot_diff', { root, threadId, from, to, limit }),
+  snapshotPatch: (root: string, threadId: string, from: SnapshotPoint, to: SnapshotPoint, path: string) =>
+    invoke<GitFilePatch | null>('snapshot_patch', { root, threadId, from, to, path }),
   snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
   // Resolves once the download has started; `onVoiceDownload` reports the rest.

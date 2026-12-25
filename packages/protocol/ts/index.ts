@@ -22,12 +22,26 @@ export const CAPABILITY_PULL_REQUESTS = 'pullRequests.v1'
 export const CAPABILITY_GIT = 'git.v1'
 export const CAPABILITY_INBOX = 'inbox.v1'
 export const CAPABILITY_SCHEDULES = 'schedules.v1'
+export const CAPABILITY_COMPOSER = 'composer.v1'
+export const CAPABILITY_THREAD_CHOICE = 'threadChoice.v1'
+export const CAPABILITY_TURN_CHANGES = 'turnChanges.v1'
+export const CAPABILITY_REVIEW_NOTES = 'reviewNotes.v1'
+export const CAPABILITY_THREAD_ACTIONS = 'threadActions.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024
 export const DEFAULT_TRANSCRIPT_LIMIT = 50
 export const MAX_TRANSCRIPT_LIMIT = 200
 export const MAX_FILE_READ_BYTES = 1024 * 1024
+export const DEFAULT_FILE_SEARCH_LIMIT = 20
+export const MAX_FILE_SEARCH_LIMIT = 100
+export const MAX_FILE_SEARCH_QUERY_CHARS = 200
+export const MAX_THREAD_TITLE_CHARS = 80
+export const MAX_REVIEW_NOTES = 50
+export const MAX_REVIEW_NOTE_LINES = 200
+export const MAX_REVIEW_NOTE_QUOTE_BYTES = 16 * 1024
+export const MAX_REVIEW_NOTE_TEXT_CHARS = 4000
+export const MAX_REVIEW_NOTES_BYTES = 256 * 1024
 
 export const CLOSE_CODES = {
   goingAway: 1001,

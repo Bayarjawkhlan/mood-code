@@ -56,9 +56,24 @@ clients that arrive through an SSH tunnel.
 - The protocol types are written once in `packages/protocol/src/` (repo root). After changing one, run
   `pnpm --filter @mood-code/protocol gen` and commit `ts/generated/`; `pnpm gen:check` fails on a stale copy.
 - A command from a phone calls the same function the desktop UI calls (`submitPrompt`, `answerApproval`, the
-  terminal feature's tabs). Only a paired desktop changes a thread's access level or model (`desktopSetChoice`).
-- From a phone, a `sendPrompt` or `startThread` whose text starts with `/` (after spaces) gets `badRequest`: agent
-  CLIs read it as a command (`/model`, `/permissions`). `bridge.rs` refuses it before it reaches the web view.
+  terminal feature's tabs). When that function shows a toast, split it: one that returns the problem for the phone,
+  and the toast around it for the desktop (`applyChoice`, `rewindThread`, `makeFork`).
+- A paired phone has the desktop's powers for agent work ([ADR 0031](../../../../../docs/adr/0031-a-paired-phone-has-the-desktops-powers.md)).
+  The phone asks for Face ID or the passcode before a risky action; nothing here may rely on that.
+- A phone's text that starts with `/` (after spaces and invisible characters) runs only when its first word is in the
+  `/` menu that `listComposerCommands` answers with, else `badRequest`. The names in `REFUSED`
+  (`src/features/remote/composer-views.ts`: `/model`, `/permissions` and the like) never pass, also when the CLI lists
+  them: the model and access level change through `setThreadChoice`, so every screen shows what the thread runs with. The
+  check is in the web view of the computer that runs the thread, because a relayed command arrives there from a
+  desktop. `editQueued` has the same check.
+- Turn changes (`src/features/remote/changes.ts`, `src-tauri/src/git/turn_changes.rs`) compare snapshots, HEAD and the
+  folder through a temporary index and never move the index, HEAD or a branch. A file is only read when it is in the
+  answer of the same comparison, so a phone cannot name a path outside the folder. Results between two snapshots are kept;
+  anything that ends at the folder as it is now is measured again.
+- Review notes from a phone are checked in `review-notes-views.ts` and worded by the desktop's `buildReviewPrompt`. A
+  quote has one entry per line and no line breaks, so it cannot leave its code block.
+- What a thread or a prompt allows (rename, pin, fork, rewind) is decided in `src/features/threads/actions.ts` for the
+  desktop's menus, the views and the commands alike. Add a refusal there, not in a component.
 - Pull request commands (`src/features/remote/pull-requests.ts`) run this computer's `gh` and only on repositories
   of its projects or its environments' (`listPullRequestRepos`); label and author filters that could widen the search
   are refused. Patch text is capped per file and per reply (`pull-request-views.ts`).
@@ -103,6 +118,14 @@ clients that arrive through an SSH tunnel.
   | `filesChanged` batch                             | 300 ms, 500 paths      | `watch.rs`                 |
   | Relayed terminals on environments                | 256                    | `relay.rs`                 |
   | Terminals a phone opens                          | 8, then `rateLimited`  | `features/remote/utils.ts` |
+  | Files `searchFiles` returns                      | 20, at most 100        | `packages/protocol/ts`     |
+  | A thread's title                                 | 80 characters          | `packages/protocol/ts`     |
+  | Review notes in one batch                        | 50, 256 KiB together   | `packages/protocol/ts`     |
+  | One review note                                  | 200 lines, 4000 chars  | `packages/protocol/ts`     |
+  | Changed files in one answer                      | 500, then `omitted`    | `features/remote/`         |
+  | One file's patch                                 | 512 KiB, `truncated`   | `git/turn_changes.rs`      |
+  | A rewound prompt's text, images                  | 512 KiB, 2.5 MiB       | `features/remote/`         |
+  | Dispatch of a choice, changes, fork or rewind    | 60 s instead of 10 s   | `bridge.rs`                |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |
 
 ## Checking without a phone

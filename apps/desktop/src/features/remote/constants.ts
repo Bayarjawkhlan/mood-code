@@ -20,6 +20,9 @@ export const TRANSCRIPT_PAGE_MAX_BYTES = 1024 * 1024
 export const DESKTOP_THREAD_MAX_BYTES = 3 * 1024 * 1024
 // Under the bridge's 10 s dispatch timeout, with room for the git status read beside it.
 export const CATALOG_WAIT_MS = 4_000
+// Without a scan by then, skills are listed as plain commands.
+export const SKILLS_WAIT_MS = 3_000
+export const FILE_LIST_KEPT_MS = 5_000
 // Under the same 10 s timeout; an account that answers later shows its last read.
 export const LIMITS_WAIT_MS = 5_000
 
@@ -45,3 +48,10 @@ export const PEER_LABELS = { lan: 'LAN', tailscale: 'Tailscale', local: msg`This
 
 // After Allow the phone still has to finish the handshake and say hello; past this the dialog shows a new code.
 export const ALLOWED_WAIT_MS = 15_000
+
+// Keep a list of changes far below the 4 MB frame; the phone shows how many were left out.
+export const MAX_CHANGED_FILES = 500
+export const MAX_KEPT_CHANGES = 50
+// With the prompt's text, under the 4 MB frame limit.
+export const REWOUND_IMAGES_MAX_BYTES = 2.5 * 1024 * 1024
+export const REWOUND_TEXT_MAX_BYTES = 512 * 1024

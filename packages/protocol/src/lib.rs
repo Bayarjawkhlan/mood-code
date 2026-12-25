@@ -1,4 +1,7 @@
+pub mod actions;
+pub mod changes;
 pub mod commands;
+pub mod composer;
 pub mod envelope;
 pub mod errors;
 pub mod events;
@@ -48,4 +51,9 @@ pub mod capability {
     pub const GIT: &str = "git.v1";
     pub const INBOX: &str = "inbox.v1";
     pub const SCHEDULES: &str = "schedules.v1";
+    pub const COMPOSER: &str = "composer.v1";
+    pub const THREAD_CHOICE: &str = "threadChoice.v1";
+    pub const TURN_CHANGES: &str = "turnChanges.v1";
+    pub const REVIEW_NOTES: &str = "reviewNotes.v1";
+    pub const THREAD_ACTIONS: &str = "threadActions.v1";
 }

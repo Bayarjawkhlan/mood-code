@@ -23,7 +23,7 @@ use super::approval::{self, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
 use super::provider::Runtime;
 use super::question::{self, PendingQuestion};
-use super::{ImageInput, SessionEvent, SessionOptions, SinkSlot};
+use super::{Access, ImageInput, SessionEvent, SessionOptions, SinkSlot};
 use crate::error::{AppError, AppResult};
 
 const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -51,6 +51,7 @@ pub struct ClaudeProcess {
     options: SessionOptions,
     launched_dirs: Vec<String>,
     asked_for_suggestions: bool,
+    launched_full: bool,
 }
 
 pub struct Spawned {
@@ -160,6 +161,7 @@ impl ClaudeProcess {
             options: launch.options.clone(),
             launched_dirs: launch.options.extra_dirs.clone(),
             asked_for_suggestions: launch.options.suggest_prompts,
+            launched_full: launch.options.access == Access::Full,
         };
         let parser = StreamParser::new(
             launch.runtime.reference.clone(),
@@ -311,6 +313,11 @@ impl ClaudeProcess {
     // A launch flag too. True as well when the CLI turned out not to know it, or every prompt would start it again.
     pub fn asked_for_suggestions(&self) -> bool {
         self.asked_for_suggestions
+    }
+
+    // Claude Code refuses `bypassPermissions` in a process that did not start with it.
+    pub fn cannot_reach(&self, access: Access) -> bool {
+        access == Access::Full && !self.launched_full
     }
 
     pub async fn apply_options(&mut self, options: &SessionOptions) -> AppResult<()> {
@@ -686,6 +693,46 @@ for line in sys.stdin:
             .unwrap();
             assert_eq!(spawned.initialize["asked"], knows);
             assert!(spawned.process.asked_for_suggestions());
+        }
+    }
+
+    #[tokio::test]
+    async fn only_a_process_started_with_full_access_can_reach_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("fake_claude.py");
+        std::fs::write(&script, FAKE_CLAUDE).unwrap();
+        let start = Start::New {
+            session_id: "s".into(),
+        };
+        let runtime = Runtime {
+            reference: super::super::AccountRef::new(super::super::AgentKind::Claude, None),
+            program: "python3".into(),
+            launch_args: vec!["-I".into(), script.to_string_lossy().into_owned()],
+            env: vec![("KNOWS".into(), "yes".into())],
+        };
+        for access in [Access::Supervised, Access::AutoEdits, Access::Full] {
+            let spawned = ClaudeProcess::spawn(
+                Launch {
+                    runtime: &runtime,
+                    cwd: dir.path(),
+                    start: &start,
+                    options: &SessionOptions {
+                        access,
+                        ..SessionOptions::default()
+                    },
+                    extra_args: &[],
+                    guard: Guard::Open,
+                },
+                SharedLedger::new(None),
+                SinkSlot::new(Arc::new(|_| {})),
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                spawned.process.cannot_reach(Access::Full),
+                access != Access::Full
+            );
+            assert!(!spawned.process.cannot_reach(Access::Supervised));
         }
     }
 }

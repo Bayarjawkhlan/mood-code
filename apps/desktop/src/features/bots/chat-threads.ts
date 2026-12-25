@@ -106,10 +106,5 @@ export const syncChats = (bot: Bot) => {
   }
 }
 
-export const renameChat = (chatId: string, title: string) => {
-  const clean = title.replace(/\s+/g, ' ').trim()
-  if (clean !== '') useWorkspace.getState().updateThread(chatId, { title: clean })
-}
-
 export const setChatSettled = (chatId: string, isSettled: boolean) =>
   useWorkspace.getState().updateThread(chatId, { settledAt: isSettled ? Date.now() : null })

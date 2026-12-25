@@ -136,6 +136,32 @@ and `markScheduleRead`. `schedulesChanged` carries the whole list whenever a sch
 is a thread like any other, read and answered with the `threads.v1` commands; its `ThreadSummary` carries
 `scheduleId`, and a client keeps such threads out of its thread list. Creating and editing schedules is desktop-only.
 
+A desktop that lists `composer.v1` gives a client what its message box has. `listComposerCommands` is the `/` menu of a
+thread, or of a new thread with a project and an account. A `sendPrompt` or `startThread` whose text starts with `/`
+runs when the first word is in that menu and gets `badRequest` otherwise; `/model`, `/permissions` and the like are
+never in it. An entry with `inserts` puts text in the message instead: `readComposerCommand` returns it. `searchFiles`
+finds files and folders for `@`, and `mention` is the text to insert. `getSuggestedPrompts` answers at once with what the
+desktop shows; a guess that is still being made follows as `suggestedPromptsChanged` to watchers of the thread.
+`listQueued`, `editQueued`, `removeQueued`, `moveQueued` and `sendQueuedNow` manage the queued prompts, and
+`queueChanged` carries the whole queue. An older desktop refuses every text that starts with `/`.
+
+A desktop that lists `threadChoice.v1` answers `getThreadChoice` with a thread's model, effort and access level, the
+accounts it can use and `canChangeAccess` (false on a thread that only reads). `setThreadChoice` changes the model, the
+access level or both. A change during a turn applies from the next one. `threadChoiceChanged` goes to watchers.
+
+A desktop that lists `turnChanges.v1` puts `turnChanges` on a prompt whose turn is over: the turn's number and its
+totals, with `files: 0` when it changed nothing. `getChanges` lists the changed files of one turn, of the whole thread, or not committed yet, and
+`getChangePatch` returns one file's patch. `live` means the answer is of the folder as it is now, so it can change. No
+git repository, or no snapshot of that turn, comes back as `invalidState` or `notFound`.
+
+A desktop that lists `reviewNotes.v1` takes `sendReviewNotes`: notes on lines of a diff, sent to the thread as one prompt
+in the words of the desktop's own review. The limits are in `ts/index.ts`.
+
+A desktop that lists `threadActions.v1` takes `renameThread`, `pinThread`, `forkThread` (the whole chat, or up to the end of
+a prompt's turn) and `rewindThread` (back to before a prompt, with the files or without). `ThreadSummary.actions` and a prompt's
+`actions` say what is possible, so a client shows only that. A rewind returns the prompt it removed, to be edited and
+sent again. `filesRestored: false` with a `filesProblem` means the chat went back and the files did not.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

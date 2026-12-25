@@ -2,6 +2,7 @@ import type { ChatItemView, Command, Event, ThreadSummary } from '@mood-code/pro
 import type { RemoteProviders } from '@/features/environments/types'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
+import type { ProviderKindInfo } from '@/lib/ipc'
 
 export type TranscriptKey = string
 
@@ -17,12 +18,15 @@ export type Published = {
   approvals: Map<string, ReadonlyArray<PendingApproval>>
   questions: Map<string, ReadonlyArray<PendingQuestion>>
   transcripts: Map<TranscriptKey, PublishedTranscript>
+  // What each agent can do decides `ThreadSummary.actions`, and it loads after the threads.
+  kinds: ReadonlyArray<ProviderKindInfo> | null
 }
 
 export type PublishInput = {
   threads: ReadonlyArray<Thread>
   approvals: Record<string, ReadonlyArray<PendingApproval>>
   questions: Record<string, ReadonlyArray<PendingQuestion>>
+  kinds: ReadonlyArray<ProviderKindInfo>
   watched: ReadonlySet<string>
   now: number
 }

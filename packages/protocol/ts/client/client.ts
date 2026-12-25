@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION } from '../index.ts'
-import type { Command, Envelope, Event, EventOf, EventType, ProtocolError, ResultFor } from '../index.ts'
+import type { Command, CommandType, Envelope, Event, EventOf, EventType, ProtocolError, ResultFor } from '../index.ts'
 import { openSecureChannel } from './connection.ts'
 import type { HandshakeOptions, SecureChannel, WebSocketLike } from './connection.ts'
 import { checkedRandomBytes, systemRandomBytes } from './crypto.ts'
@@ -7,6 +7,17 @@ import type { RandomBytes } from './crypto.ts'
 import { ConnectionClosedError, RequestError } from './errors.ts'
 
 export type ClientOptions = { requestTimeoutMs?: number; randomBytes?: RandomBytes }
+
+const REQUEST_TIMEOUT_MS = 15_000
+// Longer than the desktop's own 60 s for these, so its answer arrives first.
+const SLOW_REQUEST_TIMEOUT_MS = 65_000
+const SLOW_COMMANDS: ReadonlySet<CommandType> = new Set([
+  'setThreadChoice',
+  'forkThread',
+  'rewindThread',
+  'getChanges',
+  'getChangePatch'
+])
 
 export type RequestOptions = { timeoutMs?: number }
 
@@ -41,7 +52,8 @@ function localError(code: ProtocolError['code'], message: string, retryable: boo
 
 export function createClient(channel: SecureChannel, options: ClientOptions = {}): ProtocolClient {
   const randomBytes = options.randomBytes ?? systemRandomBytes
-  const defaultTimeout = options.requestTimeoutMs ?? 15_000
+  const timeoutOf = (type: CommandType) =>
+    options.requestTimeoutMs ?? (SLOW_COMMANDS.has(type) ? SLOW_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS)
   const pending = new Map<string, Pending>()
   const eventListeners = new Set<(event: Event) => void>()
   const closeListeners = new Set<(code: number, reason: string) => void>()
@@ -97,7 +109,7 @@ export function createClient(channel: SecureChannel, options: ClientOptions = {}
       if (closed) return Promise.reject(closed)
       const id = requestId(randomBytes)
       return new Promise((resolve, reject) => {
-        const timeoutMs = requestOptions?.timeoutMs ?? defaultTimeout
+        const timeoutMs = requestOptions?.timeoutMs ?? timeoutOf(command.type)
         const timer = setTimeout(() => {
           settle(id)?.reject(localError('timeout', `${command.type} got no reply in ${timeoutMs} ms`, true))
         }, timeoutMs)

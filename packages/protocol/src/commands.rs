@@ -1,6 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::actions::RewoundPrompt;
+use crate::changes::{ChangeScope, ChangesView, ReviewNoteInput};
+use crate::composer::{
+    ComposerCommandView, ComposerTarget, FileMatch, QueuedPromptView, ThreadChoice,
+};
 use crate::git::{GitBranchView, GitCommitPlan, GitPushView, GitStatusView};
 use crate::inbox::InboxView;
 use crate::pull_requests::{
@@ -9,7 +14,8 @@ use crate::pull_requests::{
 };
 use crate::schedules::{ScheduleRunView, ScheduleView};
 use crate::settings::{
-    AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange, UsageRange, UsageView,
+    AccessLevel, AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange,
+    UsageRange, UsageView,
 };
 use crate::views::{
     ApprovalView, ChatItemView, EnvironmentChoice, FileEntry, ModelPick, ProjectView, PromptImage,
@@ -272,6 +278,101 @@ pub enum Command {
     },
     MarkScheduleRead {
         schedule_id: String,
+    },
+    // Behind `composer.v1`. A `sendPrompt`, `startThread` or `editQueued` whose text starts with `/` goes through only
+    // when its first word is listed here without `inserts`.
+    ListComposerCommands {
+        target: ComposerTarget,
+    },
+    ReadComposerCommand {
+        target: ComposerTarget,
+        name: String,
+    },
+    SearchFiles {
+        target: ComposerTarget,
+        query: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        limit: Option<u32>,
+    },
+    // Asks the agent for its guess too, which comes later as `suggestedPromptsChanged`.
+    GetSuggestedPrompts {
+        thread_id: String,
+    },
+    ListQueued {
+        thread_id: String,
+    },
+    EditQueued {
+        thread_id: String,
+        queued_id: String,
+        text: String,
+    },
+    RemoveQueued {
+        thread_id: String,
+        queued_id: String,
+    },
+    // `beforeId` null moves it to the end.
+    MoveQueued {
+        thread_id: String,
+        queued_id: String,
+        before_id: Option<String>,
+    },
+    // Stops the running turn first.
+    SendQueuedNow {
+        thread_id: String,
+        queued_id: String,
+    },
+    // Behind `threadChoice.v1`.
+    GetThreadChoice {
+        thread_id: String,
+    },
+    // At least one of the two. During a turn it takes effect with the next one.
+    SetThreadChoice {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        model: Option<ModelPick>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        access: Option<AccessLevel>,
+    },
+    // Behind `turnChanges.v1`.
+    GetChanges {
+        thread_id: String,
+        scope: ChangeScope,
+    },
+    // `path` as `getChanges` gave it for the same scope.
+    GetChangePatch {
+        thread_id: String,
+        scope: ChangeScope,
+        path: String,
+    },
+    // Behind `reviewNotes.v1`. All the notes go to the agent as one prompt.
+    SendReviewNotes {
+        thread_id: String,
+        notes: Vec<ReviewNoteInput>,
+    },
+    // Behind `threadActions.v1`.
+    RenameThread {
+        thread_id: String,
+        title: String,
+    },
+    PinThread {
+        thread_id: String,
+        pinned: bool,
+    },
+    // `itemId` missing forks the whole chat; else up to the end of the turn that item belongs to.
+    ForkThread {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        item_id: Option<String>,
+    },
+    // To before the prompt `itemId`. With `filesOnly` in `ThreadActions`, `restoreFiles` has to be true.
+    RewindThread {
+        thread_id: String,
+        item_id: String,
+        restore_files: bool,
     },
     TerminalList {
         project_id: String,
@@ -565,6 +666,66 @@ pub enum CommandResult {
     },
     SetScheduleEnabled,
     MarkScheduleRead,
+    ListComposerCommands {
+        commands: Vec<ComposerCommandView>,
+    },
+    ReadComposerCommand {
+        text: String,
+    },
+    // Best match first; `hasMore` when the limit cut the list.
+    SearchFiles {
+        files: Vec<FileMatch>,
+        has_more: bool,
+    },
+    GetSuggestedPrompts {
+        prompts: Vec<String>,
+    },
+    ListQueued {
+        queue: Vec<QueuedPromptView>,
+    },
+    EditQueued,
+    RemoveQueued,
+    MoveQueued,
+    SendQueuedNow,
+    // `providers` lists only the accounts this thread can move to, the current one included when it is turned on.
+    GetThreadChoice {
+        choice: ThreadChoice,
+        providers: Vec<ProviderView>,
+        can_change_access: bool,
+    },
+    SetThreadChoice {
+        choice: ThreadChoice,
+    },
+    GetChanges {
+        changes: ChangesView,
+    },
+    // `patch` starts at the first hunk; null for a binary file, empty for a rename without edits.
+    GetChangePatch {
+        path: String,
+        #[serde(default)]
+        patch: Option<String>,
+        binary: bool,
+        truncated: bool,
+    },
+    SendReviewNotes {
+        disposition: Disposition,
+    },
+    RenameThread {
+        title: String,
+    },
+    PinThread,
+    ForkThread {
+        thread_id: String,
+    },
+    // `prompt` goes back in the composer; null when only the files went back. `filesProblem` says why the files stayed
+    // as they are although the chat was rewound.
+    RewindThread {
+        #[serde(default)]
+        prompt: Option<RewoundPrompt>,
+        files_restored: bool,
+        #[serde(default)]
+        files_problem: Option<String>,
+    },
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -755,6 +916,24 @@ impl Command {
             | Self::RunSchedule { .. }
             | Self::SetScheduleEnabled { .. }
             | Self::MarkScheduleRead { .. }
+            | Self::ListComposerCommands { .. }
+            | Self::ReadComposerCommand { .. }
+            | Self::SearchFiles { .. }
+            | Self::GetSuggestedPrompts { .. }
+            | Self::ListQueued { .. }
+            | Self::EditQueued { .. }
+            | Self::RemoveQueued { .. }
+            | Self::MoveQueued { .. }
+            | Self::SendQueuedNow { .. }
+            | Self::GetThreadChoice { .. }
+            | Self::SetThreadChoice { .. }
+            | Self::GetChanges { .. }
+            | Self::GetChangePatch { .. }
+            | Self::SendReviewNotes { .. }
+            | Self::RenameThread { .. }
+            | Self::PinThread { .. }
+            | Self::ForkThread { .. }
+            | Self::RewindThread { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

@@ -421,6 +421,12 @@ pub async fn request(handle_tx: mpsc::Sender<Request>, command: Command, name: &
     // A replacement in thousands of files, or a search through all of them, takes its time.
     let wait = match command {
         Command::ProjectSearch { .. } => Duration::from_secs(600),
+        // The other computer gives itself 60 s for these.
+        Command::SetThreadChoice { .. }
+        | Command::ForkThread { .. }
+        | Command::RewindThread { .. }
+        | Command::GetChanges { .. }
+        | Command::GetChangePatch { .. } => Duration::from_secs(65),
         _ => Duration::from_secs(30),
     };
     if handle_tx.send(Request { command, reply }).await.is_err() {

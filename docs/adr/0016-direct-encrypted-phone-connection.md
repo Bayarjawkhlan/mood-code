@@ -32,7 +32,7 @@ execution on the Mac.
   publishes trimmed views of changed threads every 150 ms while a phone is connected. Without an attached dispatcher
   Rust answers `desktopNotReady`.
 - v1 cannot change a thread's access level or model and cannot attach images, so a phone can never raise a thread's
-  permissions.
+  permissions (it can now, [ADR 0031](0031-a-paired-phone-has-the-desktops-powers.md)).
 
 ## Why
 

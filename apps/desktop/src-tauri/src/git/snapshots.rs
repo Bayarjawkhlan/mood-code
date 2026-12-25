@@ -74,21 +74,21 @@ pub async fn snapshots_prune(
     blocking(move || prune(Path::new(&root), &thread_id)).await
 }
 
-struct Repo {
-    toplevel: PathBuf,
+pub(super) struct Repo {
+    pub(super) toplevel: PathBuf,
     git_dir: PathBuf,
     // Pathspec for the project folder relative to the top level, so a project inside a larger repo
     // never snapshots or restores files outside itself.
-    scope: String,
+    pub(super) scope: String,
 }
 
-struct Tree {
-    id: String,
-    skipped: Vec<SkippedFile>,
+pub(super) struct Tree {
+    pub(super) id: String,
+    pub(super) skipped: Vec<SkippedFile>,
 }
 
 impl Repo {
-    fn open(root: &Path) -> AppResult<Option<Self>> {
+    pub(super) fn open(root: &Path) -> AppResult<Option<Self>> {
         let output = Command::new("git")
             .args([
                 "rev-parse",
@@ -130,7 +130,7 @@ impl Repo {
         }
     }
 
-    fn git(&self, index: Option<&Path>) -> Command {
+    pub(super) fn git(&self, index: Option<&Path>) -> Command {
         let mut command = Command::new("git");
         command
             .current_dir(&self.toplevel)
@@ -144,7 +144,7 @@ impl Repo {
         command
     }
 
-    fn run(&self, index: Option<&Path>, args: &[&str]) -> AppResult<String> {
+    pub(super) fn run(&self, index: Option<&Path>, args: &[&str]) -> AppResult<String> {
         let output = self.git(index).args(args).output()?;
         checked(args, output)
     }
@@ -169,7 +169,7 @@ impl Repo {
         checked(args, child.wait_with_output()?)
     }
 
-    fn head(&self) -> Option<String> {
+    pub(super) fn head(&self) -> Option<String> {
         self.run(None, &["rev-parse", "-q", "--verify", "HEAD^{commit}"])
             .ok()
             .map(|id| id.trim().to_string())
@@ -178,7 +178,7 @@ impl Repo {
 
     // Starts from a copy of the user's index so `git add` can skip unchanged files by their stat data;
     // the copy is the only index git writes to. Falls back to an empty index if the copy is unusable.
-    fn snapshot_tree(&self) -> AppResult<Tree> {
+    pub(super) fn snapshot_tree(&self) -> AppResult<Tree> {
         let dir = tempfile::tempdir()?;
         let index = dir.path().join("index");
         let real_index = self.git_dir.join("index");
@@ -193,7 +193,7 @@ impl Repo {
 
     // A path the folder ignores is in no snapshot of it, so its absence is no deletion: keep its entry from
     // `start`, or a merge would delete the parent's copy of a cache the sub-thread merely stopped tracking.
-    fn without_ignored_deletions(&self, start: &str, tree: &str) -> AppResult<String> {
+    pub(super) fn without_ignored_deletions(&self, start: &str, tree: &str) -> AppResult<String> {
         use std::io::Write;
         let deleted = self.run(
             None,
@@ -361,7 +361,7 @@ fn checked(args: &[&str], output: Output) -> AppResult<String> {
     )))
 }
 
-fn snapshot_ref(thread_id: &str, snapshot: &SnapshotRef) -> AppResult<String> {
+pub(super) fn snapshot_ref(thread_id: &str, snapshot: &SnapshotRef) -> AppResult<String> {
     let thread = ref_component(thread_id)?;
     Ok(match snapshot {
         SnapshotRef::Turn { turn } => format!("{REF_ROOT}/{thread}/turn-{turn}"),
@@ -369,6 +369,12 @@ fn snapshot_ref(thread_id: &str, snapshot: &SnapshotRef) -> AppResult<String> {
             format!("{LEGACY_REF_ROOT}/{thread}/{}", ref_component(turn_id)?)
         }
     })
+}
+
+// The folder as the turn left it. The next turn's snapshot also holds what the user changed in between.
+pub(super) fn end_ref(thread_id: &str, turn: u32) -> AppResult<String> {
+    let thread = ref_component(thread_id)?;
+    Ok(format!("{REF_ROOT}/{thread}/turn-{turn}-end"))
 }
 
 fn ref_component(value: &str) -> AppResult<&str> {
@@ -392,11 +398,13 @@ pub(super) fn take(root: &Path, thread_id: &str, turn: u32) -> AppResult<Option<
         return Ok(None);
     };
     let (_, skipped) = repo.commit_snapshot(&reference, &format!("mood-code turn {turn}"))?;
+    // After a rewind the number is used again, and the end of the rewound turn is not the end of this one.
+    repo.run(None, &["update-ref", "-d", &end_ref(thread_id, turn)?])?;
     Ok(Some(TakenSnapshot { skipped }))
 }
 
 impl Repo {
-    fn commit_tree(&self, tree: &str, message: &str) -> AppResult<String> {
+    pub(super) fn commit_tree(&self, tree: &str, message: &str) -> AppResult<String> {
         let mut args = vec!["commit-tree", "--no-gpg-sign", tree, "-m", message];
         let head = self.head();
         if let Some(head) = head.as_deref() {
@@ -777,7 +785,7 @@ impl Change {
 }
 
 // Gitlinks (nested repos) and absent entries are never touched; only blobs and symlinks are.
-fn is_file_mode(mode: &str) -> bool {
+pub(super) fn is_file_mode(mode: &str) -> bool {
     mode != GITLINK_MODE && mode.chars().any(|c| c != '0')
 }
 

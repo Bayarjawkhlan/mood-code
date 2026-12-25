@@ -24,11 +24,12 @@ import { formatDuration } from '@/features/workspace/utils'
 import { formatClock, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
+import { forkBlockedReason, rewindBlockedReason } from '../actions'
 import { rowItemIds, useFoundItemId, useRevealAt, useRevealable } from '../reveal'
 import { snapshotRefOf } from '../snapshots'
 import { formatCost, formatTimer, ledgerTurns, lineTotals, workedSummary } from '../tool-runs'
 import type { LedgerTurn, TranscriptRow } from '../types'
-import { filterTranscript, revertBlockedReason, useNow, useSkillNames, useThreadField } from '../utils'
+import { filterTranscript, useNow, useSkillNames, useThreadField } from '../utils'
 import { ChatItemView, PromptLine } from './chat-items'
 import { ChildThreadsGroup } from './child-threads-group'
 import { HandoffDraft } from './handoff-draft'
@@ -88,18 +89,8 @@ export const ChatTranscript = ({
     }
     return byItem
   }, [pullRequests, isGithubOn])
-  const rewindBlockedReason = (item: UserItem) => {
-    if (isRunning) return t`Stop the current turn to rewind`
-    if (item.imported) return t`Came with the imported session`
-    if (!canRewindChat) return revertBlockedReason(item.fileSnapshot)
-    if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
-    return item.messageId === null ? t`Sent before rewinding was supported` : null
-  }
-  const forkBlockedReason = (item: UserItem) => {
-    if (item.imported) return t`Came with the imported session`
-    if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
-    return item.messageId === null ? t`Sent before forking was supported` : null
-  }
+  const rewindBlocked = (item: UserItem) =>
+    isRunning ? t`Stop the current turn to rewind` : rewindBlockedReason(item, { canRewindChat })
   const renderRow = (row: TranscriptRow, isFlat: boolean): ReactNode => {
     switch (row.kind) {
       case 'item':
@@ -143,7 +134,7 @@ export const ChatTranscript = ({
           previews={turn.prompt ? previews.get(turn.prompt.id) : undefined}
           skillNames={skillNames}
           canRewindChat={canRewindChat}
-          rewindBlocked={turn.prompt ? rewindBlockedReason(turn.prompt) : null}
+          rewindBlocked={turn.prompt ? rewindBlocked(turn.prompt) : null}
           forkBlocked={turn.prompt ? forkBlockedReason(turn.prompt) : null}
           onRewind={onRewind}
           onForkFrom={onForkFrom}

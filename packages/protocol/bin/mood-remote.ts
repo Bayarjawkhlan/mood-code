@@ -16,7 +16,16 @@ import {
 } from '../ts/client/index.ts'
 import type { DeviceMode, ProtocolClient, WebSocketLike } from '../ts/client/index.ts'
 import { CLOSE_CODES } from '../ts/index.ts'
-import type { ApprovalDecision, Command, Event, ResultFor } from '../ts/index.ts'
+import type {
+  AccessLevel,
+  ApprovalDecision,
+  ChangeScope,
+  Command,
+  ComposerTarget,
+  Event,
+  ResultFor,
+  ReviewNoteInput
+} from '../ts/index.ts'
 
 type Stored = {
   machineName: string
@@ -46,6 +55,24 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   snooze <threadId> <until ms | option id | clear>
   settle <threadId> [--undo]
   unread <threadId> [--undo]         mark a thread unread, or read with --undo
+  commands <threadId>                the "/" menu of a thread; --project id [--provider id] for a new thread
+  command <threadId> <name>          the text a menu entry puts in the message
+  find <threadId> [query] [--limit n]  files and folders for "@"; --project id instead of the thread id
+  suggest <threadId>                 suggested prompts; a late guess is printed for --seconds n
+  queue <threadId>                   queued prompts
+  queue-edit <threadId> <queuedId> <text>
+  queue-remove <threadId> <queuedId>
+  queue-move <threadId> <queuedId> [beforeId]  before another prompt, or to the end
+  queue-now <threadId> <queuedId>    stop the turn and send this one next
+  choice <threadId>                  model, effort and access level, and what the thread can use
+  choose <threadId> [--provider id --model id|default --effort level] [--access level]
+  changes <threadId> [turn | thread | uncommitted]  changed files, for the whole thread by default
+  patch <threadId> <turn | thread | uncommitted> <path>
+  notes <threadId> <file.json>       send review notes, a JSON array of ReviewNoteInput
+  rename <threadId> <title>
+  pin <threadId> [--undo]
+  fork <threadId> [itemId]           a copy of the thread, or up to the end of a prompt's turn
+  rewind <threadId> <itemId> [--files]  back to before a prompt, with the files too
   inbox                              the desktop's Inbox groups and count
   schedules                          list schedules
   history <scheduleId>               a schedule's runs, newest first
@@ -69,7 +96,7 @@ const parseArgs = (argv: Array<string>) => {
     }
     const next = argv[index + 1]
     const name = arg.slice(2)
-    if (next !== undefined && !next.startsWith('--') && !['tamper', 'replay', 'undo', 'list'].includes(name)) {
+    if (next !== undefined && !next.startsWith('--') && !['tamper', 'replay', 'undo', 'list', 'files'].includes(name)) {
       flags[name] = next
       index++
     } else {
@@ -291,6 +318,21 @@ const eventLine = (event: Event) => {
 
 const decisions: Array<ApprovalDecision> = ['once', 'thread', 'deny']
 
+const composerTarget = (flags: Flags, threadId: string | undefined): ComposerTarget => {
+  const projectId = text(flags, 'project')
+  const providerId = text(flags, 'provider')
+  if (projectId !== undefined || threadId === undefined) {
+    return { type: 'newThread', ...(projectId ? { projectId } : {}), ...(providerId ? { providerId } : {}) }
+  }
+  return { type: 'thread', threadId }
+}
+
+const changeScope = (value: string | undefined): ChangeScope => {
+  if (value === undefined || value === 'thread') return { type: 'thread' }
+  if (value === 'uncommitted') return { type: 'uncommitted' }
+  return { type: 'turn', turn: Number(value) }
+}
+
 const main = async () => {
   const { positional, flags } = parseArgs(process.argv.slice(2))
   const [command, ...args] = positional
@@ -348,6 +390,162 @@ const main = async () => {
           type: 'sendPrompt',
           threadId: args[0] ?? fail('send needs a thread id'),
           text: args.slice(1).join(' ')
+        })
+      )
+      return done()
+    case 'commands': {
+      const target = composerTarget(flags, args[0])
+      const { commands } = await run(client, { type: 'listComposerCommands', target })
+      for (const { name, kind, argumentHint, inserts, description } of commands) {
+        console.log(`/${name} ${argumentHint ?? ''} [${kind}${inserts ? ', inserts' : ''}] ${description}`)
+      }
+      return done()
+    }
+    case 'command':
+      print(
+        await run(client, {
+          type: 'readComposerCommand',
+          target: composerTarget(flags, args[0]),
+          name: args[1] ?? fail('command needs a name')
+        })
+      )
+      return done()
+    case 'find': {
+      const target = composerTarget(flags, flags.project ? undefined : args[0])
+      const query = args.slice(flags.project ? 0 : 1).join(' ')
+      const limit = text(flags, 'limit')
+      print(await run(client, { type: 'searchFiles', target, query, ...(limit ? { limit: Number(limit) } : {}) }))
+      return done()
+    }
+    case 'suggest': {
+      const threadId = args[0] ?? fail('suggest needs a thread id')
+      client.onEvent((event) => event.type === 'suggestedPromptsChanged' && print(event))
+      await run(client, { type: 'watchThread', threadId })
+      print(await run(client, { type: 'getSuggestedPrompts', threadId }))
+      await new Promise((resolve) => setTimeout(resolve, Number(text(flags, 'seconds') ?? 0) * 1000))
+      return done()
+    }
+    case 'queue':
+      print(await run(client, { type: 'listQueued', threadId: args[0] ?? fail('queue needs a thread id') }))
+      return done()
+    case 'queue-edit':
+      print(
+        await run(client, {
+          type: 'editQueued',
+          threadId: args[0] ?? fail('queue-edit needs a thread id'),
+          queuedId: args[1] ?? fail('queue-edit needs a queued id'),
+          text: args.slice(2).join(' ')
+        })
+      )
+      return done()
+    case 'queue-remove':
+    case 'queue-now':
+      print(
+        await run(client, {
+          type: command === 'queue-now' ? 'sendQueuedNow' : 'removeQueued',
+          threadId: args[0] ?? fail(`${command} needs a thread id`),
+          queuedId: args[1] ?? fail(`${command} needs a queued id`)
+        })
+      )
+      return done()
+    case 'queue-move':
+      print(
+        await run(client, {
+          type: 'moveQueued',
+          threadId: args[0] ?? fail('queue-move needs a thread id'),
+          queuedId: args[1] ?? fail('queue-move needs a queued id'),
+          beforeId: args[2] ?? null
+        })
+      )
+      return done()
+    case 'choice':
+      print(await run(client, { type: 'getThreadChoice', threadId: args[0] ?? fail('choice needs a thread id') }))
+      return done()
+    case 'choose': {
+      const provider = text(flags, 'provider')
+      const model = text(flags, 'model')
+      const access = text(flags, 'access')
+      print(
+        await run(client, {
+          type: 'setThreadChoice',
+          threadId: args[0] ?? fail('choose needs a thread id'),
+          ...(provider
+            ? {
+                model: {
+                  providerId: provider,
+                  model: model === 'default' ? null : (model ?? null),
+                  effort: text(flags, 'effort') ?? null
+                }
+              }
+            : {}),
+          ...(access ? { access: access as AccessLevel } : {})
+        })
+      )
+      return done()
+    }
+    case 'changes':
+      print(
+        await run(client, {
+          type: 'getChanges',
+          threadId: args[0] ?? fail('changes needs a thread id'),
+          scope: changeScope(args[1])
+        })
+      )
+      return done()
+    case 'patch': {
+      const { patch, ...rest } = await run(client, {
+        type: 'getChangePatch',
+        threadId: args[0] ?? fail('patch needs a thread id'),
+        scope: changeScope(args[1]),
+        path: args[2] ?? fail('patch needs a path')
+      })
+      print(rest)
+      if (patch !== null) console.log(patch)
+      return done()
+    }
+    case 'notes':
+      print(
+        await run(client, {
+          type: 'sendReviewNotes',
+          threadId: args[0] ?? fail('notes needs a thread id'),
+          notes: JSON.parse(readFileSync(args[1] ?? fail('notes needs a JSON file'), 'utf8')) as Array<ReviewNoteInput>
+        })
+      )
+      return done()
+    case 'rename':
+      print(
+        await run(client, {
+          type: 'renameThread',
+          threadId: args[0] ?? fail('rename needs a thread id'),
+          title: args.slice(1).join(' ')
+        })
+      )
+      return done()
+    case 'pin':
+      print(
+        await run(client, {
+          type: 'pinThread',
+          threadId: args[0] ?? fail('pin needs a thread id'),
+          pinned: !flags.undo
+        })
+      )
+      return done()
+    case 'fork':
+      print(
+        await run(client, {
+          type: 'forkThread',
+          threadId: args[0] ?? fail('fork needs a thread id'),
+          ...(args[1] ? { itemId: args[1] } : {})
+        })
+      )
+      return done()
+    case 'rewind':
+      print(
+        await run(client, {
+          type: 'rewindThread',
+          threadId: args[0] ?? fail('rewind needs a thread id'),
+          itemId: args[1] ?? fail('rewind needs the id of a prompt'),
+          restoreFiles: flags.files === true
         })
       )
       return done()

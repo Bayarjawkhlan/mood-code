@@ -138,6 +138,8 @@ effort, fast, move and usage exist; the UI hides the rest.
 Access levels map to each CLI's own switches. Claude always runs with `--permission-prompt-tool stdio`, so what it
 would ask arrives as a `can_use_tool` control request; Codex asks with `item/commandExecution/requestApproval` and
 `item/fileChange/requestApproval`. Options changed during a turn apply from the next turn.
+Claude Code refuses `bypassPermissions` in a process that did not start with it, so raising a thread to `full` ends the
+process, and the next prompt resumes the session in a new one (`cannot_reach`).
 
 | Access       | Claude `--permission-mode` | Codex `approvalPolicy` | Codex `sandbox` (thread) / `sandboxPolicy` (turn)      |
 | ------------ | -------------------------- | ---------------------- | ------------------------------------------------------ |

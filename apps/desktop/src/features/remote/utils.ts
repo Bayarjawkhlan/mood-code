@@ -5,8 +5,7 @@ import type {
   ApprovalView,
   ChatItemView,
   Command,
-  CommandResult,
-  ErrorCode,
+  ComposerTarget,
   Event,
   InboxView,
   Outcome,
@@ -40,7 +39,10 @@ import { useSchedules } from '@/features/schedules/store'
 import { answerSearchCall } from '@/features/search/remote-calls'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
+import { onGuess, suggestedPrompts } from '@/features/suggested-prompts/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
+import { actionsOf, promptActions } from '@/features/threads/actions'
+import { SIDE_QUESTION_COMMAND } from '@/features/threads/constants'
 import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { workFolds } from '@/features/threads/tool-runs'
@@ -54,11 +56,12 @@ import {
   startThread,
   stopTurn,
   submitPrompt,
+  threadChoice,
   toComposerImages
 } from '@/features/threads/utils'
 import { isHiddenThread } from '@/features/workspace/order'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
+import type { ChatItem, Project, SubThread, Thread, UserItem } from '@/features/workspace/types'
 import {
   lastActivityAt,
   listOrderAt,
@@ -87,9 +90,14 @@ import type {
   RemoteStatus
 } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
+import { handleChangesCommand } from './changes'
+import { handleChoiceCommand, loadCatalogs } from './choice'
+import { toThreadChoice } from './choice-views'
+import { byteLength, clipBytes } from './clip'
+import { handleComposerCommand, newThreadPromptRefusal, threadPromptRefusal } from './composer'
+import { slashName, toQueueViews } from './composer-views'
 import {
   APPROVAL_DETAIL_MAX_BYTES,
-  CATALOG_WAIT_MS,
   LIMITS_WAIT_MS,
   MAX_PHONE_TERMINALS,
   MAX_SNOOZE_MS,
@@ -108,11 +116,14 @@ import {
 import { desktopInput, handleDesktopCommand, isLocal } from './desktop'
 import { baselineWatched, diffDesktop } from './desktop-sync'
 import { handleGitCommand } from './git'
+import { errorText, failure, liveThread, noProject, noThread, ok, projectOf } from './lookup'
 import { choiceFromPick, providerViews, toModelPick, validImages } from './new-thread'
 import { actOnPullRequest, getPullRequest, listPullRequests, localPullRequestRepos } from './pull-requests'
+import { sendReviewNotes } from './review-notes'
 import { currentInbox, handleScheduleCommand, scheduleViews } from './schedules'
 import { accountCommand, limitsViews, serverSettingsView, settingsPatch, usageView } from './settings'
 import { useRemote } from './store'
+import { handleThreadAction } from './thread-actions'
 import { turnSubThreads } from './thread-views'
 import type {
   DesktopPublished,
@@ -122,19 +133,6 @@ import type {
   PublishedTranscript,
   TranscriptKey
 } from './types'
-
-const encoder = new TextEncoder()
-const decoder = new TextDecoder()
-
-const byteLength = (text: string) => encoder.encode(text).length
-
-// Cuts on a UTF-8 boundary: a split character decodes to U+FFFD, which is dropped.
-const clipBytes = (text: string, maxBytes: number) => {
-  if (text.length * 3 <= maxBytes) return { text, truncated: false }
-  const bytes = encoder.encode(text)
-  if (bytes.length <= maxBytes) return { text, truncated: false }
-  return { text: decoder.decode(bytes.subarray(0, maxBytes)).replace(/�+$/, ''), truncated: true }
-}
 
 const NO_APPROVALS: ReadonlyArray<PendingApproval> = []
 const NO_QUESTIONS: ReadonlyArray<PendingQuestion> = []
@@ -220,7 +218,8 @@ const toThreadSummary = (thread: Thread, { approvals, questions }: Pending, now:
   preview: previewOf(thread.items),
   ...environmentNameOf(thread.environmentId),
   ...runsOnOf(thread),
-  ...(thread.schedule?.role === 'run' && { scheduleId: thread.schedule.scheduleId })
+  ...(thread.schedule?.role === 'run' && { scheduleId: thread.schedule.scheduleId }),
+  actions: actionsOf(thread)
 })
 
 const toProjectView = (project: Project): ProjectView => ({
@@ -265,6 +264,14 @@ const memorySummary = ({ kind, path, label }: MemoryChange) => {
 
 type WorkFolds = ReturnType<typeof workFolds>
 
+const turnChangesOf = ({ fileSnapshot, changes }: UserItem) =>
+  changes && fileSnapshot.kind === 'turn' ? { turnChanges: { turn: fileSnapshot.turn, ...changes } } : {}
+
+const promptActionsOf = (item: UserItem) => {
+  const actions = promptActions(item)
+  return Object.values(actions).some(Boolean) ? { actions } : {}
+}
+
 const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, folds: WorkFolds): ChatItemView => {
   switch (item.kind) {
     case 'user': {
@@ -277,7 +284,9 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, fo
         text,
         imageCount,
         ...(truncated && { textTruncated: true }),
-        ...(workFold && { workFold })
+        ...(workFold && { workFold }),
+        ...turnChangesOf(item),
+        ...promptActionsOf(item)
       }
     }
     case 'assistant': {
@@ -401,7 +410,8 @@ const emptyPublished = (): Published => ({
   threads: new Map(),
   approvals: new Map(),
   questions: new Map(),
-  transcripts: new Map()
+  transcripts: new Map(),
+  kinds: null
 })
 
 const sameView = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -502,17 +512,32 @@ const questionEvents = (
   ]
 }
 
+const threadDetailEvents = (threadId: string, before: Thread, thread: Thread): Array<Event> => {
+  const events: Array<Event> = []
+  if (before.queue !== thread.queue) {
+    const queue = toQueueViews(thread.queue)
+    if (!sameView(toQueueViews(before.queue), queue)) events.push({ type: 'queueChanged', threadId, queue })
+  }
+  if (before.choice !== thread.choice) {
+    const choice = toThreadChoice(threadChoice(thread))
+    if (!sameView(toThreadChoice(threadChoice(before)), choice)) {
+      events.push({ type: 'threadChoiceChanged', threadId, choice })
+    }
+  }
+  return events
+}
+
 // Threads are compared by identity, so only threads that changed since the last tick are projected again.
 const diffPublished = (
   previous: Published,
   input: PublishInput,
   nextEpoch: (key: TranscriptKey) => string
 ): PublishResult => {
-  const { threads, approvals, questions, watched, now } = input
+  const { threads, approvals, questions, kinds, watched, now } = input
   const events: Array<Event> = []
   const listEvents: Array<Event> = []
   const endedEvents: Array<Event> = []
-  const next = emptyPublished()
+  const next: Published = { ...emptyPublished(), kinds }
 
   // A sub-thread starting or ending changes its parent's phone pill, so the parent is sent again.
   const parentsOfChanged = new Set(
@@ -533,6 +558,7 @@ const diffPublished = (
       before?.summary.status === 'snoozed' && thread.snoozedUntil !== null && thread.snoozedUntil <= now
     const unchanged =
       before?.thread === thread &&
+      previous.kinds === kinds &&
       beforeApprovals === pending &&
       beforeQuestions === asked &&
       !parentsOfChanged.has(thread.id)
@@ -567,6 +593,7 @@ const diffPublished = (
       if (asked.length > 0) next.questions.set(thread.id, asked)
     }
     if (!watched.has(thread.id)) continue
+    if (before && before.thread !== thread) events.push(...threadDetailEvents(thread.id, before.thread, thread))
     const sources: Array<{ subThreadId: string | null; items: ReadonlyArray<ChatItem> }> = [
       { subThreadId: null, items: thread.items },
       ...thread.subThreads.map((sub) => ({ subThreadId: sub.id, items: sub.items }))
@@ -599,23 +626,6 @@ const diffPublished = (
   }
   return { events: [...events, ...listEvents, ...endedEvents], next }
 }
-
-const ok = (result: CommandResult): Outcome => ({ status: 'ok', result })
-
-const failure = (code: ErrorCode, message: string): Outcome => ({
-  status: 'error',
-  error: { code, message, retryable: false }
-})
-
-// A phone sees remote environments' threads too: this desktop relays to them (spec _root/0033, AC-9).
-const liveThread = (threadId: string) =>
-  useWorkspace.getState().threads.find((thread) => thread.id === threadId && thread.archivedAt === null)
-
-const noThread = (threadId: string) => failure('notFound', `No thread ${threadId}`)
-const noProject = (projectId: string) => failure('notFound', `No project ${projectId}`)
-
-const projectOf = (projectId: string) =>
-  useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && isLocal(candidate))
 
 const remoteProjectOf = (projectId: string) =>
   useWorkspace.getState().projects.find((candidate) => candidate.id === projectId && !isLocal(candidate))
@@ -696,17 +706,6 @@ const remoteProjectKey = (projectId: string) => {
   return project ? parseRemoteKey(project.id) : null
 }
 
-// The model menu lists only loaded catalogs, so the sheet waits briefly for the rest.
-const loadCatalogs = async () => {
-  const { instances, catalogs, loadCatalog } = useProviders.getState()
-  const missing = instances.filter((instance) => instance.enabled && !catalogs[instance.id])
-  if (missing.length === 0) return
-  await Promise.race([
-    Promise.all(missing.map((instance) => loadCatalog(instance.id))),
-    new Promise((resolve) => setTimeout(resolve, CATALOG_WAIT_MS))
-  ])
-}
-
 const currentServerSettings = () => {
   const { instances, statuses } = useProviders.getState()
   const settings = useSettings.getState()
@@ -720,6 +719,15 @@ const refreshLimits = async () => {
     Promise.all(instances.filter((instance) => instance.enabled).map((instance) => refreshUsage(instance.id))),
     new Promise((resolve) => setTimeout(resolve, LIMITS_WAIT_MS))
   ])
+}
+
+const remoteTarget = (target: ComposerTarget): { environmentId: string; target: ComposerTarget } | null => {
+  if (target.type === 'thread') {
+    const key = remoteThreadKey(target.threadId)
+    return key && { environmentId: key.environmentId, target: { type: 'thread', threadId: key.id } }
+  }
+  const key = target.projectId === undefined ? null : remoteProjectKey(target.projectId)
+  return key && { environmentId: key.environmentId, target: { ...target, projectId: key.id } }
 }
 
 // The phone gets this Mac's relay ids for the other machine's terminals, so its later input comes back here.
@@ -753,10 +761,41 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
     case 'snooze':
     case 'settle':
     case 'archive':
-    case 'markUnread': {
+    case 'markUnread':
+    case 'listQueued':
+    case 'editQueued':
+    case 'removeQueued':
+    case 'moveQueued':
+    case 'sendQueuedNow':
+    case 'getThreadChoice':
+    case 'setThreadChoice':
+    case 'getChanges':
+    case 'getChangePatch':
+    case 'sendReviewNotes':
+    case 'renameThread':
+    case 'pinThread':
+    case 'rewindThread': {
       const key = remoteThreadKey(command.threadId)
       return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
     }
+    case 'forkThread': {
+      const key = remoteThreadKey(command.threadId)
+      if (!key) return null
+      const outcome = await relayToEnvironment(key.environmentId, { ...command, threadId: key.id })
+      if (outcome.status !== 'ok' || outcome.result.type !== 'forkThread') return outcome
+      const threadId = remoteKey(key.environmentId, outcome.result.threadId)
+      await fetchRemoteThread(threadId)
+      return ok({ type: 'forkThread', threadId })
+    }
+    case 'listComposerCommands':
+    case 'readComposerCommand':
+    case 'searchFiles': {
+      const relayed = remoteTarget(command.target)
+      return relayed ? relayToEnvironment(relayed.environmentId, { ...command, target: relayed.target }) : null
+    }
+    // The desktop offers none on another computer's thread.
+    case 'getSuggestedPrompts':
+      return remoteThreadKey(command.threadId) ? ok({ type: 'getSuggestedPrompts', prompts: [] }) : null
     case 'newThreadOptions': {
       const key = command.projectId === undefined ? null : remoteProjectKey(command.projectId)
       return key ? relayToEnvironment(key.environmentId, { ...command, projectId: key.id }) : null
@@ -851,7 +890,13 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const images = command.images ?? []
       if (command.text.trim() === '' && images.length === 0) return failure('badRequest', 'The prompt is empty.')
       if (!validImages(images)) return failure('badRequest', 'Only images can be attached.')
-      const disposition = isRunning(thread) ? 'queued' : 'sent'
+      const refusal = await threadPromptRefusal(thread, command.text)
+      if (refusal) return refusal
+      const current = liveThread(thread.id)
+      if (!current) return noThread(command.threadId)
+      // A side question never waits for the turn.
+      const waits = isRunning(current) && slashName(command.text) !== SIDE_QUESTION_COMMAND
+      const disposition = waits ? 'queued' : 'sent'
       const submission = {
         text: command.text,
         images: toComposerImages({ images }),
@@ -892,6 +937,8 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
         images: toComposerImages({ images }),
         attachments: []
       }
+      const refusal = await newThreadPromptRefusal(choice.instanceId, command.text)
+      if (refusal) return refusal
       const worktreeBase = command.worktreeBase ?? null
       if (worktreeBase !== null && !project) return failure('badRequest', 'A worktree needs a project.')
       const thread = startThread(
@@ -1017,6 +1064,29 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'gitDiscard':
     case 'gitSwitchBranch':
       return handleGitCommand(command)
+    case 'listComposerCommands':
+    case 'readComposerCommand':
+    case 'searchFiles':
+    case 'getSuggestedPrompts':
+    case 'listQueued':
+    case 'editQueued':
+    case 'removeQueued':
+    case 'moveQueued':
+    case 'sendQueuedNow':
+      return handleComposerCommand(command)
+    case 'getThreadChoice':
+    case 'setThreadChoice':
+      return handleChoiceCommand(command)
+    case 'getChanges':
+    case 'getChangePatch':
+      return handleChangesCommand(command)
+    case 'sendReviewNotes':
+      return sendReviewNotes(command)
+    case 'renameThread':
+    case 'pinThread':
+    case 'forkThread':
+    case 'rewindThread':
+      return handleThreadAction(command)
     case 'terminalList': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
@@ -1154,6 +1224,7 @@ const publishInput = () => ({
   threads: useWorkspace.getState().threads,
   approvals: useApprovals.getState().byThread,
   questions: useQuestions.getState().byThread,
+  kinds: useProviders.getState().kinds,
   watched,
   now: Date.now()
 })
@@ -1181,6 +1252,13 @@ const tick = () => {
   if (events.length > 0)
     ipc.remotePublish(events).catch((error: unknown) => console.error('Remote publish failed', error))
 }
+
+onGuess((threadId) => {
+  if (timer === null || !watched.has(threadId)) return
+  ipc
+    .remotePublish([{ type: 'suggestedPromptsChanged', threadId, prompts: suggestedPrompts(threadId) }])
+    .catch((error: unknown) => console.error('Remote publish failed', error))
+})
 
 // Next runs come from the scheduler in Rust, so the list is published on its own once they arrive.
 const publishSchedules = () => {
@@ -1308,8 +1386,6 @@ export const watchRemote = () => {
     void unlisten.then((stop) => stop())
   }
 }
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export const configureRemote = async (patch: RemoteConfigPatch) => {
   try {

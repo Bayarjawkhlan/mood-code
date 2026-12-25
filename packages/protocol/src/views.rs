@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
 
+use crate::actions::{PromptActions, ThreadActions};
+use crate::changes::TurnChanges;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -87,6 +90,10 @@ pub struct ThreadSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub schedule_id: Option<String>,
+    // Older desktops never send it (`threadActions.v1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub actions: Option<ThreadActions>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,6 +184,14 @@ pub enum ChatItemView {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         work_fold: Option<WorkFold>,
+        // Arrives a moment after the turn ends, and only when the folder is a git repository (`turnChanges.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        turn_changes: Option<TurnChanges>,
+        // Missing when the prompt allows none of them (`threadActions.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        actions: Option<PromptActions>,
     },
     Assistant {
         id: String,

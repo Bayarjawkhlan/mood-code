@@ -20,9 +20,9 @@ use crate::terminal::Terminals;
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 // A phone's commit can write its message, commit, push and open a pull request in one reply, each under git's own limit.
 const GIT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(7 * 60);
+// Rewinding, forking and changing the account may start the CLI first, and a comparison reads the whole folder.
+const SLOW_DISPATCH_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_THREAD_ID_BYTES: usize = 128;
-// Agent CLIs read a leading slash as a command (/model, /permissions); v1 never lets a phone change either.
-const SLASH_REFUSED: &str = "Slash commands aren't available from a phone";
 const DESKTOP_ONLY: &str = "Only a paired desktop can do that.";
 
 #[derive(Debug, Clone, Serialize)]
@@ -231,9 +231,6 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
         command if command.is_desktop_only() && !session.desktop => {
             session.reply_error(id, ErrorCode::BadRequest, DESKTOP_ONLY);
         }
-        command if !session.desktop && is_slash_prompt(&command) => {
-            session.reply_error(id, ErrorCode::BadRequest, SLASH_REFUSED);
-        }
         Command::TerminalClose { terminal_id } => match relayed(session, &terminal_id) {
             Some((relayed, target)) => {
                 let command = Command::TerminalClose {
@@ -325,15 +322,6 @@ async fn update(session: &Session, id: String) {
     }
 }
 
-fn is_slash_prompt(command: &Command) -> bool {
-    match command {
-        Command::SendPrompt { text, .. } | Command::StartThread { text, .. } => {
-            text.trim_start().starts_with('/')
-        }
-        _ => false,
-    }
-}
-
 fn terminals(remote: &Remote) -> Option<tauri::State<'_, Terminals>> {
     remote.0.app.get().map(|app| app.state::<Terminals>())
 }
@@ -373,6 +361,11 @@ fn dispatch(session: &Session, id: String, command: Command) {
         Command::GitGenerateMessage { .. }
         | Command::GitCommit { .. }
         | Command::GitPush { .. } => GIT_DISPATCH_TIMEOUT,
+        Command::SetThreadChoice { .. }
+        | Command::ForkThread { .. }
+        | Command::RewindThread { .. }
+        | Command::GetChanges { .. }
+        | Command::GetChangePatch { .. } => SLOW_DISPATCH_TIMEOUT,
         _ => DISPATCH_TIMEOUT,
     };
     let Some(dispatch_id) = bridge.begin(Dispatch {
@@ -443,6 +436,9 @@ pub fn publish(remote: &Remote, events: Vec<Event>) {
             | Event::ChatItemUpdated { thread_id, .. }
             | Event::ChatItemStreaming { thread_id, .. }
             | Event::TranscriptReset { thread_id, .. }
+            | Event::QueueChanged { thread_id, .. }
+            | Event::ThreadChoiceChanged { thread_id, .. }
+            | Event::SuggestedPromptsChanged { thread_id, .. }
             | Event::DesktopItems { thread_id, .. } => hub.send_to_watchers(thread_id, &event),
             Event::TerminalOutput { .. }
             | Event::TerminalExited { .. }
@@ -472,34 +468,13 @@ pub fn capabilities() -> Vec<String> {
         capability::GIT,
         capability::INBOX,
         capability::SCHEDULES,
+        capability::COMPOSER,
+        capability::THREAD_CHOICE,
+        capability::TURN_CHANGES,
+        capability::REVIEW_NOTES,
+        capability::THREAD_ACTIONS,
     ]
     .into_iter()
     .map(String::from)
     .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prompts_that_start_with_a_slash_are_refused() {
-        let prompt = |text: &str| Command::SendPrompt {
-            thread_id: "t1".into(),
-            text: text.into(),
-            images: Vec::new(),
-        };
-        assert!(is_slash_prompt(&prompt("/model opus")));
-        assert!(is_slash_prompt(&prompt(" \n\t/permissions")));
-        assert!(is_slash_prompt(&Command::StartThread {
-            project_id: Some("p1".into()),
-            text: "/init".into(),
-            choice: None,
-            images: Vec::new(),
-            worktree_base: None,
-        }));
-        assert!(!is_slash_prompt(&prompt("fix src/main.rs")));
-        assert!(!is_slash_prompt(&prompt("why does a/b fail?")));
-        assert!(!is_slash_prompt(&Command::Ping));
-    }
 }

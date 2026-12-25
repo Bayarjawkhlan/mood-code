@@ -162,5 +162,16 @@
       }
     ]
   },
+  {
+    "type": "queueChanged",
+    "threadId": "thr-1",
+    "queue": [{ "id": "q-1", "text": "Run the tests", "imageCount": 0 }]
+  },
+  {
+    "type": "threadChoiceChanged",
+    "threadId": "thr-1",
+    "choice": { "providerId": "claude:default", "model": "opus", "effort": null, "access": "supervised" }
+  },
+  { "type": "suggestedPromptsChanged", "threadId": "thr-1", "prompts": ["Run the tests"] },
   { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] }
 ]

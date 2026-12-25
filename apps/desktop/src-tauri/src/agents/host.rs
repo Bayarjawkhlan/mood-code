@@ -952,6 +952,7 @@ impl SessionHost {
                 Some(Live::Claude(process)) => {
                     process.launched_dirs() != options.extra_dirs.as_slice()
                         || process.asked_for_suggestions() != options.suggest_prompts
+                        || process.cannot_reach(options.access)
                 }
                 Some(Live::Acp(process)) => process.needs_restart(&options),
                 _ => false,
@@ -1741,6 +1742,7 @@ async fn apply_options(
     if let Some(Live::Claude(process)) = &mut state.live
         && process.is_alive()
         && !running
+        && !process.cannot_reach(options.access)
     {
         let kind = state.account.provider;
         if limited {

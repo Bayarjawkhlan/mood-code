@@ -16,7 +16,7 @@ use tokio::time::Instant;
 use super::hub::{ConnId, Pictures};
 use super::now_millis;
 use crate::error::{AppError, AppResult};
-use crate::simulators::control::{self, Control};
+use crate::simulators::control::{self, Control, InputError};
 use crate::simulators::screen::{OpenError, Screen, shrink};
 
 pub const DEFAULT_SIDE: u32 = 1100;
@@ -33,6 +33,12 @@ const MAX_WAITING_INPUTS: usize = 8;
 const INPUT_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 const NO_PICTURE: &str = "The screen could not be captured.";
+const NOT_WATCHED: &str = "The simulator is no longer watched.";
+// The real error can name folders of this computer, so it stays here.
+const NOT_READ: &str =
+    "The computer could not read its simulators. Look at Settings → Simulators there.";
+const NO_TOOLS: &str =
+    "The computer could not use its simulator tools. Look at Settings → Simulators there.";
 
 type Refusal = (ErrorCode, String);
 
@@ -43,6 +49,7 @@ fn refuse<T>(code: ErrorCode, message: impl Into<String>) -> Result<T, Refusal> 
 type FullSize = Arc<Mutex<Option<(u32, u32)>>>;
 
 struct Watch {
+    turn: u64,
     screen: Arc<Screen>,
     control: Arc<Control>,
     task: JoinHandle<()>,
@@ -56,6 +63,10 @@ struct Watch {
 impl Watch {
     fn end(self) {
         self.task.abort();
+        self.leave();
+    }
+
+    fn leave(self) {
         drop(self.alive);
         let control = self.control;
         tauri::async_runtime::spawn(async move { control.release().await });
@@ -69,15 +80,35 @@ impl Watch {
 }
 
 #[derive(Default)]
+struct Watching {
+    watches: HashMap<ConnId, Watch>,
+    // The newest wish of each connection. Opening a device takes a while, and a wish that is older by then is dropped.
+    turns: HashMap<ConnId, u64>,
+    next: u64,
+}
+
+type SharedWatching = Arc<Mutex<Watching>>;
+
+#[derive(Default)]
 pub struct SimulatorWatches {
-    watches: Mutex<HashMap<ConnId, Watch>>,
+    watching: SharedWatching,
     // Two phones that watch take turns, so the computer captures one picture at a time.
     camera: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl SimulatorWatches {
-    fn lock(&self) -> Option<MutexGuard<'_, HashMap<ConnId, Watch>>> {
-        self.watches.lock().ok()
+    fn lock(&self) -> Option<MutexGuard<'_, Watching>> {
+        self.watching.lock().ok()
+    }
+
+    // Called as the command is read, so the order of the phone's commands decides and not how long each one takes.
+    pub fn begin(&self, conn: ConnId) -> u64 {
+        self.lock().map_or(0, |mut watching| {
+            watching.next += 1;
+            let turn = watching.next;
+            watching.turns.insert(conn, turn);
+            turn
+        })
     }
 
     pub async fn open(device_id: &str) -> Result<Screen, Refusal> {
@@ -90,7 +121,10 @@ impl SimulatorWatches {
             Err(OpenError::NotBooted(name)) => {
                 refuse(ErrorCode::InvalidState, format!("{name} is not running."))
             }
-            Err(OpenError::Failed(error)) => refuse(ErrorCode::Internal, error.to_string()),
+            Err(OpenError::Failed(error)) => {
+                eprintln!("A simulator could not be opened for a phone: {error}");
+                refuse(ErrorCode::Internal, NOT_READ)
+            }
         }
     }
 
@@ -105,7 +139,14 @@ impl SimulatorWatches {
         }
     }
 
-    pub fn watch(&self, conn: ConnId, screen: Screen, side: u32, data_dir: &Path, out: Pictures) {
+    pub fn watch(
+        &self,
+        (conn, turn): (ConnId, u64),
+        screen: Screen,
+        side: u32,
+        data_dir: &Path,
+        out: Pictures,
+    ) -> Result<(), Refusal> {
         let screen = Arc::new(screen);
         let control = Arc::new(Control::new(data_dir));
         let acted = Arc::new(Notify::new());
@@ -132,11 +173,14 @@ impl SimulatorWatches {
             idle: Some(Arc::clone(&control)),
         };
         let (started, start) = oneshot::channel::<()>();
+        let watching = Arc::clone(&self.watching);
         let task = tokio::spawn(async move {
-            let _ = start.await;
-            show.run(capture).await;
+            if start.await.is_ok() {
+                show.play(capture, || leave(&watching, conn, turn)).await;
+            }
         });
         let watch = Watch {
+            turn,
             screen,
             control,
             task,
@@ -145,18 +189,32 @@ impl SimulatorWatches {
             inputs: Arc::new(Semaphore::new(MAX_WAITING_INPUTS)),
             alive: tokio::sync::watch::Sender::new(()),
         };
-        let before = match self.lock() {
-            Some(mut watches) => watches.insert(conn, watch),
-            None => return watch.end(),
+        let replaced = match self.lock() {
+            Some(mut watching) if watching.turns.get(&conn) == Some(&turn) => {
+                Ok(watching.watches.insert(conn, watch))
+            }
+            _ => Err(watch),
         };
-        if let Some(before) = before {
-            before.end();
+        match replaced {
+            Ok(before) => {
+                if let Some(before) = before {
+                    before.end();
+                }
+                let _ = started.send(());
+                Ok(())
+            }
+            Err(watch) => {
+                watch.end();
+                refuse(ErrorCode::InvalidState, NOT_WATCHED)
+            }
         }
-        let _ = started.send(());
     }
 
     pub fn unwatch(&self, conn: ConnId) {
-        let ended = self.lock().and_then(|mut watches| watches.remove(&conn));
+        let ended = self.lock().and_then(|mut watching| {
+            watching.turns.remove(&conn);
+            watching.watches.remove(&conn)
+        });
         if let Some(watch) = ended {
             watch.end();
         }
@@ -165,7 +223,10 @@ impl SimulatorWatches {
     pub fn shutdown(&self) {
         let ended: Vec<Watch> = self
             .lock()
-            .map(|mut watches| watches.drain().map(|(_, watch)| watch).collect())
+            .map(|mut watching| {
+                watching.turns.clear();
+                watching.watches.drain().map(|(_, watch)| watch).collect()
+            })
             .unwrap_or_default();
         for watch in ended {
             watch.end_at_exit();
@@ -174,7 +235,7 @@ impl SimulatorWatches {
 
     #[cfg(test)]
     pub fn count(&self) -> usize {
-        self.lock().map_or(0, |watches| watches.len())
+        self.lock().map_or(0, |watching| watching.watches.len())
     }
 
     // Returns the work to do, so the caller runs it without holding up the connection's next command.
@@ -187,11 +248,12 @@ impl SimulatorWatches {
         if let Err(message) = control::check(&input) {
             return refuse(ErrorCode::BadRequest, message);
         }
-        let watches = self.lock().ok_or((
+        let watching = self.lock().ok_or((
             ErrorCode::Internal,
             "Simulators are unavailable.".to_owned(),
         ))?;
-        let Some(watch) = watches
+        let Some(watch) = watching
+            .watches
             .get(&conn)
             .filter(|watch| watch.screen.id() == device_id)
         else {
@@ -218,18 +280,39 @@ impl SimulatorWatches {
         Ok(async move {
             let _place = place;
             let sent = tokio::select! {
+                biased;
+                _ = alive.changed() => return refuse(ErrorCode::InvalidState, NOT_WATCHED),
                 sent = tokio::time::timeout(INPUT_TIMEOUT, control.send(&screen, full, &input)) => sent,
-                _ = alive.changed() => {
-                    return refuse(ErrorCode::InvalidState, "The simulator is no longer watched.");
-                }
             };
             acted.notify_one();
             match sent {
                 Ok(Ok(())) => Ok(()),
-                Ok(Err(error)) => refuse(ErrorCode::Internal, error.to_string()),
+                Ok(Err(error)) => Err(refusal_of(error)),
                 Err(_) => refuse(ErrorCode::Timeout, "The simulator did not answer in time."),
             }
         })
+    }
+}
+
+fn refusal_of(error: InputError) -> Refusal {
+    match error {
+        InputError::Told(message) => (ErrorCode::Internal, message),
+        InputError::Busy(message) => (ErrorCode::InvalidState, message.into()),
+        InputError::Broken(error) => {
+            eprintln!("A phone's input for a simulator failed: {error}");
+            (ErrorCode::Internal, NO_TOOLS.into())
+        }
+    }
+}
+
+// For a watch that ends by itself. Another one of the same connection may have taken its place.
+fn leave(watching: &SharedWatching, conn: ConnId, turn: u64) {
+    let ended = watching.lock().ok().and_then(|mut watching| {
+        let is_same = watching.watches.get(&conn)?.turn == turn;
+        is_same.then(|| watching.watches.remove(&conn)).flatten()
+    });
+    if let Some(watch) = ended {
+        watch.leave();
     }
 }
 
@@ -280,9 +363,31 @@ async fn look(device_id: &str, bytes: Vec<u8>, hash: u64, side: u32, at: u64) ->
     .map_err(|_| AppError::msg("The picture could not be made."))?
 }
 
+type End = (SimulatorWatchEnd, Option<String>);
+
 impl Show {
+    // `on_end` comes before the phone hears of the end, so an input that follows that is refused.
+    async fn play<F: Future<Output = Shot>>(
+        self,
+        capture: impl FnMut() -> F,
+        on_end: impl FnOnce(),
+    ) {
+        let end = self.run(capture).await;
+        on_end();
+        if let Some((reason, message)) = end {
+            let device_id = self.device_id;
+            let event = Event::SimulatorWatchEnded {
+                device_id,
+                reason,
+                message,
+            };
+            self.out.send(&event).await;
+        }
+    }
+
     // `out.send` returns once the phone has the event, so nothing is captured ahead of a slow connection.
-    async fn run<F: Future<Output = Shot>>(self, mut capture: impl FnMut() -> F) {
+    async fn run<F: Future<Output = Shot>>(&self, mut capture: impl FnMut() -> F) -> Option<End> {
+        let failed = || Some((SimulatorWatchEnd::Failed, Some(NO_PICTURE.to_owned())));
         let mut last: Option<u64> = None;
         let mut told = Instant::now();
         let mut still = 0;
@@ -304,7 +409,7 @@ impl Show {
                                 .send(&Event::SimulatorUnchanged { device_id, at })
                                 .await
                             {
-                                return;
+                                return None;
                             }
                             told = Instant::now();
                         }
@@ -316,26 +421,20 @@ impl Show {
                                     *full = Some(look.full);
                                 }
                                 if !self.out.send(&look.event).await {
-                                    return;
+                                    return None;
                                 }
                                 last = Some(look.hash);
                                 told = Instant::now();
                             }
-                            Err(_) => {
-                                return self
-                                    .end(SimulatorWatchEnd::Failed, Some(NO_PICTURE.into()))
-                                    .await;
-                            }
+                            Err(_) => return failed(),
                         }
                     }
                 }
-                Shot::ShutDown => return self.end(SimulatorWatchEnd::ShutDown, None).await,
+                Shot::ShutDown => return Some((SimulatorWatchEnd::ShutDown, None)),
                 Shot::Failed => {
                     failures += 1;
                     if failures >= FAILURES_IN_A_ROW {
-                        return self
-                            .end(SimulatorWatchEnd::Failed, Some(NO_PICTURE.into()))
-                            .await;
+                        return failed();
                     }
                 }
             }
@@ -358,17 +457,6 @@ impl Show {
                 () = tokio::time::sleep_until(started + pause) => {}
             }
         }
-    }
-
-    async fn end(&self, reason: SimulatorWatchEnd, message: Option<String>) {
-        let device_id = self.device_id.clone();
-        self.out
-            .send(&Event::SimulatorWatchEnded {
-                device_id,
-                reason,
-                message,
-            })
-            .await;
     }
 }
 
@@ -421,6 +509,10 @@ mod tests {
         }
     }
 
+    async fn play<F: Future<Output = Shot>>(show: Show, capture: impl FnMut() -> F) {
+        show.play(capture, || ()).await;
+    }
+
     fn event_of(frame: &PictureFrame) -> Event {
         let envelope: mood_protocol::Envelope = serde_json::from_slice(&frame.frame).unwrap();
         match envelope.body {
@@ -441,45 +533,38 @@ mod tests {
         let (out, mut frames) = lane();
         let taken = Arc::new(AtomicU32::new(0));
         let counting = Arc::clone(&taken);
-        let task = tokio::spawn(show(out).run(move || {
+        let task = tokio::spawn(play(show(out), move || {
             let shade = counting.fetch_add(1, Ordering::SeqCst) as u8 * 40;
             async move { Shot::Taken(jpeg(10, 20, shade)) }
         }));
         let first = frames.recv().await.unwrap();
-        assert!(matches!(
-            event_of(&first),
-            Event::SimulatorPicture {
-                width: 10,
-                height: 20,
-                ..
-            }
-        ));
+        let Event::SimulatorPicture {
+            width: 10,
+            height: 20,
+            picture: first_picture,
+            ..
+        } = event_of(&first)
+        else {
+            panic!("expected a picture");
+        };
         tokio::time::sleep(Duration::from_secs(5)).await;
         assert_eq!(taken.load(Ordering::SeqCst), 1);
         assert!(frames.try_recv().is_err());
         first.received.send(()).unwrap();
         let second = frames.recv().await.unwrap();
         assert_eq!(taken.load(Ordering::SeqCst), 2);
-        assert_ne!(event_of(&second), event_of(&first_again(&second)));
+        let picture = |frame: &PictureFrame| match event_of(frame) {
+            Event::SimulatorPicture { picture, .. } => picture,
+            other => panic!("{other:?}"),
+        };
+        assert_ne!(first_picture, picture(&second));
         task.abort();
-    }
-
-    fn first_again(frame: &PictureFrame) -> PictureFrame {
-        let mut event = event_of(frame);
-        if let Event::SimulatorPicture { picture, .. } = &mut event {
-            picture.clear();
-        }
-        let (received, _) = oneshot::channel();
-        PictureFrame {
-            frame: super::super::hub::encode(&mood_protocol::Envelope::event(event)).unwrap(),
-            received,
-        }
     }
 
     #[tokio::test(start_paused = true)]
     async fn an_equal_picture_is_not_sent_again() {
         let (out, mut frames) = lane();
-        let task = tokio::spawn(show(out).run(|| async { Shot::Taken(jpeg(10, 20, 7)) }));
+        let task = tokio::spawn(play(show(out), || async { Shot::Taken(jpeg(10, 20, 7)) }));
         let mut pictures = 0;
         let mut unchanged = 0;
         let until = Instant::now() + Duration::from_secs(20);
@@ -503,7 +588,7 @@ mod tests {
         let acted = Arc::clone(&show.acted);
         let taken = Arc::new(AtomicUsize::new(0));
         let counting = Arc::clone(&taken);
-        let task = tokio::spawn(show.run(move || {
+        let task = tokio::spawn(play(show, move || {
             counting.fetch_add(1, Ordering::SeqCst);
             async { Shot::Taken(jpeg(10, 20, 7)) }
         }));
@@ -524,7 +609,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_shut_down_device_ends_the_watch() {
         let (out, mut frames) = lane();
-        let task = tokio::spawn(show(out).run(|| async { Shot::ShutDown }));
+        let task = tokio::spawn(play(show(out), || async { Shot::ShutDown }));
         let ended = frames.recv().await.unwrap();
         assert!(matches!(
             event_of(&ended),
@@ -542,7 +627,7 @@ mod tests {
         let (out, mut frames) = lane();
         let calls = Arc::new(AtomicUsize::new(0));
         let counting = Arc::clone(&calls);
-        let task = tokio::spawn(show(out).run(move || {
+        let task = tokio::spawn(play(show(out), move || {
             let call = counting.fetch_add(1, Ordering::SeqCst);
             async move {
                 if call == 1 {
@@ -572,7 +657,7 @@ mod tests {
     async fn a_closed_connection_ends_the_captures() {
         let (out, frames) = lane();
         drop(frames);
-        let task = tokio::spawn(show(out).run(|| async { Shot::Taken(jpeg(4, 4, 1)) }));
+        let task = tokio::spawn(play(show(out), || async { Shot::Taken(jpeg(4, 4, 1)) }));
         tokio::time::timeout(Duration::from_secs(5), task)
             .await
             .unwrap()
@@ -599,6 +684,16 @@ mod tests {
             panic!("a place outside the screen went through");
         };
         assert_eq!(code, ErrorCode::BadRequest);
+    }
+
+    #[test]
+    fn a_tool_that_does_not_run_is_named_without_its_path() {
+        let error = AppError::msg("Could not run /Users/me/bin/node: No such file");
+        let (code, message) = refusal_of(InputError::Broken(error));
+        assert_eq!(code, ErrorCode::Internal);
+        assert_eq!(message, NO_TOOLS);
+        let (code, _) = refusal_of(InputError::Busy("An agent uses it."));
+        assert_eq!(code, ErrorCode::InvalidState);
     }
 
     #[cfg(target_os = "macos")]
@@ -656,6 +751,66 @@ exec '{0}/simctl' "$@""#,
             panic!("the capture still runs");
         }
 
+        async fn open(fake: &Fake) -> Screen {
+            match Screen::open_in(fake.dir.path(), BOOTED).await {
+                Ok(screen) => screen,
+                Err(_) => panic!("the fake device did not open"),
+            }
+        }
+
+        #[tokio::test]
+        async fn the_newest_wish_of_a_connection_wins_however_long_each_takes() {
+            let fake = Fake::new();
+            slow_camera(&fake);
+            let watches = SimulatorWatches::default();
+            let watch = async |turn: u64| {
+                let (out, _frames) = lane();
+                let screen = open(&fake).await;
+                watches.watch((1, turn), screen, 1100, fake.dir.path(), out)
+            };
+            let left = watches.begin(1);
+            watches.unwatch(1);
+            assert!(watch(left).await.is_err());
+            assert_eq!(watches.count(), 0);
+
+            let (first, second) = (watches.begin(1), watches.begin(1));
+            watch(second).await.unwrap();
+            assert!(watch(first).await.is_err());
+            assert_eq!(watches.lock().unwrap().watches[&1].turn, second);
+            watches.shutdown();
+        }
+
+        #[tokio::test]
+        async fn a_watch_that_ends_by_itself_leaves_nothing_and_takes_no_input() {
+            let fake = Fake::new();
+            let root = fake.dir.path();
+            let screen = open(&fake).await;
+            let list = std::fs::read_to_string(root.join("simctl.json")).unwrap();
+            std::fs::write(
+                root.join("simctl.json"),
+                list.replace("\"Booted\"", "\"Shutdown\""),
+            )
+            .unwrap();
+            let watches = SimulatorWatches::default();
+            let (out, mut frames) = lane();
+            let turn = watches.begin(1);
+            watches.watch((1, turn), screen, 1100, root, out).unwrap();
+            let ended = frames.recv().await.unwrap();
+            assert!(matches!(
+                event_of(&ended),
+                Event::SimulatorWatchEnded {
+                    reason: SimulatorWatchEnd::ShutDown,
+                    ..
+                }
+            ));
+            assert_eq!(watches.count(), 0);
+            let tap = SimulatorInput::Tap { x: 0.5, y: 0.5 };
+            let Err((code, _)) = watches.input(1, BOOTED, tap) else {
+                panic!("an input after the end went through");
+            };
+            assert_eq!(code, ErrorCode::InvalidState);
+        }
+
         #[tokio::test]
         async fn unwatching_ends_the_capture_and_two_phones_take_turns() {
             let fake = Fake::new();
@@ -668,7 +823,11 @@ exec '{0}/simctl' "$@""#,
                     panic!("the fake device did not open");
                 };
                 folders.push(screen.folder());
-                watches.watch(conn, screen, 1100, fake.dir.path(), out);
+                let turn = watches.begin(conn);
+                let wish = (conn, turn);
+                watches
+                    .watch(wish, screen, 1100, fake.dir.path(), out)
+                    .unwrap();
             }
             let first = capturing(&fake, 1).await;
             tokio::time::sleep(Duration::from_millis(200)).await;

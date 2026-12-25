@@ -5,9 +5,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use mood_protocol::cipher::MAX_PLAINTEXT_BYTES;
 use mood_protocol::envelope::close_code;
 use mood_protocol::{Body, Envelope, ErrorCode, Event, Outcome, ProtocolError};
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 
 use super::net::PeerKind;
+use super::now_millis;
 
 pub type ConnId = u64;
 pub const QUEUE_LEN: usize = 256;
@@ -61,6 +62,36 @@ pub fn encode(envelope: &Envelope) -> Option<Frame> {
         .map(Into::into)
 }
 
+pub struct Pulse {
+    heard: AtomicU64,
+    last: AtomicU64,
+    pub ping: Notify,
+}
+
+impl Default for Pulse {
+    fn default() -> Self {
+        Self {
+            heard: AtomicU64::new(0),
+            last: AtomicU64::new(now_millis()),
+            ping: Notify::new(),
+        }
+    }
+}
+
+impl Pulse {
+    pub fn beat(&self) {
+        self.last.store(now_millis(), Ordering::Release);
+        self.heard.fetch_add(1, Ordering::AcqRel);
+    }
+
+    pub fn silent_ms(&self) -> u64 {
+        now_millis().saturating_sub(self.last.load(Ordering::Acquire))
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Mark(Option<(ConnId, u64)>);
+
 pub struct ConnHandle {
     pub device_id: String,
     pub peer: PeerKind,
@@ -69,6 +100,8 @@ pub struct ConnHandle {
     close: watch::Sender<Option<u16>>,
     queued: Arc<AtomicUsize>,
     pictures: Option<mpsc::Sender<PictureFrame>>,
+    pulse: Arc<Pulse>,
+    is_away: bool,
     watched: HashSet<String>,
     terminals: HashSet<u32>,
 }
@@ -90,6 +123,8 @@ impl ConnHandle {
             close,
             queued,
             pictures: None,
+            pulse: Arc::default(),
+            is_away: false,
             watched: HashSet::new(),
             terminals: HashSet::new(),
         }
@@ -97,6 +132,11 @@ impl ConnHandle {
 
     pub fn with_pictures(mut self, pictures: mpsc::Sender<PictureFrame>) -> Self {
         self.pictures = Some(pictures);
+        self
+    }
+
+    pub fn with_pulse(mut self, pulse: Arc<Pulse>) -> Self {
+        self.pulse = pulse;
         self
     }
 
@@ -176,6 +216,39 @@ impl Hub {
             .iter()
             .find(|(_, conn)| conn.device_id == device_id)
             .map(|(id, _)| *id)
+    }
+
+    // Pings the device too, so one that is there answers.
+    pub fn mark(&self, device_id: &str) -> Mark {
+        Mark(self.conns().and_then(|conns| {
+            let (id, conn) = conns.iter().find(|(_, conn)| conn.device_id == device_id)?;
+            conn.pulse.ping.notify_one();
+            Some((*id, conn.pulse.heard.load(Ordering::Acquire)))
+        }))
+    }
+
+    // Whether the device was heard since the mark. A connection that opened after it counts.
+    pub fn is_here(&self, device_id: &str, since: Mark) -> bool {
+        self.conns().is_some_and(|conns| {
+            conns
+                .iter()
+                .find(|(_, conn)| conn.device_id == device_id)
+                .is_some_and(|(id, conn)| {
+                    let before = since.0.filter(|(marked, _)| marked == id);
+                    !conn.is_away
+                        && before.is_none_or(|(_, heard)| {
+                            conn.pulse.heard.load(Ordering::Acquire) > heard
+                        })
+                })
+        })
+    }
+
+    pub fn set_away(&self, id: ConnId, is_away: bool) {
+        if let Some(mut conns) = self.conns()
+            && let Some(conn) = conns.get_mut(&id)
+        {
+            conn.is_away = is_away;
+        }
     }
 
     pub fn pictures(&self, id: ConnId) -> Option<Pictures> {

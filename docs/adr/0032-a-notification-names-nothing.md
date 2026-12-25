@@ -18,7 +18,10 @@ that nobody in between sees anything.
   desktop answers with the thread or job. The desktop keeps the id in memory only, for one device and one day.
 - **Off until the owner turns it on**, per phone and per event, on the phone. Without a token from the phone the desktop
   never contacts the push service.
-- **Only when that phone is not connected.** A connected phone gets its events as before.
+- **Only while mobile connections are on.** With them off, or for a phone that is no longer paired, the desktop does not
+  contact the push service.
+- **Only when that phone is not there.** A phone that answers over its connection after the event gets its events as before. One
+  whose connection is silent, or that said its app goes to the background, counts as away.
 - **Expo's push service carries it**, because the phone app is built with Expo. The desktop sends to it directly, over TLS.
 
 ADR 0016 still holds for all content: what a thread says goes to a paired phone over the encrypted connection and

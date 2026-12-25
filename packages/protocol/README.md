@@ -371,8 +371,10 @@ A desktop that lists `simulators.v1` lets a client watch and tap one of its simu
   base64. The next one is made only after the last arrived, and never one that is equal to it. While the screen is still,
   `simulatorUnchanged` comes every 2 seconds. When neither came for 5 seconds, say that the picture is old. The first
   picture can take some seconds.
+  A newer `watchSimulator` or an `unwatchSimulator` wins over one that is still opening, which then answers `invalidState`.
 - **The end.** `unwatchSimulator`, closing the connection or a revoke stops it at once: send it when the app goes to the
-  background. `simulatorWatchEnded` says that the desktop stopped: `shutDown`, or `failed` with a `message`.
+  background. `simulatorWatchEnded` says that the desktop stopped: `shutDown`, or `failed` with a `message`. Inputs are refused
+  from then on.
 - **Input.** `sendSimulatorInput` goes only to the device that is watched, after its first picture. Places are fractions of
   the picture from its top left corner, 0 to 1. `text` goes into the focused field, up to 1000 characters without control
   characters. `key` is `home`, `back`, `enter`, `lock` or `unlock`. `openUrl` takes `http`, `https` and an app's own `scheme://`;
@@ -381,7 +383,9 @@ A desktop that lists `simulators.v1` lets a client watch and tap one of its simu
 - **Waiting.** An input takes 1 to 8 seconds. The very first one on a computer downloads and builds the tool that does it,
   which can take minutes, so the client waits 10. At most 8 inputs wait; one more is `rateLimited`.
 - **Refusals.** `notFound` for a device that is not in the list, `invalidState` with a sentence to show for one that is not
-  booted, not watched, busy, or that cannot take input (`takesInput: false`: a watch, a TV or a headset).
+  booted, not watched, busy, or that cannot take input (`takesInput: false`: a watch, a TV or a headset). It is busy too
+  while an agent has it with another app than the one in front: on iOS only `home`, `lock` and `unlock` work then. No link
+  opens while an agent has the device.
 
 A desktop that lists `agentSettings.v1` has `agents` in `ServerSettingsView`, more keys in `toggles`, and five more kinds of
 `SettingChange`. Every change goes through `setServerSetting` and answers with all settings, and `serverSettingsChanged`
@@ -394,7 +398,8 @@ carries them when they change elsewhere.
   answer.
 - **Lists.** `fallbackChain` and `snoozePresets` send the whole list. In the chain an account is there once, and a step whose account
   was turned off or removed may stay. `addable` are the accounts that can be added. The desktop sorts snooze options soonest
-  first; send at least one and no two the same.
+  first; send at least one and no two the same. Put the list that you showed in `seen`, as it came: when another one is
+  stored by now, the answer is `invalidState` and nothing changes. Then get the settings again.
 - **Helpers.** `helper` sets who writes `threadTitles` and `commitMessages` and who does `jobReviews`, from the role's
   `choices`. `providerId: null` is the usual one, and then `model` is null too. A command without a `model` clears it.
 - **Models.** `listAccountModels` returns all models of an account in its order, hidden and custom ones too. `setAccountModel`
@@ -413,8 +418,13 @@ A desktop that lists `push.v1` can notify a phone that is not connected ([ADR 00
   Never show or trust anything else in a notification.
 - **Opening it.** Connect, then send `openPush` with that id. `target` is a `thread`, a `job`, or `jobs` for the board. After a
   day, or when the desktop was restarted, it is `notFound`: open the list. The thread itself may be gone too.
-- **When.** Only while the phone is not connected, 3 seconds after the event, and dropped when the phone connects before that.
-  A new one about the same thread replaces the old one. At most 20 an hour for each phone.
+- **When.** Only while mobile connections are on, 3 seconds after the event, and dropped when the phone is there: it connected
+  since, or it answered the ping that the desktop sends with each event. A new one about the same thread replaces the old one.
+  At most 20 an hour for each phone, and 20 more for `needsInput`, which the others never use up.
+- **Going to the background.** iOS keeps an app answering for some seconds after it left the screen. Send `setAppActive` with
+  `active: false` when it leaves, before the connection ends: from then on the phone counts as away. Send `active: true` when
+  it comes back on the same connection. A new connection starts as active. A desktop client gets `badRequest`, and a desktop
+  from before this answers `unknownCommand`, which the phone ignores.
 
 ## Plaintext signals are advisory
 

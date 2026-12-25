@@ -35,7 +35,7 @@ use crate::system::keys::store_for;
 use crate::terminal::{Mirrored, Terminals};
 use bridge::{Bridge, BridgeMessage, WatcherEvent};
 use config::{ConfigPatch, DeviceKind, ListenMode, PairedDevice, RemoteConfig};
-use hub::Hub;
+use hub::{Hub, Mark};
 use net::{NetAddress, PeerKind};
 use pairing::{DesktopLinkData, PairLinkData, PairStart, Pairing, PairingStatus};
 use relay::{RelayTarget, Relays};
@@ -605,15 +605,30 @@ impl Remote {
     }
 
     pub(crate) fn forget_device(&self, device_id: &str) -> AppResult<()> {
-        // Without its token a phone gets nothing more, and the next start drops one whose file could not be written.
+        let saved = self.update_config(|config| {
+            config.devices.retain(|device| device.id != device_id);
+            Ok(())
+        });
+        // After the device: `register_push` refuses from here on, and what it saved just before goes now.
+        // The next start drops a token whose file could not be written.
         if let Err(error) = self.0.push.forget(device_id) {
             eprintln!("Could not remove the notifications of a phone: {error}");
         }
-        self.update_config(|config| {
-            config.devices.retain(|device| device.id != device_id);
-            Ok(())
-        })?;
-        Ok(())
+        saved.map(|_| ())
+    }
+
+    fn register_push(
+        &self,
+        device_id: &str,
+        token: String,
+        events: Vec<PushEvent>,
+    ) -> AppResult<Vec<PushEvent>> {
+        let events = self.0.push.register(device_id, token, events)?;
+        if self.device_key(device_id).is_none() {
+            self.0.push.forget(device_id)?;
+            return Err(AppError::msg("This phone is no longer paired."));
+        }
+        Ok(events)
     }
 
     pub(crate) fn disconnect_device(&self, device_id: &str) {
@@ -633,14 +648,14 @@ impl Remote {
             Some(&revoked_notice(Some("The computer reset its pairing key."))),
         );
         self.connections_changed();
+        let saved = self.update_config(|config| {
+            config.devices.clear();
+            Ok(())
+        });
         if let Err(error) = self.0.push.forget_all() {
             eprintln!("Could not remove the notifications of the phones: {error}");
         }
-        self.update_config(|config| {
-            config.devices.clear();
-            Ok(())
-        })?;
-        Ok(())
+        saved.map(|_| ())
     }
 
     pub fn status(&self) -> AppResult<RemoteStatus> {
@@ -674,6 +689,23 @@ impl Remote {
             pairing: self.0.pairing.status(now_millis()),
             dispatcher: self.0.bridge.attached(),
         })
+    }
+}
+
+impl push::Phones for Remote {
+    fn may_push(&self, device_id: &str) -> bool {
+        self.0
+            .config
+            .lock()
+            .is_ok_and(|config| config.enabled && config.device(device_id).is_some())
+    }
+
+    fn mark(&self, device_id: &str) -> Mark {
+        self.0.hub.mark(device_id)
+    }
+
+    fn is_here(&self, device_id: &str, since: Mark) -> bool {
+        self.0.hub.is_here(device_id, since)
     }
 }
 
@@ -764,10 +796,7 @@ pub async fn remote_push(
     event: PushEvent,
     target: PushTarget,
 ) -> AppResult<()> {
-    let phones = remote.inner().clone();
-    push::announce(&remote.0.push, event, &target, move |device_id| {
-        phones.0.hub.conn_of(device_id).is_some()
-    });
+    push::announce(&remote.0.push, event, &target, remote.inner());
     Ok(())
 }
 

@@ -935,7 +935,7 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
         modelIdsOf: (instance) => entriesOf(instance).map((entry) => entry.model.id),
         now: new Date()
       })
-      if (!change.ok) return failure('badRequest', change.message)
+      if (!change.ok) return failure(change.code ?? 'badRequest', change.message)
       useSettings.getState().update(change.patch)
       // The next new thread starts from the last pick, so a changed default replaces it, as on the desktop.
       const choice = change.appliesDefault ? defaultChoiceOf(useSettings.getState(), instances) : null
@@ -1227,6 +1227,7 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
     case 'unregisterPush':
     case 'getPush':
     case 'openPush':
+    case 'setAppActive':
       return failure('unknownCommand', `${command.type} is not handled by the desktop window.`)
   }
 }

@@ -8,6 +8,7 @@ use reqwest::redirect::Policy;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::hub::Mark;
 use super::{lock, now_millis};
 use crate::app::store::{check_not_blocked, read_own_file};
 use crate::error::{AppError, AppResult};
@@ -25,6 +26,7 @@ const EXPO: &str = "http://127.0.0.1:9";
 const ADDRESS_ENV: &str = "MOOD_CODE_PUSH_URL";
 
 const HOUR_MS: u64 = 60 * 60 * 1000;
+// For everything together, and once more for `needsInput` alone, so other events never use up its room.
 const MAX_PER_HOUR: usize = 20;
 const ID_LIVES_MS: u64 = 24 * HOUR_MS;
 const MAX_IDS: usize = 500;
@@ -66,7 +68,14 @@ struct State {
     // The newest notification about each subject; an older one that is still waiting stops.
     newest: HashMap<Subject, u64>,
     next: u64,
-    sent: HashMap<String, VecDeque<u64>>,
+    sent: HashMap<String, VecDeque<(u64, PushEvent)>>,
+}
+
+pub trait Phones: Clone + Send + Sync + 'static {
+    // Mobile connections are on and the phone is still paired.
+    fn may_push(&self, device_id: &str) -> bool;
+    fn mark(&self, device_id: &str) -> Mark;
+    fn is_here(&self, device_id: &str, since: Mark) -> bool;
 }
 
 struct Pace {
@@ -327,13 +336,18 @@ impl Push {
             .token
             .clone();
         let sent = state.sent.entry(subject.0.clone()).or_default();
-        while sent.front().is_some_and(|at| *at + HOUR_MS <= now) {
+        while sent.front().is_some_and(|(at, _)| *at + HOUR_MS <= now) {
             sent.pop_front();
         }
-        if sent.len() >= MAX_PER_HOUR {
+        let is_urgent = event == PushEvent::NeedsInput;
+        let counted = sent
+            .iter()
+            .filter(|(_, before)| !is_urgent || *before == PushEvent::NeedsInput)
+            .count();
+        if counted >= MAX_PER_HOUR {
             return None;
         }
-        sent.push_back(now);
+        sent.push_back((now, event));
         let collapse = state
             .collapse
             .entry(subject.clone())
@@ -392,9 +406,9 @@ impl Push {
         serde_json::from_slice(&bytes).map_err(|_| false)
     }
 
-    async fn check_receipt(&self, token: &str, ticket: &str) {
+    async fn check_receipt(&self, token: &str, ticket: &str, may_ask: impl Fn() -> bool) {
         tokio::time::sleep(self.pace.receipt).await;
-        if !self.has_token(token) {
+        if !may_ask() || !self.has_token(token) {
             return;
         }
         let Ok(answer) = self.post("getReceipts", &json!({ "ids": [ticket] })).await else {
@@ -405,12 +419,17 @@ impl Push {
         }
     }
 
-    async fn deliver(&self, subject: Subject, event: PushEvent, is_away: impl Fn() -> bool) {
+    async fn deliver(&self, subject: Subject, event: PushEvent, phones: impl Phones, since: Mark) {
+        let device_id = subject.0.as_str();
         let Some(turn) = self.begin(&subject) else {
             return;
         };
         tokio::time::sleep(self.pace.gather).await;
-        let still_due = || self.is_newest(&subject, turn) && is_away();
+        let still_due = || {
+            self.is_newest(&subject, turn)
+                && phones.may_push(device_id)
+                && !phones.is_here(device_id, since)
+        };
         if !still_due() {
             return;
         }
@@ -427,7 +446,8 @@ impl Push {
             match answer {
                 Answer::Taken(ticket) => {
                     if let Some(ticket) = ticket {
-                        self.check_receipt(&token, &ticket).await;
+                        let may_ask = || phones.may_push(device_id);
+                        self.check_receipt(&token, &ticket, may_ask).await;
                     }
                     return;
                 }
@@ -476,23 +496,16 @@ fn report(result: AppResult<()>) {
     }
 }
 
-pub fn announce(
-    push: &Arc<Push>,
-    event: PushEvent,
-    target: &PushTarget,
-    is_connected: impl Fn(&str) -> bool + Clone + Send + Sync + 'static,
-) {
+pub fn announce(push: &Arc<Push>, event: PushEvent, target: &PushTarget, phones: &impl Phones) {
     for device_id in push.wanting(event) {
-        if is_connected(&device_id) {
+        if !phones.may_push(&device_id) {
             continue;
         }
-        let push = Arc::clone(push);
-        let is_connected = is_connected.clone();
-        let subject = (device_id.clone(), target.clone());
-        tokio::spawn(async move {
-            push.deliver(subject, event, || !is_connected(&device_id))
-                .await;
-        });
+        // Also for a phone that seems connected: its connection may be dead, and only an answer from now on tells.
+        let since = phones.mark(&device_id);
+        let (push, phones) = (Arc::clone(push), phones.clone());
+        let subject = (device_id, target.clone());
+        tokio::spawn(async move { push.deliver(subject, event, phones, since).await });
     }
 }
 
@@ -503,6 +516,7 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
+    use super::super::hub::{Hub, Pulse, test_conn};
     use super::*;
 
     const TOKEN: &str = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]";
@@ -510,10 +524,49 @@ mod tests {
     const GONE: &str =
         r#"{"data":[{"status":"error","message":"x","details":{"error":"DeviceNotRegistered"}}]}"#;
 
+    #[derive(Clone, Default)]
+    struct FakePhones {
+        hub: Arc<Hub>,
+        pulse: Arc<Pulse>,
+        answers: Arc<AtomicBool>,
+        is_off: Arc<AtomicBool>,
+    }
+
+    impl FakePhones {
+        fn connect(&self, answers: bool) {
+            let (conn, _) = test_conn("phone-1");
+            let conn = conn.with_pulse(Arc::clone(&self.pulse));
+            self.hub.register(self.hub.next_id(), conn);
+            self.answers.store(answers, Ordering::SeqCst);
+        }
+
+        fn disconnect(&self) {
+            self.hub.close_all(1000, None);
+        }
+    }
+
+    impl Phones for FakePhones {
+        fn may_push(&self, _: &str) -> bool {
+            !self.is_off.load(Ordering::SeqCst)
+        }
+
+        fn mark(&self, device_id: &str) -> Mark {
+            let mark = self.hub.mark(device_id);
+            if self.answers.load(Ordering::SeqCst) {
+                self.pulse.beat();
+            }
+            mark
+        }
+
+        fn is_here(&self, device_id: &str, since: Mark) -> bool {
+            self.hub.is_here(device_id, since)
+        }
+    }
+
     struct Fake {
         push: Arc<Push>,
         requests: Arc<Mutex<Vec<(String, String)>>>,
-        connected: Arc<AtomicBool>,
+        phones: FakePhones,
         dir: tempfile::TempDir,
     }
 
@@ -580,7 +633,7 @@ mod tests {
         Fake {
             push,
             requests,
-            connected: Arc::default(),
+            phones: FakePhones::default(),
             dir,
         }
     }
@@ -606,10 +659,7 @@ mod tests {
         }
 
         fn announce(&self, event: PushEvent, target: &PushTarget) {
-            let connected = Arc::clone(&self.connected);
-            announce(&self.push, event, target, move |_| {
-                connected.load(Ordering::SeqCst)
-            });
+            announce(&self.push, event, target, &self.phones);
         }
 
         async fn wait(&self) {
@@ -686,14 +736,78 @@ mod tests {
         fake.announce(PushEvent::Failed, &thread("t"));
         fake.register(&[PushEvent::Failed]);
         fake.announce(PushEvent::Finished, &thread("t"));
-        fake.connected.store(true, Ordering::SeqCst);
+        fake.phones.connect(true);
         fake.announce(PushEvent::Failed, &thread("t"));
+        fake.wait().await;
         // Comes back while the notification waits.
-        fake.connected.store(false, Ordering::SeqCst);
+        fake.phones.disconnect();
         fake.announce(PushEvent::Failed, &thread("t"));
-        fake.connected.store(true, Ordering::SeqCst);
+        fake.phones.connect(false);
         fake.wait().await;
         assert!(fake.sent().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_listed_phone_that_says_nothing_after_the_event_is_notified() {
+        let fake = fake(&[(200, OK)]).await;
+        fake.register(&ALL);
+        fake.phones.connect(false);
+        // Heard, but before the event.
+        fake.phones.pulse.beat();
+        fake.announce(PushEvent::NeedsInput, &thread("t"));
+        fake.wait().await;
+        assert_eq!(fake.sent().len(), 1);
+        fake.announce(PushEvent::NeedsInput, &thread("late"));
+        fake.phones.pulse.beat();
+        fake.wait().await;
+        assert_eq!(fake.sent().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_phone_in_the_background_is_notified_although_it_answers() {
+        let fake = fake(&[(200, OK)]).await;
+        fake.register(&ALL);
+        fake.phones.connect(true);
+        let conn = fake.phones.hub.conn_of("phone-1").unwrap();
+        fake.phones.hub.set_away(conn, true);
+        fake.announce(PushEvent::NeedsInput, &thread("t"));
+        fake.wait().await;
+        assert_eq!(fake.sent().len(), 1);
+        fake.announce(PushEvent::NeedsInput, &thread("t"));
+        fake.phones.hub.set_away(conn, false);
+        fake.wait().await;
+        assert_eq!(fake.sent().len(), 1);
+    }
+
+    // `Remote::may_push` is false for a remote that is off and for a phone that is no longer paired.
+    #[tokio::test]
+    async fn nothing_is_sent_while_the_remote_may_not() {
+        let fake = fake(&[(200, OK)]).await;
+        fake.register(&ALL);
+        let is_off = &fake.phones.is_off;
+        is_off.store(true, Ordering::SeqCst);
+        fake.announce(PushEvent::Failed, &thread("before"));
+        is_off.store(false, Ordering::SeqCst);
+        fake.announce(PushEvent::Failed, &thread("waiting"));
+        is_off.store(true, Ordering::SeqCst);
+        fake.wait().await;
+        assert!(fake.requests.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_receipt_is_not_asked_for_while_the_remote_is_off() {
+        let fake = fake(&[(200, OK)]).await;
+        fake.register(&ALL);
+        fake.announce(PushEvent::Failed, &thread("t"));
+        for _ in 0..100 {
+            if !fake.sent().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+        fake.phones.is_off.store(true, Ordering::SeqCst);
+        fake.wait().await;
+        assert_eq!(fake.requests.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]
@@ -725,6 +839,14 @@ mod tests {
         }
         fake.wait().await;
         assert_eq!(fake.sent().len(), MAX_PER_HOUR);
+        for at in 0..MAX_PER_HOUR + 5 {
+            fake.announce(PushEvent::NeedsInput, &thread(&format!("asks-{at}")));
+        }
+        fake.wait().await;
+        assert_eq!(fake.sent().len(), 2 * MAX_PER_HOUR);
+        fake.announce(PushEvent::Failed, &thread("one-more"));
+        fake.wait().await;
+        assert_eq!(fake.sent().len(), 2 * MAX_PER_HOUR);
     }
 
     #[tokio::test]

@@ -1785,7 +1785,7 @@ msgstr "{name} asked for this job. Started for them, its agent may use at most â
 msgid "{name} asked Mood Code to wait until {waits}."
 msgstr "{name} asked Mood Code to wait until {waits}."
 
-#: src/features/remote/utils.ts:1488
+#: src/features/remote/utils.ts:1489
 msgid "{name} can no longer connect"
 msgstr "{name} can no longer connect"
 
@@ -1801,7 +1801,7 @@ msgstr "{name} cannot be hidden"
 msgid "{name} changed on disk"
 msgstr "{name} changed on disk"
 
-#: src/features/remote/utils.ts:1428
+#: src/features/remote/utils.ts:1429
 msgid "{name} connected"
 msgstr "{name} connected"
 
@@ -7828,7 +7828,7 @@ msgstr "Could not add the provider"
 msgid "Could not add the skill"
 msgstr "Could not add the skill"
 
-#: src/features/remote/utils.ts:1481
+#: src/features/remote/utils.ts:1482
 msgid "Could not answer the phone"
 msgstr "Could not answer the phone"
 
@@ -7893,7 +7893,7 @@ msgstr "Could not bring the changes back from {name}; nothing was applied. {reas
 msgid "Could not cancel the download"
 msgstr "Could not cancel the download"
 
-#: src/features/remote/utils.ts:1458
+#: src/features/remote/utils.ts:1459
 msgid "Could not change mobile connections"
 msgstr "Could not change mobile connections"
 
@@ -7933,7 +7933,7 @@ msgstr "Could not clear the terminal history"
 msgid "Could not compare with {label}"
 msgstr "Could not compare with {label}"
 
-#: src/features/remote/utils.ts:1512
+#: src/features/remote/utils.ts:1513
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Could not copy the code"
@@ -7943,7 +7943,7 @@ msgstr "Could not copy the code"
 msgid "Could not copy the command"
 msgstr "Could not copy the command"
 
-#: src/features/remote/utils.ts:1506
+#: src/features/remote/utils.ts:1507
 msgid "Could not copy the link"
 msgstr "Could not copy the link"
 
@@ -8184,7 +8184,7 @@ msgstr "Could not open the microphone. Another app may be using it."
 
 #: src/features/language-server/extensions.tsx:413
 #: src/features/plugins/components/need-notice.tsx:23
-#: src/features/remote/utils.ts:1519
+#: src/features/remote/utils.ts:1520
 #: src/features/simulators/utils.ts:211
 #: src/features/source-control/utils.ts:169
 msgid "Could not open the page"
@@ -8316,7 +8316,7 @@ msgstr "Could not rename the environment"
 msgid "Could not reply on {where}: {detail}"
 msgstr "Could not reply on {where}: {detail}"
 
-#: src/features/remote/utils.ts:1499
+#: src/features/remote/utils.ts:1500
 msgid "Could not reset the pairing key"
 msgstr "Could not reset the pairing key"
 
@@ -8332,7 +8332,7 @@ msgstr "Could not resume the bot"
 msgid "Could not reveal {name}: {reason}"
 msgstr "Could not reveal {name}: {reason}"
 
-#: src/features/remote/utils.ts:1490
+#: src/features/remote/utils.ts:1491
 msgid "Could not revoke the device"
 msgstr "Could not revoke the device"
 
@@ -8438,7 +8438,7 @@ msgstr "Could not stage"
 msgid "Could not start"
 msgstr "Could not start"
 
-#: src/features/remote/utils.ts:1467
+#: src/features/remote/utils.ts:1468
 msgid "Could not start pairing"
 msgstr "Could not start pairing"
 
@@ -10212,7 +10212,7 @@ msgstr "Every paired phone disconnects and has to scan a new QR code. This canno
 msgid "Every path in it names a file that exists."
 msgstr "Every path in it names a file that exists."
 
-#: src/features/remote/utils.ts:1497
+#: src/features/remote/utils.ts:1498
 msgid "Every phone has to pair again."
 msgstr "Every phone has to pair again."
 
@@ -14281,11 +14281,11 @@ msgstr "Last looked {ago}"
 msgid "Last result"
 msgstr "Last result"
 
-#: src/features/remote/utils.ts:1548
+#: src/features/remote/utils.ts:1549
 msgid "last seen {age} ago"
 msgstr "last seen {age} ago"
 
-#: src/features/remote/utils.ts:1548
+#: src/features/remote/utils.ts:1549
 msgid "last seen just now"
 msgstr "last seen just now"
 
@@ -14679,7 +14679,7 @@ msgid "Listen on GitHub"
 msgstr "Listen on GitHub"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1529
+#: src/features/remote/utils.ts:1530
 msgid "Listening on port {0}."
 msgstr "Listening on port {0}."
 
@@ -16074,7 +16074,7 @@ msgstr "Never"
 msgid "Never check it"
 msgstr "Never check it"
 
-#: src/features/remote/utils.ts:1546
+#: src/features/remote/utils.ts:1547
 msgid "never connected"
 msgstr "never connected"
 
@@ -18857,15 +18857,15 @@ msgstr "Paired with {0}"
 msgid "Pairing code"
 msgstr "Pairing code"
 
-#: src/features/remote/utils.ts:1511
+#: src/features/remote/utils.ts:1512
 msgid "Pairing code copied"
 msgstr "Pairing code copied"
 
-#: src/features/remote/utils.ts:1497
+#: src/features/remote/utils.ts:1498
 msgid "Pairing key reset"
 msgstr "Pairing key reset"
 
-#: src/features/remote/utils.ts:1505
+#: src/features/remote/utils.ts:1506
 msgid "Pairing link copied"
 msgstr "Pairing link copied"
 
@@ -19386,7 +19386,7 @@ msgid "Port {port}"
 msgstr "Port {port}"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1531
+#: src/features/remote/utils.ts:1532
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port in use: another app already listens on {0}. Pick another port."
 
@@ -21966,7 +21966,7 @@ msgstr "scalafmt, and Metals installed with Coursier."
 msgid "Scales text and spacing across the app."
 msgstr "Scales text and spacing across the app."
 
-#: src/features/remote/utils.ts:1478
+#: src/features/remote/utils.ts:1479
 msgid "Scan the code again on the phone."
 msgstr "Scan the code again on the phone."
 
@@ -25690,7 +25690,7 @@ msgstr "The phone button at the right end of the panel toggles. The command pale
 msgid "The phone remote. It talks to this Mac directly over your network or Tailscale."
 msgstr "The phone remote. It talks to this Mac directly over your network or Tailscale."
 
-#: src/features/remote/utils.ts:1478
+#: src/features/remote/utils.ts:1479
 msgid "The phone stopped waiting"
 msgstr "The phone stopped waiting"
 

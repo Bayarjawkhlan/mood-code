@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use mood_protocol::simulators::{SimulatorInput, SimulatorKey};
 use serde_json::{Value, json};
@@ -14,6 +15,12 @@ use crate::error::{AppError, AppResult};
 
 // An agent that finds its device held by a session of this name closes it and goes on (`agent.rs`).
 pub const PHONE_SESSION: &str = "mood-code-phone-";
+const LATE_SESSION: Duration = Duration::from_secs(2);
+const NOT_TAKEN: &str = "The simulator did not take that.";
+const IN_USE: &str = "Another program uses this simulator.";
+const OTHER_APP: &str = "An agent uses this simulator with another app than the one in front. Open the agent's app, or try again when the agent is done.";
+const NO_LINK_NOW: &str =
+    "An agent uses this simulator, so no link can be opened now. Try again when the agent is done.";
 const PREPARE_LIMIT_MS: &str = "480000";
 const MAX_TEXT_CHARS: usize = 1000;
 const MAX_URL_CHARS: usize = 2000;
@@ -168,7 +175,7 @@ fn plain_error(text: &str) -> String {
         .replace(" May have reached the device.", "")
         .replace(" Not dispatched.", "");
     if message.is_empty() {
-        "The simulator did not take that.".into()
+        NOT_TAKEN.into()
     } else {
         message
     }
@@ -191,11 +198,45 @@ fn session_on(listing: &str, address: &str) -> Option<String> {
     session["name"].as_str().map(str::to_owned)
 }
 
+fn session_app(state: &str) -> Option<String> {
+    let state: Value = serde_json::from_str(state).ok()?;
+    state["data"]["appBundleId"].as_str().map(str::to_owned)
+}
+
+pub enum InputError {
+    // The engine's own sentence about the device, free of this computer's paths.
+    Told(String),
+    Busy(&'static str),
+    Broken(AppError),
+}
+
+impl From<AppError> for InputError {
+    fn from(error: AppError) -> Self {
+        Self::Broken(error)
+    }
+}
+
+fn told(output: &str) -> InputError {
+    let message = plain_error(&clean_output(output));
+    InputError::Told(if message.contains(['/', '\\']) {
+        NOT_TAKEN.into()
+    } else {
+        message
+    })
+}
+
+// A session of a phone, which nobody else needs. Never one of an agent.
 struct Held {
     session: String,
-    is_ours: bool,
+    // False until the engine has prepared it. A phone that leaves before still closes it by its name.
+    is_ready: bool,
     // The app the session acts on, when we were the last to say.
     app: Option<String>,
+}
+
+enum Taken<'a> {
+    Ours(&'a mut Held),
+    Agents(String),
 }
 
 const HOME_SCREEN: &str = "com.apple.springboard";
@@ -270,16 +311,42 @@ impl Control {
         selector(screen.platform(), screen.address(), session)
     }
 
-    // An agent that already holds the device shares its session, so both can use it at once.
-    async fn hold(&self, screen: &Screen, opens: bool) -> AppResult<Held> {
-        if let Some(session) = session_on(&self.sessions().await?, screen.address()) {
-            let is_ours = session.starts_with(PHONE_SESSION);
-            return Ok(Held {
-                session,
-                is_ours,
-                app: None,
-            });
+    async fn take<'a>(
+        &self,
+        screen: &Screen,
+        held: &'a mut Option<Held>,
+        opens: bool,
+    ) -> Result<Taken<'a>, InputError> {
+        if held.as_ref().is_none_or(|held| !held.is_ready) {
+            match session_on(&self.sessions().await?, screen.address()) {
+                Some(session) if !session.starts_with(PHONE_SESSION) => {
+                    *held = None;
+                    return Ok(Taken::Agents(session));
+                }
+                Some(session) => {
+                    *held = Some(Held {
+                        session,
+                        is_ready: true,
+                        app: None,
+                    });
+                }
+                None => {
+                    let own = held.insert(Held {
+                        session: self.name.clone(),
+                        is_ready: false,
+                        app: None,
+                    });
+                    self.prepare(screen, opens).await?;
+                    own.is_ready = true;
+                }
+            }
         }
+        held.as_mut()
+            .map(Taken::Ours)
+            .ok_or(InputError::Busy(IN_USE))
+    }
+
+    async fn prepare(&self, screen: &Screen, opens: bool) -> Result<(), InputError> {
         let device = Self::device(screen, &self.name);
         if screen.platform() == Platform::Ios {
             let mut prepare = strings(&["prepare", "ios-runner"]);
@@ -292,70 +359,91 @@ impl Control {
             open.extend(device);
             self.must(open).await?;
         }
-        Ok(Held {
-            session: self.name.clone(),
-            is_ours: true,
-            app: None,
-        })
+        Ok(())
     }
 
     // Opening the app that is in front, or the home screen while that shows, moves nothing on the device. False when an
     // agent has taken the device since.
-    async fn follow(&self, screen: &Screen, held: &mut Held) -> AppResult<bool> {
-        let front = screen.front_app().await?;
-        let front = front.unwrap_or_else(|| HOME_SCREEN.into());
+    async fn follow(&self, screen: &Screen, held: &mut Held) -> Result<bool, InputError> {
+        let front = Self::front(screen).await?;
         if held.app.as_deref() == Some(front.as_str()) {
             return Ok(true);
         }
+        held.app = None;
         let mut open = strings(&["open", &front]);
         open.extend(Self::device(screen, &held.session));
         let (ok, text) = self.run(&invocation(open), true).await?;
         if ok {
             held.app = Some(front);
         } else if !is_lost_session(&text) {
-            return Err(AppError::msg(plain_error(&clean_output(&text))));
+            return Err(told(&text));
         }
         Ok(ok)
     }
 
-    async fn must(&self, args: Vec<String>) -> AppResult<()> {
-        let (ok, text) = self.run(&invocation(args), true).await?;
-        if ok {
-            return Ok(());
-        }
-        Err(AppError::msg(plain_error(&clean_output(&text))))
+    async fn front(screen: &Screen) -> AppResult<String> {
+        let front = screen.front_app().await?;
+        Ok(front.unwrap_or_else(|| HOME_SCREEN.into()))
     }
 
+    // Another app means moving the session there, and moving it back would bring the agent's app to the front. So an
+    // input goes through an agent's session only in the app that session is in.
+    async fn check_shared(
+        &self,
+        screen: &Screen,
+        session: &str,
+        input: &SimulatorInput,
+    ) -> Result<(), InputError> {
+        if matches!(input, SimulatorInput::OpenUrl { .. }) {
+            return Err(InputError::Busy(NO_LINK_NOW));
+        }
+        if !acts_on_an_app(screen, input) {
+            return Ok(());
+        }
+        let mut ask = strings(&["appstate", "--json"]);
+        ask.extend(Self::device(screen, session));
+        let (ok, state) = self.run(&invocation(ask), false).await?;
+        let app = ok.then(|| session_app(&state)).flatten();
+        if app == Some(Self::front(screen).await?) {
+            Ok(())
+        } else {
+            Err(InputError::Busy(OTHER_APP))
+        }
+    }
+
+    async fn must(&self, args: Vec<String>) -> Result<(), InputError> {
+        let (ok, text) = self.run(&invocation(args), true).await?;
+        if ok { Ok(()) } else { Err(told(&text)) }
+    }
+
+    // It can be dropped at any await, so `held` always says what the engine may have open.
     pub async fn send(
         &self,
         screen: &Screen,
         full: (u32, u32),
         input: &SimulatorInput,
-    ) -> AppResult<()> {
+    ) -> Result<(), InputError> {
         let mut held = self.held.lock().await;
+        let follows = acts_on_an_app(screen, input);
+        let opens = matches!(input, SimulatorInput::OpenUrl { .. });
         for attempt in 0..2 {
-            let follows = acts_on_an_app(screen, input);
-            let mut now = match held.take() {
-                Some(now) => now,
-                None => self.hold(screen, !follows).await?,
-            };
-            if follows {
-                match self.follow(screen, &mut now).await {
-                    Ok(true) => {}
-                    Ok(false) => continue,
-                    // Kept, so it is closed later.
-                    Err(error) => {
-                        *held = Some(now);
-                        return Err(error);
+            let session = match self.take(screen, &mut held, !follows).await? {
+                Taken::Ours(now) => {
+                    if follows && !self.follow(screen, now).await? {
+                        *held = None;
+                        continue;
                     }
+                    if opens {
+                        now.app = None;
+                    }
+                    now.session.clone()
                 }
-            }
-            let device = Self::device(screen, &now.session);
-            let opens = matches!(input, SimulatorInput::OpenUrl { .. });
-            if opens {
-                now.app = None;
-            }
-            *held = Some(now);
+                Taken::Agents(session) => {
+                    self.check_shared(screen, &session, input).await?;
+                    session
+                }
+            };
+            let device = Self::device(screen, &session);
             let built =
                 command(input, |x, y| screen.point(full, x, y), &device).map_err(AppError::msg)?;
             let (ok, text) = self.run(&built, opens).await?;
@@ -366,68 +454,63 @@ impl Control {
                 *held = None;
                 continue;
             }
-            return Err(AppError::msg(plain_error(&clean_output(&text))));
+            return Err(told(&text));
         }
-        Err(AppError::msg("Another program uses this simulator."))
+        Err(InputError::Busy(IN_USE))
     }
 
     // The device goes back to the agents; the engine stays warm for the next tap.
     pub async fn let_go(&self) {
-        let Ok(mut held) = self.held.try_lock() else {
-            return;
-        };
-        if held.as_ref().is_some_and(|held| held.is_ours) {
+        if let Ok(mut held) = self.held.try_lock() {
             self.close(&mut held).await;
         }
     }
 
-    async fn close(&self, held: &mut Option<Held>) {
-        let Some(Held {
-            session, is_ours, ..
-        }) = held.take()
-        else {
-            return;
+    async fn close(&self, held: &mut Option<Held>) -> bool {
+        let Some(now) = held.as_ref() else {
+            return true;
         };
-        if is_ours {
-            let close = strings(&["close", "--session", &session]);
-            let _ = self.run(&invocation(close), false).await;
+        let close = strings(&["close", "--session", &now.session]);
+        let is_closed = self
+            .run(&invocation(close), false)
+            .await
+            .is_ok_and(|(ok, _)| ok);
+        if is_closed {
+            *held = None;
         }
+        is_closed
     }
 
-    // Nothing of the engine stays when no agent uses it either.
+    // Only the session: the engine is shared with the agents, does not list a launch that still runs, and stops by
+    // itself 5 minutes after its last session.
     pub async fn release(&self) {
         if self.engine.get().is_none() {
             return;
         }
-        self.close(&mut *self.held.lock().await).await;
-        let is_idle = self.sessions().await.is_ok_and(|listing| {
-            serde_json::from_str::<Value>(&listing).is_ok_and(|listing| {
-                listing["data"]["sessions"]
-                    .as_array()
-                    .is_some_and(Vec::is_empty)
-            })
-        });
-        if is_idle {
-            let _ = self.run(&stop_engine(), false).await;
+        let mut held = self.held.lock().await;
+        // An input that was cut short can have its session listed a moment after it.
+        if !self.close(&mut held).await {
+            tokio::time::sleep(LATE_SESSION).await;
+            self.close(&mut held).await;
         }
     }
 
-    // On app exit nothing can wait, so the engine's own stop runs on its own and ends by itself.
+    // On app exit nothing can wait, so this runs on its own and ends by itself.
     pub fn abandon(&self) {
-        if let Some(engine) = self.engine.get() {
-            let mut stop = engine.command(&stop_engine().args);
-            let _ = stop
-                .as_std_mut()
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn();
-        }
+        let Some(engine) = self.engine.get() else {
+            return;
+        };
+        let session = match self.held.try_lock() {
+            Ok(held) => held.as_ref().map(|held| held.session.clone()),
+            Err(_) => None,
+        };
+        let mut leave = engine.leave(session.as_deref().unwrap_or(&self.name));
+        let _ = leave
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
     }
-}
-
-fn stop_engine() -> Invocation {
-    invocation(strings(&["daemon", "stop", "--clean"]))
 }
 
 #[cfg(test)]
@@ -568,6 +651,25 @@ mod tests {
     }
 
     #[test]
+    fn an_error_with_a_path_stays_on_the_computer() {
+        let text = |output: &str| match told(output) {
+            InputError::Told(message) => message,
+            _ => panic!("expected the engine's words"),
+        };
+        assert_eq!(
+            text("Error (X): No focused field.\nLog: /Users/me/log"),
+            "No focused field."
+        );
+        for output in [
+            "Error (X): Could not read /Users/me/.agent/state. Next: Retry.",
+            "spawn ~/bin/xcrun ENOENT",
+            r"Error (X): C:\Users\me is missing.",
+        ] {
+            assert_eq!(text(output), NOT_TAKEN);
+        }
+    }
+
+    #[test]
     fn a_session_is_found_by_its_device() {
         let listing = r#"{"success":true,"data":{"sessions":[
             {"name":"mood-code-1","id":"A","device_udid":"A"},{"name":"other","serial":"emulator-5554"}]}}"#;
@@ -603,9 +705,14 @@ mod tests {
                 "node",
                 &format!(
                     r#"shift; echo "$*" >> '{log}'
-case "$1 $2" in "session list") cat '{sessions}' ;; esac"#,
+if [ -f '{root}/hangs' ] && [ "$1" = "$(cat '{root}/hangs')" ]; then exec sleep 30; fi
+case "$1 $2" in
+  "session list") cat '{root}/sessions.json' ;;
+  "appstate --json") cat '{root}/appstate.json' ;;
+  close*) [ ! -f '{root}/late' ] || {{ rm '{root}/late'; echo "Error (SESSION_NOT_FOUND): None." >&2; exit 1; }} ;;
+esac"#,
                     log = root.join("engine.log").display(),
-                    sessions = root.join("sessions.json").display()
+                    root = root.display()
                 ),
             );
             Engine::at(&root.join("node"), Path::new("cli.mjs"), root)
@@ -619,16 +726,60 @@ case "$1 $2" in "session list") cat '{sessions}' ;; esac"#,
                 .collect()
         }
 
+        async fn send(
+            control: &Control,
+            screen: &Screen,
+            input: &SimulatorInput,
+        ) -> Result<(), String> {
+            let sent = control.send(screen, (2000, 1000), input).await;
+            sent.map_err(|error| match error {
+                InputError::Told(message) => message,
+                InputError::Busy(message) => message.into(),
+                InputError::Broken(error) => panic!("{error}"),
+            })
+        }
+
+        async fn tap(control: &Control, screen: &Screen) {
+            send(control, screen, &TAP).await.unwrap();
+        }
+
+        // Sends a tap and drops it while the engine still works on `command`, as when the phone leaves.
+        async fn leave_during(fake: &Fake, control: &Control, screen: &Screen, command: &str) {
+            let hangs = fake.dir.path().join("hangs");
+            std::fs::write(&hangs, command).unwrap();
+            let started = async {
+                while !log(fake).iter().any(|line| line.starts_with(command)) {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            };
+            tokio::select! {
+                sent = send(control, screen, &TAP) => panic!("{sent:?}"),
+                () = started => {}
+            }
+            std::fs::remove_file(&hangs).unwrap();
+        }
+
+        async fn stopped(fake: &Fake) -> bool {
+            for _ in 0..40 {
+                if log(fake).iter().any(|line| line == "daemon stop --clean") {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            false
+        }
+
+        const USED: &str = r#"{"data":{"sessions":[{"name":"mood-code-agent","id":"A770ED4C-C8F1-4C90-85A2-E81A4411C855"}]}}"#;
         const NONE: &str = r#"{"data":{"sessions":[]}}"#;
         const TAP: SimulatorInput = SimulatorInput::Tap { x: 0.5, y: 0.5 };
 
         #[tokio::test]
-        async fn the_first_tap_prepares_and_the_end_stops_the_engine() {
+        async fn the_first_tap_prepares_and_the_end_closes_only_the_session() {
             let fake = Fake::new();
             let control = Control::with_engine(engine(&fake, NONE));
             let screen = screen(&fake).await;
-            control.send(&screen, (2000, 1000), &TAP).await.unwrap();
-            control.send(&screen, (2000, 1000), &TAP).await.unwrap();
+            tap(&control, &screen).await;
+            tap(&control, &screen).await;
             control.release().await;
             assert_eq!(
                 log(&fake),
@@ -639,10 +790,47 @@ case "$1 $2" in "session list") cat '{sessions}' ;; esac"#,
                     "press 500 250",
                     "press 500 250",
                     "close --session mood-code-phone-test",
-                    "session list --json",
-                    "daemon stop --clean",
                 ]
             );
+        }
+
+        #[tokio::test]
+        async fn a_phone_that_leaves_during_an_input_leaves_no_session() {
+            for command in ["prepare", "open", "press"] {
+                let fake = Fake::new();
+                let control = Control::with_engine(engine(&fake, NONE));
+                let screen = screen(&fake).await;
+                leave_during(&fake, &control, &screen, command).await;
+                control.release().await;
+                assert_eq!(
+                    log(&fake).last().unwrap(),
+                    "close --session mood-code-phone-test",
+                    "{command}"
+                );
+            }
+        }
+
+        #[tokio::test]
+        async fn a_first_input_that_was_cut_short_is_prepared_again() {
+            let fake = Fake::new();
+            let control = Control::with_engine(engine(&fake, NONE));
+            let screen = screen(&fake).await;
+            leave_during(&fake, &control, &screen, "prepare").await;
+            tap(&control, &screen).await;
+            let prepared = |line: &&String| line.starts_with("prepare");
+            assert_eq!(log(&fake).iter().filter(prepared).count(), 2);
+        }
+
+        #[tokio::test]
+        async fn a_session_that_is_listed_late_is_closed_too() {
+            let fake = Fake::new();
+            let control = Control::with_engine(engine(&fake, NONE));
+            let screen = screen(&fake).await;
+            leave_during(&fake, &control, &screen, "open").await;
+            std::fs::write(fake.dir.path().join("late"), "").unwrap();
+            control.release().await;
+            let closed = |line: &&String| line.starts_with("close");
+            assert_eq!(log(&fake).iter().filter(closed).count(), 2);
         }
 
         #[tokio::test]
@@ -657,7 +845,7 @@ case "$1 $2" in "session list") cat '{sessions}' ;; esac"#,
                 url: "https://example.com".into(),
             };
             for input in [&home, &TAP, &link, &TAP] {
-                control.send(&screen, (2000, 1000), input).await.unwrap();
+                send(&control, &screen, input).await.unwrap();
             }
             let opened: Vec<String> = log(&fake)
                 .into_iter()
@@ -674,42 +862,65 @@ case "$1 $2" in "session list") cat '{sessions}' ;; esac"#,
         #[tokio::test]
         async fn an_agents_session_is_shared_and_left_alone() {
             let fake = Fake::new();
-            let used = r#"{"data":{"sessions":[{"name":"mood-code-agent","id":"A770ED4C-C8F1-4C90-85A2-E81A4411C855"}]}}"#;
-            let control = Control::with_engine(engine(&fake, used));
+            let control = Control::with_engine(engine(&fake, USED));
             let screen = screen(&fake).await;
-            control.send(&screen, (2000, 1000), &TAP).await.unwrap();
+            app_of_the_agent(&fake, r#"{"data":{"appBundleId":"com.apple.springboard"}}"#);
+            tap(&control, &screen).await;
             control.let_go().await;
             control.release().await;
             assert_eq!(
                 log(&fake),
-                [
-                    "session list --json",
-                    "open com.apple.springboard",
-                    "press 500 250",
-                    "session list --json"
-                ]
+                ["session list --json", "appstate --json", "press 500 250",]
             );
             let sent = std::fs::read_to_string(fake.dir.path().join("engine.log")).unwrap();
-            assert!(sent.contains("--session mood-code-agent"));
+            assert!(sent.contains("press 500 250 --platform ios"));
+            assert_eq!(sent.matches("--session mood-code-agent").count(), 2);
+        }
+
+        fn app_of_the_agent(fake: &Fake, state: &str) {
+            std::fs::write(fake.dir.path().join("appstate.json"), state).unwrap();
+        }
+
+        // The home screen is in front of the fake device.
+        #[tokio::test]
+        async fn an_agents_session_is_never_moved_to_another_app() {
+            let fake = Fake::new();
+            let control = Control::with_engine(engine(&fake, USED));
+            let screen = screen(&fake).await;
+            for state in [
+                r#"{"data":{"appBundleId":"com.example.app"}}"#,
+                r#"{"success":false,"error":{"code":"COMMAND_FAILED"}}"#,
+            ] {
+                app_of_the_agent(&fake, state);
+                assert_eq!(send(&control, &screen, &TAP).await.unwrap_err(), OTHER_APP);
+            }
+            let link = SimulatorInput::OpenUrl {
+                url: "https://example.com".into(),
+            };
+            assert_eq!(
+                send(&control, &screen, &link).await.unwrap_err(),
+                NO_LINK_NOW
+            );
+            let home = SimulatorInput::Key {
+                key: SimulatorKey::Home,
+            };
+            send(&control, &screen, &home).await.unwrap();
+            let moved = |line: &String| line.starts_with("open") || line.starts_with("press");
+            assert!(!log(&fake).iter().any(moved), "{:?}", log(&fake));
         }
 
         #[tokio::test]
-        async fn an_app_that_quits_still_stops_the_engine() {
-            let fake = Fake::new();
-            let control = Control::with_engine(engine(&fake, NONE));
-            let screen = screen(&fake).await;
-            control.send(&screen, (2000, 1000), &TAP).await.unwrap();
-            control.abandon();
-            for _ in 0..100 {
-                if log(&fake)
-                    .last()
-                    .is_some_and(|line| line == "daemon stop --clean")
-                {
-                    return;
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        async fn an_app_that_quits_stops_an_engine_that_nobody_else_uses() {
+            for (sessions, stops) in [(NONE, true), (USED, false)] {
+                let fake = Fake::new();
+                let control = Control::with_engine(engine(&fake, NONE));
+                let screen = screen(&fake).await;
+                tap(&control, &screen).await;
+                std::fs::write(fake.dir.path().join("sessions.json"), sessions).unwrap();
+                control.abandon();
+                assert_eq!(stopped(&fake).await, stops);
+                assert!(log(&fake).contains(&"close --session mood-code-phone-test".to_owned()));
             }
-            panic!("{:?}", log(&fake));
         }
 
         #[tokio::test]

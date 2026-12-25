@@ -2398,5 +2398,6 @@
   {"type": "getPush", "registered": false, "events": []},
   {"type": "openPush", "target": {"type": "thread", "threadId": "thr-1"}},
   {"type": "openPush", "target": {"type": "job", "jobId": "job-1"}},
-  {"type": "openPush", "target": {"type": "jobs"}}
+  {"type": "openPush", "target": {"type": "jobs"}},
+  {"type": "setAppActive"}
 ]

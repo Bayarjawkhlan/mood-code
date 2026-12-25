@@ -72,7 +72,7 @@ type SettingsInput = {
 
 export type SettingsPatch =
   | { ok: true; patch: Partial<Settings>; appliesDefault: boolean }
-  | { ok: false; message: string }
+  | { ok: false; message: string; code?: 'invalidState' }
 
 // Keeps the first letter of the name and the top-level domain: enough to tell two accounts apart.
 export const maskEmail = (email: string) => {

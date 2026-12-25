@@ -256,7 +256,7 @@ export const putJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> | null => {
 }
 
 // Whoever asked for the job, or wrote its text, stands behind what came out of it too.
-export const followUpDrafts = (job: Job, titles: ReadonlyArray<string>): Array<JobDraft> => {
+const followUpDrafts = (job: Job, titles: ReadonlyArray<string>): Array<JobDraft> => {
   const { title: jobTitle, request, textBy } = job
   const quote = { label: t`Follow-up of “${jobTitle}”`, url: null, text: '' }
   return titles.map((title) => ({ ...emptyDraft(job.projectId ?? undefined), title, quote, request, textBy }))

@@ -41,7 +41,7 @@ clients that arrive through an SSH tunnel.
 1. A connection is unauthenticated until its first encrypted frame is a `hello` from the device the handshake named.
    Until then it gets no events, saves nothing and counts against the 8 pre-auth sockets and the 10 s deadline.
 2. `bridge.rs` answers `hello`, `ping`, `watchThread`, `unwatchThread`, `terminalInput`, `terminalResize`,
-   `desktopFolderList`, `appUpdate`, `watchSimulator`, `unwatchSimulator`, `sendSimulatorInput` and the push commands itself, and forwards a relayed terminal's input, resize and close to its
+   `desktopFolderList`, `appUpdate`, `watchSimulator`, `unwatchSimulator`, `sendSimulatorInput`, the push commands and `setAppActive` itself, and forwards a relayed terminal's input, resize and close to its
    environment. Every other command goes to the web view over the bridge channel and comes back through
    `remote_reply`.
 3. The page attaches with `remote_attach` (a channel Rust calls into). Without one, commands get `desktopNotReady`; a
@@ -150,8 +150,15 @@ clients that arrive through an SSH tunnel.
   file in a private temporary folder until it is read; never log a picture.
 - A simulator is named by an id that is looked up in a fresh list, never passed on as the phone wrote it. Typed text, URLs and
   places go to the engine as separate arguments behind the checks in `simulators/control.rs`; the schemes `openUrl` refuses are
-  there too. An agent's session on the same device is shared, one of our own is closed 60 s after the last input, and the
-  engine is stopped when no session is left. The phone gets fixed sentences for a failure, since the tools' own name folders.
+  there too. The phone gets the engine's own sentence when it has no path in it, and a fixed one for every other failure, since
+  the tools' errors name folders.
+- An agent's session on the same device is shared, and never moved: a tap goes through it only while its app (`appstate`) is the
+  one in front, and no link. A session of our own is closed 60 s after the last input and when the watch ends, also when an
+  input is cut short: `Control` notes its name before the engine hears of it. Only an exit of Mood Code stops the engine, when
+  no session is listed. Otherwise it is left to its own exit, 5 minutes after its last session, because it does not list a
+  launch that still runs.
+- `watchSimulator` and `unwatchSimulator` count up as they are read (`SimulatorWatches::begin`), and a watch that is older by
+  the time its device is open is refused. A watch that ends by itself removes itself before the phone hears of it.
 - On iOS the engine sends a tap to its session's app and brings that app to the front, or its own when the session has none.
   So `Control::follow` first points the session at the app on the screen. `front_app` finds it by its process priority,
   because simctl does not tell, and takes the home screen when no app has it.
@@ -179,7 +186,9 @@ clients that arrive through an SSH tunnel.
 - A notification says nothing about what happened ([ADR 0032](../../../../../docs/adr/0032-a-notification-names-nothing.md)): `text_of` and
   `message` in `push.rs` are all that leaves the computer. `notify` in `src/features/notifications/utils.ts` starts one, so an event
   the desktop tells about itself reaches phones too. The desktop's own switches and whether its window is in front do not
-  count. Tokens are never logged or answered; they go when the phone is revoked, the pairing key is reset, or Expo answers
+  count. A connection in the list can be dead for up to 65 s, so a phone counts as here only when it answers after the event
+  (`Hub::mark`, `Hub::is_here`) and did not send `setAppActive` with `false`. Each send, retry and receipt asks `may_push` first:
+  mobile connections are on and the phone is paired. Tokens are never logged or answered; they go when the phone is revoked, the pairing key is reset, or Expo answers
   `DeviceNotRegistered`. `MOOD_CODE_PUSH_URL` puts a fake on this computer in Expo's place, in debug builds only.
 - Never log keys, pairing secrets, tokens, links or decrypted payloads, and never put them in an error.
 - A file path from a phone is resolved lexically, then canonicalized, and must stay inside the project root; symlinks
@@ -250,7 +259,7 @@ clients that arrive through an SSH tunnel.
   | Text, URL sent to a simulator                    | 1000, 2000 characters  | `packages/protocol/ts`     |
   | Dispatch of `openSimulator`                      | 6 minutes              | `bridge.rs`                |
   | Accounts in the fallback chain, snooze options   | 8, 8                   | `features/settings/`, `features/workspace/` |
-  | Notifications to one phone                       | 20 an hour             | `push.rs`                  |
+  | Notifications to one phone                       | 20 an hour; `needsInput` has 20 of its own | `push.rs` |
   | A notification's id                              | 24 hours, newest 500   | `push.rs`                  |
   | Tries of one notification                        | 4, after 5, 30 and 120 s | `push.rs`                |
   | `snooze.until`                                   | at most a year ahead   | `features/remote/utils.ts` |

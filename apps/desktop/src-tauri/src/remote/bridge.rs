@@ -278,7 +278,7 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
                 return session.reply_error(id, ErrorCode::BadRequest, message);
             }
             let (saving, device_id) = (remote.clone(), session.device_id.clone());
-            match blocking(move || saving.0.push.register(&device_id, token, events)).await {
+            match blocking(move || saving.register_push(&device_id, token, events)).await {
                 Ok(events) => session.reply_ok(id, CommandResult::RegisterPush { events }),
                 Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
             }
@@ -308,6 +308,13 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
                 session.reply_error(id, ErrorCode::NotFound, message);
             }
         },
+        Command::SetAppActive { active } => {
+            if session.desktop {
+                return session.reply_error(id, ErrorCode::BadRequest, PHONE_ONLY);
+            }
+            remote.0.hub.set_away(session.conn, !active);
+            session.reply_ok(id, CommandResult::SetAppActive);
+        }
         Command::DesktopFolderList { path } => list_folders(session, id, path).await,
         Command::DesktopLoad => match blocking(|| Ok(crate::system::load::read())).await {
             Ok(load) => session.reply_ok(
@@ -370,12 +377,16 @@ async fn forward_relayed(
 }
 
 fn watch_simulator(session: &Session, id: String, device_id: String, max_side: Option<u32>) {
+    let side = match SimulatorWatches::side(max_side) {
+        Ok(side) => side,
+        Err((code, message)) => return session.reply_error(id, code, message),
+    };
     let remote = session.remote.clone();
     let conn = session.conn;
+    let turn = remote.0.simulators.begin(conn);
     let answer = session.later(id);
     tokio::spawn(async move {
         let watched = async {
-            let side = SimulatorWatches::side(max_side)?;
             let screen = SimulatorWatches::open(&device_id).await?;
             let gone = || {
                 (
@@ -388,11 +399,7 @@ fn watch_simulator(session: &Session, id: String, device_id: String, max_side: O
             remote
                 .0
                 .simulators
-                .watch(conn, screen, side, data_dir, pictures);
-            // The connection can close while the device is looked up, after its watches were already ended.
-            if remote.0.hub.pictures(conn).is_none() {
-                remote.0.simulators.unwatch(conn);
-            }
+                .watch((conn, turn), screen, side, data_dir, pictures)?;
             Ok(CommandResult::WatchSimulator)
         };
         answer.send(watched.await);

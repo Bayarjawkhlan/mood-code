@@ -34,14 +34,21 @@ export const handleSimulatorCommand = async (
   const device = (await readDevices()).find((candidate) => candidate.id === command.deviceId)
   if (!device) return failure('notFound', 'That simulator is not on this computer.')
   if (isBusy(device)) return failure('invalidState', `${device.name} is busy. Try again in a moment.`)
-  if (command.type === 'shutDownSimulator') {
-    if (isRunning(device)) await stopDevice(device)
-    return ok({ type: 'shutDownSimulator' })
+  // A tool's error can name folders of this computer, so it stays here.
+  try {
+    if (command.type === 'shutDownSimulator') {
+      if (isRunning(device)) await stopDevice(device)
+      return ok({ type: 'shutDownSimulator' })
+    }
+    if (device.state !== 'booted') {
+      await bootDevice(device)
+      await ipc.simulatorWaitBooted(device.platform, device.id)
+      await loadSimulators()
+    }
+    return ok({ type: 'openSimulator' })
+  } catch (error) {
+    console.error(`${command.type} failed`, error)
+    const what = command.type === 'openSimulator' ? 'start' : 'shut down'
+    return failure('internal', `${device.name} did not ${what}. Look at Settings → Simulators on the computer.`)
   }
-  if (device.state !== 'booted') {
-    await bootDevice(device)
-    await ipc.simulatorWaitBooted(device.platform, device.id)
-    await loadSimulators()
-  }
-  return ok({ type: 'openSimulator' })
 }

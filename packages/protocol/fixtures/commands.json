@@ -684,7 +684,9 @@
   {"type": "setServerSetting", "change": {"setting": "number", "key": "autoSettleDays", "value": 14}},
   {"type": "setServerSetting", "change": {"setting": "pick", "key": "mergeWith", "value": "squash"}},
   {"type": "setServerSetting", "change": {"setting": "fallbackChain", "steps": [{"providerId": "claude:work", "model": null}, {"providerId": "codex:default", "model": "gpt-6"}]}},
+  {"type": "setServerSetting", "change": {"setting": "fallbackChain", "steps": [], "seen": [{"providerId": "claude:work", "model": null}]}},
   {"type": "setServerSetting", "change": {"setting": "snoozePresets", "presets": [{"type": "after", "minutes": 60}, {"type": "at", "day": "tomorrow", "time": "09:00"}]}},
+  {"type": "setServerSetting", "change": {"setting": "snoozePresets", "presets": [{"type": "after", "minutes": 60}], "seen": [{"type": "after", "minutes": 30}]}},
   {"type": "setServerSetting", "change": {"setting": "helper", "role": "threadTitles", "providerId": "claude:default", "model": "haiku"}},
   {"type": "setServerSetting", "change": {"setting": "helper", "role": "jobReviews", "providerId": null, "model": null}},
   {"type": "listAccountModels", "providerId": "claude:default"},
@@ -706,5 +708,6 @@
   {"type": "registerPush", "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "events": ["finished", "needsInput", "failed", "usageLimit"]},
   {"type": "unregisterPush"},
   {"type": "getPush"},
-  {"type": "openPush", "id": "b3b1c8f0a4a14f0f9b8f4a2d6c1e7a55"}
+  {"type": "openPush", "id": "b3b1c8f0a4a14f0f9b8f4a2d6c1e7a55"},
+  {"type": "setAppActive", "active": false}
 ]

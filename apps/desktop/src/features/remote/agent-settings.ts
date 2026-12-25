@@ -59,7 +59,7 @@ export type AgentChange = Extract<
   { setting: 'number' | 'pick' | 'fallbackChain' | 'snoozePresets' | 'helper' }
 >
 
-export type AgentPatch = { ok: true; patch: Partial<Settings> } | { ok: false; message: string }
+export type AgentPatch = { ok: true; patch: Partial<Settings> } | { ok: false; message: string; code?: 'invalidState' }
 
 export type SettingsContext = {
   settings: Settings
@@ -95,6 +95,11 @@ const presetView = (preset: SnoozePreset): SnoozePresetView =>
     ? { type: 'after', minutes: preset.minutes }
     : { type: 'at', day: preset.day, time: preset.time }
 
+const presetViews = ({ snoozePresets }: Settings) => snoozePresets.map(presetView)
+
+const stepViews = ({ fallbackChain }: Settings): Array<FallbackStep> =>
+  fallbackChain.map((entry) => ({ providerId: entry.instanceId, model: entry.model }))
+
 export const agentSettingsView = (
   settings: Settings,
   instances: ReadonlyArray<ProviderInstance>
@@ -102,12 +107,12 @@ export const agentSettingsView = (
   numbers: NUMBER_KEYS.map((key) => ({ key, value: settings[key], ...PHONE_NUMBERS[key] })),
   picks: PICK_KEYS.map((key) => ({ key, value: settings[key], options: PHONE_PICKS[key].map((option) => option.id) })),
   fallback: {
-    steps: settings.fallbackChain.map((entry) => ({ providerId: entry.instanceId, model: entry.model })),
+    steps: stepViews(settings),
     addable: addableFallbacks(settings.fallbackChain, instances).map((instance) => instance.id),
     max: MAX_FALLBACK_ENTRIES
   },
   snooze: {
-    presets: settings.snoozePresets.map(presetView),
+    presets: presetViews(settings),
     max: MAX_SNOOZE_PRESETS,
     maxMinutes: MAX_SNOOZE_MINUTES
   },
@@ -130,6 +135,20 @@ const pickPatch = (key: string, value: unknown): AgentPatch => {
   if (!PHONE_PICKS[field].some((option) => option.id === value)) return refused('That is not one of the choices.')
   return { ok: true, patch: { [field]: value } }
 }
+
+const CHANGED: AgentPatch = {
+  ok: false,
+  code: 'invalidState',
+  message: 'This list was changed in the meantime. Look at it again, then repeat your change.'
+}
+
+// A client from before `seen` leaves it out, and its list wins as before.
+const isStale = <T>(seen: ReadonlyArray<T> | undefined, stored: ReadonlyArray<T>, idOf: (item: T) => string) =>
+  seen !== undefined && JSON.stringify(seen.map(idOf)) !== JSON.stringify(stored.map(idOf))
+
+const stepId = ({ providerId, model }: FallbackStep) => JSON.stringify([providerId, model])
+const presetId = (preset: SnoozePresetView) =>
+  preset.type === 'after' ? `after:${preset.minutes}` : `at:${preset.day}:${preset.time}`
 
 const NO_MODEL = 'That model is not in the account’s list.'
 
@@ -200,8 +219,10 @@ export const agentPatch = (change: AgentChange, context: SettingsContext): Agent
     case 'pick':
       return pickPatch(change.key, change.value)
     case 'fallbackChain':
+      if (isStale(change.seen, stepViews(context.settings), stepId)) return CHANGED
       return fallbackPatch(change.steps, context)
     case 'snoozePresets':
+      if (isStale(change.seen, presetViews(context.settings), presetId)) return CHANGED
       return snoozePatch(change.presets, context.now)
     case 'helper':
       return helperPatch(change, context)

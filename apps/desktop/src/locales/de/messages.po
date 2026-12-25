@@ -1785,7 +1785,7 @@ msgstr "{name} hat um diesen Job gebeten. So gestartet darf sein Agent höchsten
 msgid "{name} asked Mood Code to wait until {waits}."
 msgstr "{name} hat Mood Code gebeten, bis {waits} zu warten."
 
-#: src/features/remote/utils.ts:1488
+#: src/features/remote/utils.ts:1489
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
@@ -1801,7 +1801,7 @@ msgstr "{name} lässt sich nicht ausblenden"
 msgid "{name} changed on disk"
 msgstr "{name} wurde auf der Festplatte geändert"
 
-#: src/features/remote/utils.ts:1428
+#: src/features/remote/utils.ts:1429
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
@@ -7828,7 +7828,7 @@ msgstr "Anbieter konnte nicht hinzugefügt werden"
 msgid "Could not add the skill"
 msgstr "Der Skill konnte nicht hinzugefügt werden"
 
-#: src/features/remote/utils.ts:1481
+#: src/features/remote/utils.ts:1482
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
@@ -7893,7 +7893,7 @@ msgstr "Die Änderungen von {name} konnten nicht zurückgeholt werden; nichts wu
 msgid "Could not cancel the download"
 msgstr "Der Download konnte nicht abgebrochen werden"
 
-#: src/features/remote/utils.ts:1458
+#: src/features/remote/utils.ts:1459
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -7933,7 +7933,7 @@ msgstr "Terminal-Verlauf konnte nicht gelöscht werden"
 msgid "Could not compare with {label}"
 msgstr "Vergleich mit {label} fehlgeschlagen"
 
-#: src/features/remote/utils.ts:1512
+#: src/features/remote/utils.ts:1513
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Code konnte nicht kopiert werden"
@@ -7943,7 +7943,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:1506
+#: src/features/remote/utils.ts:1507
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -8184,7 +8184,7 @@ msgstr "Das Mikrofon konnte nicht geöffnet werden. Vielleicht nutzt es eine and
 
 #: src/features/language-server/extensions.tsx:413
 #: src/features/plugins/components/need-notice.tsx:23
-#: src/features/remote/utils.ts:1519
+#: src/features/remote/utils.ts:1520
 #: src/features/simulators/utils.ts:211
 #: src/features/source-control/utils.ts:169
 msgid "Could not open the page"
@@ -8316,7 +8316,7 @@ msgstr "Umgebung konnte nicht umbenannt werden"
 msgid "Could not reply on {where}: {detail}"
 msgstr "Konnte auf {where} nicht antworten: {detail}"
 
-#: src/features/remote/utils.ts:1499
+#: src/features/remote/utils.ts:1500
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -8332,7 +8332,7 @@ msgstr "Der Bot konnte nicht fortgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:1490
+#: src/features/remote/utils.ts:1491
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -8438,7 +8438,7 @@ msgstr "Stagen fehlgeschlagen"
 msgid "Could not start"
 msgstr "Konnte nicht starten"
 
-#: src/features/remote/utils.ts:1467
+#: src/features/remote/utils.ts:1468
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -10212,7 +10212,7 @@ msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Cod
 msgid "Every path in it names a file that exists."
 msgstr "Jeder Pfad darin nennt eine Datei, die es gibt."
 
-#: src/features/remote/utils.ts:1497
+#: src/features/remote/utils.ts:1498
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
 
@@ -14281,11 +14281,11 @@ msgstr "Zuletzt umgesehen {ago}"
 msgid "Last result"
 msgstr "Letztes Ergebnis"
 
-#: src/features/remote/utils.ts:1548
+#: src/features/remote/utils.ts:1549
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:1548
+#: src/features/remote/utils.ts:1549
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
@@ -14679,7 +14679,7 @@ msgid "Listen on GitHub"
 msgstr "Auf GitHub zuhören"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1529
+#: src/features/remote/utils.ts:1530
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
@@ -16074,7 +16074,7 @@ msgstr "Nie"
 msgid "Never check it"
 msgstr "Nie prüfen"
 
-#: src/features/remote/utils.ts:1546
+#: src/features/remote/utils.ts:1547
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -18857,15 +18857,15 @@ msgstr "Gekoppelt mit {0}"
 msgid "Pairing code"
 msgstr "Kopplungscode"
 
-#: src/features/remote/utils.ts:1511
+#: src/features/remote/utils.ts:1512
 msgid "Pairing code copied"
 msgstr "Kopplungscode kopiert"
 
-#: src/features/remote/utils.ts:1497
+#: src/features/remote/utils.ts:1498
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:1505
+#: src/features/remote/utils.ts:1506
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
@@ -19386,7 +19386,7 @@ msgid "Port {port}"
 msgstr "Port {port}"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1531
+#: src/features/remote/utils.ts:1532
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -21966,7 +21966,7 @@ msgstr "scalafmt und Metals, mit Coursier installiert."
 msgid "Scales text and spacing across the app."
 msgstr "Skaliert Text und Abstände in der ganzen App."
 
-#: src/features/remote/utils.ts:1478
+#: src/features/remote/utils.ts:1479
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
@@ -25690,7 +25690,7 @@ msgstr "Die Telefon-Taste am rechten Ende der Panel-Schalter. Die Befehlspalette
 msgid "The phone remote. It talks to this Mac directly over your network or Tailscale."
 msgstr "Die Handy-Fernbedienung. Sie spricht direkt über dein Netzwerk oder Tailscale mit diesem Mac."
 
-#: src/features/remote/utils.ts:1478
+#: src/features/remote/utils.ts:1479
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 

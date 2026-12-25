@@ -3,7 +3,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -29,7 +29,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 
 use super::config::DeviceKind;
-use super::hub::{ConnHandle, ConnId, Outgoing, PictureFrame, QUEUE_LEN};
+use super::hub::{ConnHandle, ConnId, Outgoing, PictureFrame, Pulse, QUEUE_LEN};
 use super::net::{PeerKind, peer_kind};
 use super::pairing::{APPROVAL_TIMEOUT_SECS, fingerprint};
 use super::{Remote, now_millis};
@@ -597,6 +597,7 @@ async fn run_session(
     let (pictures_tx, pictures) = mpsc::channel(1);
     let receipt = PictureReceipt::default();
     let queued = Arc::new(AtomicUsize::new(0));
+    let pulse = Arc::new(Pulse::default());
     let conn = remote.0.hub.next_id();
     remote.0.hub.register(
         conn,
@@ -608,7 +609,8 @@ async fn run_session(
             close.clone(),
             Arc::clone(&queued),
         )
-        .with_pictures(pictures_tx),
+        .with_pictures(pictures_tx)
+        .with_pulse(Arc::clone(&pulse)),
     );
     // A stop, reset or revoke between the hello check and register would otherwise miss this connection.
     if *stopped.borrow() || remote.generation() != generation {
@@ -618,14 +620,13 @@ async fn run_session(
     }
     remote.connections_changed();
     remote.touch(&device_id, true);
-    let last_pong = Arc::new(AtomicU64::new(now_millis()));
     let mut writer = tokio::spawn(write_loop(
         sink,
         sealer,
         (rx, pictures, Arc::clone(&receipt)),
         closed,
         queued,
-        Arc::clone(&last_pong),
+        Arc::clone(&pulse),
     ));
     let session = Session {
         remote: remote.clone(),
@@ -640,7 +641,7 @@ async fn run_session(
     };
     // The writer ending (a send that timed out, a close it sent) drops the reader, and so the socket.
     let writer_done = tokio::select! {
-        ended = read_loop(session, stream, opener, last_pong) => {
+        ended = read_loop(session, stream, opener, pulse) => {
             if let Some(code) = ended {
                 let _ = close.send(Some(code));
             }
@@ -697,7 +698,7 @@ async fn write_loop(
     ),
     mut closed: watch::Receiver<Option<u16>>,
     queued: Arc<AtomicUsize>,
-    last_pong: Arc<AtomicU64>,
+    pulse: Arc<Pulse>,
 ) {
     let mut ping = tokio::time::interval_at(Instant::now() + PING_EVERY, PING_EVERY);
     let close_code = loop {
@@ -708,6 +709,7 @@ async fn write_loop(
                 if let Some(code) = *closed.borrow() { break code }
                 continue;
             }
+            () = pulse.ping.notified() => Message::Ping(Vec::new().into()),
             outgoing = rx.recv() => match outgoing {
                 Some(Outgoing::Frame(json)) => {
                     queued.fetch_sub(json.len(), Ordering::AcqRel);
@@ -718,8 +720,7 @@ async fn write_loop(
                 None => break close_code::GOING_AWAY,
             },
             _ = ping.tick() => {
-                let silent = now_millis().saturating_sub(last_pong.load(Ordering::Acquire));
-                if silent > PONG_TIMEOUT.as_millis() as u64 { break close_code::TOO_SLOW }
+                if pulse.silent_ms() > PONG_TIMEOUT.as_millis() as u64 { break close_code::TOO_SLOW }
                 Message::Ping(Vec::new().into())
             }
             Some(picture) = pictures.recv() => {
@@ -837,7 +838,7 @@ async fn read_loop(
     mut session: Session,
     mut stream: SplitStream<Socket>,
     mut opener: Opener,
-    last_pong: Arc<AtomicU64>,
+    pulse: Arc<Pulse>,
 ) -> Option<u16> {
     let mut close_wait = session.close.subscribe();
     loop {
@@ -848,7 +849,7 @@ async fn read_loop(
         let frame = match message {
             Some(Ok(Message::Binary(frame))) => frame,
             Some(Ok(Message::Pong(payload))) => {
-                last_pong.store(now_millis(), Ordering::Release);
+                pulse.beat();
                 if payload.as_ref() == PICTURE_PING
                     && let Ok(mut waiting) = session.receipt.lock()
                     && let Some(received) = waiting.take()
@@ -864,7 +865,7 @@ async fn read_loop(
             }
             _ => return Some(close_code::GOING_AWAY),
         };
-        last_pong.store(now_millis(), Ordering::Release);
+        pulse.beat();
         let Ok(plain) = opener.open(&frame) else {
             session.close(close_code::BAD_FRAME);
             return None;
@@ -1741,6 +1742,69 @@ mod tests {
         })
         .await;
         assert!(ended.is_ok(), "the server kept the socket open");
+    }
+
+    async fn is_heard(desktop: &Desktop, device_id: &str) -> bool {
+        let mark = desktop.remote.0.hub.mark(device_id);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        desktop.remote.0.hub.is_here(device_id, mark)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_listed_phone_is_here_only_while_it_answers_a_ping_and_is_in_front() {
+        let desktop = desktop(false).await;
+        let mut phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        let device_id = phone.device_id.clone();
+        // The socket is open and nobody reads it, as with a phone that lost its network.
+        assert!(!is_heard(&desktop, &device_id).await);
+        assert_eq!(desktop.remote.0.hub.count(), 1);
+        let away = request(&mut phone, Command::SetAppActive { active: false }).await;
+        assert!(matches!(away, Outcome::Ok { .. }));
+        let id = device_id.clone();
+        let (stop, mut stopped) = watch::channel(());
+        let reading = tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = phone.ws.next() => {}
+                    _ = stopped.changed() => return phone,
+                }
+            }
+        });
+        assert!(!is_heard(&desktop, &id).await);
+        let conn = desktop.remote.0.hub.conn_of(&id).unwrap();
+        desktop.remote.0.hub.set_away(conn, false);
+        assert!(is_heard(&desktop, &id).await);
+        drop(stop);
+        let mut phone = reading.await.unwrap();
+        let back = request(&mut phone, Command::SetAppActive { active: true }).await;
+        assert!(matches!(back, Outcome::Ok { .. }));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_push_token_that_arrives_after_the_revoke_does_not_stay() {
+        use crate::remote::push::Phones;
+        use mood_protocol::push::PushEvent;
+        const TOKEN: &str = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]";
+        let desktop = desktop(false).await;
+        let remote = &desktop.remote;
+        let phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        let id = phone.device_id.as_str();
+        assert!(!remote.may_push(id));
+        remote
+            .update_config(|config| {
+                config.enabled = true;
+                Ok(())
+            })
+            .unwrap();
+        assert!(remote.may_push(id));
+        let register = || remote.register_push(id, TOKEN.into(), vec![PushEvent::Failed]);
+        register().unwrap();
+        assert!(remote.0.push.registration(id).is_some());
+        remote.forget_device(id).unwrap();
+        assert_eq!(remote.0.push.registration(id), None);
+        assert!(register().is_err());
+        assert_eq!(remote.0.push.registration(id), None);
+        assert!(!remote.may_push(id));
     }
 
     #[tokio::test(flavor = "multi_thread")]

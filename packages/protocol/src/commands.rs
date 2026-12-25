@@ -905,6 +905,10 @@ pub enum Command {
     OpenPush {
         id: String,
     },
+    // False before the app goes to the background: from then on the phone counts as away, although it is connected.
+    SetAppActive {
+        active: bool,
+    },
     TerminalList {
         project_id: String,
     },
@@ -1580,6 +1584,7 @@ pub enum CommandResult {
     OpenPush {
         target: PushTarget,
     },
+    SetAppActive,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -1882,6 +1887,7 @@ impl Command {
             | Self::UnregisterPush
             | Self::GetPush
             | Self::OpenPush { .. }
+            | Self::SetAppActive { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

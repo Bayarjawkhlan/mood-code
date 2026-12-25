@@ -2194,6 +2194,19 @@ export const commands = [
   {
     "type": "setServerSetting",
     "change": {
+      "setting": "fallbackChain",
+      "steps": [],
+      "seen": [
+        {
+          "providerId": "claude:work",
+          "model": null
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
       "setting": "snoozePresets",
       "presets": [
         {
@@ -2204,6 +2217,24 @@ export const commands = [
           "type": "at",
           "day": "tomorrow",
           "time": "09:00"
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "snoozePresets",
+      "presets": [
+        {
+          "type": "after",
+          "minutes": 60
+        }
+      ],
+      "seen": [
+        {
+          "type": "after",
+          "minutes": 30
         }
       ]
     }
@@ -2350,6 +2381,10 @@ export const commands = [
   {
     "type": "openPush",
     "id": "b3b1c8f0a4a14f0f9b8f4a2d6c1e7a55"
+  },
+  {
+    "type": "setAppActive",
+    "active": false
   }
 ] satisfies Array<Command>
 
@@ -6867,6 +6902,9 @@ export const results = [
     "target": {
       "type": "jobs"
     }
+  },
+  {
+    "type": "setAppActive"
   }
 ] satisfies Array<CommandResult>
 

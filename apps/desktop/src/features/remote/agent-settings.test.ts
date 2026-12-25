@@ -29,19 +29,47 @@ const change = (raw: unknown) => raw as AgentChange
 const isTaken = (raw: unknown, patch?: Partial<Settings>) => agentPatch(change(raw), context(patch)).ok
 
 describe('the allow-list', () => {
-  it('has no path, command, free text, token or environment variable', () => {
-    const keys = [...PHONE_TOGGLES, ...Object.keys(PHONE_NUMBERS), ...Object.keys(PHONE_PICKS)]
-    for (const key of [
-      'worktreeLocation',
-      'worktreeBranchPrefix',
-      'commitStyleHint',
-      'terminalShell',
-      'customFormatters',
-      'projectChecks',
-      'scmProviders'
-    ]) {
-      expect(keys).not.toContain(key)
-    }
+  // A new key fails here on purpose: check that it is no path, command, free text, token or environment variable.
+  it('is exactly these keys', () => {
+    expect([...PHONE_TOGGLES]).toEqual([
+      'commitAskDefaultBranch',
+      'commitEditFirst',
+      'prDraft',
+      'prUseTemplate',
+      'prFillWithAgent',
+      'prOpenInBrowser',
+      'keepMainUpToDate',
+      'worktreeFromRemote',
+      'worktreeDeleteWithThread',
+      'worktreeDeleteMerged',
+      'worktreeDeleteInactive',
+      'snoozeUntilLimitReset',
+      'autoSettle',
+      'autoSettleKeepUnread',
+      'autoSettleKeepOpenPr',
+      'settleMerged',
+      'settleScheduleRuns',
+      'suggestPrompts',
+      'threadTitles',
+      'keepAwake',
+      'subThreadsOtherProviders',
+      'subThreadsAutoClose',
+      'coordinatorsApprove',
+      'agentsUseSimulators',
+      'resumeAfterLimit',
+      'autoCheckUpdates'
+    ])
+    expect(Object.keys(PHONE_NUMBERS)).toEqual([
+      'autoSettleDays',
+      'worktreeInactiveDays',
+      'worktreeSettledDays',
+      'subThreadsMax',
+      'subThreadDepth'
+    ])
+    expect(Object.keys(PHONE_PICKS)).toEqual(['mergeWith', 'worktreeWhenSettled', 'agentCredits'])
+  })
+
+  it('shows no path, command or free text', () => {
     const secret = { worktreeLocation: '/secret', commitStyleHint: 'secret', terminalShell: '/secret/sh' }
     const view = JSON.stringify(agentSettingsView({ ...DEFAULT_SETTINGS, ...secret }, instances))
     expect(view).not.toMatch(/secret|\/opt/)
@@ -113,6 +141,37 @@ describe('the fallback chain', () => {
     ]
     expect(isTaken(chain(step('removed', 'gone'), step('claude:old', 'gone')), { fallbackChain })).toBe(true)
     expect(isTaken(chain(step('removed', 'other')), { fallbackChain })).toBe(false)
+  })
+})
+
+describe('a list that both sides change', () => {
+  const steps = [{ providerId: 'claude:default', model: null }]
+  const stored = { fallbackChain: [{ instanceId: 'codex:default', model: 'gpt-6' }] }
+  const stale = { ok: false, code: 'invalidState' }
+
+  it('takes a chain only while the one the phone saw is stored', () => {
+    const chain = (seen?: unknown) => agentPatch(change({ setting: 'fallbackChain', steps, seen }), context(stored))
+    expect(chain([{ providerId: 'codex:default', model: 'gpt-6' }]).ok).toBe(true)
+    expect(chain().ok).toBe(true)
+    expect(chain([])).toMatchObject(stale)
+    expect(chain([{ providerId: 'codex:default', model: null }])).toMatchObject(stale)
+  })
+
+  it('takes snooze options only while the ones the phone saw are stored', () => {
+    const snoozePresets: Settings['snoozePresets'] = [
+      { kind: 'after', minutes: 60 },
+      { kind: 'at', day: 'tomorrow', time: '09:00' }
+    ]
+    const seen = agentSettingsView({ ...DEFAULT_SETTINGS, snoozePresets }, instances).snooze.presets
+    const send = (saw?: unknown) =>
+      agentPatch(
+        change({ setting: 'snoozePresets', presets: [{ type: 'after', minutes: 5 }], seen: saw }),
+        context({ snoozePresets })
+      )
+    expect(send(seen).ok).toBe(true)
+    expect(send().ok).toBe(true)
+    expect(send(seen.slice(1))).toMatchObject(stale)
+    expect(send(seen.toReversed())).toMatchObject(stale)
   })
 })
 

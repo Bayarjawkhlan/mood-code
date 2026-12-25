@@ -229,13 +229,20 @@ pub enum SettingChange {
         key: String,
         value: String,
     },
-    // The whole chain in its new order; empty is no fallback.
+    // The whole chain in its new order; empty is no fallback. `seen` is the chain the client changed: the desktop answers
+    // `invalidState` when it has another one by now.
     FallbackChain {
         steps: Vec<FallbackStep>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        seen: Option<Vec<FallbackStep>>,
     },
-    // The whole list, at least one; the desktop sorts it soonest first.
+    // The whole list, at least one; the desktop sorts it soonest first. `seen` as above.
     SnoozePresets {
         presets: Vec<SnoozePresetView>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        seen: Option<Vec<SnoozePresetView>>,
     },
     // Another account starts without a model.
     Helper {

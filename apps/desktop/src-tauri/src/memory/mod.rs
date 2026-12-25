@@ -30,7 +30,8 @@ pub use graph::{Backlink, VaultGraph};
 use mcp::{BotTools, Gate};
 use vault::Vault;
 pub use vault::{
-    Applied, NoteEntry, ProjectRef, Undo, contains_secret, holds_key, one_line, slugify,
+    Applied, NoteEntry, ProjectRef, SECRET_NAMES, Undo, contains_secret, holds_key, is_no_value,
+    named_values, one_line, slugify,
 };
 
 pub fn serve_mcp_if_asked() -> Option<i32> {

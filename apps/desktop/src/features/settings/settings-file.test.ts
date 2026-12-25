@@ -32,6 +32,16 @@ describe('settings file', () => {
     expect({ ...DEFAULT_SETTINGS, ...result.changes }).toEqual(mine)
   })
 
+  it('brings the setup for AI suggestions along', () => {
+    const mine = settings({
+      codeSuggestionProvider: 'openaiCompatible',
+      codeSuggestionSetups: {
+        openaiCompatible: { address: 'https://api.groq.com/openai/v1', model: 'qwen', effort: 'low' }
+      }
+    })
+    expect({ ...DEFAULT_SETTINGS, ...read(settingsFileText(mine)).changes }).toEqual(mine)
+  })
+
   it('leaves accounts, folders, device names and own themes out', () => {
     const text = settingsFileText(
       settings({

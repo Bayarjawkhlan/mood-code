@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
+import { parseSuggestionProvider, parseSuggestionSetups } from '@/features/code-suggestions/setup'
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/utils'
 import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
@@ -326,6 +327,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     customFormatters: parseCustomFormatters(stored.customFormatters),
     snippets: parseUserSnippets(stored.snippets),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
+    codeSuggestionProvider: parseSuggestionProvider(stored.codeSuggestionProvider),
+    codeSuggestionSetups: parseSuggestionSetups(stored.codeSuggestionSetups),
     projectChecks: parseProjectChecks(stored.projectChecks),
     scmProviders: parseScmProviders(stored.scmProviders),
     sidebarItems: parseSidebarItems(stored.sidebarItems),

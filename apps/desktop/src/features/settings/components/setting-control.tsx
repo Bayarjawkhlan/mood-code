@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { SuggestionProviderSelect } from '@/features/code-suggestions/components/provider-select'
+import { SetupEditor } from '@/features/code-suggestions/components/setup-editor'
 import { NotificationSoundSelect } from '@/features/notifications/components/notification-sound-select'
 import { SoundVolumeSlider } from '@/features/notifications/components/sound-volume-slider'
 import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
@@ -416,6 +418,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'editorBracketColors':
     case 'editorLinkedTags':
     case 'editorEmmet':
+    case 'codeSuggestions':
+    case 'codeSuggestionsAutomatic':
     case 'organizeImportsOnSave':
     case 'editorInlayHints':
     case 'editorSemanticColors':
@@ -447,6 +451,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           onCheckedChange={(checked) => settings.update({ [field]: checked })}
         />
       )
+    case 'codeSuggestionProvider':
+      return <SuggestionProviderSelect id={id} describedBy={describedBy} />
+    case 'codeSuggestionSetups':
+      return <SetupEditor id={id} describedBy={describedBy} />
     case 'voiceAnywhere':
       return <DictateAnywhereSwitch id={id} describedBy={describedBy} />
     case 'voiceAnywhereKey':

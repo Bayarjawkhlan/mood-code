@@ -1,4 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
+import type { SavedSetups } from '@/features/code-suggestions/types'
 import type { NotificationSound } from '@/features/notifications/types'
 import type { CardLinePref, RowLayout } from '@/features/sidebar/row-layout'
 import type { SidebarItemPref } from '@/features/sidebar/types'
@@ -12,6 +13,7 @@ import type {
   DictationTerm,
   FormatterTool,
   ScmProvider,
+  SuggestionProvider,
   TriggerKey
 } from '@/lib/ipc'
 import type { LucideIcon } from 'lucide-react'
@@ -203,6 +205,11 @@ export type Settings = {
   editorRulers: string
   editorLinkedTags: boolean
   editorEmmet: boolean
+  codeSuggestions: boolean
+  codeSuggestionsAutomatic: boolean
+  // Null until one is set up, and nothing is sent before.
+  codeSuggestionProvider: SuggestionProvider | null
+  codeSuggestionSetups: SavedSetups
   snippets: Array<UserSnippet>
   organizeImportsOnSave: boolean
   updateImportsOnMove: (typeof UPDATE_IMPORTS_OPTIONS)[number]['id']

@@ -47,6 +47,8 @@ export type Project = {
   hiddenAt?: number
   // What a new thread in this project starts with; null follows the last choice and Settings.
   threadDefaults?: ModelChoice | null
+  // False when AI suggestions are off for its files; missing is on.
+  codeSuggestions?: boolean
   // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`,
   // its `path` a `moodenv://` root that no local command can open, and `remotePath` the folder on that machine.
   environmentId?: string

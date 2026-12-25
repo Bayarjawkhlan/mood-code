@@ -6,6 +6,7 @@ import { EditorView, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { suggestionFeatures } from '@/features/code-suggestions/extension'
 import { isRemotePath } from '@/features/environments/mirror'
 import { readFileAt, writeFileAt } from '@/features/environments/utils'
 import { baseName, joinPath, movedPath } from '@/features/files/paths'
@@ -910,6 +911,7 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
     textChanged(path)
   }),
   isLarge(path) || !isLanguagePath(path) ? [] : languageFeatures(path, revealRange),
+  isLarge(path) ? [] : suggestionFeatures(path),
   isLarge(path) ? [] : completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
   isLarge(path) ? [] : stickyScroll(path),
   isLarge(path) ? [] : gitInFile(path),

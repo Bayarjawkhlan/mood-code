@@ -256,6 +256,21 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
         ) : null}
       </Group>
 
+      <Group title={t`AI suggestions`}>
+        <SettingsRowFrame
+          id={id('suggestions')}
+          title={t`Suggest code in this project`}
+          description={t`Off, no code from this project’s files or its worktrees is sent for suggestions in the editor.`}
+        >
+          <Switch
+            id={id('suggestions')}
+            aria-describedby={`${id('suggestions')}-description`}
+            checked={project.codeSuggestions !== false}
+            onCheckedChange={(codeSuggestions) => updateProject(project.id, { codeSuggestions })}
+          />
+        </SettingsRowFrame>
+      </Group>
+
       <ProjectMemoryGroup project={project} />
 
       {project.environmentId === undefined ? <ProjectWorktreesGroup project={project} /> : null}

@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, triggers, checks, always-allow rules, limit_resume
-  agents/  bots/  cli_history/  connections/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
+  agents/  bots/  cli_history/  code_suggestions/  connections/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  user_plugins/  voice/
 ```
 
@@ -193,6 +193,10 @@ src/
   folder: a row per session, FTS5 over title, prompts and replies, files by size and modified time), `mod.rs`
   (`CliHistory` state: the batched background refresh, the folder watcher while the dialog is open, the
   `cli_history_*` commands, `cli-history-changed`). Fixtures are in `tests/fixtures/cli_history/`.
+- `code_suggestions/`: AI suggestions in the editor (spec `desktop/0095`). `mod.rs` (`CodeSuggestions` state, one key for
+  each provider kept with the address it may go to, the checks for secret files and secrets near the cursor, the
+  `code_suggestion*` commands; no command hands a key back), `address.rs` (which addresses may be used), `providers.rs`
+  (each provider's request, answer, errors and model list), `clean.rs` (takes Markdown and repeated code off an answer).
 - `connections/`: outside services with a key (spec `_root/0095`, part E). `mod.rs` (`Connections` state, each service's
   key slots, `ask_linear`, the gate every request passes: a refused key or a running limit stops it there, and the
   `connection*` commands; no command hands a key back), `record.rs` (`connections.json`: the account and its state, never

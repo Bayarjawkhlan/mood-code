@@ -72,7 +72,8 @@ export const continueUnfinished = async (root: string, kind: GitMergeKind) => {
 export const cancelUnfinished = async (root: string, kind: GitMergeKind) => {
   if (!isAllSaved(root)) return
   await runAction(root, 'cancel', async () => {
-    await ipc.gitUnfinishedCancel(root, kind)
-    toast.success(cancelledText(kind))
+    const hasGoneBack = await ipc.gitUnfinishedCancel(root, kind)
+    if (hasGoneBack) toast.success(cancelledText(kind))
+    else toast.warning(cancelledText(kind), { description: t`Commits made since it began are still on your branch.` })
   })
 }

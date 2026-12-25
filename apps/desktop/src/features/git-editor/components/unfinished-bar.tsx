@@ -13,18 +13,23 @@ import { continueUnfinished, useUnfinished } from '../unfinished'
 import { CancelLabel, CancelMergeDialog } from './cancel-merge-dialog'
 
 export const UnfinishedBar = ({ location }: { location: ActiveLocation }) => {
+  const unfinished = useUnfinished(location.root)
+
+  return unfinished === null ? null : <Bar location={location} unfinished={unfinished} />
+}
+
+type BarProps = { location: ActiveLocation; unfinished: GitUnfinished }
+
+const Bar = ({ location, unfinished }: BarProps) => {
   const { t } = useLingui()
   const { root } = location
-  const unfinished = useUnfinished(root)
   const { files } = useConflicts(root)
   const onScreen = useGitEditor((state) => state.onScreen)
   const busy = useGit((state) => state.busy)
 
   const [isAsking, setIsAsking] = useState(false)
 
-  if (unfinished === null) return null
-
-  const { kind, open } = unfinished
+  const { kind, open, openHere } = unfinished
   const left = countLeft(root, files, onScreen)
   return (
     <section
@@ -38,13 +43,13 @@ export const UnfinishedBar = ({ location }: { location: ActiveLocation }) => {
           <p role='status' className='text-muted-foreground'>
             {open === 0 ? (
               <Trans>No conflicts left. Continue to finish it.</Trans>
-            ) : files.length === 0 ? (
+            ) : openHere === 0 ? (
               <Plural
                 value={open}
                 one='# file outside this folder has conflicts.'
                 other='# files outside this folder have conflicts.'
               />
-            ) : left.conflicts === 0 ? (
+            ) : files.length === 0 ? null : left.conflicts === 0 ? (
               <Trans>No conflict lines left. Check the files, then mark them as solved.</Trans>
             ) : (
               <Trans>
@@ -80,7 +85,7 @@ export const UnfinishedBar = ({ location }: { location: ActiveLocation }) => {
           <Trans>Continue</Trans>
         </Button>
       ) : files.length > 0 && left.conflicts === 0 ? (
-        <Button size='sm' disabled={busy !== null} onClick={() => void markAllSolved({ root, files })}>
+        <Button size='sm' disabled={busy !== null} onClick={() => void markAllSolved(root)}>
           <CheckIcon />
           <Trans>Mark all as solved</Trans>
         </Button>

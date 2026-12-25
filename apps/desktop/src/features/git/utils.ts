@@ -82,6 +82,11 @@ export const refreshAll = (root: string) => {
   void useGit.getState().loadOverview(root)
 }
 
+// An action can end after the person went to another project, whose status must not give way to this one.
+const refreshIfShown = (root: string) => {
+  if (useGit.getState().root === root) refreshAll(root)
+}
+
 // The status changes after every file system event, and the ahead count and diff summary move with it.
 export const useGitOverview = (root: string | null) => {
   const status = useGit((state) => (root !== null && state.root === root ? state.status : null))
@@ -115,7 +120,7 @@ const runFileAction = async (root: string, failure: string, action: () => Promis
   } catch (error) {
     toast.error(failure, { description: errorText(error) })
   }
-  refreshAll(root)
+  refreshIfShown(root)
 }
 
 type CheckoutInfo = { branch: string | null; summary: GitDiffSummary | null }
@@ -202,7 +207,7 @@ export const runAction = async (root: string, action: GitAction, work: (step: St
     toast.error(firstLine(errorText(error)), { description: errorText(error) })
   } finally {
     useGit.getState().setBusy(null)
-    refreshAll(root)
+    refreshIfShown(root)
   }
 }
 

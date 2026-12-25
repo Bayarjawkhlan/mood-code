@@ -8,7 +8,7 @@ import { viewOf } from '@/features/editor/view'
 import { baseName, isInside, joinPath, relativeTo } from '@/features/files/paths'
 import { trashItems, unsavedUnder } from '@/features/files/utils'
 import { useGit } from '@/features/git/store'
-import { isConflict, stagePaths } from '@/features/git/utils'
+import { isConflict, runAction, stagePaths } from '@/features/git/utils'
 import { writeToAgent } from '@/features/problems/utils'
 import type { ActiveLocation } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
@@ -111,10 +111,18 @@ export const markSolved = async (root: string, path: string) => {
   await stagePaths(root, [relative])
 }
 
-// One after the other: each one stages, and Git allows only one at a time.
-export const markAllSolved = async ({ root, files }: { root: string; files: ReadonlyArray<GitConflictFile> }) => {
-  for (const { path } of files) await markSolved(root, joinPath(root, path))
-}
+export const markAllSolved = (root: string) =>
+  runAction(root, 'files', async () => {
+    const isUnsaved = (path: string) => useEditor.getState().dirty[joinPath(root, path)] === true
+    for (const { path } of await load(root)) if (isUnsaved(path)) await saveDoc(joinPath(root, path))
+    const solved = (await load(root)).filter((file) => file.isOnDisk && !isOpenOnDisk(file) && !isUnsaved(file.path))
+    if (solved.length > 0) {
+      await ipc.gitStage(
+        root,
+        solved.map((file) => file.path)
+      )
+    }
+  })
 
 export const deleteConflicted = async (root: string, { path, isOnDisk }: GitConflictFile) => {
   const file = joinPath(root, path)

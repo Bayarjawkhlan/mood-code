@@ -82,6 +82,7 @@ pub(crate) fn quiet_git(dir: &str) -> Command {
     let mut command = git(dir);
     command
         .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_ASKPASS", "false")
         .args([
             "--no-pager",

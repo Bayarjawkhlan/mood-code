@@ -173,7 +173,13 @@ export type GitConflicts = {
 export type GitMergeKind = 'merge' | 'rebase' | 'cherryPick' | 'revert'
 
 // `open` and `solved` count files of the whole repository, also those outside the open folder.
-export type GitUnfinished = { kind: GitMergeKind; sides: GitConflicts['sides']; open: number; solved: number }
+export type GitUnfinished = {
+  kind: GitMergeKind
+  sides: GitConflicts['sides']
+  open: number
+  openHere: number
+  solved: number
+}
 // What `gitDiscardUndo` needs to put a file back.
 export type GitDiscarded = { path: string; before: unknown; after: string | null }
 // With a `problem`, discarding stopped, and `items` are the files that could not be put back after it.
@@ -2654,7 +2660,8 @@ export const ipc = {
   gitUnfinished: (root: string) => invoke<GitUnfinished | null>('git_unfinished', { root }),
   gitUnfinishedContinue: (root: string, kind: GitMergeKind) =>
     invoke<GitUnfinished | null>('git_unfinished_continue', { root, kind }),
-  gitUnfinishedCancel: (root: string, kind: GitMergeKind) => invoke<void>('git_unfinished_cancel', { root, kind }),
+  // False when commits made since it began stay on the branch.
+  gitUnfinishedCancel: (root: string, kind: GitMergeKind) => invoke<boolean>('git_unfinished_cancel', { root, kind }),
   gitInit: (root: string) => invoke<void>('git_init', { root }),
   gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
   // Describes the staged changes, or every change when nothing is staged; `model` null is the provider's cheapest.

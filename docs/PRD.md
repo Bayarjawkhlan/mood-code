@@ -124,7 +124,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   new thread in the same folder, which the person reads and sends. **Mark all as solved** shows once no conflict line is
   left, and **Continue** once every file is solved. **Cancel merge** (or rebase, cherry-pick, revert) is in its … menu
   and asks first, because it throws away what was solved. The Git tab also follows `git add` and commits made in a
-  terminal.
+  terminal, in a worktree once its window is in front again or a file changes.
 - **Editing with less typing**: join, sort and unique lines, change case (upper, lower, title, camel, snake, kebab), swap
   characters (⌃T), shrink selection (⌃⇧⌘←), fold one level (⌘K ⌘1 to ⌘7) or all (⌘K ⌘0, ⌘K ⌘J unfolds) and go to line
   (⌃G). They work with several cursors and are one undo step each. **Emmet** turns a short form such as `ul>li*3` or

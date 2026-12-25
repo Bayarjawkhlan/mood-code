@@ -209,7 +209,7 @@ msgstr "{0, plural, one {# Computer} other {# Computer}}"
 
 #. placeholder {0}: left.conflicts
 #. placeholder {1}: left.files
-#: src/features/git-editor/components/unfinished-bar.tsx:50
+#: src/features/git-editor/components/unfinished-bar.tsx:55
 msgid "{0, plural, one {# conflict} other {# conflicts}} left in {1, plural, one {# file} other {# files}}."
 msgstr "Noch {0, plural, one {# Konflikt} other {# Konflikte}} in {1, plural, one {# Datei} other {# Dateien}}."
 
@@ -1850,7 +1850,7 @@ msgstr "{name} hat sich geändert"
 msgid "{name} has no fast mode."
 msgstr "{name} hat keinen schnellen Modus."
 
-#: src/features/git-editor/solving.ts:122
+#: src/features/git-editor/solving.ts:130
 #: src/features/git-editor/unfinished.ts:33
 msgid "{name} has unsaved text. Save it first."
 msgstr "{name} hat ungespeicherten Text. Speichere ihn zuerst."
@@ -2097,7 +2097,7 @@ msgstr "{noteCount, plural, one {# Notiz} other {# Notizen}}"
 msgid "{notSearched, plural, one {# file was not searched.} other {# files were not searched.}}"
 msgstr "{notSearched, plural, one {# Datei wurde nicht durchsucht.} other {# Dateien wurden nicht durchsucht.}}"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:43
+#: src/features/git-editor/components/unfinished-bar.tsx:48
 msgid "{open, plural, one {# file outside this folder has conflicts.} other {# files outside this folder have conflicts.}}"
 msgstr "{open, plural, one {# Datei außerhalb dieses Ordners hat Konflikte.} other {# Dateien außerhalb dieses Ordners haben Konflikte.}}"
 
@@ -2452,15 +2452,15 @@ msgstr "{target} ist in mehr als einem Ordner ausgecheckt"
 msgid "{text} reviewed it: pass"
 msgstr "Review von {text}: bestanden"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:121
+#: src/features/git-editor/components/unfinished-bar.tsx:126
 msgid "{theirs} in {ours}"
 msgstr "{theirs} in {ours}"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:125
+#: src/features/git-editor/components/unfinished-bar.tsx:130
 msgid "{theirs} into {ours}"
 msgstr "{theirs} in {ours}"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:117
+#: src/features/git-editor/components/unfinished-bar.tsx:122
 msgid "{theirs} onto {ours}"
 msgstr "{theirs} auf {ours}"
 
@@ -4793,11 +4793,11 @@ msgstr "Commit-Nachricht immer zuerst bearbeiten lassen"
 msgid "Amend last commit"
 msgstr "Letzten Commit ändern"
 
-#: src/features/git/utils.ts:395
+#: src/features/git/utils.ts:400
 msgid "Amended {hash}"
 msgstr "{hash} geändert"
 
-#: src/features/git/utils.ts:392
+#: src/features/git/utils.ts:397
 msgid "Amending…"
 msgstr "Commit wird geändert…"
 
@@ -6708,7 +6708,7 @@ msgstr "Prüft, ob du schon geantwortet hast, sortiert danach, wer blockiert ist
 msgid "Cheery"
 msgstr "Fröhlich"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:109
+#: src/features/git-editor/components/unfinished-bar.tsx:114
 msgid "Cherry-picking"
 msgstr "Cherry-Pick läuft"
 
@@ -7415,7 +7415,7 @@ msgstr "Commit der aktuellen Zeile"
 msgid "Commit of This Line"
 msgstr "Commit dieser Zeile"
 
-#: src/features/git/utils.ts:432
+#: src/features/git/utils.ts:437
 msgid "Commit or stash the changes in this folder before it switches to {branch}"
 msgstr "Committe oder stashe die Änderungen in diesem Ordner, bevor er zu {branch} wechselt"
 
@@ -7445,6 +7445,10 @@ msgstr "Committen …"
 msgid "Commits"
 msgstr "Commits"
 
+#: src/features/git-editor/unfinished.ts:77
+msgid "Commits made since it began are still on your branch."
+msgstr "Commits, die seitdem gemacht wurden, sind noch auf deinem Branch."
+
 #: src/features/git-editor/components/compare-dialog.tsx:123
 msgid "Commits of this file"
 msgstr "Commits dieser Datei"
@@ -7453,20 +7457,20 @@ msgstr "Commits dieser Datei"
 msgid "Commits, branches, diffs and “Restore files” are off until git is installed."
 msgstr "Commits, Branches, Diffs und „Dateien wiederherstellen“ sind aus, bis git installiert ist."
 
-#: src/features/git/utils.ts:317
+#: src/features/git/utils.ts:322
 msgid "Committed {hash}"
 msgstr "{hash} committet"
 
-#: src/features/git/utils.ts:288
+#: src/features/git/utils.ts:293
 msgid "Committed {hash} and pushed to {target}"
 msgstr "{hash} committet und auf {target} gepusht"
 
-#: src/features/git/utils.ts:284
+#: src/features/git/utils.ts:289
 msgid "Committed {hash}, but the push failed: {reason}"
 msgstr "{hash} committet, aber der Push ist fehlgeschlagen: {reason}"
 
 #: src/features/git/components/commit-box.tsx:55
-#: src/features/git/utils.ts:313
+#: src/features/git/utils.ts:318
 msgid "Committing…"
 msgstr "Commit läuft…"
 
@@ -7649,7 +7653,7 @@ msgid "Context lines"
 msgstr "Kontextzeilen"
 
 #: src/features/bots/components/review-bot-dialog.tsx:93
-#: src/features/git-editor/components/unfinished-bar.tsx:80
+#: src/features/git-editor/components/unfinished-bar.tsx:85
 #: src/features/settings/components/voice-models-card.tsx:154
 msgid "Continue"
 msgstr "Fortsetzen"
@@ -8140,7 +8144,7 @@ msgstr "Der Auslöser konnte nicht gelöscht werden"
 msgid "Could not delete the worktree"
 msgstr "Der Worktree konnte nicht gelöscht werden"
 
-#: src/features/git/utils.ts:181
+#: src/features/git/utils.ts:186
 msgid "Could not discard changes"
 msgstr "Änderungen konnten nicht verworfen werden"
 
@@ -8565,7 +8569,7 @@ msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
 #: src/features/git-editor/actions.ts:105
 #: src/features/git-editor/solving.ts:108
-#: src/features/git/utils.ts:160
+#: src/features/git/utils.ts:165
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
 
@@ -8659,7 +8663,7 @@ msgid "Could not undo: {reason}"
 msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 
 #: src/features/git-editor/actions.ts:105
-#: src/features/git/utils.ts:163
+#: src/features/git/utils.ts:168
 msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
@@ -8818,7 +8822,7 @@ msgstr "Erstellen…"
 msgid "Created"
 msgstr "Erstellt"
 
-#: src/features/git/utils.ts:443
+#: src/features/git/utils.ts:448
 msgid "Created and switched to {name}"
 msgstr "{name} erstellt und gewechselt"
 
@@ -8832,7 +8836,7 @@ msgstr "Von mir erstellt"
 msgid "Creating a code…"
 msgstr "Code wird erstellt…"
 
-#: src/features/git/utils.ts:342
+#: src/features/git/utils.ts:347
 msgid "Creating branch…"
 msgstr "Branch wird erstellt…"
 
@@ -9614,11 +9618,11 @@ msgstr "Änderung oder ausgewählte Zeilen verwerfen"
 msgid "Discard your changes to {name}?"
 msgstr "Deine Änderungen an {name} verwerfen?"
 
-#: src/features/git/utils.ts:185
+#: src/features/git/utils.ts:190
 msgid "Discarded all the same: {names}"
 msgstr "Trotzdem verworfen: {names}"
 
-#: src/features/git/utils.ts:189
+#: src/features/git/utils.ts:194
 msgid "Discarded the changes to {name}"
 msgstr "Änderungen an {name} verworfen"
 
@@ -11602,7 +11606,7 @@ msgstr "Git konnte den Projektordner nicht lesen: {problem}"
 msgid "Git could not read this file."
 msgstr "Git konnte diese Datei nicht lesen."
 
-#: src/features/git-editor/solving.ts:133
+#: src/features/git-editor/solving.ts:141
 #: src/features/git/components/git-tab.tsx:76
 msgid "Git could not read this folder"
 msgstr "Git konnte diesen Ordner nicht lesen"
@@ -13081,7 +13085,7 @@ msgstr "Initialisiere eines, um hier Änderungen zu verfolgen, zu committen und 
 msgid "Initialize repository"
 msgstr "Repository initialisieren"
 
-#: src/features/git/utils.ts:404
+#: src/features/git/utils.ts:409
 msgid "Initialized a git repository"
 msgstr "Git-Repository initialisiert"
 
@@ -15127,7 +15131,7 @@ msgstr "Marimba"
 msgid "Mark {name} as solved"
 msgstr "{name} als gelöst markieren"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:85
+#: src/features/git-editor/components/unfinished-bar.tsx:90
 msgid "Mark all as solved"
 msgstr "Alle als gelöst markieren"
 
@@ -15430,7 +15434,7 @@ msgstr "In {target} gemergt"
 msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim Start und jede Stunde."
 
-#: src/features/git-editor/components/unfinished-bar.tsx:105
+#: src/features/git-editor/components/unfinished-bar.tsx:110
 msgid "Merging"
 msgstr "Merge läuft"
 
@@ -15844,8 +15848,8 @@ msgstr "Mehr für {name}"
 msgid "More from plugins"
 msgstr "Mehr von Plugins"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:61
-#: src/features/git-editor/components/unfinished-bar.tsx:62
+#: src/features/git-editor/components/unfinished-bar.tsx:66
+#: src/features/git-editor/components/unfinished-bar.tsx:67
 msgid "More merge actions"
 msgstr "Weitere Merge-Aktionen"
 
@@ -16735,7 +16739,7 @@ msgstr "Kein Befehl passt."
 msgid "No commits found."
 msgstr "Keine Commits gefunden."
 
-#: src/features/git-editor/components/unfinished-bar.tsx:48
+#: src/features/git-editor/components/unfinished-bar.tsx:53
 msgid "No conflict lines left. Check the files, then mark them as solved."
 msgstr "Keine Konfliktzeilen mehr. Prüfe die Dateien und markiere sie dann als gelöst."
 
@@ -16743,7 +16747,7 @@ msgstr "Keine Konfliktzeilen mehr. Prüfe die Dateien und markiere sie dann als 
 msgid "No conflicts left in this file."
 msgstr "Keine Konflikte mehr in dieser Datei."
 
-#: src/features/git-editor/components/unfinished-bar.tsx:40
+#: src/features/git-editor/components/unfinished-bar.tsx:45
 msgid "No conflicts left. Continue to finish it."
 msgstr "Keine Konflikte mehr. Mit Fortsetzen schließt du ab."
 
@@ -17683,7 +17687,7 @@ msgstr "Hier nicht unterstützt. Dieser Desktop läuft mit Wayland und bietet Ap
 msgid "Not text"
 msgstr "Kein Text"
 
-#: src/features/git/utils.ts:175
+#: src/features/git/utils.ts:180
 msgid "Not undone, because the file changed since: {names}"
 msgstr "Nicht rückgängig gemacht, weil sich die Datei seitdem geändert hat: {names}"
 
@@ -17854,7 +17858,7 @@ msgstr "Von hier aus startet nichts."
 msgid "Nothing starts it on its own yet, so it runs only when you press Run now."
 msgstr "Noch startet sie nichts von allein, also läuft sie nur, wenn du Jetzt ausführen drückst."
 
-#: src/features/git/utils.ts:389
+#: src/features/git/utils.ts:394
 msgid "Nothing to amend"
 msgstr "Nichts zu ändern"
 
@@ -17866,7 +17870,7 @@ msgstr "Nichts zu ändern."
 msgid "Nothing to change. Everything is already in place."
 msgstr "Nichts zu ändern. Alles ist schon an seinem Platz."
 
-#: src/features/git/utils.ts:329
+#: src/features/git/utils.ts:334
 msgid "Nothing to commit"
 msgstr "Nichts zu committen"
 
@@ -18339,7 +18343,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/activity/components/activity-list.tsx:149
 #: src/features/agent-hub/components/hub-sidebar.tsx:144
 #: src/features/bots/components/bot-chat.tsx:151
-#: src/features/git/utils.ts:308
+#: src/features/git/utils.ts:313
 #: src/features/jobs/at-rest.ts:39
 #: src/features/jobs/breakdown.ts:83
 #: src/features/jobs/components/job-menu.tsx:53
@@ -18717,7 +18721,7 @@ msgstr "Worktree im Finder öffnen"
 msgid "Opening {name}…"
 msgstr "{name} wird geöffnet…"
 
-#: src/features/git/utils.ts:293
+#: src/features/git/utils.ts:298
 msgid "Opening pull request…"
 msgstr "Pull Request wird geöffnet…"
 
@@ -19959,7 +19963,7 @@ msgstr "Pull Request geschlossen"
 msgid "Pull request closed without merging"
 msgstr "Pull Request ohne Merge geschlossen"
 
-#: src/features/git/utils.ts:306
+#: src/features/git/utils.ts:311
 msgid "Pull request created"
 msgstr "Pull Request erstellt"
 
@@ -19969,7 +19973,7 @@ msgid "Pull request merged"
 msgstr "Pull Request gemergt"
 
 #: src/features/bots/constants.ts:165
-#: src/features/git/utils.ts:303
+#: src/features/git/utils.ts:308
 #: src/features/schedules/constants.ts:44
 msgid "Pull request opened"
 msgstr "Pull Request geöffnet"
@@ -20065,15 +20069,15 @@ msgstr "Abstoßung"
 msgid "Push the branch"
 msgstr "Branch pushen"
 
-#: src/features/git/utils.ts:288
+#: src/features/git/utils.ts:293
 msgid "Pushed to {target}"
 msgstr "Auf {target} gepusht"
 
-#: src/features/git/utils.ts:299
+#: src/features/git/utils.ts:304
 msgid "Pushed to {target}, but gh could not open the pull request: {reason}"
 msgstr "Auf {target} gepusht, aber gh konnte den Pull Request nicht öffnen: {reason}"
 
-#: src/features/git/utils.ts:278
+#: src/features/git/utils.ts:283
 msgid "Pushing…"
 msgstr "Push läuft…"
 
@@ -20481,7 +20485,7 @@ msgstr "Rebase"
 msgid "Rebase and merge"
 msgstr "Rebasen und mergen"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:107
+#: src/features/git-editor/components/unfinished-bar.tsx:112
 msgid "Rebasing"
 msgstr "Rebase läuft"
 
@@ -21299,7 +21303,7 @@ msgstr "Zurücksetzung: {resetTime}"
 msgid "Resize the sidebar"
 msgstr "Breite der Seitenleiste ändern"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:90
+#: src/features/git-editor/components/unfinished-bar.tsx:95
 msgid "Resolve with an agent"
 msgstr "Mit einem Agenten lösen"
 
@@ -21470,7 +21474,7 @@ msgstr "Änderung oder ausgewählte Zeilen zurücksetzen"
 msgid "Reverted lines in {name}"
 msgstr "Zeilen in {name} zurückgesetzt"
 
-#: src/features/git-editor/components/unfinished-bar.tsx:111
+#: src/features/git-editor/components/unfinished-bar.tsx:116
 msgid "Reverting"
 msgstr "Revert läuft"
 
@@ -22771,7 +22775,7 @@ msgstr "Befehl festlegen …"
 msgid "Set a time on each, then turn the task off in Claude desktop so it does not run twice."
 msgstr "Lege für jeden eine Zeit fest und schalte die Aufgabe in Claude Desktop aus, damit sie nicht doppelt läuft."
 
-#: src/features/git/utils.ts:289
+#: src/features/git/utils.ts:294
 msgid "Set as the upstream branch."
 msgstr "Als Upstream-Branch gesetzt."
 
@@ -23977,7 +23981,7 @@ msgstr "Alle stagen"
 msgid "Stage Change"
 msgstr "Änderung stagen"
 
-#: src/features/git/utils.ts:389
+#: src/features/git/utils.ts:394
 msgid "Stage changes or type a new message first."
 msgstr "Stage Änderungen oder gib zuerst eine neue Nachricht ein."
 
@@ -24729,11 +24733,11 @@ msgstr "Für dieses Projekt in seinen Projekteinstellungen ausgeschaltet."
 msgid "Switched off. No code is sent."
 msgstr "Ausgeschaltet. Es wird kein Code gesendet."
 
-#: src/features/git/utils.ts:415
+#: src/features/git/utils.ts:420
 msgid "Switched to {name}"
 msgstr "Zu {name} gewechselt"
 
-#: src/features/git/utils.ts:346
+#: src/features/git/utils.ts:351
 msgid "Switched to a new branch {name}"
 msgstr "Zu neuem Branch {name} gewechselt"
 
@@ -26350,7 +26354,7 @@ msgstr "Der Weg eines Jobs vom Start bis zu dir. Jeder Job nimmt einen davon."
 msgid "The Windows failure is flaky. It passed on the same commit an hour ago, and it is the third time this month."
 msgstr "Der Windows-Fehler ist wackelig. Derselbe Commit lief vor einer Stunde durch, und es ist das dritte Mal in diesem Monat."
 
-#: src/features/git/utils.ts:329
+#: src/features/git/utils.ts:334
 msgid "The working tree is clean."
 msgstr "Das Arbeitsverzeichnis ist sauber."
 
@@ -26439,7 +26443,7 @@ msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to 
 msgstr "Es gibt {MAX_SCHEDULES} Automatisierungen, das ist die Grenze. Lösche eine, um eine neue anzulegen."
 
 #: src/features/git-editor/solving.ts:88
-#: src/features/git-editor/solving.ts:129
+#: src/features/git-editor/solving.ts:137
 msgid "There are no conflicts left."
 msgstr "Es gibt keine Konflikte mehr."
 
@@ -26681,7 +26685,7 @@ msgstr "Dieser Ordner ist leer."
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
-#: src/features/git/utils.ts:430
+#: src/features/git/utils.ts:435
 msgid "This folder is on no branch. Switch it in the Git tab first."
 msgstr "Dieser Ordner ist auf keinem Branch. Wechsle ihn zuerst im Git-Tab."
 
@@ -27656,7 +27660,7 @@ msgstr "Rückgängig gemacht"
 msgid "Undone in {fileCount}."
 msgstr "In {fileCount} rückgängig gemacht."
 
-#: src/features/git-editor/components/unfinished-bar.tsx:31
+#: src/features/git-editor/components/unfinished-bar.tsx:36
 msgid "Unfinished merge"
 msgstr "Unfertiger Merge"
 
@@ -28200,7 +28204,7 @@ msgstr "Auf mich warten"
 msgid "Wait for my yes"
 msgstr "Auf mein Ja warten"
 
-#: src/features/git/utils.ts:422
+#: src/features/git/utils.ts:427
 msgid "Wait for the running Git action to finish"
 msgstr "Warte, bis die laufende Git-Aktion fertig ist"
 
@@ -29367,7 +29371,7 @@ msgstr "Schreibt Commit-Nachrichten für ✨ und für „Commit & Push“, wenn 
 msgid "Writes the weekly handover: what happened, what is open, what was only noise."
 msgstr "Schreibt die wöchentliche Übergabe: was passiert ist, was offen ist, was nur Lärm war."
 
-#: src/features/git/utils.ts:338
+#: src/features/git/utils.ts:343
 msgid "Writing message…"
 msgstr "Nachricht wird geschrieben…"
 

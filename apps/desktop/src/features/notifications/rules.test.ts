@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { migrateNotificationMode, pluginNoticeTitle, shouldNotify, threadsNeedingInput, turnEndEvent } from './rules'
+import {
+  migrateNotificationMode,
+  pluginNoticeTitle,
+  pushOf,
+  shouldNotify,
+  threadsNeedingInput,
+  turnEndEvent
+} from './rules'
 import type { NotifyRules } from './types'
 
 const DEFAULTS: NotifyRules = {
@@ -78,6 +85,16 @@ describe('migrateNotificationMode', () => {
 
   it('leaves settings saved by the new section alone', () => {
     expect(migrateNotificationMode({ notifications: 'off', notifyOnlyInBackground: true })).toEqual({})
+  })
+})
+
+describe('pushOf', () => {
+  it('tells a phone about threads and jobs, never about a terminal', () => {
+    const target = { kind: 'thread', threadId: 't1' } as const
+    expect(pushOf('needsInput', target)).toEqual({ event: 'needsInput', target: { type: 'thread', threadId: 't1' } })
+    expect(pushOf('finished', { kind: 'jobs' })).toEqual({ event: 'finished', target: { type: 'jobs' } })
+    expect(pushOf('terminalBell', target)).toBeNull()
+    expect(pushOf('finished', { kind: 'terminal', tabId: 'x' })).toBeNull()
   })
 })
 

@@ -164,6 +164,13 @@ export const snoozeChoices = (presets: ReadonlyArray<SnoozePreset>, now: Date) =
 export const snoozeChoiceUntil = (choice: SnoozeChoice) =>
   choice.preset.kind === 'after' ? Date.now() + choice.preset.minutes * MINUTE_MS : choice.until
 
+export const cleanTitle = (title: string) => title.replace(/\s+/g, ' ').trim()
+
+export const renameThread = (id: string, title: string) => {
+  const clean = cleanTitle(title)
+  if (clean !== '') useWorkspace.getState().updateThread(id, { title: clean })
+}
+
 // A pin only means something in the active list, so parking a thread takes its pin away.
 export const setThreadPinned = (id: string, pinned: boolean) => {
   if (isRemoteThread(id)) return refuseOnRemote()
@@ -512,7 +519,7 @@ export const changeProjectImage = async (project: Project) => {
   if (typeof selected !== 'string') return
   try {
     const image = await saveProjectImage(project.id, await ipc.imageDataUrl(selected))
-    useWorkspace.getState().updateProject(project.id, { image, icon: null })
+    useWorkspace.getState().updateProject(project.id, { image, icon: null, imageCheckedAt: Date.now() })
   } catch (error) {
     toast.error(String(error))
   }

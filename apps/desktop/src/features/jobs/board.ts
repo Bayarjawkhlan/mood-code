@@ -44,19 +44,19 @@ const byOrder = (a: PlacedJob, b: PlacedJob) =>
 
 const endOf = ({ job }: PlacedJob) => Math.max(job.endedAt ?? 0, job.phase.at)
 
-const newestEndFirst = (a: PlacedJob, b: PlacedJob) => endOf(b) - endOf(a)
-
 const startOf = ({ job, view }: PlacedJob) =>
   view.reason?.kind === 'limit' || view.reason?.kind === 'planned' ? view.reason.at : (job.startAt ?? 0)
 
-const sorterOf = (column: JobColumn, group: JobGroup | null) => {
-  if (group === 'planned') return (a: PlacedJob, b: PlacedJob) => startOf(a) - startOf(b)
-  if (group === 'needsYou' || group === 'paused')
-    return (a: PlacedJob, b: PlacedJob) => b.job.phase.at - a.job.phase.at || byOrder(a, b)
-  if (column === 'done') return newestEndFirst
-  if (column === 'implementing') return (a: PlacedJob, b: PlacedJob) => a.job.phase.at - b.job.phase.at || byOrder(a, b)
-  return byOrder
+// Its place in its group, lowest first; the order the user gave decides between equals.
+export const rankOf = (placed: PlacedJob) => {
+  const { job, view } = placed
+  if (view.group === 'planned') return startOf(placed)
+  if (view.group === 'needsYou' || view.group === 'paused') return -job.phase.at
+  if (view.column === 'done') return -endOf(placed)
+  return view.column === 'implementing' ? job.phase.at : job.order
 }
+
+const byRank = (a: PlacedJob, b: PlacedJob) => rankOf(a) - rankOf(b) || byOrder(a, b)
 
 export const boardColumns = (
   jobs: ReadonlyArray<Job>,
@@ -85,7 +85,7 @@ export const boardColumns = (
         (a.group === null ? 0 : GROUP_ORDER.indexOf(a.group)) - (b.group === null ? 0 : GROUP_ORDER.indexOf(b.group)) ||
         (a.wave ?? 0) - (b.wave ?? 0)
     )
-    for (const group of sorted) group.jobs.sort(sorterOf(column, group.group))
+    for (const group of sorted) group.jobs.sort(byRank)
     return {
       column,
       count: sorted.reduce((sum, group) => sum + group.jobs.length, 0),

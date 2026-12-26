@@ -9,11 +9,11 @@ import type { MenuParts } from '@/features/sidebar/components/menu-parts'
 import { threadRingState } from '@/features/sidebar/utils'
 import { useNeedsApproval, useNeedsInput } from '@/features/threads/store'
 import type { Thread } from '@/features/workspace/types'
-import { lastActivityAt, setThreadUnread } from '@/features/workspace/utils'
+import { lastActivityAt, renameThread, setThreadUnread } from '@/features/workspace/utils'
 import { timeAgo, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon, MailIcon, MailOpenIcon, PencilIcon } from 'lucide-react'
-import { renameChat, setChatSettled } from '../chat-threads'
+import { setChatSettled } from '../chat-threads'
 import { TITLE_MAX_CHARS } from '../constants'
 import { RenameDialog } from './rename-dialog'
 
@@ -104,7 +104,7 @@ export const ChatLine = ({ chat, isHome, isOpen, now, onOpen, className }: ChatL
           description={t`Only the title here changes.`}
           value={chat.title}
           maxLength={TITLE_MAX_CHARS}
-          onSave={(value) => renameChat(chat.id, value)}
+          onSave={(value) => renameThread(chat.id, value)}
           onClose={() => setIsRenaming(false)}
         />
       ) : null}

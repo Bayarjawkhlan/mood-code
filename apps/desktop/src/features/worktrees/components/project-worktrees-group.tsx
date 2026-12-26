@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useShallow } from 'zustand/react/shallow'
 import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,7 +17,15 @@ import type { WorktreeEntry } from '@/lib/ipc'
 import { FolderGit2Icon, FolderOpenIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { formatSize } from '../names'
 import { idleTargets, unusedTargets } from '../targets'
-import { deleteListedWorktree, ignoredLabel, isStaleWorktree, uncommittedLabel } from '../utils'
+import {
+  deleteListedWorktree,
+  ignoredLabel,
+  isStaleWorktree,
+  looseLabel,
+  readWorktree,
+  uncommittedLabel
+} from '../utils'
+import type { WorktreeReading } from '../utils'
 
 type ProjectWorktreesGroupProps = { project: Project }
 
@@ -127,6 +136,15 @@ const SetupCommandInput = ({ id, project }: SetupCommandInputProps) => {
   )
 }
 
+const lossesOf = ({ uncommitted, ignored }: Pick<WorktreeEntry, 'uncommitted' | 'ignored'>, loose = 0) => {
+  const ignoredText = ignoredLabel(ignored)
+  return [
+    ...(uncommitted > 0 ? [uncommittedLabel(uncommitted)] : []),
+    ...(loose > 0 ? [looseLabel(loose)] : []),
+    ...(ignoredText ? [ignoredText] : [])
+  ]
+}
+
 type WorktreeRowProps = { project: Project; entry: WorktreeEntry; onChanged: () => void }
 
 const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
@@ -134,25 +152,32 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
   const isStale = useWorkspace((state) => isStaleWorktree(entry, state.threads))
   const isRunning = useWorkspace((state) => idleTargets(state.threads, [entry.path]).length === 0)
 
-  const [isConfirming, setIsConfirming] = useState(false)
+  const [asked, setAsked] = useState<WorktreeReading | null>(null)
   const [isBusy, setIsBusy] = useState(false)
 
-  const ignored = ignoredLabel(entry.ignored)
-  const losses = [
-    ...(entry.uncommitted > 0 ? [uncommittedLabel(entry.uncommitted)] : []),
-    ...(ignored ? [ignored] : [])
-  ]
+  const isConfirming = asked !== null
+  const losses = asked?.state ? lossesOf(asked.state, asked.state.loose.count) : lossesOf(entry)
+
+  const deleteAs = async ({ state, fingerprint }: WorktreeReading) => {
+    await deleteListedWorktree(project, entry, { force: (state?.uncommitted ?? 0) > 0, shown: fingerprint })
+    setAsked(null)
+    onChanged()
+  }
+
+  // The list can be old, so what would be lost is read again before it is asked about.
+  const askOrDelete = async () => {
+    const { path, branch } = entry
+    const reading = await readWorktree(project.path, { path, target: path, base: null, branch })
+    const { state, problem } = reading
+    if (problem !== null) toast.error(t`Could not delete the worktree`, { description: problem })
+    else if (state && lossesOf(state, state.loose.count).length > 0) setAsked(reading)
+    else await deleteAs(reading)
+  }
 
   const handleDelete = async () => {
-    if (losses.length > 0 && !isConfirming) {
-      setIsConfirming(true)
-      return
-    }
     setIsBusy(true)
-    await deleteListedWorktree(project, entry, entry.uncommitted > 0)
+    await (asked ? deleteAs(asked) : askOrDelete())
     setIsBusy(false)
-    setIsConfirming(false)
-    onChanged()
   }
 
   const size = formatSize(entry.size ?? 0)

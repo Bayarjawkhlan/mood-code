@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react'
 import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -5,10 +6,11 @@ import { approvalVerb } from '@/features/inbox/utils'
 import { usePendingApprovals, usePendingQuestions } from '@/features/threads/store'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import { answerApproval } from '@/features/threads/utils'
-import type { Thread, UserItem } from '@/features/workspace/types'
+import type { Thread } from '@/features/workspace/types'
 import type { ApprovalDecision } from '@/lib/ipc'
 import { CircleHelpIcon, ShieldIcon } from 'lucide-react'
-import { sourceTag } from '../utils'
+import { worksFor } from '../caps'
+import { askerLabel, sourceTag } from '../utils'
 import { SourceTag } from './source-tag'
 
 type ThreadRequestsProps = { thread: Thread; isChat: boolean; onOpen: (threadId: string) => void }
@@ -30,29 +32,22 @@ export const ThreadRequests = ({ thread, isChat, onOpen }: ThreadRequestsProps) 
 }
 
 const Source = ({ thread, isChat }: { thread: Thread; isChat: boolean }) => {
+  useLingui()
+
   const title = thread.title
-  const prompt = isChat ? thread.items.findLast((item): item is UserItem => item.kind === 'user') : undefined
-  const request = prompt?.request
-  if (request?.requester && request.reference) {
-    const who = `@${request.requester}`
-    const where = request.reference
+  const { request } = worksFor(thread)
+  if (request) {
+    const requester = askerLabel(request)
     return (
       <p className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
         <SourceTag tag={sourceTag(request.source)} />
-        <Trans>
-          {who} on {where}
-        </Trans>
-      </p>
-    )
-  }
-  if (thread.bot?.role === 'worker' && thread.bot.requester !== null) {
-    const requester = thread.bot.requester
-    return (
-      <p className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
-        <SourceTag tag={sourceTag(thread.bot.source)} />
-        <Trans>
-          {requester} · worker “{title}”
-        </Trans>
+        {isChat ? (
+          requester
+        ) : (
+          <Trans>
+            {requester} · worker “{title}”
+          </Trans>
+        )}
       </p>
     )
   }

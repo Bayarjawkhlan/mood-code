@@ -1,6 +1,7 @@
 pub mod conflicts;
 mod credits;
 pub mod discard;
+pub(crate) mod fingerprint;
 pub mod history;
 pub mod ignored_files;
 pub mod issues;
@@ -8,6 +9,7 @@ pub mod lines;
 pub mod pull_requests;
 pub mod snapshots;
 pub mod source_control;
+pub mod turn_changes;
 pub mod unfinished;
 mod unused;
 pub mod worktrees;

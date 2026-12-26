@@ -1,76 +1,73 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 
-import { FlatList, View } from 'react-native'
+import { View } from 'react-native'
 
-import { MenuView } from '@expo/ui/community/menu'
+import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import { useLingui } from '@lingui/react/macro'
-import type { ResultFor } from '@mood-code/protocol'
+import { CAPABILITY_GIT, CAPABILITY_REVIEW_NOTES } from '@mood-code/protocol'
 import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
 
 import { GlassCircleFace } from '@/components/glass'
-import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
-import { StateView } from '@/components/state-view'
-import { Txt } from '@/components/text'
-import { errorMessage, request } from '@/connection/session'
+import { ScreenHeader } from '@/components/screen-header'
+import { request } from '@/connection/session'
 import { confirmDiscard } from '@/features/git/actions'
-import { DiffLine, highlightPatch } from '@/features/git/diff-line'
+import { DiffBody } from '@/features/git/diff-body'
+import { parseScope, scopeParams } from '@/features/git/scopes'
 import { fileName, lineCounts } from '@/features/git/utils'
-import { parsePatch } from '@/features/pull-requests/utils'
-import { useConnection } from '@/stores/connection'
+import { useScopeChanges } from '@/stores/changes'
+import { useCapability, useConnection } from '@/stores/connection'
 import { useGitStatus } from '@/stores/git'
 import { useThread } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
-type Diff = ResultFor<'gitDiff'>
-
-export default function GitDiffScreen() {
+export default function DiffScreen() {
   const theme = useTheme()
   const { t } = useLingui()
-  const headerInset = useHeaderInset()
-  const params = useLocalSearchParams<{ threadId: string; path: string }>()
+  const params = useLocalSearchParams<{ threadId: string; path: string; scope?: string; turn?: string }>()
   const threadId = params.threadId
   const path = params.path ?? ''
+  const { scope: scopeName, turn } = params
+  const scope = useMemo(() => parseScope({ scope: scopeName, turn }), [scopeName, turn])
   const thread = useThread(threadId)
   const status = useGitStatus(threadId)
+  const changes = useScopeChanges(threadId, scope)
   const connected = useConnection((state) => state.status.kind === 'connected')
-  const [diff, setDiff] = useState<Diff | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
+  const canGit = useCapability(CAPABILITY_GIT)
+  const canNote = useCapability(CAPABILITY_REVIEW_NOTES)
+  const workingTree = scope.type === 'uncommitted' && canGit
 
-  useEffect(() => {
-    let live = true
-    request({ type: 'gitDiff', threadId, path }).then(
-      (result) => {
-        if (live) setDiff(result)
-      },
-      (failure: unknown) => {
-        if (live) setError(errorMessage(failure))
-      }
-    )
-    return () => {
-      live = false
-    }
-  }, [threadId, path, attempt])
+  const load = useCallback(
+    () =>
+      workingTree
+        ? request({ type: 'gitDiff', threadId, path })
+        : request({ type: 'getChangePatch', threadId, scope, path }),
+    [workingTree, threadId, path, scope]
+  )
+  const noteScope = useMemo(() => scopeParams(scope), [scope])
 
-  const lines = useMemo(() => (diff?.patch ? parsePatch(diff.patch) : []), [diff])
-  const tokens = useMemo(() => highlightPatch(lines, path), [lines, path])
-
-  const file = status?.files.find((candidate) => candidate.path === path)
+  const file = workingTree
+    ? status?.files.find((candidate) => candidate.path === path)
+    : changes?.files.find((candidate) => candidate.path === path)
   const counts = file ? lineCounts(file) : null
   const running = thread?.status === 'running'
   const added = counts?.added ?? 0
   const removed = counts?.removed ?? 0
-  const subtitle = counts ? t`${path} · +${added} −${removed}` : path
+  const oldPath = (file && 'oldPath' in file ? file.oldPath : null) ?? null
+  const subtitle = added + removed > 0 ? t`${path} · +${added} −${removed}` : path
 
-  const actions = [
-    { id: 'copy', title: t`Copy path`, image: 'doc.on.doc' as const },
-    {
-      id: 'discard',
-      title: running ? t`Discard file · after this turn` : t`Discard file`,
-      image: 'trash' as const,
-      attributes: { destructive: true, disabled: running || !connected || !file }
-    }
+  const actions: MenuAction[] = [
+    { id: 'copy', title: t`Copy path`, image: 'doc.on.doc' },
+    ...(workingTree
+      ? [
+          {
+            id: 'discard',
+            title: running ? t`Discard file · after this turn` : t`Discard file`,
+            image: 'trash' as const,
+            attributes: { destructive: true, disabled: running || !connected || !file }
+          }
+        ]
+      : [])
   ]
 
   const runAction = (id: string) => {
@@ -78,46 +75,9 @@ export default function GitDiffScreen() {
     if (id === 'discard' && file) confirmDiscard(threadId, path, file.change === 'untracked', () => router.back())
   }
 
-  let body
-  if (error)
-    body = (
-      <StateView
-        title={t`Could not load the diff`}
-        message={error}
-        action={{
-          label: t`Try again`,
-          onPress: () => {
-            setError(null)
-            setAttempt((count) => count + 1)
-          }
-        }}
-      />
-    )
-  else if (!diff) body = <StateView loading message={t`Loading the diff…`} />
-  else if (diff.binary) body = <StateView title={t`Binary file`} message={t`It has no text diff to show.`} />
-  else if (lines.length === 0)
-    body = <StateView title={t`No diff to show`} message={t`Only the file’s mode or name changed.`} />
-
   return (
     <View style={{ flex: 1, backgroundColor: theme.surfaceCode }}>
-      {body ? (
-        <View style={{ flex: 1, paddingTop: headerInset }}>{body}</View>
-      ) : (
-        <FlatList
-          data={lines}
-          keyExtractor={(_, index) => String(index)}
-          renderItem={({ item, index }) => <DiffLine line={item} tokens={tokens[index]} />}
-          contentContainerStyle={{ paddingTop: headerInset + 8, paddingBottom: 48 }}
-          initialNumToRender={60}
-          ListFooterComponent={
-            diff?.truncated ? (
-              <Txt variant='caption' tone='tertiary' style={{ textAlign: 'center', padding: 16 }}>
-                {t`The diff is cut short here. See the rest on the computer.`}
-              </Txt>
-            ) : undefined
-          }
-        />
-      )}
+      <DiffBody notesKey={threadId} path={path} oldPath={oldPath} noteScope={noteScope} canNote={canNote} load={load} />
       <ScreenHeader
         title={fileName(path)}
         subtitle={subtitle}

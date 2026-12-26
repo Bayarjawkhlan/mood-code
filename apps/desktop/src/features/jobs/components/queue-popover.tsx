@@ -15,7 +15,7 @@ import type { JobAsk } from '../dialogs'
 import { whenLabel } from '../labels'
 import { useJobs } from '../store'
 import { EVENING_HOUR, MORNING_HOUR, nextAt, nextHour } from '../times'
-import { answerHow, offersAuto, planAfter, putBack, usualPlan } from '../utils'
+import { answerHow, offersAuto, planAfterAll, putBack, usualPlan, wavesFor } from '../utils'
 import { AccessHint } from './access-hint'
 import { AwakeHint } from './awake-hint'
 
@@ -57,17 +57,7 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
 
   const job = jobs.find((candidate) => candidate.id === jobId)
   const usual = useMemo(() => usualPlan(before), [before])
-  const waves = useMemo(() => {
-    const counts = new Map<number, { count: number; blocking: number }>()
-    for (const other of jobs) {
-      const view = views.get(other.id)
-      if (other.id === jobId || other.projectId !== before.projectId || other.wave === null) continue
-      if (!view || view.column === 'pending' || view.group === 'finished') continue
-      const { count, blocking } = counts.get(other.wave) ?? { count: 0, blocking: 0 }
-      counts.set(other.wave, { count: count + 1, blocking: blocking + (other.landed === null ? 1 : 0) })
-    }
-    return [...counts].sort(([a], [b]) => a - b)
-  }, [jobs, views, jobId, before.projectId])
+  const waves = useMemo(() => wavesFor(before, { jobs, views }), [before, jobs, views])
 
   const answer = (plan: Parameters<typeof answerHow>[0]) => {
     hasAnswered.current = true
@@ -111,25 +101,19 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   }
 
   const handleAfter = () => {
-    const [first, ...rest] = picked
-    if (first === undefined) return
-    const plan = planAfter(before, first)
-    const others = rest.map((id) => planAfter(before, id).wave ?? 0)
-    answer({ ...plan, wave: Math.max(plan.wave ?? 1, ...others), after: [...picked] })
+    if (picked.length > 0) answer(planAfterAll(before, picked))
   }
 
   if (!job) return null
   const wave = job.wave ?? usual.wave ?? 1
-  const newWave = Math.max(0, ...waves.map(([number]) => number)) + 1
-  const aheadOf = (wanted: number) =>
-    waves.reduce((sum, [number, { blocking }]) => (number < wanted ? sum + blocking : sum), 0)
+  const aheadOf = (wanted: number) => (waves.find((one) => one.wave >= wanted) ?? waves.at(-1))?.ahead ?? 0
   const ahead = aheadOf(wave)
-  const beside = waves.find(([number]) => number === wave)?.[1].count ?? 0
+  const beside = waves.find((one) => one.wave === wave)?.jobs ?? 0
   const evening = nextAt(EVENING_HOUR, now)
   const morning = nextAt(MORNING_HOUR, now)
-  const allWaves = [...new Set([...waves.map(([number]) => number), newWave])].filter((number) => number !== wave)
-  const nextWave = allWaves.find((number) => number > wave)
-  const otherWaves = allWaves.filter((number) => number !== nextWave)
+  const others = waves.filter((one) => one.wave !== wave)
+  const nextWave = others.find((one) => one.wave > wave)?.wave
+  const otherWaves = others.filter((one) => one.wave !== nextWave)
   const accessHint = (className?: string) => (
     <AccessHint job={job} wantsAuto={wantsAuto} onChange={setWantsAuto} className={className} />
   )
@@ -183,14 +167,14 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
             )}
             {otherWaves.length === 0 ? null : (
               <div className='flex flex-wrap items-center gap-1 px-2 pt-0.5 pb-1.5'>
-                {otherWaves.map((number) => (
+                {otherWaves.map(({ wave: number, isNew }) => (
                   <button
                     key={number}
                     type='button'
                     onClick={() => answer({ wave: number, after: job.after, startAt: null })}
                     className='rounded-[3px] border border-line px-1.5 py-0.5 font-mono text-[11px] text-fg2 focus-ring hover:bg-raise hover:text-foreground'
                   >
-                    {number === newWave ? <Trans>New wave {number}</Trans> : <Trans>Wave {number}</Trans>}
+                    {isNew ? <Trans>New wave {number}</Trans> : <Trans>Wave {number}</Trans>}
                   </button>
                 ))}
               </div>

@@ -12,8 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useHub } from '@/features/agent-hub/store'
 import { loadSync } from '@/features/agent-hub/utils'
 import { isOnBotPage } from '@/features/bots/chats'
-import { inboxCount } from '@/features/inbox/sections'
-import { useInbox } from '@/features/inbox/utils'
+import { useInboxCount } from '@/features/inbox/utils'
 import { useJobs } from '@/features/jobs/store'
 import { useSchedules } from '@/features/schedules/store'
 import { useSettings } from '@/features/settings/store'
@@ -283,7 +282,7 @@ const NavCount = ({ id, now, isCollapsed }: { id: NavItemId; now: number; isColl
 const COUNT = 'pointer-events-none font-mono text-[11px] text-muted-foreground tabular-nums'
 
 const InboxCount = ({ now, isCollapsed }: { now: number; isCollapsed: boolean }) => {
-  const count = inboxCount(useInbox(now))
+  const count = useInboxCount(now)
 
   return <WarnCount count={count} isCollapsed={isCollapsed} />
 }

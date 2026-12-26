@@ -14,7 +14,7 @@ import { faceOf } from './faces'
 import { botHandle } from './handles'
 import { kickoffText } from './soul'
 import { useBots } from './store'
-import { createBot, saveBot } from './utils'
+import { applyBotSettings, createBot } from './utils'
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -56,17 +56,23 @@ const settingsOf = (bot: Bot): Omit<BotSettings, 'handle'> => ({
 let saving: Promise<unknown> = Promise.resolve()
 
 // Rust takes all settings at once, so two quick changes go one after the other or the first would be lost.
-export const changeBot = (botId: string, patch: Partial<Omit<BotSettings, 'handle'>>) => {
+export const applyBotChange = (botId: string, patch: Partial<Omit<BotSettings, 'handle'>>) => {
   const next = saving.then(() => {
     const bot = useBots.getState().bots.find((item) => item.id === botId)
     if (!bot) return null
     const settings = { ...settingsOf(bot), ...patch }
     // Rust takes the handle only together with a new name.
-    return saveBot(botId, { ...settings, handle: botHandle(settings.name) })
+    return applyBotSettings(botId, { ...settings, handle: botHandle(settings.name) })
   })
-  saving = next
+  saving = next.catch(() => null)
   return next
 }
+
+export const changeBot = (botId: string, patch: Partial<Omit<BotSettings, 'handle'>>) =>
+  applyBotChange(botId, patch).catch((error: unknown) => {
+    toast.error(t`Could not save the bot`, { description: errorText(error) })
+    return null
+  })
 
 export const useConnectorFacts = (agent: AgentKind | null) => {
   const github = useSourceControl((state) => state.providers.github ?? null)

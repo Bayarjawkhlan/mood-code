@@ -29,9 +29,15 @@ const outcomeText = (look: Look, found: number) => {
   }
 }
 
-export const lookLabel = (look: Look, suggestions: ReadonlyArray<Suggestion>, now: number) => {
+export const lookOutcome = (look: Look, suggestions: ReadonlyArray<Suggestion>) => {
   const found = suggestions.filter((suggestion) => suggestion.lookId === look.id).length
   if (look.status === 'running') return outcomeText(look, found)
+  return [outcomeText(look, found), costText(look)].filter((part) => part !== null).join(' · ')
+}
+
+export const lookLabel = (look: Look, suggestions: ReadonlyArray<Suggestion>, now: number) => {
+  const outcome = lookOutcome(look, suggestions)
+  if (look.status === 'running') return outcome
   const ago = timeAgo(look.at, now)
-  return [t`Last looked ${ago}`, outcomeText(look, found), costText(look)].filter((part) => part !== null).join(' · ')
+  return `${t`Last looked ${ago}`} · ${outcome}`
 }

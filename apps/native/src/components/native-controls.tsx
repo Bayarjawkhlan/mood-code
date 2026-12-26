@@ -5,9 +5,9 @@ import { useTheme } from '@/theme/use-theme'
 
 const IOS = process.env.EXPO_OS === 'ios'
 
-type SwitchProps = { value: boolean; onValueChange: (value: boolean) => void; disabled?: boolean }
+type SwitchProps = { value: boolean; onValueChange: (value: boolean) => void; disabled?: boolean; label?: string }
 
-export function NativeSwitch({ value, onValueChange, disabled }: SwitchProps) {
+export function NativeSwitch({ value, onValueChange, disabled, label }: SwitchProps) {
   const theme = useTheme()
   return (
     <Host matchContents colorScheme={theme.scheme}>
@@ -15,6 +15,8 @@ export function NativeSwitch({ value, onValueChange, disabled }: SwitchProps) {
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
+        // SwiftUI hides it and VoiceOver reads it; Compose would draw it beside the switch.
+        label={IOS ? label : undefined}
         modifiers={IOS ? [labelsHidden(), tint(theme.tint)] : undefined}
       />
     </Host>

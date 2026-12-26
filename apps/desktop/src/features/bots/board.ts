@@ -1,3 +1,4 @@
+import { withoutHidden } from '@mood-code/protocol/hidden'
 import type { Thread, WorksFor } from '@/features/workspace/types'
 import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
 import type { Json } from '@/lib/parse'
@@ -13,7 +14,6 @@ import {
   LINK_MAX_CHARS,
   STALE_MS
 } from './constants'
-import { withoutHidden } from './hidden'
 import type { BoardColumn, BoardItem } from './types'
 
 type Refusal = { refusal: string }

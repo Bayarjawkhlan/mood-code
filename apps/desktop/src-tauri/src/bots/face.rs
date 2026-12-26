@@ -7,7 +7,7 @@ use crate::error::{AppError, AppResult};
 const PICTURE_MAX_BYTES: usize = 128 * 1024;
 const PICTURE_MAX_PX: u32 = 512;
 
-// Mirrored by FACE_CHARACTERS and FACE_COLORS in `features/bots/faces.ts`, which draws them.
+// Mirrored by FACE_CHARACTERS and FACE_COLORS in `features/bots/faces.ts`; `packages/protocol/ts/faces.ts` draws them.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum FaceCharacter {

@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useEffect, useMemo, useState } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
-import { jobThreadStates } from '@/features/jobs/rules'
+import { jobThreadStates, jobsWithoutThread } from '@/features/jobs/rules'
 import { useJobs } from '@/features/jobs/store'
 import { nextTimeOf } from '@/features/schedules/next-times'
 import { useSchedules } from '@/features/schedules/store'
@@ -14,7 +14,7 @@ import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { ApprovalKind, TraySpec } from '@/lib/ipc'
 import { TRAY_MAX_THREADS, TRAY_TITLE_MAX_CHARS, UPCOMING_MAX_RUNS } from './constants'
-import { clip, inboxEntries, inboxOf } from './sections'
+import { clip, inboxCount, inboxEntries, inboxOf } from './sections'
 import type { Inbox, InboxReason, InboxScope, InboxSection, UpcomingRun } from './types'
 
 export const useInbox = (now: number) => {
@@ -28,6 +28,16 @@ export const useInbox = (now: number) => {
     () => inboxOf(threads, approvals, questions, now, jobThreads),
     [threads, approvals, questions, now, jobThreads]
   )
+}
+
+// The Inbox page lists the jobs without a thread above the others.
+export const useInboxCount = (now: number) => {
+  const inbox = useInbox(now)
+  const threads = useWorkspace((state) => state.threads)
+  const jobs = useJobs((state) => state.jobs)
+  const views = useJobs((state) => state.views)
+  const alone = useMemo(() => jobsWithoutThread(jobs, views, threads).length, [jobs, views, threads])
+  return inboxCount(inbox) + alone
 }
 
 export const sectionLabel = (section: InboxSection) => {

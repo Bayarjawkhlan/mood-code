@@ -7,6 +7,7 @@ import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { CHECKS_AT_ONCE, LIMIT_RANGE, USAGE_STOP } from '../constants'
+import { runningCount } from '../engine'
 import { factoryLabel } from '../labels'
 import { useJobs } from '../store'
 import { Stepper } from './stepper'
@@ -26,7 +27,7 @@ export const FactorySwitch = () => {
   const now = useNow(60_000)
   useDateFormat()
 
-  const running = useMemo(() => [...views.values()].filter((view) => view.holdsSlot).length, [views])
+  const running = useMemo(() => runningCount(views), [views])
 
   const label = factoryLabel(factory, now)
   return (
@@ -67,7 +68,7 @@ export const FactorySwitch = () => {
           value={limits.total}
           {...LIMIT_RANGE}
           className='px-3.5 py-2'
-          onChange={(total) => setLimits({ total, perProject: Math.min(limits.perProject, total) })}
+          onChange={(total) => setLimits({ total })}
         />
         <Stepper
           label={t`At once in one project`}

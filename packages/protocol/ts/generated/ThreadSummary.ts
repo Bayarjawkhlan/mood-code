@@ -2,7 +2,10 @@
 import type { LimitView } from "./LimitView.ts";
 import type { PullRequestView } from "./PullRequestView.ts";
 import type { RunsOnView } from "./RunsOnView.ts";
+import type { ThreadActions } from "./ThreadActions.ts";
+import type { ThreadBotView } from "./ThreadBotView.ts";
 import type { ThreadStatus } from "./ThreadStatus.ts";
+import type { ThreadWorktreeView } from "./ThreadWorktreeView.ts";
 import type { TurnSubThreadsView } from "./TurnSubThreadsView.ts";
 
-export type ThreadSummary = { id: string, projectId: string | null, title: string, agent: string, status: ThreadStatus, turnStartedAt: number | null, lastActivityAt: number, unread: boolean, pinned: boolean, snoozedUntil: number | null, settledAt: number | null, pendingApprovals: number, pendingQuestions?: number, queued: number, subThreadsRunning: number, turnSubThreads?: TurnSubThreadsView, limit: LimitView | null, pullRequest?: PullRequestView, preview: string, environmentName?: string, runsOn?: RunsOnView, scheduleId?: string, };
+export type ThreadSummary = { id: string, projectId: string | null, title: string, agent: string, status: ThreadStatus, turnStartedAt: number | null, lastActivityAt: number, unread: boolean, pinned: boolean, snoozedUntil: number | null, settledAt: number | null, pendingApprovals: number, pendingQuestions?: number, queued: number, subThreadsRunning: number, turnSubThreads?: TurnSubThreadsView, limit: LimitView | null, pullRequest?: PullRequestView, preview: string, environmentName?: string, runsOn?: RunsOnView, scheduleId?: string, actions?: ThreadActions, bot?: ThreadBotView, worktree?: ThreadWorktreeView, };

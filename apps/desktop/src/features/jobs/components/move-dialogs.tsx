@@ -13,21 +13,30 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
-import { buildReviewPrompt, rangeLabel } from '@/features/review-notes/notes'
+import { rangeLabel } from '@/features/review-notes/notes'
 import { useReviewNotes } from '@/features/review-notes/store'
 import type { ReviewNote } from '@/features/review-notes/types'
 import { useWorkspace } from '@/features/workspace/store'
-import { ignoredLabel } from '@/features/worktrees/utils'
 import { cn } from '@/lib/utils'
 import { focusOpener, lastPlace } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { JobAsk } from '../dialogs'
 import { useTextDraft } from '../drafts'
 import { canStartAnyway } from '../engine'
-import { warningLabel } from '../labels'
+import {
+  branchTickText,
+  canThrowAway,
+  deleteQuestion,
+  isTheirs,
+  settleQuestion,
+  startQuestion,
+  stopQuestion,
+  throwAwayQuestion
+} from '../questions'
+import type { QuestionLine } from '../questions'
 import { readRemains } from '../remains'
-import type { JobRemains } from '../remains'
-import { jobReviewKey } from '../review'
+import type { JobRemains, Remains } from '../remains'
+import { jobReviewKey, requestWithNotes } from '../review'
 import {
   askForHandIn,
   goOnJob,
@@ -117,21 +126,19 @@ const Cancel = () => (
   </AlertDialogCancel>
 )
 
+const Lines = ({ lines }: { lines: ReadonlyArray<QuestionLine> }) =>
+  lines.map(({ text, isWarning }) => (
+    <p key={text} className={isWarning ? 'text-warn' : undefined}>
+      {text}
+    </p>
+  ))
+
 const DeleteQuestion = ({ job, onClose }: QuestionProps) => {
-  const { title } = job
+  const { title, lines } = deleteQuestion(job)
   return (
     <Frame
-      title={<Trans>Delete “{title}”?</Trans>}
-      description={
-        <>
-          <p>
-            <Trans>Its report is deleted with it, for good. Save it to the project first if you want to keep it.</Trans>
-          </p>
-          <p>
-            <Trans>Its thread and its files stay where they are.</Trans>
-          </p>
-        </>
-      }
+      title={title}
+      description={<Lines lines={lines} />}
       actions={
         <>
           <Cancel />
@@ -153,11 +160,11 @@ const DeleteQuestion = ({ job, onClose }: QuestionProps) => {
 type StartProps = QuestionProps & { warnings: Extract<MoveAsk, { kind: 'start' }>['warnings'] }
 
 const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
-  const { title } = job
   const canStart = canStartAnyway(warnings)
   const asker = warnings.find((warning) => warning.kind === 'asker')
-  const isTheirs = asker !== undefined || warnings.some((warning) => warning.kind === 'textBy')
+  const isAboutThem = isTheirs(warnings)
   const name = asker?.name ?? ''
+  const { title, lines } = startQuestion(job, warnings)
 
   const handleStart = () => {
     onClose()
@@ -171,24 +178,12 @@ const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
 
   return (
     <Frame
-      title={
-        canStart ? (
-          isTheirs && warnings.length === 1 ? (
-            <Trans>Start “{title}”?</Trans>
-          ) : (
-            <Trans>Start “{title}” anyway?</Trans>
-          )
-        ) : (
-          <Trans>“{title}” cannot start now</Trans>
-        )
-      }
-      description={warnings.map((warning) => (
-        <p key={warning.kind}>{warningLabel(warning)}</p>
-      ))}
+      title={title}
+      description={<Lines lines={lines} />}
       actions={
         <>
           <Cancel />
-          {canStart && isTheirs ? (
+          {canStart && isAboutThem ? (
             <Button variant='outline' onClick={handleStartAsMine}>
               <Trans>Start as my own</Trans>
             </Button>
@@ -197,7 +192,7 @@ const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
             <Button autoFocus onClick={handleStart}>
               {asker ? (
                 <Trans>Start for {name}</Trans>
-              ) : isTheirs && warnings.length === 1 ? (
+              ) : isAboutThem && warnings.length === 1 ? (
                 <Trans>Start as it is</Trans>
               ) : (
                 <Trans>Start anyway</Trans>
@@ -210,9 +205,9 @@ const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
   )
 }
 
-// Undefined until Git has answered, null when the job has no worktree of its own.
+// Undefined until Git has answered.
 const useRemains = (job: Job) => {
-  const [remains, setRemains] = useState<JobRemains | null | undefined>(undefined)
+  const [remains, setRemains] = useState<Remains | undefined>(undefined)
 
   useEffect(() => {
     let isCurrent = true
@@ -229,70 +224,11 @@ const useRemains = (job: Job) => {
   return remains
 }
 
-const RemainsLine = ({ remains }: { remains: JobRemains }) => {
-  const { branch, uncommitted, commits } = remains
-  return (
-    <p>
-      {uncommitted === 0 ? (
-        <Trans>Its worktree has no uncommitted files.</Trans>
-      ) : (
-        <Plural
-          value={uncommitted}
-          one='Its worktree has # uncommitted file.'
-          other='Its worktree has # uncommitted files.'
-        />
-      )}{' '}
-      {commits ? (
-        <Plural
-          value={commits}
-          one={`# commit is only on the branch ${branch}.`}
-          other={`# commits are only on the branch ${branch}.`}
-        />
-      ) : null}
-    </p>
-  )
-}
-
-// What goes for good with the worktree, in the same words wherever it can be deleted.
-const LossLines = ({ remains, alsoBranch }: { remains: JobRemains; alsoBranch: boolean }) => {
-  const { uncommitted } = remains
-  const ignored = ignoredLabel(remains.ignored)
-  const withoutFiles = alsoBranch ? (
-    <Trans>Throwing the work away deletes the worktree and the branch with its commits.</Trans>
-  ) : (
-    <Trans>Throwing the work away deletes the worktree. Commits stay on their branch.</Trans>
-  )
-  const withFiles = alsoBranch ? (
-    <Plural
-      value={uncommitted}
-      one='Throwing the work away deletes the worktree, that file and the branch with its commits for good.'
-      other='Throwing the work away deletes the worktree, those # files and the branch with its commits for good.'
-    />
-  ) : (
-    <Plural
-      value={uncommitted}
-      one='Throwing the work away deletes the worktree and that file for good. Commits stay on their branch.'
-      other='Throwing the work away deletes the worktree and those # files for good. Commits stay on their branch.'
-    />
-  )
-
-  return (
-    <>
-      {ignored === null ? null : (
-        <p className='text-warn'>
-          <Trans>{ignored}. Files git ignores are on no branch.</Trans>
-        </p>
-      )}
-      <p>{uncommitted === 0 ? withoutFiles : withFiles}</p>
-    </>
-  )
-}
-
 const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
-  const { title } = job
-  const sharer = remains?.sharers[0]
   const [alsoBranch, setAlsoBranch] = useState(false)
+  const { title, lines } = stopQuestion(job, { remains, alsoBranch })
+  const lost = canThrowAway(remains) ? remains : null
 
   const handleKeep = () => {
     onClose()
@@ -301,47 +237,17 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
 
   const handleThrowAway = () => {
     onClose()
-    if (remains) void throwAwayWork(job.id, remains, { alsoBranch })
+    if (lost) void throwAwayWork(job.id, lost, { alsoBranch })
   }
 
   return (
     <Frame
-      title={<Trans>Stop “{title}”?</Trans>}
-      description={
-        <>
-          <p>
-            <Trans>Its agent and its sub-threads stop, and the job goes back to Pending.</Trans>
-          </p>
-          {remains === undefined ? (
-            <p>
-              <Trans>Reading what is in its worktree…</Trans>
-            </p>
-          ) : remains === null ? (
-            <p>
-              {job.isReadOnly ? (
-                <Trans>It only read, so there is nothing to throw away.</Trans>
-              ) : (
-                <Trans>It has no worktree of its own, so what it changed stays in the folder.</Trans>
-              )}
-            </p>
-          ) : (
-            <>
-              <RemainsLine remains={remains} />
-              {sharer === undefined ? (
-                <LossLines remains={remains} alsoBranch={alsoBranch} />
-              ) : (
-                <p>
-                  <Trans>“{sharer}” works in the same worktree, so its files stay.</Trans>
-                </p>
-              )}
-            </>
-          )}
-        </>
-      }
+      title={title}
+      description={<Lines lines={lines} />}
       actions={
         <>
           <Cancel />
-          {remains && sharer === undefined ? (
+          {lost ? (
             <Button variant={alsoBranch ? 'destructive' : 'outline'} onClick={handleThrowAway}>
               <Trans>Stop and throw away</Trans>
             </Button>
@@ -352,9 +258,7 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
         </>
       }
     >
-      {remains && sharer === undefined ? (
-        <BranchTick remains={remains} isTicked={alsoBranch} onChange={setAlsoBranch} />
-      ) : null}
+      {lost ? <BranchTick remains={lost} isTicked={alsoBranch} onChange={setAlsoBranch} /> : null}
     </Frame>
   )
 }
@@ -364,21 +268,15 @@ type BranchTickProps = { remains: JobRemains; isTicked: boolean; onChange: (isTi
 const NAMED_COMMITS = 6
 
 // The one way a branch with work on it goes, and it names every commit first.
-const BranchTick = ({ remains: { branch, only }, isTicked, onChange }: BranchTickProps) => {
-  if (only.length === 0) return null
+const BranchTick = ({ remains, isTicked, onChange }: BranchTickProps) => {
+  if (remains.only.length === 0) return null
   return (
     <div className='flex flex-col gap-2 border-t border-line pt-3 text-[13px]'>
       <label className='flex items-start gap-2.5'>
         <Checkbox checked={isTicked} onCheckedChange={(checked) => onChange(checked === true)} className='mt-0.5' />
-        <span className='min-w-0 wrap-anywhere text-foreground'>
-          <Plural
-            value={only.length}
-            one={`Also delete the branch ${branch} and its commit, which is nowhere else`}
-            other={`Also delete the branch ${branch} and its # commits, which are nowhere else`}
-          />
-        </span>
+        <span className='min-w-0 wrap-anywhere text-foreground'>{branchTickText(remains)}</span>
       </label>
-      <CommitList only={only} className='pl-6.5' />
+      <CommitList only={remains.only} className='pl-6.5' />
     </div>
   )
 }
@@ -409,60 +307,19 @@ const CommitList = ({ only, className }: CommitListProps) => {
 const SettleQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
   const [alsoBranch, setAlsoBranch] = useState(false)
-  const { title, work } = job
-  const branch = work?.branch ?? ''
-  const count = remains?.only.length ?? 0
-  const uncommitted = remains?.uncommitted ?? 0
+  const { title, lines } = settleQuestion(job, { remains, alsoBranch })
+  const lost = canThrowAway(remains) ? remains : null
 
   const handleFinish = () => {
     onClose()
-    if (alsoBranch && remains) void throwAwayBranch(job.id, remains).then((isGone) => isGone && acceptJob(job.id))
+    if (alsoBranch && lost) void throwAwayBranch(job.id, lost).then((isGone) => isGone && acceptJob(job.id))
     else acceptJob(job.id)
   }
 
   return (
     <Frame
-      title={<Trans>Finish “{title}” without merging it?</Trans>}
-      description={
-        remains === undefined ? (
-          <p>
-            <Trans>Reading what is in its worktree…</Trans>
-          </p>
-        ) : remains && alsoBranch ? (
-          <>
-            <RemainsLine remains={remains} />
-            <LossLines remains={remains} alsoBranch />
-          </>
-        ) : (
-          <>
-            {count > 0 ? (
-              <p>
-                <Plural
-                  value={count}
-                  one={`# commit is only on the branch ${branch}, and stays there.`}
-                  other={`# commits are only on the branch ${branch}, and stay there.`}
-                />
-              </p>
-            ) : (
-              <p>
-                <Trans>Nothing of it is missing elsewhere: it has no commit of its own.</Trans>
-              </p>
-            )}
-            {uncommitted > 0 ? (
-              <p>
-                <Plural
-                  value={uncommitted}
-                  one='# file in its worktree is not committed.'
-                  other='# files in its worktree are not committed.'
-                />
-              </p>
-            ) : null}
-            <p>
-              <Trans>Its thread is settled. A worktree with nothing to lose goes as your settings say.</Trans>
-            </p>
-          </>
-        )
-      }
+      title={title}
+      description={<Lines lines={lines} />}
       actions={
         <>
           <Cancel />
@@ -477,60 +334,36 @@ const SettleQuestion = ({ job, onClose }: QuestionProps) => {
         </>
       }
     >
-      {remains && remains.sharers.length === 0 ? (
-        <BranchTick remains={remains} isTicked={alsoBranch} onChange={setAlsoBranch} />
-      ) : null}
+      {lost ? <BranchTick remains={lost} isTicked={alsoBranch} onChange={setAlsoBranch} /> : null}
     </Frame>
   )
 }
 
 const ThrowAwayQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
-  const { title } = job
-  const sharer = remains?.sharers[0]
+  const { title, lines } = throwAwayQuestion(job, remains)
+  const lost = canThrowAway(remains) ? remains : null
 
   const handleThrowAway = () => {
     onClose()
-    if (!remains) return
-    void throwAwayBranch(job.id, remains).then((isGone) => isGone && closeJob(job.id, 'notNeeded', { canUndo: false }))
+    if (!lost) return
+    void throwAwayBranch(job.id, lost).then((isGone) => isGone && closeJob(job.id, 'notNeeded', { canUndo: false }))
   }
 
   return (
     <Frame
-      title={<Trans>Throw away the work of “{title}”?</Trans>}
-      description={
-        remains === undefined ? (
-          <p>
-            <Trans>Reading what is in its worktree…</Trans>
-          </p>
-        ) : remains === null ? (
-          <p>
-            <Trans>It has no worktree of its own any more, so there is nothing to throw away.</Trans>
-          </p>
-        ) : sharer === undefined ? (
-          <>
-            <RemainsLine remains={remains} />
-            <LossLines remains={remains} alsoBranch />
-            <p>
-              <Trans>The job goes to Finished as not needed. Its thread stays.</Trans>
-            </p>
-          </>
-        ) : (
-          <p>
-            <Trans>“{sharer}” works in the same worktree, so its files stay.</Trans>
-          </p>
-        )
-      }
+      title={title}
+      description={<Lines lines={lines} />}
       actions={
         <>
           <Cancel />
-          <Button variant='destructive' disabled={!remains || sharer !== undefined} onClick={handleThrowAway}>
+          <Button variant='destructive' disabled={lost === null} onClick={handleThrowAway}>
             <Trans>Throw away</Trans>
           </Button>
         </>
       }
     >
-      {remains && sharer === undefined && remains.only.length > 0 ? <CommitList only={remains.only} /> : null}
+      {lost && lost.only.length > 0 ? <CommitList only={lost.only} /> : null}
     </Frame>
   )
 }
@@ -638,10 +471,9 @@ const ReopenQuestion = ({ job, onClose }: QuestionProps) => {
       draftKey={`reopen:${job.id}`}
       notes={notes}
       onSend={(request) => {
-        const parts = [request.trim(), notes.length > 0 ? buildReviewPrompt(notes, { kind: 'local' }) : '']
         useReviewNotes.getState().removeSent(jobReviewKey(job.id), new Set(notes.map((note) => note.id)))
         useJobDialogs.getState().setReading(null)
-        return reopenJob(job.id, parts.filter((part) => part !== '').join('\n\n'))
+        return reopenJob(job.id, requestWithNotes(request, notes))
       }}
       onClose={onClose}
     />

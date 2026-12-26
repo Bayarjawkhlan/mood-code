@@ -1,20 +1,33 @@
 import { t } from '@lingui/core/macro'
 import type { InboxView, ScheduleRunView, ScheduleView } from '@mood-code/protocol'
+import { inboxCount } from '@/features/inbox/sections'
 import type { Inbox } from '@/features/inbox/types'
 import type { RunStatus, Schedule, ScheduleRun } from '@/features/schedules/types'
 
-export const inboxView = (inbox: Inbox): InboxView => {
-  // The phone app does not know jobs. Most that need the user have not failed, they wait for a decision.
+export type InboxJobs = {
+  // The job that needs the user, by its thread.
+  byThread: ReadonlyMap<string, string>
+  // Those with no thread that could stand for them.
+  alone: ReadonlyArray<string>
+}
+
+export const inboxView = (inbox: Inbox, { byThread, alone }: InboxJobs): InboxView => {
+  // An older phone app does not know jobs. Most that need the user have not failed, they wait for a decision.
   const entries = (section: keyof Inbox) =>
-    inbox[section].map(({ thread, reason }) => ({
-      threadId: thread.id,
-      reason: reason === 'job' ? ('question' as const) : reason
-    }))
+    inbox[section].map(({ thread, reason }) => {
+      const jobId = section === 'needsYou' ? byThread.get(thread.id) : undefined
+      return {
+        threadId: thread.id,
+        reason: reason === 'job' ? ('question' as const) : reason,
+        ...(jobId !== undefined && { jobId })
+      }
+    })
   return {
     needsYou: entries('needsYou'),
     working: entries('working'),
     unread: entries('unread'),
-    count: inbox.needsYou.length + inbox.unread.length
+    count: inboxCount(inbox) + alone.length,
+    ...(alone.length > 0 && { jobs: [...alone] })
   }
 }
 
@@ -24,7 +37,7 @@ export type RunContext = {
 }
 
 // The phone knows five outcomes, so the newer ones are sent as the nearest of them with the reason in words.
-const phoneStatus = (status: RunStatus): ScheduleRunView['status'] => {
+export const phoneStatus = (status: RunStatus): ScheduleRunView['status'] => {
   switch (status) {
     case 'queued':
       return 'running'

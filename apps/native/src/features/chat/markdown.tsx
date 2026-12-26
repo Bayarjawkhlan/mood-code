@@ -1,9 +1,10 @@
 import { type ReactNode, memo } from 'react'
 
-import { Linking, View } from 'react-native'
+import { Linking, ScrollView, View } from 'react-native'
 
 import { Txt } from '@/components/text'
 import { CodeBlock } from '@/features/chat/code-block'
+import { type Table, columnWidths, tableAt } from '@/features/chat/table'
 import { FONTS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
 
@@ -14,6 +15,7 @@ type Block =
   | { type: 'list'; ordered: boolean; items: { depth: number; marker: string; text: string }[] }
   | { type: 'quote'; text: string }
   | { type: 'rule' }
+  | { type: 'table'; table: Table }
 
 const FENCE = /^\s*(```|~~~)\s*([\w+#.-]*)/
 const HEADING = /^(#{1,6})\s+(.*)$/
@@ -58,6 +60,13 @@ function parseBlocks(source: string): Block[] {
     if (RULE.test(line)) {
       flush()
       blocks.push({ type: 'rule' })
+      continue
+    }
+    const table = tableAt(lines, index)
+    if (table) {
+      flush()
+      blocks.push({ type: 'table', table })
+      index = table.end - 1
       continue
     }
     const item = LIST_ITEM.exec(line)
@@ -149,6 +158,28 @@ function Paragraph({ text, style }: { text: string; style?: object }) {
   )
 }
 
+function TableBlock({ table }: { table: Table }) {
+  const theme = useTheme()
+  const widths = columnWidths(table)
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <View style={{ borderTopWidth: 0.5, borderTopColor: theme.separator }}>
+        {[table.head, ...table.rows].map((row, line) => (
+          <View key={line} style={{ flexDirection: 'row', borderBottomWidth: 0.5, borderBottomColor: theme.separator }}>
+            {row.map((cell, column) => (
+              <View key={column} style={{ width: widths[column], paddingVertical: 8, paddingRight: 14 }}>
+                <Txt variant='meta' selectable tone={line === 0 ? 'secondary' : 'primary'}>
+                  {line === 0 ? cell : <Inline text={cell} />}
+                </Txt>
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  )
+}
+
 function renderBlock(block: Block, index: number, color: { rule: string; secondary: string }): ReactNode {
   switch (block.type) {
     case 'paragraph':
@@ -167,6 +198,8 @@ function renderBlock(block: Block, index: number, color: { rule: string; seconda
       )
     case 'code':
       return <CodeBlock key={index} code={block.code} language={block.language} />
+    case 'table':
+      return <TableBlock key={index} table={block.table} />
     case 'rule':
       return <View key={index} style={{ height: 1, backgroundColor: color.rule, marginVertical: 6 }} />
     case 'quote':

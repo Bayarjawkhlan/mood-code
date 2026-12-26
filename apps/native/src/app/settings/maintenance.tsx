@@ -1,11 +1,9 @@
-import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 
-import { ServerTogglesPage } from '@/features/settings/server-settings'
-
-const SECTIONS = [{ title: msg`Updates`, keys: ['autoCheckUpdates', 'resumeAfterLimit'] }] as const
+import { ServerSettingsPage } from '@/features/settings/server-page'
+import { SERVER_PAGES } from '@/features/settings/server-rows'
 
 export default function MaintenanceScreen() {
   const { t } = useLingui()
-  return <ServerTogglesPage title={t`Maintenance`} sections={SECTIONS} />
+  return <ServerSettingsPage title={t`Maintenance`} sections={SERVER_PAGES.maintenance} />
 }

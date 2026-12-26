@@ -3,7 +3,7 @@ import { memo } from 'react'
 import { Pressable, View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
-import type { GitChangeKind, GitFileView } from '@mood-code/protocol'
+import type { ChangedFileView, GitChangeKind } from '@mood-code/protocol'
 
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
@@ -11,9 +11,10 @@ import { FONTS } from '@/theme/fonts'
 import type { Palette } from '@/theme/palette'
 import { useTheme } from '@/theme/use-theme'
 
+import { LineCounts } from './line-counts'
 import { CHANGE_LETTERS, fileName, folderOf, lineCounts } from './utils'
 
-function changeColor(theme: Palette, change: GitChangeKind) {
+export function changeColor(theme: Palette, change: GitChangeKind) {
   switch (change) {
     case 'modified':
       return theme.warning
@@ -27,8 +28,10 @@ function changeColor(theme: Palette, change: GitChangeKind) {
   }
 }
 
+export type ChangedFile = Pick<ChangedFileView, 'path' | 'oldPath' | 'change' | 'added' | 'removed'>
+
 type Props = {
-  file: GitFileView
+  file: ChangedFile
   last: boolean
   onPress: (path: string) => void
   // Set in the commit sheet: the row toggles whether the file is committed.
@@ -41,6 +44,7 @@ export const ChangeRow = memo(function ChangeRow({ file, last, onPress, chosen }
   const counts = lineCounts(file)
   const folder = folderOf(file.path)
   const choosing = chosen !== undefined
+  const oldPath = file.oldPath
   return (
     <Pressable
       onPress={() => onPress(file.path)}
@@ -61,7 +65,7 @@ export const ChangeRow = memo(function ChangeRow({ file, last, onPress, chosen }
           variant='meta'
           weight='semibold'
           color={changeColor(theme, file.change)}
-          style={{ width: 14, textAlign: 'center', fontFamily: FONTS.mono }}
+          style={{ minWidth: 14, textAlign: 'center', fontFamily: FONTS.mono }}
         >
           {CHANGE_LETTERS[file.change]}
         </Txt>
@@ -82,21 +86,14 @@ export const ChangeRow = memo(function ChangeRow({ file, last, onPress, chosen }
             <Txt variant='small' numberOfLines={1} style={{ fontFamily: FONTS.mono }}>
               {fileName(file.path)}
             </Txt>
-            {folder ? (
+            {folder || oldPath ? (
               <Txt variant='caption' tone='tertiary' numberOfLines={1} ellipsizeMode='head'>
-                {folder}
+                {oldPath ? t`from ${oldPath}` : folder}
               </Txt>
             ) : null}
           </View>
           {counts ? (
-            <>
-              <Txt variant='caption' color={theme.success}>
-                +{counts.added}
-              </Txt>
-              <Txt variant='caption' color={theme.danger}>
-                −{counts.removed}
-              </Txt>
-            </>
+            <LineCounts added={counts.added} removed={counts.removed} />
           ) : (
             <Txt variant='caption' tone='tertiary'>
               {t`binary`}

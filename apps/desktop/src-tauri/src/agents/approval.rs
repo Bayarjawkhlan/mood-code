@@ -489,6 +489,46 @@ fn with_reason(line: &str, pointer: &str, reason: &str) -> String {
     value.to_string()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Answerer<'a> {
+    Window,
+    Device(&'a str),
+    Coordinator(&'a str),
+    // The CLI took its request back, so nobody decided.
+    Cli,
+}
+
+// Ids and the decision only: what was asked must never reach a log.
+fn answer_line(
+    thread_id: &str,
+    request_id: &str,
+    decision: Option<ApprovalDecision>,
+    by: Answerer<'_>,
+) -> String {
+    let decision = match decision {
+        Some(ApprovalDecision::Once) => "allowed once",
+        Some(ApprovalDecision::Session) => "allowed for the thread",
+        Some(ApprovalDecision::Deny) => "denied",
+        None => "withdrawn",
+    };
+    let by = match by {
+        Answerer::Window => "this window".to_string(),
+        Answerer::Device(id) => format!("paired device {id}"),
+        Answerer::Coordinator(id) => format!("coordinator thread {id}"),
+        Answerer::Cli => "the CLI".to_string(),
+    };
+    format!("Approval {request_id} in thread {thread_id}: {decision} by {by}")
+}
+
+pub fn log_answer(
+    thread_id: &str,
+    request_id: &str,
+    decision: Option<ApprovalDecision>,
+    by: Answerer<'_>,
+) {
+    eprintln!("{}", answer_line(thread_id, request_id, decision, by));
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Ask {
     pub request_id: String,
@@ -692,6 +732,23 @@ fn clip(lines: Vec<String>) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_log_line_names_who_answered() {
+        let line = |decision, by| answer_line("t1", "r1", decision, by);
+        assert_eq!(
+            line(Some(ApprovalDecision::Once), Answerer::Device("d1")),
+            "Approval r1 in thread t1: allowed once by paired device d1"
+        );
+        assert_eq!(
+            line(Some(ApprovalDecision::Deny), Answerer::Coordinator("t0")),
+            "Approval r1 in thread t1: denied by coordinator thread t0"
+        );
+        assert_eq!(
+            line(None, Answerer::Cli),
+            "Approval r1 in thread t1: withdrawn by the CLI"
+        );
+    }
 
     #[test]
     fn bash_rules_match_the_command_or_its_prefix() {

@@ -87,7 +87,13 @@ export function FilterMenu({ header, allLabel, options, selectedId, onSelect, pl
         }}
       >
         {icon ? <Icon name={icon} size={15} color={textColor} /> : null}
-        <Txt variant='meta' weight={active ? 'medium' : 'regular'} color={textColor} numberOfLines={1}>
+        <Txt
+          variant='meta'
+          weight={active ? 'medium' : 'regular'}
+          color={textColor}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.4}
+        >
           {label}
         </Txt>
         <Icon name='chevronDown' size={11} color={active ? textColor : theme.textSecondary} weight='semibold' />

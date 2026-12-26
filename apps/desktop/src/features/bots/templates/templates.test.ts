@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
-import { countHidden } from '../hidden'
+import { countHidden } from '@mood-code/protocol/hidden'
 import type { BotTemplate } from '../types'
 import { BOT_NAMES, TEMPLATE_CATEGORIES } from './constants'
 import { BOT_TEMPLATES, freeBotName, searchPluginBots, searchTemplates } from './index'

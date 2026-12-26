@@ -963,6 +963,9 @@ export const openWave = (projectId: string | null, jobs: ReadonlyArray<Job>, vie
   return open.length > 0 ? Math.min(...open) : 1
 }
 
+export const runningCount = (views: ReadonlyMap<string, JobView>) =>
+  [...views.values()].filter((view) => view.holdsSlot).length
+
 export type FactoryState =
   | { kind: 'paused' }
   | { kind: 'empty' }

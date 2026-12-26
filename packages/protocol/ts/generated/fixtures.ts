@@ -542,10 +542,1849 @@ export const commands = [
     "environmentId": null
   },
   {
+    "type": "listComposerCommands",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    }
+  },
+  {
+    "type": "listComposerCommands",
+    "target": {
+      "type": "newThread",
+      "projectId": "proj-1",
+      "providerId": "claude:default"
+    }
+  },
+  {
+    "type": "listComposerCommands",
+    "target": {
+      "type": "newThread"
+    }
+  },
+  {
+    "type": "readComposerCommand",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    },
+    "name": "notes:standup"
+  },
+  {
+    "type": "searchFiles",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    },
+    "query": "app.ts"
+  },
+  {
+    "type": "searchFiles",
+    "target": {
+      "type": "newThread",
+      "projectId": "proj-1"
+    },
+    "query": "",
+    "limit": 40
+  },
+  {
+    "type": "getSuggestedPrompts",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "listQueued",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "editQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-1",
+    "text": "Run the tests too"
+  },
+  {
+    "type": "removeQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-1"
+  },
+  {
+    "type": "moveQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-2",
+    "beforeId": "q-1"
+  },
+  {
+    "type": "moveQueued",
+    "threadId": "thr-1",
+    "queuedId": "q-1",
+    "beforeId": null
+  },
+  {
+    "type": "sendQueuedNow",
+    "threadId": "thr-1",
+    "queuedId": "q-1"
+  },
+  {
+    "type": "getThreadChoice",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "setThreadChoice",
+    "threadId": "thr-1",
+    "model": {
+      "providerId": "claude:default",
+      "model": "opus",
+      "effort": "high"
+    }
+  },
+  {
+    "type": "setThreadChoice",
+    "threadId": "thr-1",
+    "access": "full"
+  },
+  {
+    "type": "getChanges",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "turn",
+      "turn": 2
+    }
+  },
+  {
+    "type": "getChanges",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "thread"
+    }
+  },
+  {
+    "type": "getChanges",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "uncommitted"
+    }
+  },
+  {
+    "type": "getChangePatch",
+    "threadId": "thr-1",
+    "scope": {
+      "type": "turn",
+      "turn": 2
+    },
+    "path": "src/app.ts"
+  },
+  {
+    "type": "sendReviewNotes",
+    "threadId": "thr-1",
+    "notes": [
+      {
+        "path": "src/app.ts",
+        "side": "new",
+        "from": 12,
+        "to": 13,
+        "quote": [
+          "const port = 80",
+          "listen(port)"
+        ],
+        "text": "Read the port from the settings."
+      },
+      {
+        "path": "src/old.ts",
+        "side": "old",
+        "from": 3,
+        "to": 3,
+        "quote": [
+          "return null"
+        ],
+        "text": "Why was this removed?"
+      }
+    ]
+  },
+  {
+    "type": "renameThread",
+    "threadId": "thr-1",
+    "title": "Port setting"
+  },
+  {
+    "type": "pinThread",
+    "threadId": "thr-1",
+    "pinned": true
+  },
+  {
+    "type": "forkThread",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "forkThread",
+    "threadId": "thr-1",
+    "itemId": "it-3"
+  },
+  {
+    "type": "rewindThread",
+    "threadId": "thr-1",
+    "itemId": "it-1",
+    "restoreFiles": true
+  },
+  {
     "type": "appUpdate"
   },
   {
     "type": "desktopUnpair"
+  },
+  {
+    "type": "listBots"
+  },
+  {
+    "type": "listBotThreads"
+  },
+  {
+    "type": "getBotHome",
+    "botId": "bot-1"
+  },
+  {
+    "type": "getBotPicture",
+    "botId": "bot-2"
+  },
+  {
+    "type": "openBotChat",
+    "botId": "bot-1",
+    "kind": "home"
+  },
+  {
+    "type": "openBotChat",
+    "botId": "bot-1",
+    "kind": "new"
+  },
+  {
+    "type": "setBotPaused",
+    "botId": "bot-1",
+    "paused": true
+  },
+  {
+    "type": "setBotMuted",
+    "botId": "bot-1",
+    "muted": true
+  },
+  {
+    "type": "markBotUnread",
+    "botId": "bot-1",
+    "unread": false
+  },
+  {
+    "type": "startBotSuggestion",
+    "botId": "bot-1",
+    "suggestionId": "sug-1"
+  },
+  {
+    "type": "dismissBotSuggestion",
+    "botId": "bot-1",
+    "suggestionId": "sug-1"
+  },
+  {
+    "type": "lookAroundNow",
+    "botId": "bot-1"
+  },
+  {
+    "type": "answerBotTrigger",
+    "botId": "bot-1",
+    "triggerId": "trg-2",
+    "approve": true,
+    "fingerprint": "5f0c2a9be1d47c38a6b1f0e2d3c49587"
+  },
+  {
+    "type": "answerBotTrigger",
+    "botId": "bot-1",
+    "triggerId": "trg-2",
+    "approve": false
+  },
+  {
+    "type": "setBotTriggerEnabled",
+    "botId": "bot-1",
+    "triggerId": "trg-1",
+    "enabled": false
+  },
+  {
+    "type": "setBotItemDone",
+    "botId": "bot-1",
+    "itemId": "item-1",
+    "done": true
+  },
+  {
+    "type": "handOverBotItem",
+    "botId": "bot-1",
+    "itemId": "item-1"
+  },
+  {
+    "type": "getJobBoard"
+  },
+  {
+    "type": "listFinishedJobs",
+    "offset": 50
+  },
+  {
+    "type": "listFinishedJobs",
+    "offset": 0,
+    "projectId": "p1",
+    "limit": 20
+  },
+  {
+    "type": "searchJobs",
+    "text": "csv",
+    "projectId": "p1"
+  },
+  {
+    "type": "getJob",
+    "jobId": "job-1"
+  },
+  {
+    "type": "getJobReport",
+    "jobId": "job-1"
+  },
+  {
+    "type": "getJobChanges",
+    "jobId": "job-1"
+  },
+  {
+    "type": "getJobChangePatch",
+    "jobId": "job-1",
+    "commit": "9fceb02d",
+    "path": "src/export.ts"
+  },
+  {
+    "type": "getJobOptions"
+  },
+  {
+    "type": "readJobList",
+    "text": "- One\n- Two"
+  },
+  {
+    "type": "addJobs",
+    "jobs": [
+      {
+        "title": "Add CSV export"
+      },
+      {
+        "title": "Fix the login",
+        "description": "It fails",
+        "projectId": "p1",
+        "recipe": "standard",
+        "kind": "small",
+        "review": false,
+        "choice": {
+          "providerId": "claude:default",
+          "model": "haiku",
+          "effort": null
+        },
+        "doneWhen": [
+          "A test covers it"
+        ],
+        "images": [
+          {
+            "name": "a.png",
+            "mediaType": "image/png",
+            "dataBase64": "aGk="
+          }
+        ]
+      }
+    ],
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "addJobFromThread",
+    "threadId": "thread-9"
+  },
+  {
+    "type": "addJobFromThread",
+    "threadId": "thread-9",
+    "requestId": "req-9"
+  },
+  {
+    "type": "addJobFollowUps",
+    "jobId": "job-1",
+    "at": 1766649000000,
+    "picks": [
+      0
+    ],
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "copyJob",
+    "jobId": "job-1"
+  },
+  {
+    "type": "copyJob",
+    "jobId": "job-1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "editJob",
+    "jobId": "job-1",
+    "edit": {
+      "title": "Export as CSV",
+      "points": [
+        {
+          "id": "c1",
+          "text": "A test covers it"
+        },
+        {
+          "text": "The docs say so"
+        }
+      ],
+      "usualChoice": true
+    }
+  },
+  {
+    "type": "getJobWhen",
+    "jobId": "job-1"
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "room"
+    }
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "wave",
+      "wave": 2
+    },
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "after",
+      "jobIds": [
+        "job-2"
+      ]
+    }
+  },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": {
+      "type": "at",
+      "at": 1766700000000
+    },
+    "runsOnAuto": true
+  },
+  {
+    "type": "previewJob",
+    "jobId": "job-1",
+    "action": "merge"
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "start"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "start",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "startAsMine",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "unqueue"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "goOnWithout"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "pause"
+    },
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "stop",
+      "lookId": "look-1",
+      "loses": "worktreeAndBranch"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "handIn"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "stopForReview"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "answerPlan",
+      "at": 1766641000000,
+      "approve": true
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "answerPlan",
+      "at": 1766641000000,
+      "approve": false,
+      "text": "Do the tests first"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "allowCheck",
+      "tree": "4b825dc6",
+      "at": 1766647000000
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "checkAgain"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "takeAsIs",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "text": "Escape the quotes",
+      "notes": [
+        {
+          "path": "src/export.ts",
+          "side": "new",
+          "from": 3,
+          "to": 3,
+          "quote": [
+            "const a = 1"
+          ],
+          "text": "Name it"
+        }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "notes": [
+        {
+          "path": "src/export.ts",
+          "side": "new",
+          "from": 3,
+          "to": 3,
+          "quote": [
+            "const a = 1"
+          ],
+          "text": "Name it"
+        }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "merge",
+      "lookId": "look-1",
+      "commit": "9fceb02d",
+      "target": "main",
+      "asIs": true
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "letAgentMerge",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "cancelMerge"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "finish",
+      "lookId": "look-1",
+      "deleteWork": false
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "close",
+      "how": "anotherWay"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "throwAway",
+      "lookId": "look-1"
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "delete"
+    }
+  },
+  {
+    "type": "undoJobMove",
+    "undoId": "undo-1"
+  },
+  {
+    "type": "undoJobMove",
+    "undoId": "undo-1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "previewJobsMerge",
+    "projectId": "p1"
+  },
+  {
+    "type": "previewJobsMerge",
+    "projectId": "p1",
+    "branch": "landing/2026-12-25"
+  },
+  {
+    "type": "mergeJobs",
+    "projectId": "p1",
+    "lookId": "look-2"
+  },
+  {
+    "type": "cancelJobsMerge",
+    "projectId": "p1",
+    "branch": "landing/2026-12-25"
+  },
+  {
+    "type": "undoJobsMerge",
+    "projectId": "p1",
+    "commit": "b7e23ec2"
+  },
+  {
+    "type": "keepJobsMerge",
+    "projectId": "p1",
+    "commit": "b7e23ec2"
+  },
+  {
+    "type": "setJobFactory",
+    "paused": true
+  },
+  {
+    "type": "setJobFactory",
+    "total": 4,
+    "perProject": 2
+  },
+  {
+    "type": "dismissJobsAway"
+  },
+  {
+    "type": "getIssueSources"
+  },
+  {
+    "type": "listIssues",
+    "source": {
+      "type": "github",
+      "projectId": "p1"
+    },
+    "filter": {
+      "status": "open",
+      "search": "export",
+      "sort": "updated",
+      "labels": [
+        "bug"
+      ],
+      "assignedToMe": true
+    }
+  },
+  {
+    "type": "listIssues",
+    "source": {
+      "type": "linear",
+      "teamId": "team-1"
+    },
+    "filter": {
+      "status": "backlog",
+      "createdByMe": true
+    },
+    "after": "cursor-1"
+  },
+  {
+    "type": "listIssueLabels",
+    "projectId": "p1"
+  },
+  {
+    "type": "getIssue",
+    "issue": {
+      "type": "github",
+      "projectId": "p1",
+      "number": 12
+    }
+  },
+  {
+    "type": "getIssue",
+    "issue": {
+      "type": "linear",
+      "id": "lin-1"
+    }
+  },
+  {
+    "type": "addJobsFromIssues",
+    "issues": [
+      {
+        "type": "github",
+        "projectId": "p1",
+        "number": 12
+      },
+      {
+        "type": "linear",
+        "id": "lin-1"
+      }
+    ],
+    "projectId": "p1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "getTranscript",
+    "threadId": "thr-1",
+    "around": "item-12",
+    "limit": 50
+  },
+  {
+    "type": "getTranscript",
+    "threadId": "thr-1",
+    "after": "item-40"
+  },
+  {
+    "type": "getAutomation",
+    "scheduleId": "sch-1"
+  },
+  {
+    "type": "listAutomationTemplates"
+  },
+  {
+    "type": "newAutomationDraft"
+  },
+  {
+    "type": "newAutomationDraft",
+    "templateId": "morning-summary",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "reviewAutomation",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "reviewAutomation",
+    "scheduleId": "sch-1",
+    "draft": {
+      "name": "Nightly",
+      "description": "",
+      "instructions": "Run the tests.",
+      "place": {
+        "type": "folder",
+        "path": "/Users/me/notes"
+      },
+      "workspace": "checkout",
+      "runsOn": "env-1",
+      "choice": {
+        "providerId": "claude:default",
+        "model": null,
+        "effort": null
+      },
+      "access": "supervised",
+      "triggers": [
+        {
+          "id": "a",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "minutes",
+              "every": 15
+            }
+          }
+        },
+        {
+          "id": "b",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "hourly",
+              "minute": 5
+            }
+          }
+        },
+        {
+          "id": "c",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "daily",
+              "hour": 2,
+              "minute": 30
+            }
+          }
+        },
+        {
+          "id": "d",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekdays",
+              "hour": 9,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "id": "e",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "monthly",
+              "day": 1,
+              "hour": 9,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "id": "f",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "custom",
+              "cron": "0 9 * * 1-5"
+            }
+          }
+        },
+        {
+          "id": "g",
+          "when": {
+            "type": "once",
+            "at": 1765152000000
+          }
+        },
+        {
+          "id": "h",
+          "when": {
+            "type": "webCall"
+          }
+        },
+        {
+          "id": "i",
+          "when": {
+            "type": "after",
+            "scheduleId": "sch-1",
+            "outcome": "succeeded"
+          }
+        }
+      ],
+      "missed": {
+        "type": "skip"
+      },
+      "overlap": "wait",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "continue",
+      "ifAsked": "wait",
+      "tell": "never"
+    }
+  },
+  {
+    "type": "createAutomation",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "createAutomation",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "templateId": "flaky-tests",
+    "paused": true
+  },
+  {
+    "type": "saveAutomation",
+    "scheduleId": "sch-1",
+    "version": "5d41402abc4b2a76",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "testAutomation",
+    "draft": {
+      "name": "",
+      "description": "",
+      "instructions": "",
+      "place": {
+        "type": "noFolder"
+      },
+      "workspace": "none",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": null,
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [],
+      "missed": {
+        "type": "run"
+      },
+      "overlap": "skip",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "testAutomation",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41",
+    "scheduleId": "sch-1",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "templateId": "flaky-tests",
+    "triggerId": "tr-2"
+  },
+  {
+    "type": "duplicateAutomation",
+    "scheduleId": "sch-1"
+  },
+  {
+    "type": "duplicateAutomation",
+    "scheduleId": "sch-1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  {
+    "type": "deleteAutomation",
+    "scheduleId": "sch-1"
+  },
+  {
+    "type": "setAutomationSuggests",
+    "scheduleId": "sch-1",
+    "suggests": true
+  },
+  {
+    "type": "answerAutomationImprovement",
+    "scheduleId": "sch-1",
+    "apply": true,
+    "fingerprint": "5d41402abc4b2a76"
+  },
+  {
+    "type": "setSchedulesPaused",
+    "paused": true
+  },
+  {
+    "type": "getAutomationProposal",
+    "threadId": "thr-1",
+    "proposalId": "prop-1"
+  },
+  {
+    "type": "answerAutomationProposal",
+    "threadId": "thr-1",
+    "proposalId": "prop-1",
+    "approve": true,
+    "fingerprint": "5d41402abc4b2a76"
+  },
+  {
+    "type": "answerAutomationProposal",
+    "threadId": "thr-1",
+    "proposalId": "prop-1",
+    "approve": false
+  },
+  {
+    "type": "listBotTriggers"
+  },
+  {
+    "type": "getProject",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "getProjectPicture",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "listFolders",
+    "path": ""
+  },
+  {
+    "type": "listFolders",
+    "path": "work",
+    "environmentId": "env-1"
+  },
+  {
+    "type": "addProject",
+    "path": "work/api"
+  },
+  {
+    "type": "addProject",
+    "path": "server",
+    "environmentId": "env-1"
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "name",
+      "name": "Mood"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "shortName",
+      "shortName": "MC"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "shortName",
+      "shortName": null
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "color",
+      "color": "teal"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "icon",
+      "icon": "rocket"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "icon",
+      "icon": null
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "pinned",
+      "pinned": true
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "hidden",
+      "hidden": true
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "archived",
+      "archived": false
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "model",
+      "model": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      }
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "access",
+      "access": "autoEdits"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "followLast"
+    }
+  },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "worktreeDefault",
+      "on": false
+    }
+  },
+  {
+    "type": "previewProjectRemoval",
+    "projectId": "proj-1"
+  },
+  {
+    "type": "removeProject",
+    "projectId": "proj-1",
+    "lookId": "look-1"
+  },
+  {
+    "type": "listWorktrees"
+  },
+  {
+    "type": "listWorktrees",
+    "projectId": "proj-1",
+    "withSize": true
+  },
+  {
+    "type": "previewWorktreeRemoval",
+    "worktree": {
+      "type": "thread",
+      "threadId": "thr-1"
+    }
+  },
+  {
+    "type": "previewWorktreeRemoval",
+    "worktree": {
+      "type": "listed",
+      "projectId": "proj-1",
+      "worktreeId": "9f2c4b1a"
+    }
+  },
+  {
+    "type": "removeWorktree",
+    "worktree": {
+      "type": "thread",
+      "threadId": "thr-1"
+    },
+    "lookId": "look-1"
+  },
+  {
+    "type": "previewWorktreeMerge",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "mergeWorktree",
+    "threadId": "thr-1",
+    "lookId": "look-2",
+    "squash": true,
+    "removeWorktree": true,
+    "requestId": "req-10",
+    "deleteBranch": false
+  },
+  {
+    "type": "mergeIntoParent",
+    "threadId": "thr-2"
+  },
+  {
+    "type": "keepWorktree",
+    "worktree": {
+      "type": "listed",
+      "projectId": "proj-1",
+      "worktreeId": "9f2c4b1a"
+    },
+    "keep": true
+  },
+  {
+    "type": "bringBackWorktree",
+    "threadId": "thr-1"
+  },
+  {
+    "type": "searchThreads",
+    "query": "csv export"
+  },
+  {
+    "type": "searchThreads",
+    "query": "csv export",
+    "client": "phone-1"
+  },
+  {
+    "type": "searchThreads",
+    "query": "csv export",
+    "cursor": "[1,1765065600000,\"thr-9\"]",
+    "limit": 20,
+    "environmentId": "env-1"
+  },
+  {
+    "type": "searchInFiles",
+    "projectId": "proj-1",
+    "searchId": 1,
+    "query": {
+      "pattern": "TODO"
+    }
+  },
+  {
+    "type": "searchInFiles",
+    "projectId": "proj-1",
+    "searchId": 2,
+    "query": {
+      "pattern": "fn \\w+",
+      "matchCase": true,
+      "wholeWord": true,
+      "isRegex": true,
+      "include": [
+        "src/**"
+      ],
+      "exclude": [
+        "*.lock"
+      ]
+    }
+  },
+  {
+    "type": "cancelSearchInFiles",
+    "projectId": "proj-1",
+    "searchId": 2
+  },
+  {
+    "type": "searchInFiles",
+    "projectId": "proj-1",
+    "searchId": 3,
+    "query": {
+      "pattern": "TODO"
+    },
+    "client": "phone-1"
+  },
+  {
+    "type": "cancelSearchInFiles",
+    "projectId": "proj-1",
+    "searchId": 3,
+    "client": "phone-1"
+  },
+  {
+    "type": "searchSessions",
+    "query": ""
+  },
+  {
+    "type": "searchSessions",
+    "query": "login",
+    "source": "codex",
+    "offset": 50,
+    "limit": 50
+  },
+  {
+    "type": "getSession",
+    "source": "claude",
+    "id": "0c9d"
+  },
+  {
+    "type": "getSession",
+    "source": "codex",
+    "id": "7f1e",
+    "before": 120
+  },
+  {
+    "type": "importSession",
+    "source": "claude",
+    "id": "0c9d",
+    "place": {
+      "type": "folder"
+    },
+    "resume": true
+  },
+  {
+    "type": "importSession",
+    "source": "gemini",
+    "id": "1a2b",
+    "place": {
+      "type": "noProject"
+    },
+    "resume": false
+  },
+  {
+    "type": "importSession",
+    "source": "opencode",
+    "id": "1a2c",
+    "place": {
+      "type": "project",
+      "projectId": "proj-1"
+    },
+    "resume": false
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "number",
+      "key": "autoSettleDays",
+      "value": 14
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "pick",
+      "key": "mergeWith",
+      "value": "squash"
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "fallbackChain",
+      "steps": [
+        {
+          "providerId": "claude:work",
+          "model": null
+        },
+        {
+          "providerId": "codex:default",
+          "model": "gpt-6"
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "fallbackChain",
+      "steps": [],
+      "seen": [
+        {
+          "providerId": "claude:work",
+          "model": null
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "snoozePresets",
+      "presets": [
+        {
+          "type": "after",
+          "minutes": 60
+        },
+        {
+          "type": "at",
+          "day": "tomorrow",
+          "time": "09:00"
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "snoozePresets",
+      "presets": [
+        {
+          "type": "after",
+          "minutes": 60
+        }
+      ],
+      "seen": [
+        {
+          "type": "after",
+          "minutes": 30
+        }
+      ]
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "helper",
+      "role": "threadTitles",
+      "providerId": "claude:default",
+      "model": "haiku"
+    }
+  },
+  {
+    "type": "setServerSetting",
+    "change": {
+      "setting": "helper",
+      "role": "jobReviews",
+      "providerId": null,
+      "model": null
+    }
+  },
+  {
+    "type": "listAccountModels",
+    "providerId": "claude:default"
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "favorite",
+      "favorite": true
+    }
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "hidden",
+      "hidden": false
+    }
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "moveUp"
+    }
+  },
+  {
+    "type": "setAccountModel",
+    "providerId": "claude:default",
+    "model": "opus",
+    "change": {
+      "type": "moveDown"
+    }
+  },
+  {
+    "type": "listSimulators"
+  },
+  {
+    "type": "openSimulator",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"
+  },
+  {
+    "type": "shutDownSimulator",
+    "deviceId": "Medium_Phone_API_35"
+  },
+  {
+    "type": "watchSimulator",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"
+  },
+  {
+    "type": "watchSimulator",
+    "deviceId": "Medium_Phone_API_35",
+    "maxSide": 800
+  },
+  {
+    "type": "unwatchSimulator"
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "tap",
+      "x": 0.5,
+      "y": 0.25
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "swipe",
+      "fromX": 0.5,
+      "fromY": 0.75,
+      "toX": 0.5,
+      "toY": 0.25
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "text",
+      "text": "--help"
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "key",
+      "key": "home"
+    }
+  },
+  {
+    "type": "sendSimulatorInput",
+    "deviceId": "Medium_Phone_API_35",
+    "input": {
+      "type": "openUrl",
+      "url": "https://example.com"
+    }
+  },
+  {
+    "type": "registerPush",
+    "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
+    "events": [
+      "finished",
+      "needsInput",
+      "failed",
+      "usageLimit"
+    ]
+  },
+  {
+    "type": "unregisterPush"
+  },
+  {
+    "type": "getPush"
+  },
+  {
+    "type": "openPush",
+    "id": "b3b1c8f0a4a14f0f9b8f4a2d6c1e7a55"
+  },
+  {
+    "type": "setAppActive",
+    "active": false
   }
 ] satisfies Array<Command>
 
@@ -618,6 +2457,13 @@ export const results = [
         "runsOn": {
           "environmentId": "env-1",
           "name": "Linux box"
+        },
+        "actions": {
+          "rename": true,
+          "pin": true,
+          "fork": true,
+          "forkFromPrompt": false,
+          "rewind": "none"
         }
       },
       {
@@ -694,6 +2540,17 @@ export const results = [
         "imageCount": 1,
         "workFold": {
           "durationMs": 96000
+        },
+        "turnChanges": {
+          "turn": 0,
+          "files": 2,
+          "added": 14,
+          "removed": 3
+        },
+        "actions": {
+          "rewind": true,
+          "restoreFiles": true,
+          "fork": true
         }
       },
       {
@@ -1393,6 +3250,11 @@ export const results = [
         {
           "threadId": "t3",
           "reason": "failed"
+        },
+        {
+          "threadId": "t4",
+          "reason": "question",
+          "jobId": "job-1"
         }
       ],
       "working": [
@@ -1407,7 +3269,10 @@ export const results = [
           "reason": "done"
         }
       ],
-      "count": 3
+      "count": 5,
+      "jobs": [
+        "job-2"
+      ]
     }
   },
   {
@@ -1611,7 +3476,8 @@ export const results = [
             "requestId": "a1",
             "kind": "command",
             "tool": "Bash",
-            "detail": "ls"
+            "detail": "ls",
+            "truncated": true
           }
         ],
         "questions": []
@@ -1767,6 +3633,208 @@ export const results = [
     "type": "setRunsOn"
   },
   {
+    "type": "listComposerCommands",
+    "commands": [
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the turn",
+        "kind": "command",
+        "argumentHint": "<question>"
+      },
+      {
+        "name": "design-review",
+        "description": "Reviews a design",
+        "kind": "skill",
+        "argumentHint": null
+      },
+      {
+        "name": "notes:standup",
+        "description": "Standup · Notes",
+        "kind": "command",
+        "argumentHint": null,
+        "inserts": true
+      }
+    ]
+  },
+  {
+    "type": "readComposerCommand",
+    "text": "Write my standup from yesterday's commits."
+  },
+  {
+    "type": "searchFiles",
+    "files": [
+      {
+        "path": "src/app.ts",
+        "kind": "file",
+        "mention": "@src/app.ts"
+      },
+      {
+        "path": "src/my app",
+        "kind": "directory",
+        "mention": "@\"src/my app/\""
+      }
+    ],
+    "hasMore": true
+  },
+  {
+    "type": "getSuggestedPrompts",
+    "prompts": [
+      "Run the tests",
+      "Commit this"
+    ]
+  },
+  {
+    "type": "listQueued",
+    "queue": [
+      {
+        "id": "q-1",
+        "text": "Run the tests",
+        "imageCount": 0
+      },
+      {
+        "id": "q-2",
+        "text": "Match this mock",
+        "textTruncated": true,
+        "imageCount": 2
+      }
+    ]
+  },
+  {
+    "type": "editQueued"
+  },
+  {
+    "type": "removeQueued"
+  },
+  {
+    "type": "moveQueued"
+  },
+  {
+    "type": "sendQueuedNow"
+  },
+  {
+    "type": "getThreadChoice",
+    "choice": {
+      "providerId": "claude:default",
+      "model": "opus",
+      "effort": "high",
+      "access": "autoEdits"
+    },
+    "providers": [
+      {
+        "id": "claude:default",
+        "name": "Claude Code",
+        "agent": "claude",
+        "models": [
+          {
+            "id": "opus",
+            "name": "Opus",
+            "efforts": [
+              "low",
+              "high"
+            ],
+            "defaultEffort": null
+          }
+        ]
+      }
+    ],
+    "canChangeAccess": true
+  },
+  {
+    "type": "setThreadChoice",
+    "choice": {
+      "providerId": "claude:default",
+      "model": null,
+      "effort": null,
+      "access": "full"
+    }
+  },
+  {
+    "type": "getChanges",
+    "changes": {
+      "files": [
+        {
+          "path": "src/app.ts",
+          "change": "modified",
+          "added": 4,
+          "removed": 1,
+          "binary": false
+        },
+        {
+          "path": "src/new.ts",
+          "oldPath": "src/old.ts",
+          "change": "renamed",
+          "added": 0,
+          "removed": 0,
+          "binary": false
+        },
+        {
+          "path": "logo.png",
+          "change": "added",
+          "added": null,
+          "removed": null,
+          "binary": true
+        }
+      ],
+      "total": 3,
+      "added": 4,
+      "removed": 1,
+      "omitted": 0,
+      "tooLarge": 0,
+      "live": false
+    }
+  },
+  {
+    "type": "getChangePatch",
+    "path": "src/app.ts",
+    "patch": "@@ -1 +1 @@\n-old\n+new\n",
+    "binary": false,
+    "truncated": false
+  },
+  {
+    "type": "getChangePatch",
+    "path": "logo.png",
+    "patch": null,
+    "binary": true,
+    "truncated": false
+  },
+  {
+    "type": "sendReviewNotes",
+    "disposition": "queued"
+  },
+  {
+    "type": "renameThread",
+    "title": "Port setting"
+  },
+  {
+    "type": "pinThread"
+  },
+  {
+    "type": "forkThread",
+    "threadId": "thr-9"
+  },
+  {
+    "type": "rewindThread",
+    "prompt": {
+      "text": "Match this mock",
+      "images": [
+        {
+          "name": "mock.png",
+          "mediaType": "image/png",
+          "dataBase64": "iVBORw0KGgo="
+        }
+      ],
+      "imagesOmitted": 0
+    },
+    "filesRestored": true,
+    "filesProblem": null
+  },
+  {
+    "type": "rewindThread",
+    "prompt": null,
+    "filesRestored": true,
+    "filesProblem": null
+  },
+  {
     "type": "appUpdate",
     "version": "0.4.0"
   },
@@ -1776,6 +3844,3085 @@ export const results = [
   },
   {
     "type": "desktopUnpair"
+  },
+  {
+    "type": "listBots",
+    "bots": [
+      {
+        "id": "bot-1",
+        "handle": "moss",
+        "name": "Moss",
+        "face": {
+          "type": "drawn",
+          "character": "curious",
+          "color": "green"
+        },
+        "paused": false,
+        "muted": false,
+        "unread": true,
+        "ring": "needsYou",
+        "activity": "Answering",
+        "activityAt": 1766600000000,
+        "needsYou": 2,
+        "workersRunning": 1,
+        "newSuggestions": 3,
+        "folderGone": false,
+        "agentMissing": false
+      },
+      {
+        "id": "bot-2",
+        "handle": "fern",
+        "name": "Fern",
+        "face": {
+          "type": "picture",
+          "pictureId": "1k2j3h"
+        },
+        "paused": true,
+        "muted": true,
+        "unread": false,
+        "ring": "snoozed",
+        "activity": "Watches the release notes.",
+        "activityAt": null,
+        "needsYou": 0,
+        "workersRunning": 0,
+        "newSuggestions": 0,
+        "folderGone": true,
+        "agentMissing": true
+      }
+    ]
+  },
+  {
+    "type": "listBotThreads",
+    "threads": [
+      {
+        "id": "thr-b1",
+        "projectId": null,
+        "title": "Moss",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "chat",
+          "botId": "bot-1",
+          "isHome": true
+        }
+      },
+      {
+        "id": "thr-b2",
+        "projectId": null,
+        "title": "cors#12 Preflight",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "chat",
+          "botId": "bot-1",
+          "isHome": false,
+          "link": "https://github.com/rs/cors/issues/12"
+        }
+      },
+      {
+        "id": "thr-b3",
+        "projectId": null,
+        "title": "Moss",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "look",
+          "botId": "bot-1"
+        }
+      }
+    ]
+  },
+  {
+    "type": "listThreads",
+    "threads": [
+      {
+        "id": "thr-b4",
+        "projectId": "prj-1",
+        "title": "Fix the preflight",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1766600000000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "",
+        "bot": {
+          "role": "worker",
+          "botId": "bot-1",
+          "source": "github",
+          "requester": "octocat"
+        }
+      }
+    ]
+  },
+  {
+    "type": "getTranscript",
+    "items": [
+      {
+        "kind": "user",
+        "id": "it-b1",
+        "text": "[GitHub] octocat mentioned you in rs/cors#12",
+        "imageCount": 0,
+        "request": {
+          "source": "github",
+          "requester": "octocat",
+          "trigger": null,
+          "reference": "rs/cors#12",
+          "url": "https://github.com/rs/cors/issues/12",
+          "text": "Why does the preflight fail?",
+          "asker": "asker",
+          "access": "supervised"
+        }
+      }
+    ],
+    "hasMore": false,
+    "epoch": "boot:0"
+  },
+  {
+    "type": "getBotHome",
+    "home": {
+      "botId": "bot-1",
+      "purpose": "Looks after the cors library.",
+      "agent": "Claude Code · Work",
+      "model": null,
+      "accessOwner": "auto",
+      "accessOthers": "supervised",
+      "projects": [
+        "cors"
+      ],
+      "waiting": [
+        {
+          "threadId": "thr-b4",
+          "title": "Fix the preflight",
+          "request": {
+            "source": "github",
+            "requester": "octocat",
+            "trigger": null,
+            "reference": "rs/cors#12",
+            "url": "https://github.com/rs/cors/issues/12",
+            "text": null,
+            "asker": "asker",
+            "access": "supervised"
+          },
+          "access": "supervised",
+          "approvals": [
+            {
+              "requestId": "req-1",
+              "kind": "command",
+              "tool": "Bash",
+              "detail": "go test ./..."
+            }
+          ],
+          "questions": []
+        },
+        {
+          "threadId": "thr-b1",
+          "title": "Moss",
+          "request": null,
+          "access": "auto",
+          "approvals": [
+            {
+              "requestId": "req-2",
+              "kind": "command",
+              "tool": "Bash",
+              "detail": "git push"
+            }
+          ],
+          "questions": []
+        }
+      ],
+      "suggestions": [
+        {
+          "id": "sug-1",
+          "title": "Answer issue 12",
+          "why": "It has been open for a week.",
+          "link": "https://github.com/rs/cors/issues/12",
+          "at": 1766600000000
+        }
+      ],
+      "looksEveryHours": 4,
+      "lastLook": {
+        "at": 1766600000000,
+        "status": "done",
+        "outcome": "1 suggestion · $0.04",
+        "threadId": "thr-b3"
+      },
+      "board": [
+        {
+          "id": "item-1",
+          "column": "needsYou",
+          "title": "Fix the preflight",
+          "note": "Only for wildcard origins.",
+          "link": null,
+          "askedBy": "octocat",
+          "threadId": "thr-b4",
+          "stale": false,
+          "canHandOver": true,
+          "comments": [
+            {
+              "byOwner": true,
+              "text": "Keep the API as it is.",
+              "at": 1766600000000
+            }
+          ],
+          "commentCount": 1,
+          "updatedAt": 1766600000000
+        },
+        {
+          "id": "item-2",
+          "column": "done",
+          "title": "Write the notes",
+          "note": "Long",
+          "noteTruncated": true,
+          "link": "https://example.com/",
+          "askedBy": null,
+          "threadId": null,
+          "stale": false,
+          "canHandOver": false,
+          "comments": [],
+          "commentCount": 0,
+          "updatedAt": 1766500000000
+        }
+      ],
+      "doneOmitted": 0,
+      "channels": [
+        {
+          "source": "github",
+          "state": "listening",
+          "repos": [
+            "rs/cors"
+          ],
+          "message": null
+        }
+      ],
+      "triggers": [
+        {
+          "id": "trg-1",
+          "name": "Weekday triage",
+          "kind": "schedule",
+          "when": "Every weekday at 09:00",
+          "prompt": "Triage the issues opened since yesterday.",
+          "promptTruncated": true,
+          "worksIn": {
+            "type": "chat"
+          },
+          "access": "auto",
+          "enabled": true,
+          "proposedBy": null,
+          "nextRunAt": 1766700000000,
+          "lastRun": {
+            "at": 1766600000000,
+            "status": "done",
+            "threadId": "thr-b1"
+          }
+        },
+        {
+          "id": "trg-2",
+          "name": "CI fixer",
+          "kind": "github",
+          "when": "GitHub · CI failed · rs/cors",
+          "prompt": "Find out why",
+          "fingerprint": "5f0c2a9be1d47c38a6b1f0e2d3c49587",
+          "worksIn": {
+            "type": "worktree",
+            "projectName": "cors"
+          },
+          "access": "supervised",
+          "enabled": true,
+          "proposedBy": "octocat",
+          "nextRunAt": null,
+          "lastRun": null
+        },
+        {
+          "id": "trg-3",
+          "name": "Asked in Slack",
+          "kind": "slack",
+          "when": "Slack · dev",
+          "prompt": "Do what the message asks.",
+          "worksIn": {
+            "type": "worktree",
+            "projectName": "cors"
+          },
+          "pullRequestsIn": "rs/cors",
+          "access": "supervised",
+          "enabled": true,
+          "proposedBy": null,
+          "nextRunAt": null,
+          "lastRun": null
+        }
+      ]
+    }
+  },
+  {
+    "type": "getBotPicture",
+    "pictureId": "1k2j3h",
+    "mediaType": "image/png",
+    "dataBase64": "iVBORw0KGgo="
+  },
+  {
+    "type": "openBotChat",
+    "threadId": "thr-b1"
+  },
+  {
+    "type": "setBotPaused"
+  },
+  {
+    "type": "setBotMuted"
+  },
+  {
+    "type": "markBotUnread"
+  },
+  {
+    "type": "startBotSuggestion",
+    "threadId": "thr-b5",
+    "text": "Answer issue 12 in rs/cors."
+  },
+  {
+    "type": "dismissBotSuggestion"
+  },
+  {
+    "type": "lookAroundNow"
+  },
+  {
+    "type": "answerBotTrigger"
+  },
+  {
+    "type": "setBotTriggerEnabled"
+  },
+  {
+    "type": "setBotItemDone"
+  },
+  {
+    "type": "handOverBotItem",
+    "threadId": "thr-b1"
+  },
+  {
+    "type": "getJobBoard",
+    "state": {
+      "factory": {
+        "paused": false,
+        "state": "full",
+        "text": "The next job starts when one of 3 ends.",
+        "running": 3,
+        "total": 3,
+        "perProject": 2,
+        "limitMax": 10
+      },
+      "counts": {
+        "pending": 1,
+        "waiting": 0,
+        "implementing": 1,
+        "needsYou": 0,
+        "toReview": 1,
+        "finished": 12
+      },
+      "projects": [
+        {
+          "projectId": "p1",
+          "mode": "collect",
+          "modeLabel": "Collect on a landing branch",
+          "hasCheck": true,
+          "review": true,
+          "sharesFolder": false,
+          "ready": 2,
+          "canMergeAll": true,
+          "merging": null,
+          "landingBranches": [
+            {
+              "branch": "landing/2026-12-25",
+              "base": "main",
+              "jobs": 2,
+              "merging": false,
+              "problem": "Not merged: the check failed"
+            }
+          ],
+          "lastMerge": {
+            "commit": "b7e23ec2",
+            "target": "main",
+            "at": 1766650000000,
+            "jobs": [
+              {
+                "jobId": "job-1",
+                "title": "Add CSV export"
+              }
+            ],
+            "undoing": false,
+            "problem": null
+          }
+        }
+      ],
+      "away": {
+        "from": 1766600000000,
+        "readyText": "1 job is ready to look at",
+        "needsYouText": "Nothing needs you",
+        "spentText": "$0.42, 3m of agent work",
+        "ready": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "Built the export"
+          }
+        ],
+        "needsYou": [],
+        "merged": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "main"
+          }
+        ],
+        "added": 0,
+        "next": {
+          "type": "job",
+          "jobId": "job-1",
+          "title": "Add CSV export"
+        }
+      }
+    },
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ]
+      },
+      {
+        "id": "job-2",
+        "title": "Fix the login",
+        "projectId": "p1",
+        "column": "implementing",
+        "group": null,
+        "wave": 1,
+        "sort": [
+          1766650100000,
+          4,
+          1766640000001
+        ],
+        "kind": "small",
+        "kindLabel": "Small change",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "now"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "skipped"
+          }
+        ],
+        "reason": null,
+        "tags": [
+          {
+            "kind": "textBy",
+            "text": "Text by ana-k",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": null,
+        "workedMs": 184000,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": "thread-10",
+        "open": true,
+        "readOnly": false,
+        "main": null,
+        "actions": [
+          "pause",
+          "stop",
+          "handIn",
+          "stopForReview"
+        ],
+        "note": "Writing the test"
+      },
+      {
+        "id": "job-3",
+        "title": "Tidy the readme",
+        "projectId": null,
+        "column": "pending",
+        "group": null,
+        "wave": null,
+        "sort": [
+          -1,
+          0,
+          1766640000002
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [],
+        "reason": {
+          "kind": "noProject",
+          "text": "Its project was removed",
+          "warn": true
+        },
+        "tags": [],
+        "agent": null,
+        "model": null,
+        "workedMs": 0,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": null,
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "pickProject",
+          "label": "Pick a project"
+        },
+        "actions": [
+          "pickProject",
+          "start",
+          "queue",
+          "close",
+          "delete"
+        ]
+      }
+    ],
+    "omitted": 0
+  },
+  {
+    "type": "listFinishedJobs",
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ]
+      }
+    ],
+    "hasMore": true
+  },
+  {
+    "type": "searchJobs",
+    "cards": [],
+    "hasMore": false
+  },
+  {
+    "type": "getJob",
+    "job": {
+      "card": {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ]
+      },
+      "reasonText": "Ready for you to look at",
+      "description": "Export the table as CSV.",
+      "descriptionTruncated": false,
+      "quote": {
+        "label": "GitHub issue #12",
+        "url": "https://github.com/acme/shop/issues/12",
+        "text": "Please add an export."
+      },
+      "imageCount": 1,
+      "fileNames": [
+        "table.ts"
+      ],
+      "points": [
+        {
+          "id": "c1",
+          "text": "A test covers it",
+          "agent": {
+            "met": true,
+            "proof": "export.test.ts"
+          },
+          "reviewer": null
+        }
+      ],
+      "recipe": "auto",
+      "recipeLabel": "Auto",
+      "reviewWanted": true,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "haiku",
+        "effort": null
+      },
+      "origin": {
+        "type": "issue",
+        "key": "#12",
+        "url": "https://github.com/acme/shop/issues/12"
+      },
+      "askedBy": {
+        "name": "ana-k",
+        "access": "supervised",
+        "url": "https://github.com/acme/shop/issues/12"
+      },
+      "textBy": "ana-k",
+      "after": [
+        {
+          "jobId": "job-2",
+          "title": "Fix the login"
+        }
+      ],
+      "startAt": null,
+      "branch": "job/add-csv-export",
+      "base": "main",
+      "plan": {
+        "at": 1766641000000,
+        "text": "1. Write it",
+        "approved": true
+      },
+      "handIn": {
+        "at": 1766649000000,
+        "summary": "Built the export",
+        "followUps": [
+          "Export as XLSX"
+        ],
+        "addedFollowUps": [
+          0
+        ],
+        "noChange": null,
+        "outdated": false
+      },
+      "report": null,
+      "hasChanges": true,
+      "check": {
+        "state": "passed",
+        "command": "pnpm test",
+        "at": 1766649100000,
+        "code": 0,
+        "timedOut": false,
+        "durationMs": 9000,
+        "output": "ok",
+        "outputTruncated": false,
+        "inputs": [
+          {
+            "path": "package.json",
+            "text": "Its scripts changed",
+            "detail": null
+          }
+        ],
+        "asksFor": null
+      },
+      "review": {
+        "state": "failed",
+        "running": false,
+        "by": "Codex",
+        "summary": "One point",
+        "findings": [
+          {
+            "serious": true,
+            "file": "src/export.ts",
+            "line": 12,
+            "text": "Quotes are not escaped"
+          }
+        ],
+        "threadId": "thread-r"
+      },
+      "problemOutput": null,
+      "overlaps": [
+        {
+          "file": "src/export.ts",
+          "jobs": [
+            {
+              "jobId": "job-2",
+              "title": "Fix the login"
+            }
+          ]
+        }
+      ],
+      "timeline": [
+        {
+          "at": 1766640000000,
+          "text": "Created"
+        }
+      ]
+    }
+  },
+  {
+    "type": "getJob",
+    "job": {
+      "card": {
+        "id": "job-3",
+        "title": "Tidy the readme",
+        "projectId": null,
+        "column": "pending",
+        "group": null,
+        "wave": null,
+        "sort": [
+          -1,
+          0,
+          1766640000002
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [],
+        "reason": {
+          "kind": "noProject",
+          "text": "Its project was removed",
+          "warn": true
+        },
+        "tags": [],
+        "agent": null,
+        "model": null,
+        "workedMs": 0,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": null,
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "pickProject",
+          "label": "Pick a project"
+        },
+        "actions": [
+          "pickProject",
+          "start",
+          "queue",
+          "close",
+          "delete"
+        ]
+      },
+      "reasonText": "Ready for you to look at",
+      "description": "Export the table as CSV.",
+      "descriptionTruncated": false,
+      "quote": null,
+      "imageCount": 1,
+      "fileNames": [
+        "table.ts"
+      ],
+      "points": [],
+      "recipe": "auto",
+      "recipeLabel": "Auto",
+      "reviewWanted": true,
+      "choice": null,
+      "origin": {
+        "type": "thread",
+        "threadId": "thread-9",
+        "title": "Readme"
+      },
+      "askedBy": null,
+      "textBy": null,
+      "after": [],
+      "startAt": 1766700000000,
+      "branch": null,
+      "base": null,
+      "plan": null,
+      "handIn": null,
+      "report": {
+        "at": 1766649000000,
+        "chars": 5200
+      },
+      "hasChanges": false,
+      "check": {
+        "state": "missing",
+        "command": null,
+        "at": null,
+        "code": null,
+        "timedOut": false,
+        "durationMs": 0,
+        "output": "",
+        "outputTruncated": false,
+        "inputs": [],
+        "asksFor": {
+          "by": "ana-k",
+          "tree": "4b825dc6",
+          "at": 1766647000000
+        }
+      },
+      "review": null,
+      "problemOutput": null,
+      "overlaps": [],
+      "timeline": [
+        {
+          "at": 1766640000000,
+          "text": "Created"
+        }
+      ]
+    }
+  },
+  {
+    "type": "getJobReport",
+    "text": "# Report",
+    "truncated": false
+  },
+  {
+    "type": "getJobChanges",
+    "changes": {
+      "files": [
+        {
+          "path": "src/export.ts",
+          "change": "added",
+          "added": 120,
+          "removed": 0,
+          "binary": false
+        }
+      ],
+      "total": 1,
+      "added": 120,
+      "removed": 0,
+      "omitted": 0,
+      "tooLarge": 0,
+      "live": false
+    },
+    "commits": [
+      {
+        "commit": "9fceb02d",
+        "summary": "Add the export",
+        "author": "Agent",
+        "at": 1766648000000
+      }
+    ],
+    "commit": "9fceb02d"
+  },
+  {
+    "type": "getJobChangePatch",
+    "path": "src/export.ts",
+    "patch": "@@ -0,0 +1 @@\n+const a = 1",
+    "binary": false,
+    "truncated": false
+  },
+  {
+    "type": "getJobOptions",
+    "projectId": "p1",
+    "recipes": [
+      {
+        "id": "auto",
+        "label": "Auto",
+        "hint": "Follows the kind of the job."
+      }
+    ],
+    "kinds": [
+      {
+        "kind": "research",
+        "label": "Research",
+        "hint": "Its agent can only read."
+      }
+    ]
+  },
+  {
+    "type": "readJobList",
+    "jobs": [
+      {
+        "title": "One",
+        "description": "",
+        "doneWhen": [
+          "It works"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "addJobs",
+    "jobIds": [
+      "job-1"
+    ]
+  },
+  {
+    "type": "addJobFromThread",
+    "jobId": "job-1"
+  },
+  {
+    "type": "addJobFollowUps",
+    "jobIds": [
+      "job-4"
+    ]
+  },
+  {
+    "type": "copyJob",
+    "jobId": "job-5"
+  },
+  {
+    "type": "editJob"
+  },
+  {
+    "type": "getJobWhen",
+    "when": {
+      "wave": 1,
+      "nextWave": 2,
+      "waves": [
+        {
+          "wave": 1,
+          "jobs": 2,
+          "ahead": 0,
+          "new": false
+        },
+        {
+          "wave": 2,
+          "jobs": 0,
+          "ahead": 2,
+          "new": true
+        }
+      ],
+      "wavesNeedMerge": true,
+      "after": [],
+      "startAt": null,
+      "evening": 1766696400000,
+      "morning": 1766736000000,
+      "mayAsk": true,
+      "canRunOnAuto": false
+    }
+  },
+  {
+    "type": "queueJob",
+    "undoId": "undo-1"
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Start “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "start",
+        "canStart": true,
+        "canStartAsMine": true,
+        "askedBy": {
+          "name": "ana-k",
+          "access": "supervised",
+          "url": "https://github.com/acme/shop/issues/12"
+        },
+        "textBy": null
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Stop “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "stop",
+        "loss": {
+          "branch": "job/add-csv-export",
+          "uncommitted": 1,
+          "ignored": 2,
+          "ignoredAtLeast": false,
+          "commits": [
+            {
+              "commit": "9fceb02d",
+              "summary": "Add the export",
+              "author": "Agent",
+              "at": 1766648000000
+            }
+          ],
+          "commitCount": 1,
+          "sharers": []
+        },
+        "worktreeText": "Throwing the work away deletes the worktree and that file for good.",
+        "branchText": null
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Take “Add CSV export” as it is?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "takeAsIs",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        }
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Finish “Add CSV export” without merging it?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "finish",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        },
+        "merged": false,
+        "loss": {
+          "branch": "job/add-csv-export",
+          "uncommitted": 1,
+          "ignored": 2,
+          "ignoredAtLeast": false,
+          "commits": [
+            {
+              "commit": "9fceb02d",
+              "summary": "Add the export",
+              "author": "Agent",
+              "at": 1766648000000
+            }
+          ],
+          "commitCount": 1,
+          "sharers": []
+        },
+        "deleteWorkText": "Throwing the work away deletes the worktree, that file and the branch with its commits for good."
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Throw away the work of “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "throwAway",
+        "loss": null,
+        "canThrowAway": false
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Merge into main?",
+      "lines": [
+        {
+          "text": "Not reviewed. Merging it now is your decision alone.",
+          "warn": true
+        }
+      ],
+      "facts": {
+        "action": "merge",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        },
+        "target": "main",
+        "targetCommit": "1f7a7a47",
+        "asIs": true,
+        "canMerge": true,
+        "canLetAgentMerge": false,
+        "commits": 2,
+        "behind": 1,
+        "uncommitted": 0,
+        "conflicts": []
+      }
+    }
+  },
+  {
+    "type": "previewJob",
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Delete “Add CSV export”?",
+      "lines": [
+        {
+          "text": "Its agent and its sub-threads stop, and the job goes back to Pending.",
+          "warn": false
+        }
+      ],
+      "facts": {
+        "action": "delete",
+        "reportChars": 5200,
+        "waiting": [
+          {
+            "jobId": "job-2",
+            "title": "Fix the login"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "actOnJob",
+    "done": true,
+    "look": null,
+    "undoId": "undo-1"
+  },
+  {
+    "type": "actOnJob",
+    "done": false,
+    "look": {
+      "id": "look-1",
+      "jobId": "job-1",
+      "title": "Merge into main?",
+      "lines": [
+        {
+          "text": "Not reviewed. Merging it now is your decision alone.",
+          "warn": true
+        }
+      ],
+      "facts": {
+        "action": "merge",
+        "proof": {
+          "commit": "9fceb02d",
+          "check": "passed",
+          "checkText": "Check passed",
+          "review": "missing",
+          "reviewText": "Not reviewed",
+          "files": 3,
+          "added": 120,
+          "removed": 8
+        },
+        "target": "main",
+        "targetCommit": "1f7a7a47",
+        "asIs": true,
+        "canMerge": true,
+        "canLetAgentMerge": false,
+        "commits": 2,
+        "behind": 1,
+        "uncommitted": 0,
+        "conflicts": []
+      }
+    },
+    "undoId": null
+  },
+  {
+    "type": "undoJobMove"
+  },
+  {
+    "type": "previewJobsMerge",
+    "look": {
+      "id": "look-2",
+      "projectId": "p1",
+      "branch": null,
+      "title": "Merge 1 job into main?",
+      "lines": [
+        {
+          "text": "main gets 2 commits from dev first. Undo leaves them there.",
+          "warn": false
+        }
+      ],
+      "going": [
+        {
+          "jobId": "job-1",
+          "title": "Add CSV export",
+          "commit": "9fceb02d",
+          "text": null
+        }
+      ],
+      "left": [
+        {
+          "jobId": "job-2",
+          "title": "Fix the login",
+          "commit": null,
+          "text": "Not checked"
+        }
+      ],
+      "asIs": false,
+      "canMerge": true
+    }
+  },
+  {
+    "type": "mergeJobs",
+    "done": true,
+    "look": null
+  },
+  {
+    "type": "mergeJobs",
+    "done": false,
+    "look": {
+      "id": "look-2",
+      "projectId": "p1",
+      "branch": null,
+      "title": "Merge 1 job into main?",
+      "lines": [
+        {
+          "text": "main gets 2 commits from dev first. Undo leaves them there.",
+          "warn": false
+        }
+      ],
+      "going": [
+        {
+          "jobId": "job-1",
+          "title": "Add CSV export",
+          "commit": "9fceb02d",
+          "text": null
+        }
+      ],
+      "left": [
+        {
+          "jobId": "job-2",
+          "title": "Fix the login",
+          "commit": null,
+          "text": "Not checked"
+        }
+      ],
+      "asIs": false,
+      "canMerge": true
+    }
+  },
+  {
+    "type": "cancelJobsMerge"
+  },
+  {
+    "type": "undoJobsMerge"
+  },
+  {
+    "type": "keepJobsMerge"
+  },
+  {
+    "type": "setJobFactory"
+  },
+  {
+    "type": "dismissJobsAway"
+  },
+  {
+    "type": "getIssueSources",
+    "sources": {
+      "repos": [
+        {
+          "projectId": "p1",
+          "repo": "acme/shop"
+        }
+      ],
+      "githubProblem": null,
+      "teams": [
+        {
+          "id": "team-1",
+          "key": "ENG",
+          "name": "Engineering",
+          "projectId": null
+        }
+      ],
+      "linearProblem": null
+    }
+  },
+  {
+    "type": "getIssueSources",
+    "sources": {
+      "repos": [],
+      "githubProblem": "signedOut",
+      "teams": [],
+      "linearProblem": "off"
+    }
+  },
+  {
+    "type": "listIssues",
+    "issues": [
+      {
+        "ref": {
+          "type": "github",
+          "projectId": "p1",
+          "number": 12
+        },
+        "key": "#12",
+        "title": "Add an export",
+        "state": "open",
+        "stateName": null,
+        "url": "https://github.com/acme/shop/issues/12",
+        "updatedAt": 1766640000000,
+        "author": "ana-k",
+        "comments": 2,
+        "labels": [
+          {
+            "name": "bug",
+            "color": "d73a4a"
+          }
+        ],
+        "jobId": "job-1"
+      }
+    ],
+    "total": 41,
+    "nextCursor": "cursor-2",
+    "leftOut": 0
+  },
+  {
+    "type": "listIssues",
+    "issues": [
+      {
+        "ref": {
+          "type": "linear",
+          "id": "lin-1"
+        },
+        "key": "ENG-4",
+        "title": "Add an export",
+        "state": "notPlanned",
+        "stateName": "Canceled",
+        "url": "https://linear.app/acme/issue/ENG-4/x",
+        "updatedAt": 1766640000000,
+        "author": "ana-k",
+        "comments": 0,
+        "labels": [],
+        "jobId": null
+      }
+    ],
+    "total": null,
+    "nextCursor": null,
+    "leftOut": 1
+  },
+  {
+    "type": "listIssueLabels",
+    "labels": [
+      {
+        "name": "bug",
+        "color": "d73a4a"
+      }
+    ]
+  },
+  {
+    "type": "getIssue",
+    "issue": {
+      "issue": {
+        "ref": {
+          "type": "github",
+          "projectId": "p1",
+          "number": 12
+        },
+        "key": "#12",
+        "title": "Add an export",
+        "state": "open",
+        "stateName": null,
+        "url": "https://github.com/acme/shop/issues/12",
+        "updatedAt": 1766640000000,
+        "author": "ana-k",
+        "comments": 2,
+        "labels": [
+          {
+            "name": "bug",
+            "color": "d73a4a"
+          }
+        ],
+        "jobId": "job-1"
+      },
+      "own": false,
+      "assignees": [
+        "me"
+      ],
+      "body": "Please add an export.",
+      "bodyTruncated": false,
+      "comments": [
+        {
+          "author": "ana-k",
+          "body": "+1",
+          "at": 1766640000000
+        }
+      ],
+      "prompt": "Fix #12: Add an export"
+    }
+  },
+  {
+    "type": "addJobsFromIssues",
+    "jobIds": [
+      "job-1"
+    ],
+    "already": 1,
+    "failed": [
+      {
+        "type": "linear",
+        "id": "lin-1"
+      }
+    ],
+    "problem": "Linear did not answer."
+  },
+  {
+    "type": "listProjects",
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "hidden": true,
+        "icon": "rocket"
+      },
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      }
+    ]
+  },
+  {
+    "type": "listThreads",
+    "threads": [
+      {
+        "id": "thr-1",
+        "projectId": "proj-1",
+        "title": "Add the CSV export",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/csv-export-1a2b",
+          "base": "main",
+          "state": "here"
+        }
+      },
+      {
+        "id": "thr-2",
+        "projectId": "proj-1",
+        "title": "Write the tests",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/tests-9c1d",
+          "base": "mood/csv-export-1a2b",
+          "state": "here",
+          "intoParent": true,
+          "unmergedFiles": 4
+        }
+      },
+      {
+        "id": "thr-1",
+        "projectId": "proj-1",
+        "title": "Add the CSV export",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/x",
+          "base": "main",
+          "state": "planned"
+        }
+      },
+      {
+        "id": "thr-1",
+        "projectId": "proj-1",
+        "title": "Add the CSV export",
+        "agent": "claude",
+        "status": "idle",
+        "turnStartedAt": null,
+        "lastActivityAt": 1765065600000,
+        "unread": false,
+        "pinned": false,
+        "snoozedUntil": null,
+        "settledAt": null,
+        "pendingApprovals": 0,
+        "queued": 0,
+        "subThreadsRunning": 0,
+        "limit": null,
+        "preview": "Done",
+        "worktree": {
+          "branch": "mood/x",
+          "base": "main",
+          "state": "removed"
+        }
+      }
+    ]
+  },
+  {
+    "type": "listSchedules",
+    "schedules": [
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      },
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Paused",
+        "projectId": "proj-1",
+        "problem": "The folder is gone."
+      }
+    ],
+    "allPaused": true
+  },
+  {
+    "type": "getTranscript",
+    "items": [
+      {
+        "kind": "notice",
+        "id": "prop-1",
+        "text": "Waits for your answer on the desktop: Every day at 02:00, Claude runs the tests.",
+        "tone": "info",
+        "proposal": {
+          "id": "prop-1",
+          "status": "asking"
+        }
+      }
+    ],
+    "hasMore": true,
+    "hasNewer": true,
+    "epoch": "b1f0:0"
+  },
+  {
+    "type": "getAutomation",
+    "automation": {
+      "schedule": {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      },
+      "draft": {
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "instructions": "Sum up what changed.",
+        "place": {
+          "type": "project",
+          "projectId": "proj-1"
+        },
+        "workspace": "worktree",
+        "runsOn": null,
+        "choice": {
+          "providerId": "claude:default",
+          "model": "claude-sonnet-5",
+          "effort": null
+        },
+        "access": "auto",
+        "triggers": [
+          {
+            "id": "tr-1",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "weekly",
+                "weekdays": [
+                  1,
+                  3
+                ],
+                "hour": 8,
+                "minute": 0
+              }
+            }
+          },
+          {
+            "when": {
+              "type": "github",
+              "event": "pullRequestOpened",
+              "repos": [
+                "mood/code"
+              ],
+              "filters": [
+                {
+                  "field": "draft",
+                  "op": "is",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        ],
+        "missed": {
+          "type": "within",
+          "hours": 4
+        },
+        "overlap": "skip",
+        "retries": 1,
+        "timeLimitMinutes": 30,
+        "session": "fresh",
+        "ifAsked": "refuse",
+        "tell": "problems"
+      },
+      "version": "5d41402abc4b2a76",
+      "sentence": "Mondays and Wednesdays at 08:00, Claude works in Mood Code.",
+      "nextTimes": [
+        1765152000000
+      ],
+      "completed": false,
+      "problem": null,
+      "hasCheck": true,
+      "allowedRules": 2,
+      "webCallToken": null,
+      "suggestsImprovements": true,
+      "improvement": {
+        "lines": [
+          {
+            "kind": "same",
+            "text": "Sum up what changed."
+          },
+          {
+            "kind": "removed",
+            "text": "Be short."
+          },
+          {
+            "kind": "added",
+            "text": "Use three lines."
+          }
+        ],
+        "fingerprint": "7d793037a0760186"
+      },
+      "deleteText": "“Morning summary”, its instructions and its history are removed."
+    }
+  },
+  {
+    "type": "getAutomation",
+    "automation": {
+      "schedule": {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": false,
+        "nextRunAt": null,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Paused",
+        "projectId": "proj-1",
+        "problem": "The folder is gone."
+      },
+      "draft": {
+        "name": "Nightly",
+        "description": "",
+        "instructions": "Run the tests.",
+        "place": {
+          "type": "folder",
+          "path": "/Users/me/notes"
+        },
+        "workspace": "checkout",
+        "runsOn": "env-1",
+        "choice": {
+          "providerId": "claude:default",
+          "model": null,
+          "effort": null
+        },
+        "access": "supervised",
+        "triggers": [
+          {
+            "id": "a",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "minutes",
+                "every": 15
+              }
+            }
+          },
+          {
+            "id": "b",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "hourly",
+                "minute": 5
+              }
+            }
+          },
+          {
+            "id": "c",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "daily",
+                "hour": 2,
+                "minute": 30
+              }
+            }
+          },
+          {
+            "id": "d",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "weekdays",
+                "hour": 9,
+                "minute": 0
+              }
+            }
+          },
+          {
+            "id": "e",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "monthly",
+                "day": 1,
+                "hour": 9,
+                "minute": 0
+              }
+            }
+          },
+          {
+            "id": "f",
+            "when": {
+              "type": "schedule",
+              "repeat": {
+                "type": "custom",
+                "cron": "0 9 * * 1-5"
+              }
+            }
+          },
+          {
+            "id": "g",
+            "when": {
+              "type": "once",
+              "at": 1765152000000
+            }
+          },
+          {
+            "id": "h",
+            "when": {
+              "type": "webCall"
+            }
+          },
+          {
+            "id": "i",
+            "when": {
+              "type": "after",
+              "scheduleId": "sch-1",
+              "outcome": "succeeded"
+            }
+          }
+        ],
+        "missed": {
+          "type": "skip"
+        },
+        "overlap": "wait",
+        "retries": 0,
+        "timeLimitMinutes": null,
+        "session": "continue",
+        "ifAsked": "wait",
+        "tell": "never"
+      },
+      "version": "5d41402abc4b2a77",
+      "sentence": "",
+      "nextTimes": [],
+      "completed": true,
+      "problem": "The folder is gone.",
+      "hasCheck": false,
+      "allowedRules": 0,
+      "webCallToken": false,
+      "environmentGone": true,
+      "suggestsImprovements": false,
+      "improvement": null,
+      "deleteText": "“Nightly” is removed."
+    }
+  },
+  {
+    "type": "listAutomationTemplates",
+    "templates": [
+      {
+        "id": "flaky-tests",
+        "group": "health",
+        "groupLabel": "Code health",
+        "name": "Find flaky tests",
+        "description": "Runs the tests a few times.",
+        "when": "Daily at 02:00",
+        "worksIn": "In a new worktree per run",
+        "needsProject": true,
+        "check": "git fetch && git log -1",
+        "plugin": null
+      },
+      {
+        "id": "plugin:notes/daily",
+        "group": "plugins",
+        "groupLabel": "From plugins",
+        "name": "Daily note",
+        "description": "Writes a note.",
+        "when": "Daily at 08:00",
+        "worksIn": "Without a project",
+        "needsProject": false,
+        "check": null,
+        "plugin": "Notes"
+      }
+    ],
+    "environments": [
+      {
+        "environmentId": null,
+        "name": "Studio",
+        "connected": true,
+        "canRun": true
+      },
+      {
+        "environmentId": "env-1",
+        "name": "Server",
+        "connected": false,
+        "canRun": true
+      }
+    ],
+    "timeZone": "Europe/Berlin"
+  },
+  {
+    "type": "newAutomationDraft",
+    "draft": {
+      "name": "",
+      "description": "",
+      "instructions": "",
+      "place": {
+        "type": "noFolder"
+      },
+      "workspace": "none",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": null,
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [],
+      "missed": {
+        "type": "run"
+      },
+      "overlap": "skip",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "check": null
+  },
+  {
+    "type": "newAutomationDraft",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": {
+        "type": "project",
+        "projectId": "proj-1"
+      },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": {
+            "type": "schedule",
+            "repeat": {
+              "type": "weekly",
+              "weekdays": [
+                1,
+                3
+              ],
+              "hour": 8,
+              "minute": 0
+            }
+          }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": [
+              "mood/code"
+            ],
+            "filters": [
+              {
+                "field": "draft",
+                "op": "is",
+                "value": "false"
+              }
+            ]
+          }
+        }
+      ],
+      "missed": {
+        "type": "within",
+        "hours": 4
+      },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "check": "git fetch && git log -1"
+  },
+  {
+    "type": "reviewAutomation",
+    "review": {
+      "problem": null,
+      "sentence": "Mondays and Wednesdays at 08:00, Claude works in Mood Code.",
+      "nextTimes": [
+        1765152000000,
+        1765324800000
+      ],
+      "losesRules": 2,
+      "repos": [
+        "mood/code"
+      ]
+    }
+  },
+  {
+    "type": "reviewAutomation",
+    "review": {
+      "problem": "Give it a name",
+      "sentence": "",
+      "nextTimes": [],
+      "losesRules": 0,
+      "repos": []
+    }
+  },
+  {
+    "type": "createAutomation",
+    "scheduleId": "sch-2"
+  },
+  {
+    "type": "saveAutomation"
+  },
+  {
+    "type": "testAutomation",
+    "scheduleId": "sch-2",
+    "runId": "run-1",
+    "sample": true
+  },
+  {
+    "type": "duplicateAutomation",
+    "scheduleId": "sch-3"
+  },
+  {
+    "type": "deleteAutomation"
+  },
+  {
+    "type": "setAutomationSuggests"
+  },
+  {
+    "type": "answerAutomationImprovement"
+  },
+  {
+    "type": "setSchedulesPaused"
+  },
+  {
+    "type": "getAutomationProposal",
+    "proposal": {
+      "id": "prop-1",
+      "action": "create",
+      "status": "asking",
+      "name": "Nightly tests",
+      "sentence": "Every day at 02:00, Claude runs the tests in Mood Code.",
+      "details": [
+        {
+          "label": "Instructions",
+          "text": "Run the tests.",
+          "exact": true,
+          "long": true
+        },
+        {
+          "label": "Access",
+          "text": "Full access",
+          "risky": true
+        },
+        {
+          "label": "Starts",
+          "text": "Daily at 02:00"
+        }
+      ],
+      "scheduleId": null,
+      "fingerprint": "5d41402abc4b2a76"
+    }
+  },
+  {
+    "type": "answerAutomationProposal",
+    "scheduleId": "sch-2"
+  },
+  {
+    "type": "answerAutomationProposal",
+    "scheduleId": null
+  },
+  {
+    "type": "listBotTriggers",
+    "triggers": [
+      {
+        "botId": "bot-1",
+        "botName": "Ada",
+        "trigger": {
+          "id": "trg-1",
+          "name": "Issue triage",
+          "kind": "schedule",
+          "when": "Weekdays at 09:00",
+          "prompt": "Read the new issues.",
+          "worksIn": {
+            "type": "chat"
+          },
+          "access": "supervised",
+          "enabled": true,
+          "proposedBy": null,
+          "nextRunAt": 1765152000000,
+          "lastRun": null
+        }
+      }
+    ]
+  },
+  {
+    "type": "getProject",
+    "project": {
+      "project": {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      },
+      "shortName": null,
+      "model": {
+        "providerId": "claude:default",
+        "model": "claude-sonnet-5",
+        "effort": null
+      },
+      "access": "auto",
+      "worktreeDefault": true,
+      "threads": 12
+    }
+  },
+  {
+    "type": "getProjectPicture",
+    "pictureId": "k3x9-14",
+    "picture": {
+      "mediaType": "image/png",
+      "dataBase64": "iVBORw0KGgo="
+    }
+  },
+  {
+    "type": "listFolders",
+    "home": "/Users/me",
+    "path": "work",
+    "folders": [
+      {
+        "name": "api",
+        "git": true,
+        "projectId": "proj-3"
+      },
+      {
+        "name": "notes"
+      }
+    ],
+    "truncated": false
+  },
+  {
+    "type": "addProject",
+    "project": {
+      "id": "proj-1",
+      "name": "Mood Code",
+      "path": "/Users/me/projects/mood-code",
+      "shortName": "MC",
+      "color": "violet",
+      "pinned": true,
+      "archived": false,
+      "pictureId": "k3x9-14"
+    },
+    "isNew": true
+  },
+  {
+    "type": "changeProject",
+    "project": {
+      "project": {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      },
+      "shortName": "MC",
+      "model": null,
+      "access": "auto",
+      "worktreeDefault": true,
+      "threads": 12
+    }
+  },
+  {
+    "type": "previewProjectRemoval",
+    "look": {
+      "id": "look-4",
+      "title": "Remove Mood Code?",
+      "text": "Its 12 threads are removed from Mood Code. The folder stays on disk.",
+      "threads": 12,
+      "running": 1
+    }
+  },
+  {
+    "type": "removeProject",
+    "done": false,
+    "look": {
+      "id": "look-4",
+      "title": "Remove Mood Code?",
+      "text": "Its 12 threads are removed from Mood Code. The folder stays on disk.",
+      "threads": 12,
+      "running": 1
+    }
+  },
+  {
+    "type": "removeProject",
+    "done": true,
+    "look": null
+  },
+  {
+    "type": "listWorktrees",
+    "worktrees": [
+      {
+        "id": "9f2c4b1a",
+        "projectId": "proj-1",
+        "branch": "mood/csv-export-1a2b",
+        "base": "main",
+        "folder": "/Users/me/.mood-code/worktrees/proj-1/csv-export-1a2b",
+        "missing": false,
+        "merged": false,
+        "uncommitted": 2,
+        "unpushed": 3,
+        "ignored": {
+          "count": 1,
+          "complete": true
+        },
+        "size": 1048576,
+        "threads": [
+          {
+            "threadId": "thr-1",
+            "title": "Add the CSV export",
+            "settled": true,
+            "running": false
+          }
+        ],
+        "kept": true,
+        "state": [
+          "2 uncommitted changes",
+          "3 commits not pushed",
+          "1 ignored file would be lost"
+        ],
+        "blocked": null,
+        "mergeThreadId": "thr-1"
+      },
+      {
+        "id": "77aa",
+        "projectId": "proj-1",
+        "branch": null,
+        "base": null,
+        "folder": "/Users/me/.mood-code/worktrees/proj-1/csv-export-1a2b",
+        "missing": false,
+        "merged": false,
+        "uncommitted": 2,
+        "unpushed": 0,
+        "ignored": {
+          "count": 1,
+          "complete": true
+        },
+        "size": null,
+        "threads": [],
+        "kept": false,
+        "state": [
+          "Could not be read"
+        ],
+        "blocked": "“Write the tests” is running here.",
+        "mergeThreadId": null,
+        "unreadable": true
+      }
+    ],
+    "removed": [
+      {
+        "projectId": "proj-1",
+        "branch": "mood/old-7e2f",
+        "base": "main",
+        "threads": [
+          {
+            "threadId": "thr-1",
+            "title": "Add the CSV export",
+            "settled": true,
+            "running": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "previewWorktreeRemoval",
+    "look": {
+      "id": "look-1",
+      "title": "Delete this worktree?",
+      "lines": [
+        "Its folder is deleted with 2 uncommitted changes, which are lost.",
+        "The branch mood/csv-export-1a2b is kept with its 3 unmerged commits."
+      ],
+      "losesWork": true,
+      "uncommitted": 2,
+      "unmerged": 3,
+      "ignored": {
+        "count": 1,
+        "complete": true
+      },
+      "confirm": "Delete the worktree and lose 2 uncommitted changes? This cannot be undone."
+    }
+  },
+  {
+    "type": "removeWorktree",
+    "done": false,
+    "look": {
+      "id": "look-3",
+      "title": "Delete this worktree?",
+      "lines": [
+        "Its folder is already gone; Mood Code forgets it and prunes git’s record of it."
+      ],
+      "losesWork": false,
+      "uncommitted": 0,
+      "unmerged": 0,
+      "ignored": null,
+      "confirm": null
+    },
+    "branchDeleted": false
+  },
+  {
+    "type": "removeWorktree",
+    "done": true,
+    "look": null,
+    "branchDeleted": true
+  },
+  {
+    "type": "previewWorktreeRemoval",
+    "look": {
+      "id": "look-6",
+      "title": "Delete this worktree?",
+      "lines": [
+        "Its folder is deleted. It has no uncommitted changes.",
+        "2 commits are on no branch and are lost: Add the export, Fix the header."
+      ],
+      "losesWork": true,
+      "uncommitted": 0,
+      "unmerged": 0,
+      "ignored": {
+        "count": 0,
+        "complete": true
+      },
+      "confirm": "Delete the worktree and lose 2 commits? This cannot be undone.",
+      "unmergedUnknown": true,
+      "loose": {
+        "count": 2,
+        "named": [
+          {
+            "commit": "5f0c1d2e3b4a",
+            "summary": "Add the export"
+          },
+          {
+            "commit": "0a1b2c3d4e5f",
+            "summary": "Fix the header"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "previewWorktreeMerge",
+    "look": {
+      "id": "look-2",
+      "title": "Merge into main?",
+      "text": "Brings the commits of mood/csv-export-1a2b into main.",
+      "branch": "mood/csv-export-1a2b",
+      "base": "main",
+      "commits": 3,
+      "squashTitle": "Add the CSV export",
+      "afterwards": "The thread stays and works in the project folder from now on.",
+      "ignoredText": "1 ignored file would be lost"
+    }
+  },
+  {
+    "type": "mergeWorktree",
+    "done": true,
+    "look": null,
+    "commit": "4f1c2d3",
+    "removed": false,
+    "problem": "It has uncommitted changes."
+  },
+  {
+    "type": "mergeWorktree",
+    "done": true,
+    "look": null,
+    "commit": "4f1c2d3",
+    "removed": true,
+    "problem": null,
+    "branchDeleted": true
+  },
+  {
+    "type": "mergeWorktree",
+    "done": false,
+    "look": {
+      "id": "look-2",
+      "title": "Merge into main?",
+      "text": "Brings the commits of mood/csv-export-1a2b into main.",
+      "branch": "mood/csv-export-1a2b",
+      "base": "main",
+      "commits": null,
+      "squashTitle": "Add the CSV export",
+      "afterwards": "The thread stays and works in the project folder from now on.",
+      "ignoredText": null,
+      "removeBlocked": "The worktree is on no branch. Delete it on its own, so you see what is lost."
+    },
+    "commit": null,
+    "removed": false,
+    "problem": null
+  },
+  {
+    "type": "mergeIntoParent",
+    "files": 4
+  },
+  {
+    "type": "keepWorktree"
+  },
+  {
+    "type": "bringBackWorktree",
+    "notice": null
+  },
+  {
+    "type": "bringBackWorktree",
+    "notice": "The worktree is back on the new branch mood/x-2."
+  },
+  {
+    "type": "searchThreads",
+    "hits": [
+      {
+        "thread": {
+          "id": "thr-1",
+          "projectId": "proj-1",
+          "title": "Add the CSV export",
+          "agent": "claude",
+          "status": "idle",
+          "turnStartedAt": null,
+          "lastActivityAt": 1765065600000,
+          "unread": false,
+          "pinned": false,
+          "snoozedUntil": null,
+          "settledAt": null,
+          "pendingApprovals": 0,
+          "queued": 0,
+          "subThreadsRunning": 0,
+          "limit": null,
+          "preview": "Done",
+          "worktree": {
+            "branch": "mood/csv-export-1a2b",
+            "base": "main",
+            "state": "here"
+          }
+        },
+        "archived": true,
+        "titleMatch": true,
+        "matches": [
+          {
+            "itemId": "item-12",
+            "by": "assistant",
+            "before": "The ",
+            "text": "CSV export",
+            "after": " is ready."
+          },
+          {
+            "itemId": "item-3",
+            "subThreadId": "sub-1",
+            "by": "user",
+            "before": "",
+            "text": "csv export",
+            "after": ""
+          }
+        ],
+        "more": true
+      }
+    ],
+    "nextCursor": "[0,1765065600000,\"thr-1\"]",
+    "environments": [
+      {
+        "environmentId": "env-1",
+        "name": "Server"
+      }
+    ]
+  },
+  {
+    "type": "searchThreads",
+    "hits": [],
+    "nextCursor": null,
+    "environments": []
+  },
+  {
+    "type": "searchInFiles",
+    "files": [
+      {
+        "path": "src/main.rs",
+        "count": 3,
+        "matches": [
+          {
+            "line": 12,
+            "column": 4,
+            "length": 4,
+            "before": "// ",
+            "text": "TODO",
+            "after": ": later"
+          }
+        ]
+      }
+    ],
+    "matches": 1,
+    "limited": true,
+    "stopped": false,
+    "leftOut": 2,
+    "problem": null
+  },
+  {
+    "type": "searchInFiles",
+    "files": [],
+    "matches": 0,
+    "limited": false,
+    "stopped": false,
+    "leftOut": 0,
+    "problem": "Invalid regular expression: unclosed group"
+  },
+  {
+    "type": "cancelSearchInFiles"
+  },
+  {
+    "type": "searchSessions",
+    "sessions": [
+      {
+        "source": "claude",
+        "id": "0c9d",
+        "agent": "Claude Code",
+        "title": "Fix the login",
+        "firstPrompt": "The login fails on Safari",
+        "folder": "~/projects/mood-code",
+        "folderExists": true,
+        "branch": "main",
+        "model": "claude-opus-4-8",
+        "turns": 7,
+        "startedAt": 1765000000000,
+        "updatedAt": 1765065600000,
+        "canImport": true,
+        "snippet": [
+          {
+            "text": "The "
+          },
+          {
+            "text": "login",
+            "isMatch": true
+          },
+          {
+            "text": " fails"
+          }
+        ],
+        "projectId": "proj-1",
+        "threadId": null
+      }
+    ],
+    "counts": [
+      {
+        "source": "claude",
+        "label": "Claude Code",
+        "count": 41
+      },
+      {
+        "source": "codex",
+        "label": "Codex",
+        "count": 9
+      }
+    ],
+    "total": 50,
+    "hasMore": true,
+    "indexing": true
+  },
+  {
+    "type": "getSession",
+    "session": {
+      "source": "claude",
+      "id": "0c9d",
+      "agent": "Claude Code",
+      "title": "Fix the login",
+      "firstPrompt": "The login fails on Safari",
+      "folder": null,
+      "folderExists": false,
+      "branch": null,
+      "model": null,
+      "turns": 7,
+      "startedAt": null,
+      "updatedAt": 1765065600000,
+      "canImport": true,
+      "snippet": [],
+      "projectId": null,
+      "threadId": "thr-9"
+    },
+    "items": [
+      {
+        "kind": "assistant",
+        "id": "entry-1",
+        "text": "Fixed."
+      }
+    ],
+    "nextBefore": 1,
+    "truncated": false,
+    "canResume": true
+  },
+  {
+    "type": "importSession",
+    "threadId": "thr-9",
+    "isNew": true
+  },
+  {
+    "type": "getServerSettings",
+    "settings": {
+      "access": "autoEdits",
+      "defaultModel": null,
+      "accounts": [],
+      "toggles": [
+        {
+          "key": "keepAwake",
+          "value": false
+        }
+      ],
+      "agents": {
+        "numbers": [
+          {
+            "key": "autoSettleDays",
+            "value": 7,
+            "min": 1,
+            "max": 30
+          }
+        ],
+        "picks": [
+          {
+            "key": "mergeWith",
+            "value": "last",
+            "options": [
+              "last",
+              "squash",
+              "merge",
+              "rebase"
+            ]
+          }
+        ],
+        "fallback": {
+          "steps": [
+            {
+              "providerId": "codex:default",
+              "model": null
+            }
+          ],
+          "addable": [
+            "claude:work"
+          ],
+          "max": 8
+        },
+        "snooze": {
+          "presets": [
+            {
+              "type": "after",
+              "minutes": 60
+            },
+            {
+              "type": "at",
+              "day": "monday",
+              "time": "09:00"
+            }
+          ],
+          "max": 8,
+          "maxMinutes": 43200
+        },
+        "helpers": [
+          {
+            "role": "threadTitles",
+            "providerId": null,
+            "model": null,
+            "choices": [
+              "claude:default"
+            ]
+          },
+          {
+            "role": "commitMessages",
+            "providerId": "claude:default",
+            "model": "haiku",
+            "choices": [
+              "claude:default"
+            ]
+          },
+          {
+            "role": "jobReviews",
+            "providerId": null,
+            "model": null,
+            "choices": [
+              "claude:default",
+              "codex:default"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "listAccountModels",
+    "models": [
+      {
+        "id": "opus",
+        "name": "Opus",
+        "favorite": true,
+        "hidden": false,
+        "custom": false
+      },
+      {
+        "id": "my-model",
+        "name": "my-model",
+        "favorite": false,
+        "hidden": true,
+        "custom": true
+      }
+    ]
+  },
+  {
+    "type": "setAccountModel",
+    "models": [
+      {
+        "id": "opus",
+        "name": "Opus",
+        "favorite": true,
+        "hidden": false,
+        "custom": false
+      },
+      {
+        "id": "my-model",
+        "name": "my-model",
+        "favorite": false,
+        "hidden": true,
+        "custom": true
+      }
+    ]
+  },
+  {
+    "type": "listSimulators",
+    "simulators": [
+      {
+        "id": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+        "platform": "ios",
+        "name": "iPhone 18 Pro",
+        "runtime": "iOS 27.0",
+        "state": "booted",
+        "kind": "phone",
+        "takesInput": true,
+        "usedBy": [
+          {
+            "threadId": "thr-1",
+            "name": "Claude"
+          }
+        ]
+      },
+      {
+        "id": "Android_TV",
+        "platform": "android",
+        "name": "Android TV",
+        "runtime": null,
+        "state": "shutdown",
+        "kind": "tv",
+        "takesInput": false
+      }
+    ],
+    "notes": [
+      {
+        "platform": "android",
+        "text": "adb not found."
+      }
+    ]
+  },
+  {
+    "type": "listSimulators",
+    "simulators": []
+  },
+  {
+    "type": "openSimulator"
+  },
+  {
+    "type": "shutDownSimulator"
+  },
+  {
+    "type": "watchSimulator"
+  },
+  {
+    "type": "unwatchSimulator"
+  },
+  {
+    "type": "sendSimulatorInput"
+  },
+  {
+    "type": "registerPush",
+    "events": [
+      "needsInput"
+    ]
+  },
+  {
+    "type": "unregisterPush"
+  },
+  {
+    "type": "getPush",
+    "registered": false,
+    "events": []
+  },
+  {
+    "type": "openPush",
+    "target": {
+      "type": "thread",
+      "threadId": "thr-1"
+    }
+  },
+  {
+    "type": "openPush",
+    "target": {
+      "type": "job",
+      "jobId": "job-1"
+    }
+  },
+  {
+    "type": "openPush",
+    "target": {
+      "type": "jobs"
+    }
+  },
+  {
+    "type": "setAppActive"
   }
 ] satisfies Array<CommandResult>
 
@@ -2105,6 +7252,18 @@ export const events = [
     }
   },
   {
+    "type": "inboxChanged",
+    "inbox": {
+      "needsYou": [],
+      "working": [],
+      "unread": [],
+      "count": 1,
+      "jobs": [
+        "job-1"
+      ]
+    }
+  },
+  {
     "type": "schedulesChanged",
     "schedules": [
       {
@@ -2140,12 +7299,387 @@ export const events = [
     ]
   },
   {
+    "type": "queueChanged",
+    "threadId": "thr-1",
+    "queue": [
+      {
+        "id": "q-1",
+        "text": "Run the tests",
+        "imageCount": 0
+      }
+    ]
+  },
+  {
+    "type": "threadChoiceChanged",
+    "threadId": "thr-1",
+    "choice": {
+      "providerId": "claude:default",
+      "model": "opus",
+      "effort": null,
+      "access": "supervised"
+    }
+  },
+  {
+    "type": "suggestedPromptsChanged",
+    "threadId": "thr-1",
+    "prompts": [
+      "Run the tests"
+    ]
+  },
+  {
     "type": "filesChanged",
     "projectId": "p1",
     "paths": [
       "src/main.rs",
       "src/new"
     ]
+  },
+  {
+    "type": "botsChanged",
+    "bots": [
+      {
+        "id": "bot-1",
+        "handle": "moss",
+        "name": "Moss",
+        "face": {
+          "type": "drawn",
+          "character": "curious",
+          "color": "green"
+        },
+        "paused": false,
+        "muted": false,
+        "unread": true,
+        "ring": "needsYou",
+        "activity": "Answering",
+        "activityAt": 1766600000000,
+        "needsYou": 2,
+        "workersRunning": 1,
+        "newSuggestions": 3,
+        "folderGone": false,
+        "agentMissing": false
+      },
+      {
+        "id": "bot-2",
+        "handle": "fern",
+        "name": "Fern",
+        "face": {
+          "type": "picture",
+          "pictureId": "1k2j3h"
+        },
+        "paused": true,
+        "muted": true,
+        "unread": false,
+        "ring": "snoozed",
+        "activity": "Watches the release notes.",
+        "activityAt": null,
+        "needsYou": 0,
+        "workersRunning": 0,
+        "newSuggestions": 0,
+        "folderGone": true,
+        "agentMissing": true
+      }
+    ]
+  },
+  {
+    "type": "botHomeChanged",
+    "botId": "bot-1"
+  },
+  {
+    "type": "jobsChanged",
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [
+          -1766650000000,
+          3,
+          1766640000000
+        ],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "done"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "done"
+          },
+          {
+            "stage": "review",
+            "label": "Review",
+            "state": "done"
+          },
+          {
+            "stage": "fix",
+            "label": "Fix",
+            "state": "ahead"
+          }
+        ],
+        "reason": {
+          "kind": "handedIn",
+          "text": "Ready for you to look at",
+          "warn": false
+        },
+        "tags": [
+          {
+            "kind": "check",
+            "text": "Check passed",
+            "warn": false
+          },
+          {
+            "kind": "review",
+            "text": "Reviewed by Codex",
+            "warn": false
+          },
+          {
+            "kind": "overlap",
+            "text": "Also changes export.ts: Rename the exporter",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": {
+          "action": "merge",
+          "label": "Merge…"
+        },
+        "actions": [
+          "merge",
+          "askChanges",
+          "finish",
+          "throwAway",
+          "ship",
+          "delete"
+        ],
+        "askedBy": {
+          "name": "ana-k",
+          "access": "supervised",
+          "url": null
+        }
+      },
+      {
+        "id": "job-2",
+        "title": "Fix the login",
+        "projectId": "p1",
+        "column": "implementing",
+        "group": null,
+        "wave": 1,
+        "sort": [
+          1766650100000,
+          4,
+          1766640000001
+        ],
+        "kind": "small",
+        "kindLabel": "Small change",
+        "stages": [
+          {
+            "stage": "build",
+            "label": "Build",
+            "state": "now"
+          },
+          {
+            "stage": "check",
+            "label": "Check",
+            "state": "skipped"
+          }
+        ],
+        "reason": null,
+        "tags": [
+          {
+            "kind": "textBy",
+            "text": "Text by ana-k",
+            "warn": false
+          }
+        ],
+        "agent": "claude",
+        "model": null,
+        "workedMs": 184000,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": "thread-10",
+        "open": true,
+        "readOnly": false,
+        "main": null,
+        "actions": [
+          "pause",
+          "stop",
+          "handIn",
+          "stopForReview"
+        ],
+        "note": "Writing the test"
+      }
+    ],
+    "removed": [
+      "job-9"
+    ],
+    "state": {
+      "factory": {
+        "paused": false,
+        "state": "full",
+        "text": "The next job starts when one of 3 ends.",
+        "running": 3,
+        "total": 3,
+        "perProject": 2,
+        "limitMax": 10
+      },
+      "counts": {
+        "pending": 1,
+        "waiting": 0,
+        "implementing": 1,
+        "needsYou": 0,
+        "toReview": 1,
+        "finished": 12
+      },
+      "projects": [
+        {
+          "projectId": "p1",
+          "mode": "collect",
+          "modeLabel": "Collect on a landing branch",
+          "hasCheck": true,
+          "review": true,
+          "sharesFolder": false,
+          "ready": 2,
+          "canMergeAll": true,
+          "merging": null,
+          "landingBranches": [
+            {
+              "branch": "landing/2026-12-25",
+              "base": "main",
+              "jobs": 2,
+              "merging": false,
+              "problem": "Not merged: the check failed"
+            }
+          ],
+          "lastMerge": {
+            "commit": "b7e23ec2",
+            "target": "main",
+            "at": 1766650000000,
+            "jobs": [
+              {
+                "jobId": "job-1",
+                "title": "Add CSV export"
+              }
+            ],
+            "undoing": false,
+            "problem": null
+          }
+        }
+      ],
+      "away": {
+        "from": 1766600000000,
+        "readyText": "1 job is ready to look at",
+        "needsYouText": "Nothing needs you",
+        "spentText": "$0.42, 3m of agent work",
+        "ready": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "Built the export"
+          }
+        ],
+        "needsYou": [],
+        "merged": [
+          {
+            "jobId": "job-1",
+            "title": "Add CSV export",
+            "text": "main"
+          }
+        ],
+        "added": 0,
+        "next": {
+          "type": "job",
+          "jobId": "job-1",
+          "title": "Add CSV export"
+        }
+      }
+    }
+  },
+  {
+    "type": "jobsChanged",
+    "cards": [],
+    "removed": [
+      "job-9"
+    ],
+    "state": null
+  },
+  {
+    "type": "jobChanged",
+    "jobId": "job-1"
+  },
+  {
+    "type": "schedulesChanged",
+    "schedules": [
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      }
+    ],
+    "allPaused": true
+  },
+  {
+    "type": "projectsChanged",
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      }
+    ]
+  },
+  {
+    "type": "simulatorPicture",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+    "at": 1765155600000,
+    "width": 506,
+    "height": 1100,
+    "picture": "/9j/4AAQ"
+  },
+  {
+    "type": "simulatorUnchanged",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+    "at": 1765155602000
+  },
+  {
+    "type": "simulatorWatchEnded",
+    "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E",
+    "reason": "shutDown"
+  },
+  {
+    "type": "simulatorWatchEnded",
+    "deviceId": "Medium_Phone_API_35",
+    "reason": "failed",
+    "message": "The screen could not be captured."
   }
 ] satisfies Array<Event>
 

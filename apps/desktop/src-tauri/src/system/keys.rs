@@ -7,12 +7,13 @@ use mood_protocol::handshake::Zeroizing;
 use crate::error::{AppError, AppResult};
 
 // A key file that is not in this list can be read back through any command that opens a file.
-pub const KEY_FILES: [&str; 11] = [
+pub const KEY_FILES: [&str; 12] = [
     "linear-key",
     "slack-app-token",
     "slack-bot-token",
     "remote-key",
     "environment-key",
+    "push-tokens",
     "suggestions-openai-key",
     "suggestions-anthropic-key",
     "suggestions-openrouter-key",
@@ -105,7 +106,7 @@ impl KeyStore {
     }
 }
 
-fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
     let parent = path
         .parent()
         .ok_or_else(|| AppError::msg("The key path has no folder."))?;

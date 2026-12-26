@@ -12,9 +12,11 @@ import { questionsSummary } from '@/features/threads/questions'
 import { withoutFileSnapshots } from '@/features/threads/snapshots'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { answerApproval, answerQuestion, deleteThread, newThreadChoice, submitPrompt } from '@/features/threads/utils'
+import type { PluginAutomation } from '@/features/user-plugins/contributions'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Thread } from '@/features/workspace/types'
 import { localProjects, paletteProjects } from '@/features/workspace/utils'
+import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { AutomationWhen, AutomationWorkspace, ImportableTask, Repeat, ScheduleFiles } from '@/lib/ipc'
 import {
@@ -50,7 +52,8 @@ import type {
   RepeatKind,
   Schedule,
   ScheduleDraft,
-  ScheduleSettings
+  ScheduleSettings,
+  ScheduleTemplate
 } from './types'
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -226,6 +229,8 @@ const cronErrorOf = async (repeats: ReadonlyArray<Repeat>) => {
   return null
 }
 
+export const cronProblem = (triggers: ReadonlyArray<DraftTrigger>) => cronErrorOf(cronsOf(triggers))
+
 export const useCronError = (triggers: ReadonlyArray<DraftTrigger>) => {
   const key = JSON.stringify(cronsOf(triggers))
 
@@ -289,7 +294,38 @@ export const createSchedule = async (draft: ScheduleDraft, enabled = true, id: s
   return schedule
 }
 
-export const saveSchedule = async (id: string, draft: ScheduleDraft, enabled?: boolean) => {
+const writing = new Map<string, Promise<unknown>>()
+
+// A save writes the instructions first and the rest after it, so a second one must not start in between.
+const inTurn = async <T>(id: string, write: () => Promise<T>): Promise<T> => {
+  const turn = (writing.get(id) ?? Promise.resolve()).then(write)
+  const ended = turn.catch(() => undefined)
+  writing.set(id, ended)
+  try {
+    return await turn
+  } finally {
+    if (writing.get(id) === ended) writing.delete(id)
+  }
+}
+
+const isStill = async (id: string, read: ScheduleDraft) => {
+  const { instructions } = await ipc.scheduleFiles(id)
+  const schedule = findSchedule(id)
+  return schedule !== undefined && JSON.stringify(draftOf(schedule, instructions)) === JSON.stringify(read)
+}
+
+// False when the automation is not what was `read` anymore, and then nothing is saved.
+export const saveScheduleAsRead = (id: string, draft: ScheduleDraft, read: ScheduleDraft) =>
+  inTurn(id, async () => {
+    if (!(await isStill(id, read))) return false
+    await writeSchedule(id, draft)
+    return true
+  })
+
+export const saveSchedule = (id: string, draft: ScheduleDraft, enabled?: boolean) =>
+  inTurn(id, () => writeSchedule(id, draft, enabled))
+
+const writeSchedule = async (id: string, draft: ScheduleDraft, enabled?: boolean) => {
   const schedule = findSchedule(id)
   if (!schedule) return
   if (!isSameScope(schedule, draft)) await ipc.automationRulesClear(id)
@@ -369,30 +405,59 @@ export const openScheduleEditor = async (id: string) => {
 // A template that works in a project starts with the one used last; the editor shows it and it can be changed.
 const lastProjectFolder = () => paletteProjects(localProjects(useWorkspace.getState().projects))[0]?.path ?? null
 
-export const openTemplate = ({ triggers, workspace, settings, ...texts }: FilledTemplate) => {
-  const folder = workspace === 'none' ? null : lastProjectFolder()
-  openNewSchedule({
+export const templateFields = (
+  { triggers, workspace, settings, ...texts }: FilledTemplate,
+  projectFolder = lastProjectFolder()
+): Partial<ScheduleDraft> => {
+  const folder = workspace === 'none' ? null : projectFolder
+  return {
     ...texts,
     ...settings,
     triggers: triggers.map(newTrigger),
     folder,
     workspace: folder === null ? 'none' : workspace
-  })
+  }
 }
 
+export const openTemplate = (template: FilledTemplate) => openNewSchedule(templateFields(template))
+
+export const filledPluginTemplate = (
+  { template, when }: Pick<PluginAutomation, 'template' | 'when'>,
+  instructions: string
+): FilledTemplate => ({
+  name: template.title,
+  description: template.description,
+  instructions,
+  triggers: [when],
+  workspace: template.workspace
+})
+
+export const filledTemplate = (template: ScheduleTemplate): FilledTemplate => ({
+  name: translate(template.name),
+  description: translate(template.description),
+  instructions: translate(template.instructions),
+  triggers: template.triggers,
+  workspace: template.workspace,
+  settings: template.settings
+})
+
 // GitHub triggers that name no repository yet get the ones of the chosen project.
+export const withRepos = (triggers: ReadonlyArray<DraftTrigger>, repos: ReadonlyArray<string>) =>
+  triggers.map((trigger) =>
+    trigger.when.type === 'github' && trigger.when.repos.length === 0
+      ? { ...trigger, when: { ...trigger.when, repos: [...repos] } }
+      : trigger
+  )
+
 export const fillRepos = (repos: ReadonlyArray<string>) => {
   const { editor, changeDraft } = useSchedules.getState()
   const isEmpty = ({ when }: DraftTrigger) => when.type === 'github' && when.repos.length === 0
   if (!editor || repos.length === 0 || !editor.draft.triggers.some(isEmpty)) return
-  changeDraft({
-    triggers: editor.draft.triggers.map((trigger) =>
-      trigger.when.type === 'github' && isEmpty(trigger)
-        ? { ...trigger, when: { ...trigger.when, repos: [...repos] } }
-        : trigger
-    )
-  })
+  changeDraft({ triggers: withRepos(editor.draft.triggers, repos) })
 }
+
+// A test needs less than a save, so a trigger can still be half filled in.
+export const canTestDraft = (draft: ScheduleDraft) => draft.name.trim() !== '' && draft.instructions.trim() !== ''
 
 export const isEditorDirty = ({ draft, saved }: ScheduleEditor) => JSON.stringify(draft) !== JSON.stringify(saved)
 
@@ -401,7 +466,7 @@ export const saveEditor = async () => {
   if (!editor) return
   const { scheduleId, draft, isNew } = editor
   try {
-    const cronError = await cronErrorOf(cronsOf(draft.triggers))
+    const cronError = await cronProblem(draft.triggers)
     if (cronError !== null) throw new Error(cronError)
     const id = scheduleId ?? (await createSchedule(draft)).id
     if (scheduleId !== null) await saveSchedule(scheduleId, draft, isNew ? true : undefined)
@@ -412,27 +477,38 @@ export const saveEditor = async () => {
   }
 }
 
-// Runs what is in the editor now. `triggerId` names a GitHub trigger to test with its newest matching event.
+// `triggerId` names a GitHub trigger to test with its newest matching event.
+const testRequest = async (scheduleId: string, draft: ScheduleDraft, triggerId: string | null) => {
+  const when = draft.triggers.find((trigger) => trigger.id === triggerId)?.when
+  if (triggerId === null || when?.type !== 'github') return { request: requestBy('test'), isSample: false }
+  const event = await ipc.automationTestEvent(scheduleId, { ...when, id: triggerId, anchorAt: 0 })
+  return { request: requestOfEvent(event, 'test'), isSample: event.sample }
+}
+
+// `onCreated` hears of a new one before its test starts, because the test can still fail.
+export const testDraft = async (
+  existingId: string | null,
+  draft: ScheduleDraft,
+  triggerId: string | null,
+  onCreated: (scheduleId: string) => void = () => {}
+) => {
+  const scheduleId = existingId ?? (await createSchedule(draft, false)).id
+  if (existingId === null) onCreated(scheduleId)
+  const { request, isSample } = await testRequest(scheduleId, draft, triggerId)
+  return { scheduleId, isSample, runId: requestRun(scheduleId, request, draft) }
+}
+
 export const testEditor = async (triggerId: string | null) => {
   const { editor } = useSchedules.getState()
   if (!editor) return
   const { draft } = editor
   try {
-    let { scheduleId } = editor
-    if (scheduleId === null) {
-      scheduleId = (await createSchedule(draft, false)).id
+    const { runId, isSample } = await testDraft(editor.scheduleId, draft, triggerId, (scheduleId) => {
       useSchedules.getState().changeEditor({ scheduleId, saved: draft })
       toast.info(t`Saved it paused, so the test has a place in History`)
-    }
-    const when = draft.triggers.find((trigger) => trigger.id === triggerId)?.when
-    let request = requestBy('test')
-    if (triggerId !== null && when?.type === 'github') {
-      const event = await ipc.automationTestEvent(scheduleId, { ...when, id: triggerId, anchorAt: 0 })
-      if (event.sample) toast.info(t`No matching event was found, so the test uses sample values`)
-      request = requestOfEvent(event, 'test')
-    }
-    const testRunId = requestRun(scheduleId, request, draft)
-    if (testRunId !== null) useSchedules.getState().changeEditor({ testRunId })
+    })
+    if (isSample) toast.info(t`No matching event was found, so the test uses sample values`)
+    if (runId !== null) useSchedules.getState().changeEditor({ testRunId: runId })
   } catch (error) {
     const detail = errorText(error)
     toast.error(t`Could not start the test: ${detail}`)
@@ -440,20 +516,23 @@ export const testEditor = async (triggerId: string | null) => {
 }
 
 // Times and events that passed while it was off are not made up for.
-export const setScheduleEnabled = (id: string, enabled: boolean) => {
+export const applyScheduleEnabled = (id: string, enabled: boolean) => {
   const schedule = findSchedule(id)
-  if (!schedule) return
+  if (!schedule) return null
   if (!enabled) {
     useSchedules.getState().update(id, { enabled })
-    return
+    return null
   }
   const now = Date.now()
   const triggers = schedule.triggers.map((trigger) => ({ ...trigger, anchorAt: now }))
-  if (isCompleted(triggers)) {
-    toast.error(t`Its time has passed. Edit it to pick another.`)
-    return
-  }
+  if (isCompleted(triggers)) return t`Its time has passed. Edit it to pick another.`
   useSchedules.getState().update(id, { enabled, triggers, problem: null })
+  return null
+}
+
+export const setScheduleEnabled = (id: string, enabled: boolean) => {
+  const problem = applyScheduleEnabled(id, enabled)
+  if (problem !== null) toast.error(problem)
 }
 
 export const setAllPaused = (isAllPaused: boolean) => {
@@ -470,18 +549,22 @@ export const setAllPaused = (isAllPaused: boolean) => {
   })
 }
 
+export const copySchedule = async (schedule: Schedule) => {
+  const { instructions } = await ipc.scheduleFiles(schedule.id)
+  const { name } = schedule
+  const draft = draftOf(schedule, instructions)
+  // Paused, so two of them never run side by side by accident.
+  return createSchedule(
+    { ...draft, name: t`${name} (copy)`, triggers: draft.triggers.map(({ when }) => newTrigger(when)) },
+    false
+  )
+}
+
 export const duplicateSchedule = async (id: string) => {
   const schedule = findSchedule(id)
   if (!schedule) return null
   try {
-    const { instructions } = await ipc.scheduleFiles(id)
-    const { name } = schedule
-    const draft = draftOf(schedule, instructions)
-    // Paused, so two of them never run side by side by accident.
-    return await createSchedule(
-      { ...draft, name: t`${name} (copy)`, triggers: draft.triggers.map(({ when }) => newTrigger(when)) },
-      false
-    )
+    return await copySchedule(schedule)
   } catch (error) {
     const detail = errorText(error)
     toast.error(t`Could not duplicate the automation: ${detail}`)
@@ -495,6 +578,9 @@ const archiveRuns = (threads: Array<Thread>, isGone: (scheduleId: string) => boo
     if (thread.schedule?.role !== 'run' || !isGone(thread.schedule.scheduleId)) return thread
     return { ...thread, schedule: undefined, archivedAt: thread.archivedAt ?? now, pinnedAt: null }
   })
+
+export const deleteScheduleText = ({ name }: Pick<Schedule, 'name'>) =>
+  t`“${name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone.`
 
 export const deleteSchedule = async (id: string) => {
   const schedule = findSchedule(id)
@@ -752,11 +838,16 @@ export const improveFromRun = async (scheduleId: string, runId: string) => {
   }
 }
 
+// With `shown` it throws when either text is another one.
+export const applyImprovement = async (scheduleId: string, apply: boolean, shown?: ScheduleFiles) => {
+  await inTurn(scheduleId, () => ipc.scheduleResolveProposal(scheduleId, apply, shown))
+  useSchedules.getState().bumpFiles(scheduleId)
+  dropImproveThread(scheduleId)
+}
+
 export const resolveProposal = async (scheduleId: string, apply: boolean) => {
   try {
-    await ipc.scheduleResolveProposal(scheduleId, apply)
-    useSchedules.getState().bumpFiles(scheduleId)
-    dropImproveThread(scheduleId)
+    await applyImprovement(scheduleId, apply)
   } catch (error) {
     const detail = String(error)
     toast.error(apply ? t`Could not apply the proposal: ${detail}` : t`Could not discard the proposal: ${detail}`)

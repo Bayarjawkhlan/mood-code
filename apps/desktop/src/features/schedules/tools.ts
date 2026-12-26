@@ -65,7 +65,7 @@ const mustFind = (id: string) => {
 const agentName = (instanceId: string) =>
   useProviders.getState().instances.find((instance) => instance.id === instanceId)?.displayName ?? t`the agent`
 
-const sentenceOf = (draft: ScheduleDraft, id: string | null) =>
+export const sentenceOf = (draft: ScheduleDraft, id: string | null) =>
   scheduleSentence({ ...draft, id: id ?? '' }, agentName(draft.choice.instanceId), useSchedules.getState().schedules)
 
 const RUN_WORDS: Record<ScheduleRun['status'], string> = {
@@ -301,31 +301,39 @@ const doneText = async (item: AutomationProposalItem, scheduleId: string | null)
 
 const answering = new Set<string>()
 
-export const answerAutomationProposal = async (threadId: string, id: string, isAllowed: boolean) => {
+export const findProposal = (thread: Thread, id: string) =>
+  thread.items.find((item): item is AutomationProposalItem => item.kind === 'automationProposal' && item.id === id)
+
+// Null when it went through, else why nothing was done.
+export const applyProposalAnswer = async (threadId: string, id: string, isAllowed: boolean) => {
   const caller = threadsNow().find((thread) => thread.id === threadId)
-  const item = caller?.items.find(
-    (candidate): candidate is AutomationProposalItem => candidate.kind === 'automationProposal' && candidate.id === id
-  )
-  if (!caller || item?.status !== 'asking' || answering.has(id)) return
+  const item = caller && findProposal(caller, id)
+  if (!caller || item?.status !== 'asking' || answering.has(id)) return t`This was answered already.`
   answering.add(id)
   try {
     const change = await ipc.automationProposalAnswer(id, isAllowed)
     if (!isAllowed || change === null) {
       changeItem(threadId, id, { status: 'declined' })
       answerers.get(id)?.({ type: 'declined' })
-      return
+      return null
     }
     const scheduleId = await apply(caller, change, item.details)
     changeItem(threadId, id, { status: 'allowed', scheduleId })
     answerers.get(id)?.({ type: 'done', text: await doneText(item, scheduleId) })
+    return null
   } catch (error) {
     const reason = errorText(error)
     changeItem(threadId, id, { status: 'expired' })
-    toast.error(reason)
     answerers.get(id)?.({ type: 'failed', reason })
+    return reason
   } finally {
     answering.delete(id)
   }
+}
+
+export const answerAutomationProposal = async (threadId: string, id: string, isAllowed: boolean) => {
+  const problem = await applyProposalAnswer(threadId, id, isAllowed)
+  if (problem !== null) toast.error(problem)
 }
 
 export const startAutomationTools = () =>

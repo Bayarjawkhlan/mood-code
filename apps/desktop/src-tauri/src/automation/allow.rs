@@ -3,6 +3,7 @@ use tauri::{AppHandle, State};
 use super::events::Automations;
 use super::rules::{RuleKind, StandingRule, offered};
 use crate::agents::ApprovalDecision;
+use crate::agents::approval::Answerer;
 use crate::agents::host::SessionHost;
 use crate::error::{AppError, AppResult};
 
@@ -47,7 +48,13 @@ pub async fn automation_allow_always(
     if !is_offered {
         return Err(AppError::msg("This request cannot always be allowed"));
     }
-    host.answer_approval(&session_id, &request_id, ApprovalDecision::Once, None)?;
+    host.answer_approval(
+        &session_id,
+        &request_id,
+        ApprovalDecision::Once,
+        None,
+        Answerer::Window,
+    )?;
     let now = chrono::Utc::now().timestamp_millis();
     let rules = automations.change_rules(&app, &automation, |file| {
         file.add_rule(&automation, rule, now);

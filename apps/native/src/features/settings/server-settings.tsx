@@ -1,9 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Alert } from 'react-native'
 
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
+import { msg, plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import {
   CAPABILITY_NEW_THREAD,
@@ -12,99 +11,17 @@ import {
   type ServerSettingsView,
   type SettingChange
 } from '@mood-code/protocol'
+import { RequestError } from '@mood-code/protocol/client'
 
-import { GroupCard, SectionHeader } from '@/components/grouped'
-import type { IconName } from '@/components/icon'
 import { errorMessage, request } from '@/connection/session'
+import { confirmIdentity } from '@/features/security/confirm-identity'
+import { askFirst } from '@/lib/ask-first'
 import { i18n } from '@/locales/i18n'
 import { useCapability, useConnection } from '@/stores/connection'
 import { setServerSettings, useServerSettings } from '@/stores/server-settings'
 
-import { Notice, SwitchRow } from './rows'
-import { SettingsPage } from './settings-page'
-
-type ToggleText = { label: MessageDescriptor; description: MessageDescriptor; icon?: IconName }
-
-// Labels for the switches this app knows; a switch a newer desktop adds stays hidden until the app learns it.
-const TOGGLES: Record<string, ToggleText> = {
-  commitAskDefaultBranch: {
-    label: msg`Ask before committing to the default branch`,
-    description: msg`Offers to check out a feature branch first when you commit on main.`
-  },
-  commitEditFirst: {
-    label: msg`Let me edit the commit message first`,
-    description: msg`Commit & push opens the generated message to change before it commits.`
-  },
-  worktreeFromRemote: {
-    label: msg`Start from the remote branch`,
-    description: msg`Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used.`
-  },
-  worktreeDeleteWithThread: {
-    label: msg`Delete a worktree when its thread is deleted`,
-    description: msg`A worktree with uncommitted changes is never deleted, and its branch is always kept.`
-  },
-  worktreeDeleteMerged: {
-    label: msg`Delete worktrees whose branch is merged`,
-    description: msg`Merged into the default branch, here or on the remote. Checked at launch and every hour.`
-  },
-  worktreeDeleteInactive: {
-    label: msg`Delete worktrees of inactive threads`,
-    description: msg`After the days of inactivity set on the desktop. Checked at launch and every hour.`
-  },
-  prDraft: {
-    label: msg`Create as draft`,
-    description: msg`New pull requests open as drafts, so nobody is asked to review them yet.`
-  },
-  prUseTemplate: {
-    label: msg`Use the repository’s template`,
-    description: msg`When the repository has a pull request template, the description starts from it.`
-  },
-  prFillWithAgent: {
-    label: msg`Write the title and description with the commit message agent`,
-    description: msg`The agent reads the branch’s commits and changes. Without it, the commits give the text.`
-  },
-  prOpenInBrowser: {
-    label: msg`Open the pull request in the browser`,
-    description: msg`On the desktop, after creating it. Otherwise a notice links to it.`
-  },
-  keepMainUpToDate: {
-    label: msg`Keep local main up to date`,
-    description: msg`When the desktop fetches, the local default branch moves up to the remote’s, unless it has commits or uncommitted changes of its own.`
-  },
-  snoozeUntilLimitReset: {
-    label: msg`Snooze until limits reset`,
-    description: msg`A thread stopped by a usage limit is snoozed until the limit resets.`
-  },
-  autoSettle: {
-    label: msg`Auto-settle inactive threads`,
-    description: msg`Settles threads with no activity and no running turn, at launch and every hour.`
-  },
-  autoSettleKeepUnread: {
-    label: msg`Keep threads with unread replies`,
-    description: msg`Inactivity does not settle a thread whose last reply you have not opened.`
-  },
-  settleScheduleRuns: {
-    label: msg`Settle finished automation runs`,
-    description: msg`A finished automation run moves to Settled.`
-  },
-  agentsUseSimulators: {
-    label: msg`Agents can use simulators`,
-    description: msg`New threads get tools to boot a simulator, tap, type and take screenshots.`
-  },
-  resumeAfterLimit: {
-    label: msg`Continue after usage limits`,
-    description: msg`When a turn stops on a usage limit, the desktop sends “Continue” once the limit resets.`,
-    icon: 'resume'
-  },
-  autoCheckUpdates: {
-    label: msg`Check for updates`,
-    description: msg`The desktop checks for a new Mood Code at launch and every 6 hours.`,
-    icon: 'refresh'
-  }
-}
-
-// Shown only while their parent switch is on, as on the desktop.
-const DEPENDS_ON: Record<string, string> = { autoSettleKeepUnread: 'autoSettle' }
+import { riskOf, withChange } from './changes'
+import { Notice } from './rows'
 
 async function loadServerSettings() {
   const { settings } = await request({ type: 'getServerSettings' })
@@ -115,36 +32,113 @@ export async function changeServerSetting(change: SettingChange) {
   try {
     const { settings } = await request({ type: 'setServerSetting', change })
     setServerSettings(settings)
+    return true
   } catch (error) {
-    Alert.alert(i18n._(msg`Could not change the setting`), errorMessage(error))
+    const isStale = 'seen' in change && error instanceof RequestError && error.code === 'invalidState'
     await loadServerSettings().catch(() => undefined)
+    if (isStale)
+      Alert.alert(
+        i18n._(msg`This list changed on the computer`),
+        i18n._(msg`Here is how it is now. Look at it, then make your change again.`)
+      )
+    else Alert.alert(i18n._(msg`Could not change the setting`), errorMessage(error))
+    return false
   }
 }
 
-function withToggle(settings: ServerSettingsView, key: string, value: boolean): ServerSettingsView {
-  return {
-    ...settings,
-    toggles: settings.toggles.map((toggle) => (toggle.key === key ? { ...toggle, value } : toggle))
+const asked = (title: string, message: string, yes: string) => askFirst({ title, message, yes, destructive: true })
+
+async function mayChange(settings: ServerSettingsView, change: SettingChange) {
+  const staying = i18n._(
+    msg`Their branches stay. A worktree with uncommitted changes, unpushed commits, a running thread or a pin is never removed.`
+  )
+  const ignored = i18n._(msg`Files that Git ignores, such as .env, are deleted with the folder.`)
+  const branches = i18n._(
+    msg`Their branches stay. A worktree with uncommitted changes, a running thread or a pin is never removed.`
+  )
+  switch (riskOf(settings, change)) {
+    case null:
+      return true
+    case 'removesWorktrees': {
+      const days = settings.agents?.numbers.find(({ key }) => key === 'worktreeSettledDays')?.value ?? 0
+      const when =
+        days === 0
+          ? i18n._(msg`The computer deletes the folder of a worktree as soon as all its threads are settled.`)
+          : i18n._(
+              msg`${plural(days, {
+                one: 'The computer deletes the folder of a worktree # day after its last thread was settled.',
+                other: 'The computer deletes the folder of a worktree # days after its last thread was settled.'
+              })}`
+            )
+      const past = i18n._(msg`That goes for worktrees settled earlier too.`)
+      return asked(
+        i18n._(msg`Remove settled worktrees?`),
+        `${when} ${past} ${ignored} ${staying}`,
+        i18n._(msg`Remove them`)
+      )
+    }
+    case 'removesSooner':
+      return asked(
+        i18n._(msg`Remove worktrees sooner?`),
+        `${i18n._(msg`Worktrees that are older than this are deleted within the hour.`)} ${ignored} ${staying}`,
+        i18n._(msg`Remove sooner`)
+      )
+    case 'removesInactive': {
+      const days = settings.agents?.numbers.find(({ key }) => key === 'worktreeInactiveDays')?.value
+      const when =
+        days === undefined
+          ? i18n._(msg`The computer deletes the folder of a worktree when its threads had no activity for some days.`)
+          : i18n._(
+              msg`${plural(days, {
+                one: 'The computer deletes the folder of a worktree when its threads had no activity for # day.',
+                other: 'The computer deletes the folder of a worktree when its threads had no activity for # days.'
+              })}`
+            )
+      return asked(
+        i18n._(msg`Delete worktrees of inactive threads?`),
+        `${when} ${ignored} ${branches}`,
+        i18n._(msg`Delete them`)
+      )
+    }
+    case 'removesMerged':
+      return asked(
+        i18n._(msg`Delete worktrees whose branch is merged?`),
+        `${i18n._(msg`The computer deletes the folder of a worktree once its branch is in the default branch. It looks every hour.`)} ${ignored} ${branches}`,
+        i18n._(msg`Delete them`)
+      )
+    case 'agentsApprove':
+      return (
+        (await asked(
+          i18n._(msg`Let agents approve for you?`),
+          i18n._(
+            msg`When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to its own access level. You can still answer first. Protected files, commands with raised rights and work that somebody else asked for always wait for you.`
+          ),
+          i18n._(msg`Let them approve`)
+        )) && (await confirmIdentity(i18n._(msg`Let agents approve permissions`)))
+      )
   }
 }
 
-function setServerToggle(key: string, value: boolean) {
+// Shows the change at once; the desktop's answer confirms it, and a failure loads what is stored.
+export async function applyServerSetting(change: SettingChange) {
+  const before = useServerSettings.getState().settings
+  if (!before || !(await mayChange(before, change))) return false
   const current = useServerSettings.getState().settings
-  if (current) setServerSettings(withToggle(current, key, value))
-  void changeServerSetting({ setting: 'toggle', key, value })
+  if (current) setServerSettings(withChange(current, change))
+  return changeServerSetting(change)
 }
 
-export function useServerSettingsScreen() {
+export function useServerSettingsScreen({ quiet = false }: { quiet?: boolean } = {}) {
   const connected = useConnection((state) => state.status.kind === 'connected')
   const supported = useCapability(CAPABILITY_SERVER_SETTINGS)
   const settings = useServerSettings((state) => state.settings)
 
   useEffect(() => {
     if (!connected || !supported) return
-    loadServerSettings().catch((error: unknown) =>
-      Alert.alert(i18n._(msg`Could not load the desktop’s settings`), errorMessage(error))
-    )
-  }, [connected, supported])
+    loadServerSettings().catch((error: unknown) => {
+      if (!quiet) Alert.alert(i18n._(msg`Could not load the desktop’s settings`), errorMessage(error))
+    })
+  }, [connected, supported, quiet])
 
   return { connected, supported, settings: connected && supported ? settings : null }
 }
@@ -185,48 +179,4 @@ export function ServerNotice({ connected, supported }: { connected: boolean; sup
       />
     )
   return null
-}
-
-type ToggleSection = { title: MessageDescriptor; keys: readonly string[] }
-
-export function ServerTogglesPage({ title, sections }: { title: string; sections: readonly ToggleSection[] }) {
-  const { t } = useLingui()
-  const { connected, supported, settings } = useServerSettingsScreen()
-  const values = new Map(settings?.toggles.map((toggle) => [toggle.key, toggle.value]))
-
-  const content = sections.flatMap((section): ReactNode[] => {
-    const keys = section.keys.filter((key) => {
-      const parent = DEPENDS_ON[key]
-      return values.has(key) && TOGGLES[key] && (parent === undefined || values.get(parent) === true)
-    })
-    if (keys.length === 0) return []
-    const heading = t(section.title)
-    return [
-      <SectionHeader key={`${heading}-header`} title={heading} />,
-      <GroupCard key={heading}>
-        {keys.map((key, index) => {
-          const text = TOGGLES[key]
-          if (!text) return null
-          return (
-            <SwitchRow
-              key={key}
-              icon={text.icon}
-              label={t(text.label)}
-              description={t(text.description)}
-              value={values.get(key) === true}
-              separator={index < keys.length - 1}
-              onChange={(value) => setServerToggle(key, value)}
-            />
-          )
-        })}
-      </GroupCard>
-    ]
-  })
-
-  return (
-    <SettingsPage title={title}>
-      <ServerNotice connected={connected} supported={supported} />
-      {content}
-    </SettingsPage>
-  )
 }

@@ -37,7 +37,14 @@ export function Button({ label, onPress, kind = 'secondary', disabled, grow, fil
         ...(fill ? { flexGrow: 1, alignSelf: 'auto' } : null)
       })}
     >
-      <Txt weight='medium' color={color}>
+      <Txt
+        weight='medium'
+        color={color}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        maxFontSizeMultiplier={1.4}
+      >
         {label}
       </Txt>
     </Pressable>

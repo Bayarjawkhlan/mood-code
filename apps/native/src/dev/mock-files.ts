@@ -109,6 +109,7 @@ const TREE: Node = {
     'PRD.md': '# Mood Code\n\nAn agent harness and code editor in one window.\n'
   },
   node_modules: { '.modules.yaml': 'layoutVersion: 5\n' },
+  'design notes': { 'phone parity.md': '# Phone parity\n' },
   public: { 'icon.png': -1 },
   src: {
     lib: { 'ipc.ts': IPC_TS },
@@ -125,7 +126,12 @@ const TREE: Node = {
   'README.md': '# Mood Code\n'
 }
 
+const GENERATED = Array.from({ length: 160 }, (_, index) =>
+  index % 4 === 2 ? `const row = columns.map((column) => format(column, ${(index - 2) / 4}))` : `  table.push(${index})`
+).join('\n')
+
 function resolve(path: string): Node | string | number | undefined {
+  if (path.startsWith('packages/generated/')) return GENERATED
   let node: Node | string | number | undefined = TREE
   for (const part of path.split('/').filter(Boolean)) {
     if (typeof node !== 'object') return undefined
@@ -142,6 +148,17 @@ export function mockList(path: string): FileEntry[] | null {
     kind: typeof child === 'object' ? 'directory' : 'file',
     size: typeof child === 'string' ? child.length : typeof child === 'number' ? Math.abs(child) : null
   }))
+}
+
+export function mockPaths(): { path: string; kind: 'file' | 'directory' }[] {
+  const walk = (node: Node, parent: string): { path: string; kind: 'file' | 'directory' }[] =>
+    Object.entries(node).flatMap(([name, child]) => {
+      const path = parent ? `${parent}/${name}` : name
+      if (name === 'node_modules' || name === 'dist') return []
+      if (typeof child !== 'object') return [{ path, kind: 'file' as const }]
+      return [{ path, kind: 'directory' as const }, ...walk(child, path)]
+    })
+  return walk(TREE, '')
 }
 
 export function mockRead(path: string, maxBytes: number) {

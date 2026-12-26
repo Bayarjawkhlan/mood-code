@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import { hiddenRuns } from '../hidden'
+import { hiddenRuns } from '@mood-code/protocol/hidden'
 import type { Span } from '../private'
 
 type MarkedTextProps = { text: string; spans?: ReadonlyArray<Span> }

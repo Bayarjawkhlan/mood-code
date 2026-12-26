@@ -1,12 +1,24 @@
-import type { ScheduleRunView, ScheduleView } from '@mood-code/protocol'
+import type { AutomationBotTrigger, AutomationDetail, ScheduleRunView, ScheduleView } from '@mood-code/protocol'
 import { create } from 'zustand'
 
-type SchedulesState = { schedules: ScheduleView[] | null; runs: Record<string, ScheduleRunView[]> }
+type SchedulesState = {
+  schedules: ScheduleView[] | null
+  allPaused: boolean
+  runs: Record<string, ScheduleRunView[]>
+  details: Record<string, AutomationDetail>
+  botTriggers: AutomationBotTrigger[]
+}
 
-export const useSchedules = create<SchedulesState>(() => ({ schedules: null, runs: {} }))
+const EMPTY: SchedulesState = { schedules: null, allPaused: false, runs: {}, details: {}, botTriggers: [] }
 
-export function setSchedules(schedules: ScheduleView[]) {
-  useSchedules.setState({ schedules })
+export const useSchedules = create<SchedulesState>(() => EMPTY)
+
+export function setSchedules(schedules: ScheduleView[], allPaused: boolean) {
+  useSchedules.setState({ schedules, allPaused })
+}
+
+export function setAutomationDetail(detail: AutomationDetail) {
+  useSchedules.setState((state) => ({ details: { ...state.details, [detail.schedule.id]: detail } }))
 }
 
 export function setScheduleHistory(schedule: ScheduleView, runs: ScheduleRunView[]) {
@@ -23,7 +35,7 @@ export function patchSchedule(id: string, patch: Partial<ScheduleView>) {
 }
 
 export function resetSchedules() {
-  useSchedules.setState({ schedules: null, runs: {} })
+  useSchedules.setState(EMPTY)
 }
 
 export function useSchedule(id: string) {

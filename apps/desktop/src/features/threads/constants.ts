@@ -87,6 +87,8 @@ export const FIND_MATCH_ROW_PX = 44
 export const FIND_TARGET_GAP_PX = 12
 export const FIND_PANEL_MAX_PX = 416
 export const FIND_PANEL_SHARE = 0.55
+// How long the next prompt waits for what the last turn changed; a folder of 50,000 files takes about 0.3 s.
+export const RECORDING_WAIT_MS = 10_000
 // How long a jump follows its target while folds open, diffs load and code is coloured.
 export const FIND_SETTLE_MS = 900
 export const RAIL_NEIGHBOURS = 2
@@ -97,3 +99,5 @@ export const FIND_SCOPES: ReadonlyArray<{ id: FindScope; label: MessageDescripto
   { id: 'messages', label: msg`My messages` },
   { id: 'everything', label: msg`Everything` }
 ]
+
+export const APPROVAL_KEYS_WAIT_MS = 1_000

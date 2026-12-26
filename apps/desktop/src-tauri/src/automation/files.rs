@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use notify::{RecursiveMode, Watcher};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::events::Automations;
@@ -115,7 +115,7 @@ pub async fn schedule_dir(
     Ok(dir.to_string_lossy().into_owned())
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduleFiles {
     instructions: String,
@@ -133,13 +133,7 @@ fn read_optional(path: &Path) -> AppResult<Option<String>> {
 #[tauri::command]
 pub async fn schedule_files(app: AppHandle, schedule_id: String) -> AppResult<ScheduleFiles> {
     let dir = schedule_path(&app, &schedule_id)?;
-    blocking(move || {
-        Ok(ScheduleFiles {
-            instructions: read_optional(&dir.join(INSTRUCTIONS))?.unwrap_or_default(),
-            proposed: read_optional(&dir.join(PROPOSED))?,
-        })
-    })
-    .await
+    blocking(move || files_in(&dir)).await
 }
 
 #[tauri::command]
@@ -161,12 +155,28 @@ pub async fn schedule_resolve_proposal(
     app: AppHandle,
     schedule_id: String,
     apply: bool,
+    shown: Option<ScheduleFiles>,
 ) -> AppResult<()> {
     let dir = schedule_path(&app, &schedule_id)?;
-    blocking(move || resolve_proposal(&dir, apply)).await
+    blocking(move || resolve_proposal(&dir, apply, shown.as_ref())).await
 }
 
-fn resolve_proposal(dir: &Path, apply: bool) -> AppResult<()> {
+fn files_in(dir: &Path) -> AppResult<ScheduleFiles> {
+    Ok(ScheduleFiles {
+        instructions: read_optional(&dir.join(INSTRUCTIONS))?.unwrap_or_default(),
+        proposed: read_optional(&dir.join(PROPOSED))?,
+    })
+}
+
+// With `shown`, only while both texts are the ones somebody read.
+fn resolve_proposal(dir: &Path, apply: bool, shown: Option<&ScheduleFiles>) -> AppResult<()> {
+    if let Some(shown) = shown
+        && files_in(dir)? != *shown
+    {
+        return Err(AppError::msg(
+            "The instructions changed in the meantime. Read them again.",
+        ));
+    }
     let proposed = dir.join(PROPOSED);
     let result = if apply {
         std::fs::rename(&proposed, dir.join(INSTRUCTIONS))
@@ -383,20 +393,39 @@ mod tests {
         let dir = root.path();
         std::fs::write(dir.join(INSTRUCTIONS), "old").unwrap();
         std::fs::write(dir.join(PROPOSED), "new").unwrap();
-        resolve_proposal(dir, false).unwrap();
+        resolve_proposal(dir, false, None).unwrap();
         assert_eq!(
             std::fs::read_to_string(dir.join(INSTRUCTIONS)).unwrap(),
             "old"
         );
         assert!(!dir.join(PROPOSED).exists());
-        assert!(resolve_proposal(dir, true).is_err());
+        assert!(resolve_proposal(dir, true, None).is_err());
         std::fs::write(dir.join(PROPOSED), "new").unwrap();
-        resolve_proposal(dir, true).unwrap();
+        resolve_proposal(dir, true, None).unwrap();
         assert_eq!(
             std::fs::read_to_string(dir.join(INSTRUCTIONS)).unwrap(),
             "new"
         );
         assert!(!dir.join(PROPOSED).exists());
+    }
+
+    #[test]
+    fn an_answer_counts_only_for_the_texts_that_were_read() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        std::fs::write(dir.join(INSTRUCTIONS), "old").unwrap();
+        std::fs::write(dir.join(PROPOSED), "new").unwrap();
+        let shown = files_in(dir).unwrap();
+        for (file, text) in [(PROPOSED, "newer"), (INSTRUCTIONS, "edited")] {
+            let before = std::fs::read_to_string(dir.join(file)).unwrap();
+            std::fs::write(dir.join(file), text).unwrap();
+            assert!(resolve_proposal(dir, true, Some(&shown)).is_err());
+            assert!(resolve_proposal(dir, false, Some(&shown)).is_err());
+            assert_eq!(std::fs::read_to_string(dir.join(file)).unwrap(), text);
+            std::fs::write(dir.join(file), before).unwrap();
+        }
+        resolve_proposal(dir, true, Some(&shown)).unwrap();
+        assert_eq!(files_in(dir).unwrap().instructions, "new");
     }
 
     #[test]

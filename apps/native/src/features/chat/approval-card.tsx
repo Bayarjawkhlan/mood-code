@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
-import { Alert, ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
@@ -10,9 +10,14 @@ import type { ApprovalDecision, ApprovalKind, ApprovalView } from '@mood-code/pr
 import { Button } from '@/components/button'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
-import { errorMessage, request } from '@/connection/session'
+import { request } from '@/connection/session'
+import { loadDetail } from '@/connection/sync'
+import { MonoBox } from '@/features/jobs/mono-box'
+import { tellFailure } from '@/features/looks/tell-failure'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
+
+const DETAIL_LINES = 10
 
 const TITLES: Record<ApprovalKind, MessageDescriptor> = {
   command: msg`Run a command?`,
@@ -20,7 +25,15 @@ const TITLES: Record<ApprovalKind, MessageDescriptor> = {
   tool: msg`Use a tool?`
 }
 
-export function ApprovalCard({ threadId, approval }: { threadId: string; approval: ApprovalView }) {
+type Props = {
+  threadId: string
+  approval: ApprovalView
+  // False in a bot's chat, where it would last into turns other people ask for.
+  canAllowThread?: boolean
+  asked?: ReactNode
+}
+
+export function ApprovalCard({ threadId, approval, canAllowThread = true, asked }: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   const [sending, setSending] = useState(false)
@@ -31,7 +44,7 @@ export function ApprovalCard({ threadId, approval }: { threadId: string; approva
       await request({ type: 'answerApproval', threadId, requestId: approval.requestId, decision })
     } catch (error) {
       setSending(false)
-      Alert.alert(t`The answer was not sent`, errorMessage(error))
+      await tellFailure(t`The answer was not sent`, error, () => loadDetail(threadId))
     }
   }
 
@@ -49,26 +62,28 @@ export function ApprovalCard({ threadId, approval }: { threadId: string; approva
         <Txt weight='semibold' style={{ flex: 1 }}>
           {t(TITLES[approval.kind])}
         </Txt>
-        <Txt variant='caption' tone='secondary'>
+        <Txt variant='caption' tone='secondary' showsHidden>
           {approval.tool}
         </Txt>
       </View>
-      <View style={{ backgroundColor: theme.surfaceCode, borderRadius: RADIUS, maxHeight: 180 }}>
-        <ScrollView nestedScrollEnabled contentContainerStyle={{ padding: 10 }}>
-          <Txt variant='codeSmall' mono selectable color={theme.syntax.text}>
-            {approval.detail}
-          </Txt>
-        </ScrollView>
-      </View>
+      {asked}
+      <MonoBox text={approval.detail} lines={DETAIL_LINES} keeps='start' />
+      {approval.truncated ? (
+        <Txt variant='caption' color={theme.warning}>
+          {t`The text is cut short here. The rest can only be read on the computer.`}
+        </Txt>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Button label={t`Allow once`} kind='primary' fill disabled={sending} onPress={() => void answer('once')} />
-        <Button
-          label={t`Allow for this thread`}
-          kind='secondary'
-          fill
-          disabled={sending}
-          onPress={() => void answer('thread')}
-        />
+        {canAllowThread ? (
+          <Button
+            label={t`Allow for this thread`}
+            kind='secondary'
+            fill
+            disabled={sending}
+            onPress={() => void answer('thread')}
+          />
+        ) : null}
         <Button label={t`Deny`} kind='destructive' fill disabled={sending} onPress={() => void answer('deny')} />
       </View>
     </View>

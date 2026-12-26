@@ -13,7 +13,8 @@ import type {
   SubThreadWorkspace,
   SubagentStatus,
   SyncBackReport,
-  ToolEdit
+  ToolEdit,
+  TurnTotals
 } from '@/lib/ipc'
 import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
@@ -151,6 +152,8 @@ export type UserItem = PromptBody & {
   sentAt?: number
   // How the turn this prompt started ended; missing while it runs and on turns saved before it was recorded.
   turn?: TurnRecord
+  // What the turn changed in the folder, from its snapshots. The diff of these files stays readable while it is here.
+  changes?: TurnTotals
 }
 
 export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null; tokens?: number }

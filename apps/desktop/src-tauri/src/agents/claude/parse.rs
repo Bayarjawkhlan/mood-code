@@ -26,6 +26,7 @@ pub struct StreamParser {
     finished_subagents: HashSet<String>,
     // Question tool calls: the Questions panel and its answer card stand for them, so their JSON never shows.
     question_tools: HashSet<String>,
+    background_tasks: usize,
 }
 
 #[derive(Debug, PartialEq)]
@@ -45,7 +46,12 @@ impl StreamParser {
             subagents: HashMap::new(),
             finished_subagents: HashSet::new(),
             question_tools: HashSet::new(),
+            background_tasks: 0,
         }
+    }
+
+    pub fn background_tasks(&self) -> usize {
+        self.background_tasks
     }
 
     pub fn parse(&mut self, value: &Value) -> Parsed {
@@ -107,6 +113,12 @@ impl StreamParser {
                     _ => SubagentStatus::Stopped,
                 };
                 self.finish_subagent(&id, status).into_iter().collect()
+            }
+            // Always the full list; ambient ones are the CLI's own housekeeping.
+            Some("background_tasks_changed") => {
+                let tasks = value["tasks"].as_array().map_or(&[][..], Vec::as_slice);
+                self.background_tasks = tasks.iter().filter(|task| task["ambient"] != true).count();
+                Vec::new()
             }
             Some("api_retry") => vec![SessionEvent::Notice {
                 message: "The API request failed; retrying".into(),

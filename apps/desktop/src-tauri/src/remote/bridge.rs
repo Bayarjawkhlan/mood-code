@@ -5,25 +5,32 @@ use std::time::Duration;
 
 use mood_protocol::capability;
 use mood_protocol::{Command, CommandResult, ErrorCode, Event, Outcome};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::ipc::Channel;
 
 use super::hub::{ConnId, MAX_WATCHED};
 use super::relay::{FIRST_RELAYED, RelayTarget};
 use super::server::Session;
-use super::{Remote, files, now_millis};
+use super::simulators::SimulatorWatches;
+use super::{Remote, files, now_millis, push};
 use crate::environments::Environments;
 use crate::error::blocking;
 use crate::terminal::Terminals;
 
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(10);
 // A phone's commit can write its message, commit, push and open a pull request in one reply, each under git's own limit.
+// A merged worktree runs the project's hooks.
 const GIT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(7 * 60);
+// Rewinding, forking and changing the account may start the CLI first, and a comparison reads the whole folder.
+// The questions before a job's action ask Git, and issues come over the network. So do worktrees, searches and sessions,
+// and what goes to an environment can wait for it.
+const SLOW_DISPATCH_TIMEOUT: Duration = Duration::from_secs(60);
+// The first boot of a simulator moves its data over, which has five minutes.
+const BOOT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 const MAX_THREAD_ID_BYTES: usize = 128;
-// Agent CLIs read a leading slash as a command (/model, /permissions); v1 never lets a phone change either.
-const SLASH_REFUSED: &str = "Slash commands aren't available from a phone";
 const DESKTOP_ONLY: &str = "Only a paired desktop can do that.";
+const PHONE_ONLY: &str = "Only a phone can do that.";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(
@@ -35,7 +42,7 @@ pub enum BridgeMessage {
     Command {
         dispatch_id: u64,
         device_id: String,
-        command: Command,
+        command: Box<Command>,
     },
     WatchSet {
         thread_ids: Vec<String>,
@@ -43,6 +50,9 @@ pub enum BridgeMessage {
     Connections {
         count: usize,
         desktops: usize,
+    },
+    DeviceGone {
+        device_id: String,
     },
 }
 
@@ -231,9 +241,6 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
         command if command.is_desktop_only() && !session.desktop => {
             session.reply_error(id, ErrorCode::BadRequest, DESKTOP_ONLY);
         }
-        command if !session.desktop && is_slash_prompt(&command) => {
-            session.reply_error(id, ErrorCode::BadRequest, SLASH_REFUSED);
-        }
         Command::TerminalClose { terminal_id } => match relayed(session, &terminal_id) {
             Some((relayed, target)) => {
                 let command = Command::TerminalClose {
@@ -243,6 +250,71 @@ pub async fn handle_request(session: &Session, id: String, command: Command) {
             }
             None => dispatch(session, id, Command::TerminalClose { terminal_id }),
         },
+        Command::WatchSimulator {
+            device_id,
+            max_side,
+        } => watch_simulator(session, id, device_id, max_side),
+        Command::UnwatchSimulator => {
+            remote.0.simulators.unwatch(session.conn);
+            session.reply_ok(id, CommandResult::UnwatchSimulator);
+        }
+        Command::SendSimulatorInput { device_id, input } => {
+            match remote.0.simulators.input(session.conn, &device_id, input) {
+                Ok(work) => {
+                    let answer = session.later(id);
+                    tokio::spawn(async move {
+                        answer.send(work.await.map(|()| CommandResult::SendSimulatorInput));
+                    });
+                }
+                Err((code, message)) => session.reply_error(id, code, message),
+            }
+        }
+        Command::RegisterPush { token, events } => {
+            if session.desktop {
+                return session.reply_error(id, ErrorCode::BadRequest, PHONE_ONLY);
+            }
+            if !push::is_token(&token) {
+                let message = "That is not an Expo push token.";
+                return session.reply_error(id, ErrorCode::BadRequest, message);
+            }
+            let (saving, device_id) = (remote.clone(), session.device_id.clone());
+            match blocking(move || saving.register_push(&device_id, token, events)).await {
+                Ok(events) => session.reply_ok(id, CommandResult::RegisterPush { events }),
+                Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+            }
+        }
+        Command::UnregisterPush => {
+            let (saving, device_id) = (remote.clone(), session.device_id.clone());
+            match blocking(move || saving.0.push.forget(&device_id)).await {
+                Ok(()) => session.reply_ok(id, CommandResult::UnregisterPush),
+                Err(error) => session.reply_error(id, ErrorCode::Internal, error.to_string()),
+            }
+        }
+        Command::GetPush => {
+            let events = remote.0.push.registration(&session.device_id);
+            session.reply_ok(
+                id,
+                CommandResult::GetPush {
+                    registered: events.is_some(),
+                    events: events.unwrap_or_default(),
+                },
+            );
+        }
+        Command::OpenPush { id: pushed } => match remote.0.push.target(&session.device_id, &pushed)
+        {
+            Some(target) => session.reply_ok(id, CommandResult::OpenPush { target }),
+            None => {
+                let message = "That notification is too old.";
+                session.reply_error(id, ErrorCode::NotFound, message);
+            }
+        },
+        Command::SetAppActive { active } => {
+            if session.desktop {
+                return session.reply_error(id, ErrorCode::BadRequest, PHONE_ONLY);
+            }
+            remote.0.hub.set_away(session.conn, !active);
+            session.reply_ok(id, CommandResult::SetAppActive);
+        }
         Command::DesktopFolderList { path } => list_folders(session, id, path).await,
         Command::DesktopLoad => match blocking(|| Ok(crate::system::load::read())).await {
             Ok(load) => session.reply_ok(
@@ -304,6 +376,36 @@ async fn forward_relayed(
     session.reply(id, outcome);
 }
 
+fn watch_simulator(session: &Session, id: String, device_id: String, max_side: Option<u32>) {
+    let side = match SimulatorWatches::side(max_side) {
+        Ok(side) => side,
+        Err((code, message)) => return session.reply_error(id, code, message),
+    };
+    let remote = session.remote.clone();
+    let conn = session.conn;
+    let turn = remote.0.simulators.begin(conn);
+    let answer = session.later(id);
+    tokio::spawn(async move {
+        let watched = async {
+            let screen = SimulatorWatches::open(&device_id).await?;
+            let gone = || {
+                (
+                    ErrorCode::InvalidState,
+                    "That device is not connected.".to_owned(),
+                )
+            };
+            let pictures = remote.0.hub.pictures(conn).ok_or_else(gone)?;
+            let data_dir = remote.data_dir().map_err(|_| gone())?;
+            remote
+                .0
+                .simulators
+                .watch((conn, turn), screen, side, data_dir, pictures)?;
+            Ok(CommandResult::WatchSimulator)
+        };
+        answer.send(watched.await);
+    });
+}
+
 async fn list_folders(session: &Session, id: String, path: String) {
     let Some(home) = crate::providers::accounts::home() else {
         return session.reply_error(id, ErrorCode::NotFound, "This computer has no home folder.");
@@ -322,15 +424,6 @@ async fn update(session: &Session, id: String) {
     match crate::app::updates::update_in_background(app).await {
         Ok(version) => session.reply_ok(id, CommandResult::AppUpdate { version }),
         Err(error) => session.reply_error(id, ErrorCode::InvalidState, error.to_string()),
-    }
-}
-
-fn is_slash_prompt(command: &Command) -> bool {
-    match command {
-        Command::SendPrompt { text, .. } | Command::StartThread { text, .. } => {
-            text.trim_start().starts_with('/')
-        }
-        _ => false,
     }
 }
 
@@ -372,7 +465,49 @@ fn dispatch(session: &Session, id: String, command: Command) {
     let timeout = match command {
         Command::GitGenerateMessage { .. }
         | Command::GitCommit { .. }
-        | Command::GitPush { .. } => GIT_DISPATCH_TIMEOUT,
+        | Command::GitPush { .. }
+        | Command::MergeWorktree { .. } => GIT_DISPATCH_TIMEOUT,
+        Command::SetThreadChoice { .. }
+        | Command::ForkThread { .. }
+        | Command::RewindThread { .. }
+        | Command::GetChanges { .. }
+        | Command::GetChangePatch { .. }
+        | Command::GetJob { .. }
+        | Command::GetJobChanges { .. }
+        | Command::GetJobChangePatch { .. }
+        | Command::PreviewJob { .. }
+        | Command::ActOnJob { .. }
+        | Command::PreviewJobsMerge { .. }
+        | Command::MergeJobs { .. }
+        | Command::UndoJobsMerge { .. }
+        | Command::GetIssueSources
+        | Command::ListIssues { .. }
+        | Command::ListIssueLabels { .. }
+        | Command::GetIssue { .. }
+        | Command::AddJobsFromIssues { .. }
+        | Command::GetAutomation { .. }
+        | Command::NewAutomationDraft { .. }
+        | Command::ReviewAutomation { .. }
+        | Command::CreateAutomation { .. }
+        | Command::SaveAutomation { .. }
+        | Command::TestAutomation { .. }
+        | Command::AnswerAutomationProposal { .. }
+        | Command::ListFolders { .. }
+        | Command::AddProject { .. }
+        | Command::ListWorktrees { .. }
+        | Command::PreviewWorktreeRemoval { .. }
+        | Command::RemoveWorktree { .. }
+        | Command::PreviewWorktreeMerge { .. }
+        | Command::MergeIntoParent { .. }
+        | Command::BringBackWorktree { .. }
+        | Command::SearchThreads { .. }
+        | Command::SearchInFiles { .. }
+        | Command::SearchSessions { .. }
+        | Command::GetSession { .. }
+        | Command::ImportSession { .. }
+        | Command::ListSimulators
+        | Command::ShutDownSimulator { .. } => SLOW_DISPATCH_TIMEOUT,
+        Command::OpenSimulator { .. } => BOOT_DISPATCH_TIMEOUT,
         _ => DISPATCH_TIMEOUT,
     };
     let Some(dispatch_id) = bridge.begin(Dispatch {
@@ -386,7 +521,7 @@ fn dispatch(session: &Session, id: String, command: Command) {
     let message = BridgeMessage::Command {
         dispatch_id,
         device_id: session.device_id.clone(),
-        command,
+        command: Box::new(command),
     };
     if !bridge.send(message) {
         bridge.finish(dispatch_id);
@@ -435,7 +570,15 @@ pub fn reply(remote: &Remote, dispatch_id: u64, outcome: Outcome) {
     );
 }
 
-pub fn publish(remote: &Remote, events: Vec<Event>) {
+// An event that would be broadcast, but is about a thread only its watchers have.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WatcherEvent {
+    thread_id: String,
+    event: Event,
+}
+
+pub fn publish(remote: &Remote, events: Vec<Event>, for_watchers: Vec<WatcherEvent>) {
     let hub = &remote.0.hub;
     for event in events {
         match &event {
@@ -443,13 +586,22 @@ pub fn publish(remote: &Remote, events: Vec<Event>) {
             | Event::ChatItemUpdated { thread_id, .. }
             | Event::ChatItemStreaming { thread_id, .. }
             | Event::TranscriptReset { thread_id, .. }
+            | Event::QueueChanged { thread_id, .. }
+            | Event::ThreadChoiceChanged { thread_id, .. }
+            | Event::SuggestedPromptsChanged { thread_id, .. }
             | Event::DesktopItems { thread_id, .. } => hub.send_to_watchers(thread_id, &event),
             Event::TerminalOutput { .. }
             | Event::TerminalExited { .. }
             | Event::DeviceRevoked { .. }
+            | Event::SimulatorPicture { .. }
+            | Event::SimulatorUnchanged { .. }
+            | Event::SimulatorWatchEnded { .. }
             | Event::Unknown => {}
             _ => hub.broadcast(&event),
         }
+    }
+    for WatcherEvent { thread_id, event } in &for_watchers {
+        hub.send_to_watchers(thread_id, event);
     }
 }
 
@@ -472,34 +624,24 @@ pub fn capabilities() -> Vec<String> {
         capability::GIT,
         capability::INBOX,
         capability::SCHEDULES,
+        capability::COMPOSER,
+        capability::THREAD_CHOICE,
+        capability::TURN_CHANGES,
+        capability::REVIEW_NOTES,
+        capability::THREAD_ACTIONS,
+        capability::BOTS,
+        capability::JOBS,
+        capability::ISSUES,
+        capability::AUTOMATIONS,
+        capability::PROJECTS,
+        capability::WORKTREES,
+        capability::SEARCH,
+        capability::SESSIONS,
+        capability::SIMULATORS,
+        capability::AGENT_SETTINGS,
+        capability::PUSH,
     ]
     .into_iter()
     .map(String::from)
     .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prompts_that_start_with_a_slash_are_refused() {
-        let prompt = |text: &str| Command::SendPrompt {
-            thread_id: "t1".into(),
-            text: text.into(),
-            images: Vec::new(),
-        };
-        assert!(is_slash_prompt(&prompt("/model opus")));
-        assert!(is_slash_prompt(&prompt(" \n\t/permissions")));
-        assert!(is_slash_prompt(&Command::StartThread {
-            project_id: Some("p1".into()),
-            text: "/init".into(),
-            choice: None,
-            images: Vec::new(),
-            worktree_base: None,
-        }));
-        assert!(!is_slash_prompt(&prompt("fix src/main.rs")));
-        assert!(!is_slash_prompt(&prompt("why does a/b fail?")));
-        assert!(!is_slash_prompt(&Command::Ping));
-    }
 }

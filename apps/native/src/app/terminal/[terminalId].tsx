@@ -15,6 +15,7 @@ import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
 import { listenTerminal } from '@/connection/sync'
 import { type TerminalMessage, terminalHtml } from '@/features/terminal/terminal-html'
+import { heldAct } from '@/lib/ask-first'
 import { TERMINAL_FONT_SIZE } from '@/lib/text-size'
 import { i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
@@ -149,10 +150,12 @@ export default function TerminalScreen() {
       {
         text: t`Close`,
         style: 'destructive',
-        onPress: () =>
-          void request({ type: 'terminalClose', terminalId })
-            .then(() => router.back())
-            .catch((error: unknown) => Alert.alert(t`Could not close it`, errorMessage(error)))
+        onPress: heldAct(
+          () =>
+            void request({ type: 'terminalClose', terminalId })
+              .then(() => router.back())
+              .catch((error: unknown) => Alert.alert(t`Could not close it`, errorMessage(error)))
+        )
       }
     ])
 

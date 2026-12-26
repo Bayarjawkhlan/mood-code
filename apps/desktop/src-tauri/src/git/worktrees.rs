@@ -11,6 +11,7 @@ use crate::agents::SessionHost;
 use crate::app::store::data_dir;
 use crate::bots::work::{Begun, begin};
 use crate::error::{AppError, AppResult, blocking};
+use crate::git::fingerprint::fingerprint;
 use crate::git::ignored_files::{self, IgnoredFiles};
 use crate::git::source_control::GitProbe;
 use crate::git::unused::{self, BroughtBack, Reason, Usage};
@@ -21,6 +22,7 @@ use crate::terminal::Terminals;
 const INCLUDE_FILE: &str = ".worktreeinclude";
 const DEFAULT_INCLUDE: &str = ".env*";
 const SLUG_MAX: usize = 60;
+const LOOSE_NAMED: usize = 5;
 // Long enough for a slow network; offline, the fetch fails fast or this cuts it off and the local branch is used.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -44,6 +46,33 @@ pub struct WorktreeState {
     // Commits on the worktree's branch that its base does not have; None without a base or a readable branch.
     unmerged: Option<u32>,
     ignored: IgnoredFiles,
+    // The branch that is checked out, which can be another one than the worktree was made for; None when detached.
+    head: Option<String>,
+    loose: LooseCommits,
+    tips: Tips,
+}
+
+// Commits on HEAD that no branch or tag has, so they go with the worktree.
+#[derive(Serialize, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LooseCommits {
+    count: u32,
+    // The newest first, and at most `LOOSE_NAMED`.
+    named: Vec<NamedCommit>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NamedCommit {
+    commit: String,
+    summary: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Tips {
+    branch: Option<String>,
+    base: Option<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -51,6 +80,23 @@ pub struct WorktreeState {
 pub struct MergeResult {
     base: String,
     commit: String,
+}
+
+#[derive(Deserialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeOptions {
+    squash: bool,
+    message: String,
+    // The commits somebody agreed to. With others nothing is merged.
+    shown: Option<Tips>,
+}
+
+#[derive(Deserialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveOptions {
+    force: bool,
+    // The fingerprint of what somebody agreed to lose. With another one the worktree stays.
+    shown: Option<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -443,31 +489,92 @@ pub(super) fn uncommitted(dir: &Path) -> AppResult<u32> {
     Ok(count)
 }
 
-fn ahead(dir: &Path, base: &str) -> Option<u32> {
+fn ahead(dir: &Path, base: &str, tip: &str) -> Option<u32> {
     if base.starts_with('-') {
         return None;
     }
-    let range = format!("{base}..HEAD");
+    let range = format!("{base}..{tip}");
     trimmed(dir, &["rev-list", "--count", &range])
         .ok()?
         .parse()
         .ok()
 }
 
-fn state(root: &Path, dir: &Path, base: Option<&str>) -> AppResult<WorktreeState> {
+fn loose_commits(dir: &Path) -> AppResult<LooseCommits> {
+    let held = ["--not", "--branches", "--remotes", "--tags"];
+    let count = trimmed(dir, &[&["rev-list", "--count", "HEAD"][..], &held].concat())?
+        .parse()
+        .map_err(|_| AppError::msg("Git did not count the commits"))?;
+    if count == 0 {
+        return Ok(LooseCommits::default());
+    }
+    let most = format!("--max-count={LOOSE_NAMED}");
+    let log = run(
+        dir,
+        &[
+            &[
+                "log",
+                "--no-show-signature",
+                &most,
+                "--format=%H %s",
+                "HEAD",
+            ][..],
+            &held,
+        ]
+        .concat(),
+    )?;
+    let named = log
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .map(|(commit, summary)| NamedCommit {
+            commit: commit.to_string(),
+            summary: summary.to_string(),
+        })
+        .collect();
+    Ok(LooseCommits { count, named })
+}
+
+fn branch_ref(branch: &str) -> String {
+    format!("refs/heads/{branch}")
+}
+
+// `branch` is the one the worktree was made for. Without one, what is checked out counts.
+fn state(
+    root: &Path,
+    dir: &Path,
+    base: Option<&str>,
+    branch: Option<&str>,
+) -> AppResult<WorktreeState> {
+    let branch = branch.map(branch_ref);
+    let tips = Tips {
+        branch: branch
+            .as_deref()
+            .and_then(|name| commit_of(root, name).ok()),
+        base: base.and_then(|name| commit_of(root, name).ok()),
+    };
     if !dir.is_dir() {
         return Ok(WorktreeState {
             exists: false,
             uncommitted: 0,
             unmerged: None,
             ignored: IgnoredFiles::NONE,
+            head: None,
+            loose: LooseCommits::default(),
+            tips,
         });
     }
+    let head = output(dir, &["symbolic-ref", "--quiet", "--short", "HEAD"])?;
     Ok(WorktreeState {
         exists: true,
         uncommitted: uncommitted(dir)?,
-        unmerged: base.and_then(|base| ahead(dir, base)),
+        unmerged: base.and_then(|base| ahead(dir, base, branch.as_deref().unwrap_or("HEAD"))),
         ignored: ignored_files::at_risk(root, dir),
+        head: head
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&head.stdout).trim().to_string()),
+        loose: loose_commits(dir)?,
+        tips,
     })
 }
 
@@ -568,12 +675,26 @@ fn merge(
     worktree: &Path,
     branch: &str,
     base: &str,
-    squash: bool,
-    message: &str,
+    how: &MergeOptions,
 ) -> AppResult<MergeResult> {
+    let MergeOptions {
+        squash,
+        message,
+        shown,
+    } = how;
     check_ref(root, branch)?;
     check_ref(root, base)?;
     let base_commit = commit_of(root, base)?;
+    let tip = commit_of(root, &branch_ref(branch))?;
+    let tip = tip.as_str();
+    let is_shown = |shown: &Tips| {
+        shown.branch.as_deref() == Some(tip) && shown.base.as_ref() == Some(&base_commit)
+    };
+    if !shown.as_ref().is_none_or(is_shown) {
+        return Err(AppError::msg(format!(
+            "{branch} or {base} has other commits since you looked. Nothing was merged."
+        )));
+    }
     if worktree.is_dir() {
         let count = uncommitted(worktree)?;
         if count > 0 {
@@ -582,12 +703,12 @@ fn merge(
             )));
         }
     }
-    if succeeds(root, &["merge-base", "--is-ancestor", branch, base]) {
+    if succeeds(root, &["merge-base", "--is-ancestor", tip, &base_commit]) {
         return Err(AppError::msg(format!(
             "Nothing to merge: {base} already has every commit of {branch}."
         )));
     }
-    let tree = match conflicts(root, base, branch)? {
+    let tree = match conflicts(root, &base_commit, tip)? {
         Ok(tree) => tree,
         Err(files) => {
             let list = files.join(", ");
@@ -600,11 +721,11 @@ fn merge(
         .into_iter()
         .find(|item| item.branch.as_deref() == Some(base) && !item.prunable);
     let commit = match checked_out {
-        Some(item) => merge_in_checkout(&item.path, branch, base, squash, message)?,
+        Some(item) => merge_in_checkout(&item.path, tip, (base, &base_commit), *squash, message)?,
         None => {
             let mut args = vec!["commit-tree", tree.as_str(), "-p", base_commit.as_str()];
-            if !squash {
-                args.extend(["-p", branch]);
+            if !*squash {
+                args.extend(["-p", tip]);
             }
             args.extend(["-m", message]);
             let commit = trimmed(root, &args)?;
@@ -622,8 +743,8 @@ fn merge(
 
 fn merge_in_checkout(
     checkout: &Path,
-    branch: &str,
-    base: &str,
+    tip: &str,
+    (base, base_commit): (&str, &str),
     squash: bool,
     message: &str,
 ) -> AppResult<String> {
@@ -637,11 +758,16 @@ fn merge_in_checkout(
             checkout.display()
         )));
     }
+    if commit_of(checkout, "HEAD")? != base_commit {
+        return Err(AppError::msg(format!(
+            "{base} got other commits just now. Nothing was merged."
+        )));
+    }
     let merged = if squash {
-        run(checkout, &["merge", "--squash", branch])
+        run(checkout, &["merge", "--squash", tip])
             .and_then(|_| run(checkout, &["commit", "--no-edit", "-m", message]))
     } else {
-        run(checkout, &["merge", "--no-ff", "-m", message, branch])
+        run(checkout, &["merge", "--no-ff", "-m", message, tip])
     };
     if let Err(error) = merged {
         let _ = run(checkout, &["merge", "--abort"]);
@@ -691,17 +817,34 @@ fn remove(
     worktree: &Path,
     branch: Option<&str>,
     base: Option<&str>,
-    force: bool,
+    RemoveOptions { force, shown }: &RemoveOptions,
 ) -> AppResult<RemoveResult> {
     if let Some(branch) = branch {
         check_ref(root, branch)?;
     }
     if worktree.is_dir() {
         let count = uncommitted(worktree)?;
-        if count > 0 && !force {
+        if count > 0 && !*force {
             return Err(AppError::msg(format!(
                 "The worktree has {count} uncommitted changes; confirm again to delete them."
             )));
+        }
+        match shown {
+            Some(shown) => {
+                if fingerprint(worktree)?.as_ref() != Some(shown) {
+                    return Err(AppError::msg(
+                        "The worktree changed since you looked, so nothing was deleted.",
+                    ));
+                }
+            }
+            None => {
+                let LooseCommits { count, .. } = loose_commits(worktree)?;
+                if count > 0 {
+                    return Err(AppError::msg(format!(
+                        "The worktree has {count} commits that are on no branch, so it was kept."
+                    )));
+                }
+            }
         }
         // Our own check above stands in for git's, which also refuses over submodules.
         remove_listed(root, worktree, true)?;
@@ -1058,7 +1201,12 @@ fn cleanup_after(
         return Ok(Cleanup::Uncommitted);
     }
     match rule {
-        CleanupRule::Clean | CleanupRule::Unused { .. } => {}
+        CleanupRule::Clean => {
+            if loose_commits(worktree)?.count > 0 {
+                return Ok(Cleanup::Unpushed);
+            }
+        }
+        CleanupRule::Unused { .. } => {}
         CleanupRule::Merged => {
             if !branch.is_some_and(|branch| merged_into_default(root, branch)) {
                 return Ok(Cleanup::NotMerged);
@@ -1272,10 +1420,19 @@ pub async fn worktree_state(
     root: String,
     path: String,
     base: Option<String>,
+    branch: Option<String>,
     probe: State<'_, GitProbe>,
 ) -> AppResult<WorktreeState> {
     probe.require().await?;
-    blocking(move || state(Path::new(&root), Path::new(&path), base.as_deref())).await
+    blocking(move || {
+        state(
+            Path::new(&root),
+            Path::new(&path),
+            base.as_deref(),
+            branch.as_deref(),
+        )
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1284,22 +1441,11 @@ pub async fn worktree_merge(
     path: String,
     branch: String,
     base: String,
-    squash: bool,
-    message: String,
+    options: MergeOptions,
     probe: State<'_, GitProbe>,
 ) -> AppResult<MergeResult> {
     probe.require().await?;
-    blocking(move || {
-        merge(
-            Path::new(&root),
-            Path::new(&path),
-            &branch,
-            &base,
-            squash,
-            &message,
-        )
-    })
-    .await
+    blocking(move || merge(Path::new(&root), Path::new(&path), &branch, &base, &options)).await
 }
 
 #[tauri::command]
@@ -1308,7 +1454,7 @@ pub async fn worktree_remove(
     path: String,
     branch: Option<String>,
     base: Option<String>,
-    force: bool,
+    options: RemoveOptions,
     probe: State<'_, GitProbe>,
     language_servers: State<'_, LanguageServers>,
 ) -> AppResult<RemoveResult> {
@@ -1320,7 +1466,7 @@ pub async fn worktree_remove(
             Path::new(&path),
             branch.as_deref(),
             base.as_deref(),
-            force,
+            &options,
         )
     })
     .await
@@ -1346,6 +1492,23 @@ pub async fn worktree_list(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FORCED: RemoveOptions = RemoveOptions {
+        force: true,
+        shown: None,
+    };
+    const UNFORCED: RemoveOptions = RemoveOptions {
+        force: false,
+        shown: None,
+    };
+
+    fn landing(squash: bool, message: &str) -> MergeOptions {
+        MergeOptions {
+            squash,
+            message: message.to_string(),
+            shown: None,
+        }
+    }
 
     fn sh(dir: &Path, args: &[&str]) -> String {
         run(dir, args).unwrap()
@@ -1582,15 +1745,25 @@ mod tests {
         fs::write(path.join("a.txt"), "changed\n").unwrap();
         fs::write(path.join("c.txt"), "untracked\n").unwrap();
         assert_eq!(
-            state(&root, &path, Some("main")).unwrap(),
+            state(&root, &path, Some("main"), Some("mood/work")).unwrap(),
             WorktreeState {
                 exists: true,
                 uncommitted: 2,
                 unmerged: Some(1),
                 ignored: IgnoredFiles::NONE,
+                head: Some("mood/work".into()),
+                loose: LooseCommits::default(),
+                tips: Tips {
+                    branch: Some(commit_of(&path, "HEAD").unwrap()),
+                    base: Some(commit_of(&root, "main").unwrap()),
+                },
             }
         );
-        assert!(!state(&root, &dir.path().join("gone"), None).unwrap().exists);
+        assert!(
+            !state(&root, &dir.path().join("gone"), None, None)
+                .unwrap()
+                .exists
+        );
     }
 
     #[test]
@@ -1599,12 +1772,151 @@ mod tests {
         let made = create(&root, &top(&dir, "dirty"), "mood/dirty", "main").unwrap();
         let path = PathBuf::from(&made.path);
         fs::write(path.join("a.txt"), "changed\n").unwrap();
-        assert!(remove(&root, &path, Some(&made.branch), Some("main"), false).is_err());
+        assert!(remove(&root, &path, Some(&made.branch), Some("main"), &UNFORCED).is_err());
         assert!(path.is_dir());
-        let removed = remove(&root, &path, Some(&made.branch), Some("main"), true).unwrap();
+        let removed = remove(&root, &path, Some(&made.branch), Some("main"), &FORCED).unwrap();
         assert!(!path.exists());
         assert!(removed.branch_deleted);
         assert_eq!(listed(&root).unwrap().len(), 1);
+    }
+
+    fn shown(path: &Path) -> RemoveOptions {
+        RemoveOptions {
+            force: true,
+            shown: fingerprint(path).unwrap(),
+        }
+    }
+
+    #[test]
+    fn remove_deletes_only_the_files_that_were_shown() {
+        let (dir, root) = repo();
+        let made = create(&root, &top(&dir, "shown"), "mood/shown", "main").unwrap();
+        let path = PathBuf::from(&made.path);
+        fs::create_dir(path.join("new")).unwrap();
+        fs::write(path.join("new/a.txt"), "one\n").unwrap();
+        let agreed = shown(&path);
+        let count = uncommitted(&path).unwrap();
+        for (file, text) in [("new/b.txt", "two\n"), ("new/a.txt", "other\n")] {
+            fs::write(path.join(file), text).unwrap();
+            assert_eq!(uncommitted(&path).unwrap(), count);
+            let error = remove(&root, &path, Some(&made.branch), Some("main"), &agreed)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("changed since you looked"), "{error}");
+            assert_eq!(fs::read_to_string(path.join(file)).unwrap(), text);
+            let _ = fs::remove_file(path.join("new/b.txt"));
+        }
+        fs::write(path.join("new/a.txt"), "one\n").unwrap();
+        remove(&root, &path, Some(&made.branch), Some("main"), &agreed).unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn commits_on_a_detached_head_are_named_and_kept_until_somebody_agreed() {
+        let (dir, root) = repo();
+        let made = create(&root, &top(&dir, "loose"), "mood/loose", "main").unwrap();
+        let path = PathBuf::from(&made.path);
+        sh(&path, &["checkout", "-q", "--detach"]);
+        fs::write(path.join("b.txt"), "new\n").unwrap();
+        sh(&path, &["add", "b.txt"]);
+        sh(&path, &["commit", "-q", "-m", "Only here"]);
+        let now = state(&root, &path, Some("main"), Some("mood/loose")).unwrap();
+        assert_eq!(
+            (now.uncommitted, now.unmerged, now.head),
+            (0, Some(0), None)
+        );
+        assert_eq!(now.loose.count, 1);
+        assert_eq!(now.loose.named[0].summary, "Only here");
+        let commit = now.loose.named[0].commit.clone();
+
+        for how in [&FORCED, &UNFORCED] {
+            assert!(remove(&root, &path, Some(&made.branch), Some("main"), how).is_err());
+        }
+        assert_eq!(
+            cleanup(&root, &path, &CleanupRule::Clean).unwrap(),
+            Cleanup::Unpushed
+        );
+        assert!(path.is_dir());
+        // A branch that has it keeps it, also one the worktree was not made for.
+        sh(&path, &["checkout", "-q", "-b", "mood/other"]);
+        let now = state(&root, &path, Some("main"), Some("mood/loose")).unwrap();
+        assert_eq!((now.unmerged, now.loose.count), (Some(0), 0));
+        assert_eq!(now.head.as_deref(), Some("mood/other"));
+        remove(&root, &path, Some(&made.branch), Some("main"), &UNFORCED).unwrap();
+        assert_eq!(commit_of(&root, "mood/other").unwrap(), commit);
+    }
+
+    #[test]
+    fn remove_takes_loose_commits_that_were_shown() {
+        let (dir, root) = repo();
+        let made = create(&root, &top(&dir, "agreed"), "mood/agreed", "main").unwrap();
+        let path = PathBuf::from(&made.path);
+        sh(&path, &["checkout", "-q", "--detach"]);
+        sh(&path, &["commit", "-q", "--allow-empty", "-m", "one"]);
+        let agreed = shown(&path);
+        sh(&path, &["commit", "-q", "--allow-empty", "-m", "two"]);
+        assert!(remove(&root, &path, None, None, &agreed).is_err());
+        remove(&root, &path, None, None, &shown(&path)).unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_merge_takes_only_the_commits_that_were_shown() {
+        let (dir, root) = repo();
+        let made = create(&root, &top(&dir, "tips"), "mood/tips", "main").unwrap();
+        let path = PathBuf::from(&made.path);
+        sh(&path, &["commit", "-q", "--allow-empty", "-m", "one"]);
+        let look = || {
+            state(&root, &path, Some("main"), Some("mood/tips"))
+                .unwrap()
+                .tips
+        };
+        let land = |shown| {
+            let how = MergeOptions {
+                shown: Some(shown),
+                ..landing(false, "Land")
+            };
+            merge(&root, &path, &made.branch, "main", &how)
+        };
+        for moved in [&path, &root] {
+            let old = look();
+            sh(moved, &["commit", "-q", "--allow-empty", "-m", "more"]);
+            let head = sh(&root, &["rev-parse", "main"]);
+            let error = land(old).unwrap_err().to_string();
+            assert!(error.contains("since you looked"), "{error}");
+            assert_eq!(sh(&root, &["rev-parse", "main"]), head);
+        }
+        land(look()).unwrap();
+        assert!(is_merged(&root, &made.branch, "main"));
+    }
+
+    #[test]
+    fn a_squash_that_its_hook_stops_leaves_everything_as_it_was() {
+        let (dir, root) = repo();
+        let made = create(&root, &top(&dir, "hook"), "mood/hook", "main").unwrap();
+        let path = PathBuf::from(&made.path);
+        fs::write(path.join("b.txt"), "new\n").unwrap();
+        sh(&path, &["add", "b.txt"]);
+        sh(&path, &["commit", "-q", "-m", "b"]);
+        let hooks = dir.path().join("hooks");
+        fs::create_dir(&hooks).unwrap();
+        fs::write(hooks.join("pre-commit"), "#!/bin/sh\nexit 1\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::Permissions::from_mode(0o755);
+            fs::set_permissions(hooks.join("pre-commit"), mode).unwrap();
+        }
+        sh(
+            &root,
+            &["config", "core.hooksPath", &hooks.to_string_lossy()],
+        );
+        let head = sh(&root, &["rev-parse", "HEAD"]);
+        assert!(merge(&root, &path, &made.branch, "main", &landing(true, "Land")).is_err());
+        assert_eq!(sh(&root, &["rev-parse", "HEAD"]), head);
+        assert_eq!(sh(&root, &["status", "--porcelain"]), "");
+        assert!(!root.join("b.txt").exists());
+        assert!(path.join("b.txt").is_file());
     }
 
     #[test]
@@ -1615,8 +1927,8 @@ mod tests {
         fs::write(path.join("b.txt"), "new\n").unwrap();
         sh(&path, &["add", "b.txt"]);
         sh(&path, &["commit", "-q", "-m", "b"]);
-        assert!(remove(&root, &root, Some(&made.branch), None, true).is_err());
-        let removed = remove(&root, &path, Some(&made.branch), Some("main"), false).unwrap();
+        assert!(remove(&root, &root, Some(&made.branch), None, &FORCED).is_err());
+        let removed = remove(&root, &path, Some(&made.branch), Some("main"), &UNFORCED).unwrap();
         assert!(!removed.branch_deleted);
         assert!(succeeds(
             &root,
@@ -1633,7 +1945,14 @@ mod tests {
             fs::write(path.join(format!("{slug}.txt")), "x\n").unwrap();
             sh(&path, &["add", "-A"]);
             sh(&path, &["commit", "-q", "-m", slug]);
-            merge(&root, &path, &made.branch, "main", squash, "Land it").unwrap();
+            merge(
+                &root,
+                &path,
+                &made.branch,
+                "main",
+                &landing(squash, "Land it"),
+            )
+            .unwrap();
             assert!(root.join(format!("{slug}.txt")).is_file());
             let parents = sh(&root, &["rev-list", "--parents", "-n", "1", "HEAD"]);
             assert_eq!(
@@ -1654,7 +1973,7 @@ mod tests {
         fs::write(root.join("a.txt"), "ours\n").unwrap();
         sh(&root, &["commit", "-q", "-am", "ours"]);
         let head = sh(&root, &["rev-parse", "HEAD"]);
-        let error = merge(&root, &path, &made.branch, "main", false, "Land")
+        let error = merge(&root, &path, &made.branch, "main", &landing(false, "Land"))
             .unwrap_err()
             .to_string();
         assert!(error.contains("a.txt"), "{error}");
@@ -1672,7 +1991,14 @@ mod tests {
         fs::write(path.join("r.txt"), "x\n").unwrap();
         sh(&path, &["add", "-A"]);
         sh(&path, &["commit", "-q", "-m", "r"]);
-        merge(&root, &path, &made.branch, "release", true, "Land").unwrap();
+        merge(
+            &root,
+            &path,
+            &made.branch,
+            "release",
+            &landing(true, "Land"),
+        )
+        .unwrap();
         assert_eq!(sh(&root, &["show", "release:r.txt"]), "x\n");
         assert!(!root.join("r.txt").exists());
     }
@@ -1851,7 +2177,7 @@ mod tests {
             .unwrap();
             sh(&path, &["add", "-A"]);
             sh(&path, &["commit", "-q", "-m", "work"]);
-            merge(&root, &path, &made.branch, "main", false, "Land").unwrap();
+            merge(&root, &path, &made.branch, "main", &landing(false, "Land")).unwrap();
         }
         fs::write(PathBuf::from(&dirty.path).join("a.txt"), "wip\n").unwrap();
         let clean_up = |made: &CreatedWorktree, rule| cleanup(&root, Path::new(&made.root), &rule);
@@ -1919,8 +2245,7 @@ mod tests {
             Path::new(&squashed.path),
             &squashed.branch,
             "main",
-            true,
-            "Land",
+            &landing(true, "Land"),
         )
         .unwrap();
 
@@ -2001,7 +2326,7 @@ mod tests {
             fs::write(held.join("blob"), "x\n").unwrap();
             fs::set_permissions(&held, fs::Permissions::from_mode(0o555)).unwrap();
             let is_done = if by_hand {
-                remove(&root, &path, None, None, true).is_ok()
+                remove(&root, &path, None, None, &FORCED).is_ok()
             } else {
                 matches!(
                     cleanup(&root, &path, &CleanupRule::Pushed),

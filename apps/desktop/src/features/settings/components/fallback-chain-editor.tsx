@@ -7,6 +7,7 @@ import { pickerModels } from '@/features/models/utils'
 import type { ProviderInstance } from '@/lib/ipc'
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react'
 import { MAX_FALLBACK_ENTRIES, moveFallbackEntry } from '../fallback-chain'
+import { addableFallbacks } from '../helper-accounts'
 import { useSettings } from '../store'
 import type { FallbackEntry } from '../types'
 
@@ -26,9 +27,7 @@ export const FallbackChainEditor = ({ id, describedBy }: FallbackChainEditorProp
     if (instanceId !== ADD) save([...chain, { instanceId, model: null }])
   }
 
-  const addable = instances.filter(
-    (instance) => instance.enabled && !chain.some((entry) => entry.instanceId === instance.id)
-  )
+  const addable = addableFallbacks(chain, instances)
   return (
     <div id={id} role='group' aria-describedby={describedBy} className='flex w-full flex-col gap-1.5'>
       {chain.length === 0 ? (

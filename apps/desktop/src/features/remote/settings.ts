@@ -21,6 +21,8 @@ import type {
   UsageDashboard,
   UsageWindow
 } from '@/lib/ipc'
+import { agentPatch, agentSettingsView } from './agent-settings'
+import type { SettingsContext } from './agent-settings'
 
 // The only switches a phone may read or change. Anything not listed here stays on the desktop.
 export const PHONE_TOGGLES = [
@@ -38,7 +40,15 @@ export const PHONE_TOGGLES = [
   'snoozeUntilLimitReset',
   'autoSettle',
   'autoSettleKeepUnread',
+  'autoSettleKeepOpenPr',
+  'settleMerged',
   'settleScheduleRuns',
+  'suggestPrompts',
+  'threadTitles',
+  'keepAwake',
+  'subThreadsOtherProviders',
+  'subThreadsAutoClose',
+  'coordinatorsApprove',
   'agentsUseSimulators',
   'resumeAfterLimit',
   'autoCheckUpdates'
@@ -62,7 +72,7 @@ type SettingsInput = {
 
 export type SettingsPatch =
   | { ok: true; patch: Partial<Settings>; appliesDefault: boolean }
-  | { ok: false; message: string }
+  | { ok: false; message: string; code?: 'invalidState' }
 
 // Keeps the first letter of the name and the top-level domain: enough to tell two accounts apart.
 export const maskEmail = (email: string) => {
@@ -116,7 +126,8 @@ export const serverSettingsView = ({
         }
       : null,
     accounts: instances.map((candidate) => toAccountView(candidate, statuses[candidate.id])),
-    toggles: PHONE_TOGGLES.map((key) => ({ key, value: settings[key] }))
+    toggles: PHONE_TOGGLES.map((key) => ({ key, value: settings[key] })),
+    agents: agentSettingsView(settings, instances)
   }
 }
 
@@ -124,7 +135,8 @@ const optionalText = (value: unknown, maxLength: number): value is string | null
   value === null || (typeof value === 'string' && value.trim() !== '' && value.length <= maxLength)
 
 // Every phone-initiated change passes through here: an unknown setting, key or value is refused, never stored.
-export const settingsPatch = (change: SettingChange, instances: ReadonlyArray<ProviderInstance>): SettingsPatch => {
+export const settingsPatch = (change: SettingChange, context: SettingsContext): SettingsPatch => {
+  const { instances } = context
   switch (change.setting) {
     case 'access':
       return isAccessLevel(change.access)
@@ -153,6 +165,14 @@ export const settingsPatch = (change: SettingChange, instances: ReadonlyArray<Pr
       if (!isPhoneToggle(change.key)) return { ok: false, message: `${change.key} cannot be changed from a phone.` }
       if (typeof change.value !== 'boolean') return { ok: false, message: 'A switch takes true or false.' }
       return { ok: true, patch: { [change.key]: change.value }, appliesDefault: false }
+    case 'number':
+    case 'pick':
+    case 'fallbackChain':
+    case 'snoozePresets':
+    case 'helper': {
+      const result = agentPatch(change, context)
+      return result.ok ? { ...result, appliesDefault: false } : result
+    }
   }
   // The bridge parses commands first, but a desktop must not trust that alone.
   return { ok: false, message: 'Unknown setting.' }

@@ -3,7 +3,6 @@ import type { McpRow, Repeat, ScmProviderStatus, Trigger } from '@/lib/ipc'
 import { connectorState, isConnectedOnly, needsSetup } from './connectors'
 import { FACE_CHARACTERS, FACE_COLORS, faceFromName, faceOf } from './faces'
 import { botHandle, freeHandle, isHandle } from './handles'
-import { countHidden, hiddenRuns } from './hidden'
 import { privateNamesOf, privateSpans } from './private'
 import { botSkillName, newSkillText, skillFileName, skillOfFile } from './skills'
 import { kickoffText, soulText } from './soul'
@@ -28,27 +27,6 @@ describe('faces', () => {
     const face = { type: 'drawn', character: 'sly', color: 'red' } as const
     expect(faceOf({ name: 'Moss', face })).toBe(face)
     expect(faceOf({ name: 'Moss', face: null })).toEqual(faceFromName('Moss'))
-  })
-})
-
-describe('hidden characters', () => {
-  const marks = (text: string) => hiddenRuns(text).flatMap((run) => (run.isHidden ? [run.text] : []))
-
-  it('marks text that a reader would not see', () => {
-    expect(marks('Be\u200bcareful')).toEqual(['U+200B'])
-    expect(marks('access \u202eetelfed')).toEqual(['U+202E'])
-    expect(marks('hi\u{e0041}\u{e0042}')).toEqual(['U+E0041', 'U+E0042'])
-    expect(marks('a\u0000b\u001b[8m')).toEqual(['U+0000', 'U+001B'])
-    expect(marks('x\ufe0f')).toEqual(['U+FE0F'])
-    expect(marks('a\u200db')).toEqual(['U+200D'])
-    expect(marks('over\rwrite')).toEqual(['U+000D'])
-    expect(hiddenRuns('Be\u200bcareful').map((run) => run.text)).toEqual(['Be', 'U+200B', 'careful'])
-  })
-
-  it('leaves normal text, line breaks and emoji alone', () => {
-    const plain = '# Größe\r\n\tเก 日本 ❤️ 👩‍💻 🏳️‍🌈 1️⃣\n'
-    expect(countHidden([plain, ''])).toBe(0)
-    expect(hiddenRuns(plain)).toEqual([{ text: plain, isHidden: false }])
   })
 })
 

@@ -1,4 +1,5 @@
 import { Trans } from '@lingui/react/macro'
+import { titleWriterPatch } from '../helper-accounts'
 import { useSettings } from '../store'
 import { WriterAgentSelect } from './writer-select'
 
@@ -16,7 +17,7 @@ export const TitleAgentSelect = ({ id, describedBy }: TitleAgentSelectProps) => 
       agent={titleAgent}
       instanceId={titleInstance}
       defaultLabel={<Trans>The thread’s own account</Trans>}
-      onPick={({ agent, instanceId }) => update({ titleAgent: agent, titleInstance: instanceId, titleModel: '' })}
+      onPick={(instance) => update(titleWriterPatch(instance))}
     />
   )
 }

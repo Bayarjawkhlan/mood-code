@@ -1,8 +1,8 @@
 import { Trans } from '@lingui/react/macro'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { canBeReadOnly } from '@/features/jobs/helpers'
 import { useProviders } from '@/features/models/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
+import { reviewerAccounts, reviewerPatch } from '../helper-accounts'
 import { useSettings } from '../store'
 import { WriterModelSelect } from './writer-select'
 
@@ -15,12 +15,12 @@ export const JobReviewerSelect = ({ id, describedBy }: JobReviewerSelectProps) =
   const update = useSettings((state) => state.update)
   const instances = useProviders((state) => state.instances)
 
-  const able = instances.filter((instance) => instance.enabled && canBeReadOnly(instance.kind))
+  const able = reviewerAccounts(instances)
   const isGone = jobReviewer !== '' && able.every((instance) => instance.id !== jobReviewer)
   return (
     <Select
       value={jobReviewer || BUILDER}
-      onValueChange={(value) => update({ jobReviewer: value === BUILDER ? '' : value, jobReviewerModel: '' })}
+      onValueChange={(value) => update(reviewerPatch(able.find((instance) => instance.id === value)))}
     >
       <SelectTrigger id={id} aria-describedby={describedBy} className='w-52 text-[13px]'>
         <SelectValue />

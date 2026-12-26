@@ -111,6 +111,603 @@
   { "type": "listEnvironments" },
   { "type": "setRunsOn", "threadId": "thr-1", "environmentId": "env-1" },
   { "type": "setRunsOn", "threadId": "thr-1", "environmentId": null },
+  { "type": "listComposerCommands", "target": { "type": "thread", "threadId": "thr-1" } },
+  {
+    "type": "listComposerCommands",
+    "target": { "type": "newThread", "projectId": "proj-1", "providerId": "claude:default" }
+  },
+  { "type": "listComposerCommands", "target": { "type": "newThread" } },
+  { "type": "readComposerCommand", "target": { "type": "thread", "threadId": "thr-1" }, "name": "notes:standup" },
+  { "type": "searchFiles", "target": { "type": "thread", "threadId": "thr-1" }, "query": "app.ts" },
+  { "type": "searchFiles", "target": { "type": "newThread", "projectId": "proj-1" }, "query": "", "limit": 40 },
+  { "type": "getSuggestedPrompts", "threadId": "thr-1" },
+  { "type": "listQueued", "threadId": "thr-1" },
+  { "type": "editQueued", "threadId": "thr-1", "queuedId": "q-1", "text": "Run the tests too" },
+  { "type": "removeQueued", "threadId": "thr-1", "queuedId": "q-1" },
+  { "type": "moveQueued", "threadId": "thr-1", "queuedId": "q-2", "beforeId": "q-1" },
+  { "type": "moveQueued", "threadId": "thr-1", "queuedId": "q-1", "beforeId": null },
+  { "type": "sendQueuedNow", "threadId": "thr-1", "queuedId": "q-1" },
+  { "type": "getThreadChoice", "threadId": "thr-1" },
+  {
+    "type": "setThreadChoice",
+    "threadId": "thr-1",
+    "model": { "providerId": "claude:default", "model": "opus", "effort": "high" }
+  },
+  { "type": "setThreadChoice", "threadId": "thr-1", "access": "full" },
+  { "type": "getChanges", "threadId": "thr-1", "scope": { "type": "turn", "turn": 2 } },
+  { "type": "getChanges", "threadId": "thr-1", "scope": { "type": "thread" } },
+  { "type": "getChanges", "threadId": "thr-1", "scope": { "type": "uncommitted" } },
+  { "type": "getChangePatch", "threadId": "thr-1", "scope": { "type": "turn", "turn": 2 }, "path": "src/app.ts" },
+  {
+    "type": "sendReviewNotes",
+    "threadId": "thr-1",
+    "notes": [
+      {
+        "path": "src/app.ts",
+        "side": "new",
+        "from": 12,
+        "to": 13,
+        "quote": ["const port = 80", "listen(port)"],
+        "text": "Read the port from the settings."
+      },
+      { "path": "src/old.ts", "side": "old", "from": 3, "to": 3, "quote": ["return null"], "text": "Why was this removed?" }
+    ]
+  },
+  { "type": "renameThread", "threadId": "thr-1", "title": "Port setting" },
+  { "type": "pinThread", "threadId": "thr-1", "pinned": true },
+  { "type": "forkThread", "threadId": "thr-1" },
+  { "type": "forkThread", "threadId": "thr-1", "itemId": "it-3" },
+  { "type": "rewindThread", "threadId": "thr-1", "itemId": "it-1", "restoreFiles": true },
   { "type": "appUpdate" },
-  { "type": "desktopUnpair" }
+  { "type": "desktopUnpair" },
+  { "type": "listBots" },
+  { "type": "listBotThreads" },
+  { "type": "getBotHome", "botId": "bot-1" },
+  { "type": "getBotPicture", "botId": "bot-2" },
+  { "type": "openBotChat", "botId": "bot-1", "kind": "home" },
+  { "type": "openBotChat", "botId": "bot-1", "kind": "new" },
+  { "type": "setBotPaused", "botId": "bot-1", "paused": true },
+  { "type": "setBotMuted", "botId": "bot-1", "muted": true },
+  { "type": "markBotUnread", "botId": "bot-1", "unread": false },
+  { "type": "startBotSuggestion", "botId": "bot-1", "suggestionId": "sug-1" },
+  { "type": "dismissBotSuggestion", "botId": "bot-1", "suggestionId": "sug-1" },
+  { "type": "lookAroundNow", "botId": "bot-1" },
+  {
+    "type": "answerBotTrigger",
+    "botId": "bot-1",
+    "triggerId": "trg-2",
+    "approve": true,
+    "fingerprint": "5f0c2a9be1d47c38a6b1f0e2d3c49587"
+  },
+  { "type": "answerBotTrigger", "botId": "bot-1", "triggerId": "trg-2", "approve": false },
+  { "type": "setBotTriggerEnabled", "botId": "bot-1", "triggerId": "trg-1", "enabled": false },
+  { "type": "setBotItemDone", "botId": "bot-1", "itemId": "item-1", "done": true },
+  { "type": "handOverBotItem", "botId": "bot-1", "itemId": "item-1" },
+  { "type": "getJobBoard" },
+  { "type": "listFinishedJobs", "offset": 50 },
+  { "type": "listFinishedJobs", "offset": 0, "projectId": "p1", "limit": 20 },
+  { "type": "searchJobs", "text": "csv", "projectId": "p1" },
+  { "type": "getJob", "jobId": "job-1" },
+  { "type": "getJobReport", "jobId": "job-1" },
+  { "type": "getJobChanges", "jobId": "job-1" },
+  { "type": "getJobChangePatch", "jobId": "job-1", "commit": "9fceb02d", "path": "src/export.ts" },
+  { "type": "getJobOptions" },
+  { "type": "readJobList", "text": "- One\n- Two" },
+  {
+    "type": "addJobs",
+    "jobs": [
+      { "title": "Add CSV export" },
+      {
+        "title": "Fix the login",
+        "description": "It fails",
+        "projectId": "p1",
+        "recipe": "standard",
+        "kind": "small",
+        "review": false,
+        "choice": { "providerId": "claude:default", "model": "haiku", "effort": null },
+        "doneWhen": ["A test covers it"],
+        "images": [{ "name": "a.png", "mediaType": "image/png", "dataBase64": "aGk=" }]
+      }
+    ],
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  { "type": "addJobFromThread", "threadId": "thread-9" },
+  { "type": "addJobFromThread", "threadId": "thread-9", "requestId": "req-9" },
+  {
+    "type": "addJobFollowUps",
+    "jobId": "job-1",
+    "at": 1766649000000,
+    "picks": [0],
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  { "type": "copyJob", "jobId": "job-1" },
+  { "type": "copyJob", "jobId": "job-1", "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41" },
+  {
+    "type": "editJob",
+    "jobId": "job-1",
+    "edit": {
+      "title": "Export as CSV",
+      "points": [{ "id": "c1", "text": "A test covers it" }, { "text": "The docs say so" }],
+      "usualChoice": true
+    }
+  },
+  { "type": "getJobWhen", "jobId": "job-1" },
+  { "type": "queueJob", "jobId": "job-1", "when": { "type": "room" } },
+  {
+    "type": "queueJob",
+    "jobId": "job-1",
+    "when": { "type": "wave", "wave": 2 },
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  { "type": "queueJob", "jobId": "job-1", "when": { "type": "after", "jobIds": ["job-2"] } },
+  { "type": "queueJob", "jobId": "job-1", "when": { "type": "at", "at": 1766700000000 }, "runsOnAuto": true },
+  { "type": "previewJob", "jobId": "job-1", "action": "merge" },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "start" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "start", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "startAsMine", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "unqueue" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "goOnWithout" } },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": { "type": "pause" },
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "stop", "lookId": "look-1", "loses": "worktreeAndBranch" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "handIn" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "stopForReview" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "answerPlan", "at": 1766641000000, "approve": true } },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": { "type": "answerPlan", "at": 1766641000000, "approve": false, "text": "Do the tests first" }
+  },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "allowCheck", "tree": "4b825dc6", "at": 1766647000000 } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "checkAgain" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "takeAsIs", "lookId": "look-1" } },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "text": "Escape the quotes",
+      "notes": [
+        { "path": "src/export.ts", "side": "new", "from": 3, "to": 3, "quote": ["const a = 1"], "text": "Name it" }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": {
+      "type": "askChanges",
+      "notes": [
+        { "path": "src/export.ts", "side": "new", "from": 3, "to": 3, "quote": ["const a = 1"], "text": "Name it" }
+      ]
+    }
+  },
+  {
+    "type": "actOnJob",
+    "jobId": "job-1",
+    "act": { "type": "merge", "lookId": "look-1", "commit": "9fceb02d", "target": "main", "asIs": true }
+  },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "letAgentMerge", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "cancelMerge" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "finish", "lookId": "look-1", "deleteWork": false } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "close", "how": "anotherWay" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "throwAway", "lookId": "look-1" } },
+  { "type": "actOnJob", "jobId": "job-1", "act": { "type": "delete" } },
+  { "type": "undoJobMove", "undoId": "undo-1" },
+  { "type": "undoJobMove", "undoId": "undo-1", "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41" },
+  { "type": "previewJobsMerge", "projectId": "p1" },
+  { "type": "previewJobsMerge", "projectId": "p1", "branch": "landing/2026-12-25" },
+  { "type": "mergeJobs", "projectId": "p1", "lookId": "look-2" },
+  { "type": "cancelJobsMerge", "projectId": "p1", "branch": "landing/2026-12-25" },
+  { "type": "undoJobsMerge", "projectId": "p1", "commit": "b7e23ec2" },
+  { "type": "keepJobsMerge", "projectId": "p1", "commit": "b7e23ec2" },
+  { "type": "setJobFactory", "paused": true },
+  { "type": "setJobFactory", "total": 4, "perProject": 2 },
+  { "type": "dismissJobsAway" },
+  { "type": "getIssueSources" },
+  {
+    "type": "listIssues",
+    "source": { "type": "github", "projectId": "p1" },
+    "filter": { "status": "open", "search": "export", "sort": "updated", "labels": ["bug"], "assignedToMe": true }
+  },
+  {
+    "type": "listIssues",
+    "source": { "type": "linear", "teamId": "team-1" },
+    "filter": { "status": "backlog", "createdByMe": true },
+    "after": "cursor-1"
+  },
+  { "type": "listIssueLabels", "projectId": "p1" },
+  { "type": "getIssue", "issue": { "type": "github", "projectId": "p1", "number": 12 } },
+  { "type": "getIssue", "issue": { "type": "linear", "id": "lin-1" } },
+  {
+    "type": "addJobsFromIssues",
+    "issues": [
+      { "type": "github", "projectId": "p1", "number": 12 },
+      { "type": "linear", "id": "lin-1" }
+    ],
+    "projectId": "p1",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41"
+  },
+  { "type": "getTranscript", "threadId": "thr-1", "around": "item-12", "limit": 50 },
+  { "type": "getTranscript", "threadId": "thr-1", "after": "item-40" },
+  { "type": "getAutomation", "scheduleId": "sch-1" },
+  { "type": "listAutomationTemplates" },
+  { "type": "newAutomationDraft" },
+  { "type": "newAutomationDraft", "templateId": "morning-summary", "projectId": "proj-1" },
+  {
+    "type": "reviewAutomation",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": { "type": "project", "projectId": "proj-1" },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": { "providerId": "claude:default", "model": "claude-sonnet-5", "effort": null },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": { "type": "schedule", "repeat": { "type": "weekly", "weekdays": [1, 3], "hour": 8, "minute": 0 } }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": ["mood/code"],
+            "filters": [{ "field": "draft", "op": "is", "value": "false" }]
+          }
+        }
+      ],
+      "missed": { "type": "within", "hours": 4 },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "reviewAutomation",
+    "scheduleId": "sch-1",
+    "draft": {
+      "name": "Nightly",
+      "description": "",
+      "instructions": "Run the tests.",
+      "place": { "type": "folder", "path": "/Users/me/notes" },
+      "workspace": "checkout",
+      "runsOn": "env-1",
+      "choice": { "providerId": "claude:default", "model": null, "effort": null },
+      "access": "supervised",
+      "triggers": [
+        { "id": "a", "when": { "type": "schedule", "repeat": { "type": "minutes", "every": 15 } } },
+        { "id": "b", "when": { "type": "schedule", "repeat": { "type": "hourly", "minute": 5 } } },
+        { "id": "c", "when": { "type": "schedule", "repeat": { "type": "daily", "hour": 2, "minute": 30 } } },
+        { "id": "d", "when": { "type": "schedule", "repeat": { "type": "weekdays", "hour": 9, "minute": 0 } } },
+        {
+          "id": "e",
+          "when": { "type": "schedule", "repeat": { "type": "monthly", "day": 1, "hour": 9, "minute": 0 } }
+        },
+        { "id": "f", "when": { "type": "schedule", "repeat": { "type": "custom", "cron": "0 9 * * 1-5" } } },
+        { "id": "g", "when": { "type": "once", "at": 1765152000000 } },
+        { "id": "h", "when": { "type": "webCall" } },
+        { "id": "i", "when": { "type": "after", "scheduleId": "sch-1", "outcome": "succeeded" } }
+      ],
+      "missed": { "type": "skip" },
+      "overlap": "wait",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "continue",
+      "ifAsked": "wait",
+      "tell": "never"
+    }
+  },
+  {
+    "type": "createAutomation",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": { "type": "project", "projectId": "proj-1" },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": { "providerId": "claude:default", "model": "claude-sonnet-5", "effort": null },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": { "type": "schedule", "repeat": { "type": "weekly", "weekdays": [1, 3], "hour": 8, "minute": 0 } }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": ["mood/code"],
+            "filters": [{ "field": "draft", "op": "is", "value": "false" }]
+          }
+        }
+      ],
+      "missed": { "type": "within", "hours": 4 },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "createAutomation",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": { "type": "project", "projectId": "proj-1" },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": { "providerId": "claude:default", "model": "claude-sonnet-5", "effort": null },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": { "type": "schedule", "repeat": { "type": "weekly", "weekdays": [1, 3], "hour": 8, "minute": 0 } }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": ["mood/code"],
+            "filters": [{ "field": "draft", "op": "is", "value": "false" }]
+          }
+        }
+      ],
+      "missed": { "type": "within", "hours": 4 },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "templateId": "flaky-tests",
+    "paused": true
+  },
+  {
+    "type": "saveAutomation",
+    "scheduleId": "sch-1",
+    "version": "5d41402abc4b2a76",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": { "type": "project", "projectId": "proj-1" },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": { "providerId": "claude:default", "model": "claude-sonnet-5", "effort": null },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": { "type": "schedule", "repeat": { "type": "weekly", "weekdays": [1, 3], "hour": 8, "minute": 0 } }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": ["mood/code"],
+            "filters": [{ "field": "draft", "op": "is", "value": "false" }]
+          }
+        }
+      ],
+      "missed": { "type": "within", "hours": 4 },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "testAutomation",
+    "draft": {
+      "name": "",
+      "description": "",
+      "instructions": "",
+      "place": { "type": "noFolder" },
+      "workspace": "none",
+      "runsOn": null,
+      "choice": { "providerId": "claude:default", "model": null, "effort": null },
+      "access": "auto",
+      "triggers": [],
+      "missed": { "type": "run" },
+      "overlap": "skip",
+      "retries": 0,
+      "timeLimitMinutes": null,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    }
+  },
+  {
+    "type": "testAutomation",
+    "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41",
+    "scheduleId": "sch-1",
+    "draft": {
+      "name": "Morning summary",
+      "description": "What changed since yesterday",
+      "instructions": "Sum up what changed.",
+      "place": { "type": "project", "projectId": "proj-1" },
+      "workspace": "worktree",
+      "runsOn": null,
+      "choice": { "providerId": "claude:default", "model": "claude-sonnet-5", "effort": null },
+      "access": "auto",
+      "triggers": [
+        {
+          "id": "tr-1",
+          "when": { "type": "schedule", "repeat": { "type": "weekly", "weekdays": [1, 3], "hour": 8, "minute": 0 } }
+        },
+        {
+          "when": {
+            "type": "github",
+            "event": "pullRequestOpened",
+            "repos": ["mood/code"],
+            "filters": [{ "field": "draft", "op": "is", "value": "false" }]
+          }
+        }
+      ],
+      "missed": { "type": "within", "hours": 4 },
+      "overlap": "skip",
+      "retries": 1,
+      "timeLimitMinutes": 30,
+      "session": "fresh",
+      "ifAsked": "refuse",
+      "tell": "problems"
+    },
+    "templateId": "flaky-tests",
+    "triggerId": "tr-2"
+  },
+  { "type": "duplicateAutomation", "scheduleId": "sch-1" },
+  { "type": "duplicateAutomation", "scheduleId": "sch-1", "requestId": "6f1c9a52-0d1e-4b7a-9a57-3f0b6c2d8e41" },
+  { "type": "deleteAutomation", "scheduleId": "sch-1" },
+  { "type": "setAutomationSuggests", "scheduleId": "sch-1", "suggests": true },
+  { "type": "answerAutomationImprovement", "scheduleId": "sch-1", "apply": true, "fingerprint": "5d41402abc4b2a76" },
+  { "type": "setSchedulesPaused", "paused": true },
+  { "type": "getAutomationProposal", "threadId": "thr-1", "proposalId": "prop-1" },
+  {
+    "type": "answerAutomationProposal",
+    "threadId": "thr-1",
+    "proposalId": "prop-1",
+    "approve": true,
+    "fingerprint": "5d41402abc4b2a76"
+  },
+  { "type": "answerAutomationProposal", "threadId": "thr-1", "proposalId": "prop-1", "approve": false },
+  { "type": "listBotTriggers" },
+  { "type": "getProject", "projectId": "proj-1" },
+  { "type": "getProjectPicture", "projectId": "proj-1" },
+  { "type": "listFolders", "path": "" },
+  { "type": "listFolders", "path": "work", "environmentId": "env-1" },
+  { "type": "addProject", "path": "work/api" },
+  { "type": "addProject", "path": "server", "environmentId": "env-1" },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "name", "name": "Mood" } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "shortName", "shortName": "MC" } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "shortName", "shortName": null } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "color", "color": "teal" } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "icon", "icon": "rocket" } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "icon", "icon": null } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "pinned", "pinned": true } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "hidden", "hidden": true } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "archived", "archived": false } },
+  {
+    "type": "changeProject",
+    "projectId": "proj-1",
+    "change": {
+      "type": "model",
+      "model": { "providerId": "claude:default", "model": "claude-sonnet-5", "effort": null }
+    }
+  },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "access", "access": "autoEdits" } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "followLast" } },
+  { "type": "changeProject", "projectId": "proj-1", "change": { "type": "worktreeDefault", "on": false } },
+  { "type": "previewProjectRemoval", "projectId": "proj-1" },
+  { "type": "removeProject", "projectId": "proj-1", "lookId": "look-1" },
+  { "type": "listWorktrees" },
+  { "type": "listWorktrees", "projectId": "proj-1", "withSize": true },
+  { "type": "previewWorktreeRemoval", "worktree": { "type": "thread", "threadId": "thr-1" } },
+  {
+    "type": "previewWorktreeRemoval",
+    "worktree": { "type": "listed", "projectId": "proj-1", "worktreeId": "9f2c4b1a" }
+  },
+  { "type": "removeWorktree", "worktree": { "type": "thread", "threadId": "thr-1" }, "lookId": "look-1" },
+  { "type": "previewWorktreeMerge", "threadId": "thr-1" },
+  {
+    "type": "mergeWorktree",
+    "threadId": "thr-1",
+    "lookId": "look-2",
+    "squash": true,
+    "removeWorktree": true,
+    "requestId": "req-10",
+    "deleteBranch": false
+  },
+  { "type": "mergeIntoParent", "threadId": "thr-2" },
+  {
+    "type": "keepWorktree",
+    "worktree": { "type": "listed", "projectId": "proj-1", "worktreeId": "9f2c4b1a" },
+    "keep": true
+  },
+  { "type": "bringBackWorktree", "threadId": "thr-1" },
+  { "type": "searchThreads", "query": "csv export" },
+  { "type": "searchThreads", "query": "csv export", "client": "phone-1" },
+  {
+    "type": "searchThreads",
+    "query": "csv export",
+    "cursor": "[1,1765065600000,\"thr-9\"]",
+    "limit": 20,
+    "environmentId": "env-1"
+  },
+  { "type": "searchInFiles", "projectId": "proj-1", "searchId": 1, "query": { "pattern": "TODO" } },
+  {
+    "type": "searchInFiles",
+    "projectId": "proj-1",
+    "searchId": 2,
+    "query": {
+      "pattern": "fn \\w+",
+      "matchCase": true,
+      "wholeWord": true,
+      "isRegex": true,
+      "include": ["src/**"],
+      "exclude": ["*.lock"]
+    }
+  },
+  { "type": "cancelSearchInFiles", "projectId": "proj-1", "searchId": 2 },
+  { "type": "searchInFiles", "projectId": "proj-1", "searchId": 3, "query": { "pattern": "TODO" }, "client": "phone-1" },
+  { "type": "cancelSearchInFiles", "projectId": "proj-1", "searchId": 3, "client": "phone-1" },
+  { "type": "searchSessions", "query": "" },
+  { "type": "searchSessions", "query": "login", "source": "codex", "offset": 50, "limit": 50 },
+  { "type": "getSession", "source": "claude", "id": "0c9d" },
+  { "type": "getSession", "source": "codex", "id": "7f1e", "before": 120 },
+  { "type": "importSession", "source": "claude", "id": "0c9d", "place": { "type": "folder" }, "resume": true },
+  { "type": "importSession", "source": "gemini", "id": "1a2b", "place": { "type": "noProject" }, "resume": false },
+  {
+    "type": "importSession",
+    "source": "opencode",
+    "id": "1a2c",
+    "place": { "type": "project", "projectId": "proj-1" },
+    "resume": false
+  },
+  {"type": "setServerSetting", "change": {"setting": "number", "key": "autoSettleDays", "value": 14}},
+  {"type": "setServerSetting", "change": {"setting": "pick", "key": "mergeWith", "value": "squash"}},
+  {"type": "setServerSetting", "change": {"setting": "fallbackChain", "steps": [{"providerId": "claude:work", "model": null}, {"providerId": "codex:default", "model": "gpt-6"}]}},
+  {"type": "setServerSetting", "change": {"setting": "fallbackChain", "steps": [], "seen": [{"providerId": "claude:work", "model": null}]}},
+  {"type": "setServerSetting", "change": {"setting": "snoozePresets", "presets": [{"type": "after", "minutes": 60}, {"type": "at", "day": "tomorrow", "time": "09:00"}]}},
+  {"type": "setServerSetting", "change": {"setting": "snoozePresets", "presets": [{"type": "after", "minutes": 60}], "seen": [{"type": "after", "minutes": 30}]}},
+  {"type": "setServerSetting", "change": {"setting": "helper", "role": "threadTitles", "providerId": "claude:default", "model": "haiku"}},
+  {"type": "setServerSetting", "change": {"setting": "helper", "role": "jobReviews", "providerId": null, "model": null}},
+  {"type": "listAccountModels", "providerId": "claude:default"},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "favorite", "favorite": true}},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "hidden", "hidden": false}},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "moveUp"}},
+  {"type": "setAccountModel", "providerId": "claude:default", "model": "opus", "change": {"type": "moveDown"}},
+  {"type": "listSimulators"},
+  {"type": "openSimulator", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"},
+  {"type": "shutDownSimulator", "deviceId": "Medium_Phone_API_35"},
+  {"type": "watchSimulator", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E"},
+  {"type": "watchSimulator", "deviceId": "Medium_Phone_API_35", "maxSide": 800},
+  {"type": "unwatchSimulator"},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "tap", "x": 0.5, "y": 0.25}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "swipe", "fromX": 0.5, "fromY": 0.75, "toX": 0.5, "toY": 0.25}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "text", "text": "--help"}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "key", "key": "home"}},
+  {"type": "sendSimulatorInput", "deviceId": "Medium_Phone_API_35", "input": {"type": "openUrl", "url": "https://example.com"}},
+  {"type": "registerPush", "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "events": ["finished", "needsInput", "failed", "usageLimit"]},
+  {"type": "unregisterPush"},
+  {"type": "getPush"},
+  {"type": "openPush", "id": "b3b1c8f0a4a14f0f9b8f4a2d6c1e7a55"},
+  {"type": "setAppActive", "active": false}
 ]

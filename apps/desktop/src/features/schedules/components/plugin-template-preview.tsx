@@ -5,7 +5,7 @@ import { ReviewText } from '@/features/bots/components/review-text'
 import type { PluginAutomation } from '@/features/user-plugins/contributions'
 import { ipc } from '@/lib/ipc'
 import { templateWhenLabel, templateWhereLabel } from '../labels'
-import { errorText, openTemplate } from '../utils'
+import { errorText, filledPluginTemplate, openTemplate } from '../utils'
 
 export const PluginTemplatePreview = ({ item }: { item: PluginAutomation }) => {
   const { pluginId, pluginName, template, when } = item
@@ -30,13 +30,7 @@ export const PluginTemplatePreview = ({ item }: { item: PluginAutomation }) => {
 
   const handleUse = () => {
     if (instructions === null) return
-    openTemplate({
-      name: template.title,
-      description: template.description,
-      instructions,
-      triggers: [when],
-      workspace: template.workspace
-    })
+    openTemplate(filledPluginTemplate({ template, when }, instructions))
   }
 
   return (

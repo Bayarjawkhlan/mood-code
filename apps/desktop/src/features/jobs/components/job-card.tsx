@@ -11,17 +11,15 @@ import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { EllipsisIcon } from 'lucide-react'
 import { mainAction } from '../actions'
-import { outsiderName } from '../asker'
+import { jobNotes } from '../card-facts'
+import type { JobNote } from '../card-facts'
 import { COLUMN_LABELS } from '../constants'
-import { cardLabel, cardReasonLabel, notAloneLabel, overlapText, reasonLabel } from '../labels'
-import { whyNotAlone } from '../land'
+import { cardLabel, cardReasonLabel, overlapText, reasonLabel } from '../labels'
 import { recipeOf } from '../recipes'
-import { resultLines } from '../results'
-import { accessOf, readsOnly } from '../runner'
-import { mayStopToAsk } from '../several'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { usePick } from '../use-pick'
+import { stopsUnwatched } from '../utils'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
 import { JobKindMark } from './kind-flip'
@@ -145,7 +143,7 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
   const isPlain = view.reason?.kind === 'finished' && view.reason.how === 'accepted'
   const reason = view.reason && !isPlain ? cardReasonLabel(view.reason, now) : null
   const action = view.reason?.kind === 'heldBack' ? null : mainAction(job, view)
-  const mayAsk = useSettings(() => view.reason?.kind === 'planned' && !readsOnly(job) && mayStopToAsk(accessOf(job)))
+  const mayAsk = useSettings(() => stopsUnwatched(job, view))
   if (view.column === 'implementing') {
     const text = reason ?? job.note?.text ?? null
     return (
@@ -208,45 +206,29 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
   )
 }
 
-// Which rule left a finished job for the user, where jobs are merged by themselves.
-const useNotAlone = (job: Job, view: JobView) => {
+const NOTE_CLASSES: Record<Exclude<JobNote['kind'], 'result'>, string> = {
+  checkInputs: 'text-warn',
+  notAlone: 'line-clamp-2 wrap-anywhere text-fg2',
+  onBase: 'text-warn',
+  overlap: 'line-clamp-2 wrap-anywhere text-fg2',
+  askedBy: 'wrap-anywhere text-fg2',
+  textBy: 'wrap-anywhere text-fg2',
+  addedBy: 'line-clamp-2 wrap-anywhere'
+}
+
+const ROW_CLASSES = 'line-clamp-none wrap-normal'
+
+export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: boolean }) => {
+  const overlaps = useJobs((state) => state.overlaps.get(job.id))
   const mode = useJobs((state) => (job.projectId === null ? 'ask' : (state.landModes[job.projectId] ?? 'ask')))
   const command = useJobs((state) => (job.projectId === null ? null : (state.checks[job.projectId]?.command ?? null)))
   const recipe = useJobs((state) => recipeOf(job, state.recipes))
 
-  if (mode === 'ask' || view.reason?.kind !== 'handedIn' || job.work === null) return null
-  const why = whyNotAlone(job, { mode, command, recipe })
-  // The line about the results says these two already.
-  return why?.kind === 'notChecked' || why?.kind === 'notReviewed' ? null : why
-}
-
-// What a card says besides where the job stands: who made it, what was checked, and what may clash.
-export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: boolean }) => {
-  const { t } = useLingui()
-  const overlaps = useJobs((state) => state.overlaps.get(job.id))
-  const recipe = useJobs((state) => recipeOf(job, state.recipes))
-
-  const { source, change, phase } = job
-  const base = change?.isOnBase && view.group !== 'finished' ? (job.work?.base ?? null) : null
-  const isHandedIn = view.group === 'toReview' && phase.kind === 'handedIn'
-  const asker = view.group === 'finished' || view.reason?.kind === 'checkAsks' ? null : outsiderName(job)
-  const maker = source?.kind === 'agent' && view.column === 'pending' && !isInRow ? source.title : null
-  const hasChangedCheck = view.group !== 'finished' && (change?.inputs.length ?? 0) > 0
-  const overlap = isInRow ? undefined : overlaps?.[0]
-  const why = useNotAlone(job, view)
-  const alone = why && notAloneLabel(why)
-  const writer = view.group === 'finished' || asker !== null || why?.kind === 'textBy' ? null : job.textBy
-  if (
-    !isHandedIn &&
-    asker === null &&
-    writer === null &&
-    maker === null &&
-    !hasChangedCheck &&
-    !overlap &&
-    base === null &&
-    alone === null
+  const notes = jobNotes(job, view, { rules: { mode, command, recipe }, overlaps }).filter(
+    ({ kind }) => !isInRow || (kind !== 'overlap' && kind !== 'addedBy')
   )
-    return null
+  const results = notes.filter(({ kind }) => kind === 'result')
+  if (notes.length === 0) return null
   return (
     <div
       className={cn(
@@ -254,40 +236,25 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
         isInRow ? 'truncate [&_span+span]:ml-2.5' : 'flex flex-col gap-0.5'
       )}
     >
-      {isHandedIn ? (
+      {results.length > 0 ? (
         <span className={isInRow ? 'contents' : 'flex flex-wrap gap-x-2.5'}>
-          {resultLines(job, recipe).map(({ id, text, isProblem }) => (
-            <span key={id} className={cn(isProblem ? 'text-warn' : isInRow && 'hidden @4xl:inline')}>
+          {results.map(({ id, text, isWarning }) => (
+            <span key={id} className={cn(isWarning ? 'text-warn' : isInRow && 'hidden @4xl:inline')}>
               {text}
             </span>
           ))}
         </span>
       ) : null}
-      {hasChangedCheck ? (
-        <span className='text-warn'>
-          <Trans>Changed what the check depends on</Trans>
-        </span>
-      ) : null}
-      {alone === null ? null : (
-        <span
-          title={alone}
-          className={cn('text-fg2', !isInRow && 'line-clamp-2 wrap-anywhere')}
-        >{t`Not merged by itself: ${alone}`}</span>
-      )}
-      {base === null ? null : <span className='text-warn'>{t`Its commits are on ${base} already`}</span>}
-      {overlap && overlaps ? (
-        <span title={overlaps.map(overlapText).join('\n')} className='line-clamp-2 wrap-anywhere text-fg2'>
-          {overlapText(overlap)}
-        </span>
-      ) : null}
-      {asker === null ? null : (
-        <span className={cn('text-fg2', !isInRow && 'wrap-anywhere')}>{t`Asked for by ${asker}`}</span>
-      )}
-      {writer === null ? null : (
-        <span className={cn('text-fg2', !isInRow && 'wrap-anywhere')}>{t`Text by ${writer}`}</span>
-      )}
-      {maker === null ? null : (
-        <span className='line-clamp-2 wrap-anywhere'>{t`Added by the agent of “${maker}”`}</span>
+      {notes.map(({ kind, text }) =>
+        kind === 'result' ? null : (
+          <span
+            key={kind}
+            title={kind === 'overlap' ? overlaps?.map(overlapText).join('\n') : kind === 'notAlone' ? text : undefined}
+            className={cn(NOTE_CLASSES[kind], isInRow && ROW_CLASSES)}
+          >
+            {text}
+          </span>
+        )
       )}
     </div>
   )

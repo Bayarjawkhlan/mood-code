@@ -1,12 +1,16 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::bots::BotView;
 use crate::commands::DesktopPending;
+use crate::composer::{QueuedPromptView, ThreadChoice};
 use crate::errors::ProtocolError;
 use crate::inbox::InboxView;
+use crate::jobs::{JobBoardState, JobCard};
 use crate::schedules::ScheduleView;
 use crate::settings::ServerSettingsView;
-use crate::views::{ApprovalView, ChatItemView, QuestionView, ThreadSummary};
+use crate::simulators::SimulatorWatchEnd;
+use crate::views::{ApprovalView, ChatItemView, ProjectView, QuestionView, ThreadSummary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -26,10 +30,10 @@ pub enum TurnStatus {
 )]
 pub enum Event {
     ThreadCreated {
-        thread: ThreadSummary,
+        thread: Box<ThreadSummary>,
     },
     ThreadUpdated {
-        thread: ThreadSummary,
+        thread: Box<ThreadSummary>,
     },
     ThreadRemoved {
         thread_id: String,
@@ -153,11 +157,73 @@ pub enum Event {
     // The whole list, sent when any schedule or its runs change (`schedules.v1`); a shown History fetches again.
     SchedulesChanged {
         schedules: Vec<ScheduleView>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        all_paused: bool,
+    },
+    // The whole list, sent when a project is added, removed or changed (`projects.v1`).
+    ProjectsChanged {
+        projects: Vec<ProjectView>,
+    },
+    // The whole list in the rail's order, sent when any row changes (`bots.v1`).
+    BotsChanged {
+        bots: Vec<BotView>,
+    },
+    // Sent once after a `getBotHome` when its answer is out of date. A client still showing it asks again, which arms
+    // the next one.
+    BotHomeChanged {
+        bot_id: String,
+    },
+    // `cards` replace or add to the client's by id, and `removed` are deleted jobs (`jobs.v1`). `state` is the whole new
+    // value, null when it did not change. A long change comes in several events.
+    JobsChanged {
+        cards: Vec<JobCard>,
+        removed: Vec<String>,
+        state: Option<Box<JobBoardState>>,
+    },
+    // Sent once after a `getJob` when its answer is out of date, like `botHomeChanged`.
+    JobChanged {
+        job_id: String,
+    },
+    // The next three go only to clients watching the thread, and carry the whole new value.
+    QueueChanged {
+        thread_id: String,
+        queue: Vec<QueuedPromptView>,
+    },
+    ThreadChoiceChanged {
+        thread_id: String,
+        choice: ThreadChoice,
+    },
+    // The agent's own guess arrived for the turn that ended last.
+    SuggestedPromptsChanged {
+        thread_id: String,
+        prompts: Vec<String>,
     },
     // Paths relative to the project root, at most a few hundred per event; a client refreshes what it shows of them.
     FilesChanged {
         project_id: String,
         paths: Vec<String>,
+    },
+    // The next three go only to the client that watches the device (`simulators.v1`). `picture` is a JPEG in base64, never
+    // equal to the one before; `at` is when it was taken.
+    SimulatorPicture {
+        device_id: String,
+        at: u64,
+        width: u32,
+        height: u32,
+        picture: String,
+    },
+    // The screen still looked like the last picture at `at`. Without this or a picture for 5 seconds, the picture is old.
+    SimulatorUnchanged {
+        device_id: String,
+        at: u64,
+    },
+    SimulatorWatchEnded {
+        device_id: String,
+        reason: SimulatorWatchEnd,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        message: Option<String>,
     },
     // Clients ignore events from a newer desktop instead of failing the whole frame.
     #[serde(other)]
@@ -196,6 +262,17 @@ impl Event {
             | Self::ServerSettingsChanged { .. }
             | Self::InboxChanged { .. }
             | Self::SchedulesChanged { .. }
+            | Self::ProjectsChanged { .. }
+            | Self::BotsChanged { .. }
+            | Self::BotHomeChanged { .. }
+            | Self::JobsChanged { .. }
+            | Self::JobChanged { .. }
+            | Self::QueueChanged { .. }
+            | Self::ThreadChoiceChanged { .. }
+            | Self::SuggestedPromptsChanged { .. }
+            | Self::SimulatorPicture { .. }
+            | Self::SimulatorUnchanged { .. }
+            | Self::SimulatorWatchEnded { .. }
             | Self::Unknown => false,
         }
     }
@@ -213,6 +290,9 @@ impl Event {
             | Self::QuestionRequested { thread_id, .. }
             | Self::QuestionResolved { thread_id, .. }
             | Self::TurnEnded { thread_id, .. }
+            | Self::QueueChanged { thread_id, .. }
+            | Self::ThreadChoiceChanged { thread_id, .. }
+            | Self::SuggestedPromptsChanged { thread_id, .. }
             | Self::DesktopItems { thread_id, .. }
             | Self::DesktopThreadRemoved { thread_id } => Some(thread_id),
             Self::DesktopPending { pending } => Some(&pending.thread_id),
@@ -228,6 +308,14 @@ impl Event {
             | Self::ServerSettingsChanged { .. }
             | Self::InboxChanged { .. }
             | Self::SchedulesChanged { .. }
+            | Self::ProjectsChanged { .. }
+            | Self::BotsChanged { .. }
+            | Self::BotHomeChanged { .. }
+            | Self::JobsChanged { .. }
+            | Self::JobChanged { .. }
+            | Self::SimulatorPicture { .. }
+            | Self::SimulatorUnchanged { .. }
+            | Self::SimulatorWatchEnded { .. }
             | Self::Unknown => None,
         }
     }

@@ -11,12 +11,12 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
-import { newId, useWorkspace } from '@/features/workspace/store'
+import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId } from '@/features/workspace/types'
 import { ChevronDownIcon } from 'lucide-react'
 import { useJobDialogs } from '../dialogs'
 import { jobsInText } from '../lists'
-import { addJobs, defaultProjectId, emptyDraft } from '../utils'
+import { addJobs, defaultProjectId, emptyDraft, pointsOf } from '../utils'
 import { ProjectSelect } from './project-select'
 
 export const PastedJobsDialog = () => {
@@ -53,7 +53,7 @@ const PastedJobs = ({ text, onDone }: { text: string; onDone: () => void }) => {
         ...emptyDraft(projectId),
         title: job.title,
         description: job.description,
-        doneWhen: job.doneWhen.map((check) => ({ id: newId(), text: check }))
+        doneWhen: pointsOf(job.doneWhen)
       }))
     if (addJobs(drafts).length > 0) onDone()
   }

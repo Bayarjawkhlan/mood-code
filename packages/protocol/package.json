@@ -6,7 +6,9 @@
   "exports": {
     ".": "./ts/index.ts",
     "./client": "./ts/client/index.ts",
-    "./tools": "./ts/tools.ts"
+    "./tools": "./ts/tools.ts",
+    "./faces": "./ts/faces.ts",
+    "./hidden": "./ts/hidden.ts"
   },
   "scripts": {
     "gen": "node scripts/gen.ts",

@@ -1842,27 +1842,41 @@ export const watchOrchestration = () => {
 export const setWakeOnResults = (threadId: string, on: boolean) =>
   change(threadId, ({ wakeOnResults: _old, ...thread }) => (on ? thread : { ...thread, wakeOnResults: false }))
 
-export const mergeIntoParent = async (threadId: string) => {
+export const canMergeIntoParent = (thread: Thread, threads: ReadonlyArray<Thread>) =>
+  thread.parent?.workspace === 'own' &&
+  thread.worktree?.path != null &&
+  thread.bot === undefined &&
+  threads.some((candidate) => candidate.id === thread.parent?.threadId)
+
+type ParentMerge = { kind: 'merged'; files: number; title: string } | { kind: 'running' | 'gone' }
+
+export const mergeFilesIntoParent = async (threadId: string): Promise<ParentMerge> => {
   const asked = findThread(threadId)
   if (asked) await removalOf(asked)
   const sub = findThread(threadId)
   const parent = sub?.parent ? findThread(sub.parent.threadId) : undefined
   const path = sub?.worktree?.path
-  if (!sub || !parent || !path) return
-  if (isRunning(sub) || isRunning(parent)) {
-    toast.error(t`Stop the agents first`, { description: t`Both the sub-thread and its parent must be idle to merge.` })
-    return
-  }
+  if (!sub || !parent || !path) return { kind: 'gone' }
+  if (isRunning(sub) || isRunning(parent)) return { kind: 'running' }
   const { projects } = useWorkspace.getState()
   const project = projects.find((candidate) => candidate.id === parent.projectId)
+  // Without its worktree the parent's folder would be the project's own, where nobody asked to merge.
+  if (parent.removedWorktree && project) await restoreWorktree(parent.id, project, parent.removedWorktree)
+  const root = threadRootIn(projects, findThread(parent.id) ?? parent)
+  if (!root) return { kind: 'gone' }
+  const { files } = await ipc.worktreeMergeIntoParent(root, path, sub.id)
+  void countUnmerged(sub)
+  return { kind: 'merged', files, title: parent.title }
+}
+
+export const parentMergeBusyText = () => t`Both the sub-thread and its parent must be idle to merge.`
+
+export const mergeIntoParent = async (threadId: string) => {
   try {
-    // Without its worktree the parent's folder would be the project's own, where nobody asked to merge.
-    if (parent.removedWorktree && project) await restoreWorktree(parent.id, project, parent.removedWorktree)
-    const root = threadRootIn(projects, findThread(parent.id) ?? parent)
-    if (!root) return
-    const { files } = await ipc.worktreeMergeIntoParent(root, path, sub.id)
-    void countUnmerged(sub)
-    const title = parent.title
+    const result = await mergeFilesIntoParent(threadId)
+    if (result.kind === 'running') toast.error(t`Stop the agents first`, { description: parentMergeBusyText() })
+    if (result.kind !== 'merged') return
+    const { files, title } = result
     toast.success(t`Merged into “${title}”`, {
       description: plural(files, {
         one: '# changed file is now an uncommitted change in the parent’s folder.',

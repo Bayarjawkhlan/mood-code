@@ -6,7 +6,7 @@ import { useSettings } from '@/features/settings/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ipc } from '@/lib/ipc'
 import { MAX_SOUND_VOLUME } from './constants'
-import { pluginNoticeTitle, shouldNotify, threadsNeedingInput } from './rules'
+import { pluginNoticeTitle, pushOf, shouldNotify, threadsNeedingInput } from './rules'
 import type { NotificationSound, NotifyEvent, NotifyTarget } from './types'
 
 let notificationPermission: Promise<boolean> | null = null
@@ -38,10 +38,26 @@ export const playNotificationSound = (sound: NotificationSound, volume: number) 
     .catch((error: unknown) => console.error('Could not play the notification sound', error))
 }
 
-type Notice = { event: NotifyEvent; title: string; body: string; target: NotifyTarget; isTargetShown: boolean }
+type Notice = {
+  event: NotifyEvent
+  title: string
+  body: string
+  target: NotifyTarget
+  isTargetShown: boolean
+  // Nothing for a phone that is away: its fixed texts have no words for it.
+  isDesktopOnly?: boolean
+}
+
+// Rust sends it only to phones that asked for the event and are not connected, with none of the notice's text.
+const tellPhones = (event: NotifyEvent, target: NotifyTarget) => {
+  const push = pushOf(event, target)
+  if (push === null) return
+  ipc.remotePush(push.event, push.target).catch((error: unknown) => console.error('Could not notify the phones', error))
+}
 
 // Resolves to whether the window is focused, where the caller may show a toast instead.
-export const notify = async ({ event, title, body, target, isTargetShown }: Notice) => {
+export const notify = async ({ event, title, body, target, isTargetShown, isDesktopOnly }: Notice) => {
+  if (!isDesktopOnly) tellPhones(event, target)
   const isFocused = await isWindowFocused()
   const settings = useSettings.getState()
   if (shouldNotify(event, settings, { isWindowFocused: isFocused, isTargetShown }) && (await canNotify())) {

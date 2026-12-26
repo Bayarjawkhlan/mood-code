@@ -206,7 +206,7 @@ export const parseAccess = (value: unknown): Access | null => {
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
-const parseSnoozePreset = (raw: unknown): SnoozePreset | null => {
+export const parseSnoozePreset = (raw: unknown): SnoozePreset | null => {
   if (typeof raw !== 'object' || raw === null) return null
   const preset = raw as Record<string, unknown>
   if (preset.kind === 'after') {

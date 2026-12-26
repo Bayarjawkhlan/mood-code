@@ -8,10 +8,12 @@ import {
 import { DEFAULT_THEME_FAMILY, THEME_FAMILIES, type ThemeFamilyId } from '@mood-code/themes'
 import * as SecureStore from 'expo-secure-store'
 
+import { DEFAULT_ROW_SETTINGS, type RowSettings, knownRowSettings } from '@/connection/row-settings'
 import { MOCK_DESKTOP } from '@/dev/flag'
 import { randomBytes } from '@/lib/random'
 import { TEXT_SIZE } from '@/lib/text-size'
 import type { Language } from '@/locales/i18n'
+import type { ReviewNote } from '@/stores/notes'
 
 export type DesktopRecord = {
   id: string
@@ -24,8 +26,10 @@ export type DesktopRecord = {
   pairedAt: number
   lastSeenAt: number | null
   appVersion: string | null
-  // The last hello's capabilities, so tabs gated on one stay put while the desktop is offline.
+  // The last hello's capabilities, so pages gated on one stay put while the desktop is offline.
   capabilities?: string[]
+  // The push token this desktop was given last; the desktop never sends one back to compare with.
+  pushToken?: string | null
 }
 
 export type Appearance = 'system' | 'light' | 'dark'
@@ -41,7 +45,10 @@ export type ThreadSorting = 'activity' | 'title'
 
 export type SettledSection = 'collapsed' | 'expanded' | 'hidden'
 
-export type AppSettings = {
+// How long a passed device check counts before a risky action asks again.
+export type IdentityAsk = 'always' | 'fiveMinutes' | 'never'
+
+export type AppSettings = RowSettings & {
   appearance: Appearance
   language: Language
   activeDesktopId: string | null
@@ -60,9 +67,16 @@ export type AppSettings = {
   lastThreadId: string | null
   alertApprovals: boolean
   alertFinished: boolean
+  alertFailed: boolean
+  alertLimit: boolean
+  push: boolean
+  identityAsk: IdentityAsk
+  foldedProjects: string[]
+  botsFolded: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  ...DEFAULT_ROW_SETTINGS,
   appearance: 'system',
   language: 'system',
   activeDesktopId: null,
@@ -79,7 +93,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openLastThread: false,
   lastThreadId: null,
   alertApprovals: true,
-  alertFinished: true
+  alertFinished: true,
+  alertFailed: true,
+  alertLimit: true,
+  push: false,
+  identityAsk: 'fiveMinutes',
+  foldedProjects: [],
+  botsFolded: false
 }
 
 // Mock pairings live under their own keys so switching the dev flag never mixes them with real desktops.
@@ -88,7 +108,8 @@ const KEYS = {
   deviceKey: `${PREFIX}device.key`,
   desktops: `${PREFIX}desktops`,
   settings: `${PREFIX}settings`,
-  desktop: (id: string) => `${PREFIX}desktop.${id}`
+  desktop: (id: string) => `${PREFIX}desktop.${id}`,
+  notes: (desktopId: string) => `${PREFIX}notes.${desktopId}`
 }
 
 const OPTIONS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }
@@ -132,6 +153,7 @@ export async function saveDesktop(record: DesktopRecord) {
 
 export async function removeDesktop(id: string) {
   await SecureStore.deleteItemAsync(KEYS.desktop(id), OPTIONS)
+  await SecureStore.deleteItemAsync(KEYS.notes(id), OPTIONS)
   const ids = (await readJson<string[]>(KEYS.desktops)) ?? []
   await writeJson(
     KEYS.desktops,
@@ -139,8 +161,20 @@ export async function removeDesktop(id: string) {
   )
 }
 
+export async function loadNotes(desktopId: string): Promise<Record<string, ReviewNote[]>> {
+  const saved = await readJson<Record<string, unknown>>(KEYS.notes(desktopId))
+  return Object.fromEntries(
+    Object.entries(saved ?? {}).filter((entry): entry is [string, ReviewNote[]] => Array.isArray(entry[1]))
+  )
+}
+
+export function saveNotes(desktopId: string, notes: Record<string, ReviewNote[]>) {
+  return writeJson(KEYS.notes(desktopId), notes)
+}
+
 export async function loadSettings(): Promise<AppSettings> {
-  const settings = { ...DEFAULT_SETTINGS, ...(await readJson<Partial<AppSettings>>(KEYS.settings)) }
+  const saved = await readJson<Partial<AppSettings>>(KEYS.settings)
+  const settings = { ...DEFAULT_SETTINGS, ...saved, ...knownRowSettings(saved ?? {}) }
   // A theme the desktop dropped since the phone saved it falls back to the default.
   const knownTheme = THEME_FAMILIES.some((family) => family.id === settings.theme)
   return knownTheme ? settings : { ...settings, theme: DEFAULT_THEME_FAMILY }

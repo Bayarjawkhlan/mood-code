@@ -1,5 +1,11 @@
 use serde::{Deserialize, Serialize};
 
+use crate::actions::{PromptActions, ThreadActions};
+use crate::automations::AutomationProposalRef;
+use crate::bots::{PromptRequestView, ThreadBotView};
+use crate::changes::TurnChanges;
+use crate::worktrees::ThreadWorktreeView;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -87,6 +93,18 @@ pub struct ThreadSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub schedule_id: Option<String>,
+    // Older desktops never send it (`threadActions.v1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub actions: Option<ThreadActions>,
+    // Set on every thread of a bot (`bots.v1`): a client keeps `chat` and `look` out of its thread list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub bot: Option<ThreadBotView>,
+    // Missing for a thread without one, and for a worktree nothing was done in (`worktrees.v1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub worktree: Option<ThreadWorktreeView>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -130,6 +148,17 @@ pub struct ProjectView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub environment_name: Option<String>,
+    // The next three need `projects.v1`. Hidden from the desktop's sidebar; its agents keep running.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub hidden: bool,
+    // One of `PROJECT_ICONS`; it wins over a picture, and without both the tile shows the short name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub picture_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,6 +206,19 @@ pub enum ChatItemView {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         work_fold: Option<WorkFold>,
+        // Arrives a moment after the turn ends, and only when the folder is a git repository (`turnChanges.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        turn_changes: Option<TurnChanges>,
+        // Missing when the prompt allows none of them (`threadActions.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        actions: Option<PromptActions>,
+        // In a bot's thread, a prompt that works for someone or something other than the owner's own message
+        // (`bots.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request: Option<PromptRequestView>,
     },
     Assistant {
         id: String,
@@ -219,6 +261,10 @@ pub enum ChatItemView {
         id: String,
         text: String,
         tone: NoticeTone,
+        // An agent asks to change an automation; `getAutomationProposal` has all of it (`automations.v1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        proposal: Option<AutomationProposalRef>,
     },
     Memory {
         id: String,
@@ -281,6 +327,10 @@ pub struct ApprovalView {
     pub kind: ApprovalKind,
     pub tool: String,
     pub detail: String,
+    // `detail` was cut short and the rest is only on the desktop. Older desktops cut it without saying so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub truncated: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

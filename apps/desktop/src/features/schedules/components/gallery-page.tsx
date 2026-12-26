@@ -16,7 +16,7 @@ import { templateWhenLabel, templateWhereLabel } from '../labels'
 import { useSchedules } from '../store'
 import { SCHEDULE_TEMPLATES } from '../templates'
 import type { ScheduleTemplate } from '../types'
-import { openNewSchedule, openTemplate } from '../utils'
+import { filledTemplate, openNewSchedule, openTemplate } from '../utils'
 import { InstructionsView } from './instructions-view'
 import { PluginTemplatePreview } from './plugin-template-preview'
 
@@ -157,14 +157,9 @@ const TemplateRow = ({ name, line, note, isChosen, onChoose }: TemplateRowProps)
 )
 
 const TemplatePreview = ({ template }: { template: ScheduleTemplate }) => {
-  const translate = useTranslate()
+  useTranslate()
 
-  const filled = {
-    ...template,
-    name: translate(template.name),
-    description: translate(template.description),
-    instructions: translate(template.instructions)
-  }
+  const filled = filledTemplate(template)
   const check = template.settings?.check?.command
   return (
     <section aria-label={filled.name} className='min-w-0 flex-1 overflow-y-auto'>

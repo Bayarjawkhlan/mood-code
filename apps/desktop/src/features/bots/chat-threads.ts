@@ -56,9 +56,13 @@ export const ensureBotChat = (bot: Bot) =>
   homeChatOf(threadsNow(), bot.id)?.id ?? addBotThread(bot, bot.name, { botId: bot.id, role: 'chat' })
 
 // An empty title: the first prompt names it.
-export const newBotChat = (bot: Bot) => {
+export const emptyBotChat = (bot: Bot) => {
   const unused = liveChatsOf(threadsNow(), bot.id).find((chat) => chat.title === '' && chat.items.length === 0)
-  const id = unused?.id ?? addBotThread(bot, '', { botId: bot.id, role: 'chat', side: true })
+  return unused?.id ?? addBotThread(bot, '', { botId: bot.id, role: 'chat', side: true })
+}
+
+export const newBotChat = (bot: Bot) => {
+  const id = emptyBotChat(bot)
   useBots.getState().openChat(bot.id, id)
   return id
 }
@@ -86,6 +90,18 @@ export const chatForTrigger = (bot: Bot, trigger: { id: string; name: string }) 
   return isHeldUp(home) ? chatAbout(bot, `trigger:${trigger.id}`, trigger.name) : home
 }
 
+// A sync sets every chat back to the bot's own model and access, so a change of anything else must not cause one.
+export const chatsRunOther = (before: Bot, after: Bot) =>
+  before.instanceId !== after.instanceId ||
+  before.model !== after.model ||
+  before.accessOwner !== after.accessOwner ||
+  before.homeFolder !== after.homeFolder
+
+export const renameHomeChat = (bot: Bot) => {
+  const home = homeChatOf(threadsNow(), bot.id)
+  if (home) useWorkspace.getState().updateThread(home.id, { title: bot.name })
+}
+
 // A chat on another provider cannot resume there. The home chat starts again, the others stay on the agent they
 // began with.
 export const syncChats = (bot: Bot) => {
@@ -104,11 +120,6 @@ export const syncChats = (bot: Bot) => {
       updateThread(chat.id, { choice, agent, cwd: bot.homeFolder, items, ...(!isSide && { title: bot.name }) })
     }
   }
-}
-
-export const renameChat = (chatId: string, title: string) => {
-  const clean = title.replace(/\s+/g, ' ').trim()
-  if (clean !== '') useWorkspace.getState().updateThread(chatId, { title: clean })
 }
 
 export const setChatSettled = (chatId: string, isSettled: boolean) =>

@@ -90,67 +90,75 @@ const refreshSoon = () => {
   refreshTimers = REFRESH_AFTER_MS.map((delay) => window.setTimeout(() => void refreshDevices(), delay))
 }
 
-const withBusy = async (device: SimDevice, action: DeviceAction, run: () => Promise<void>) => {
+export const isBusy = (device: SimDevice) => useSimulators.getState().busy[deviceKey(device)] !== undefined
+
+const withBusy = async <T>(device: SimDevice, action: DeviceAction, run: () => Promise<T>) => {
   const key = deviceKey(device)
-  const { busy, setBusy } = useSimulators.getState()
-  if (busy[key]) return
-  setBusy(key, action)
+  useSimulators.getState().setBusy(key, action)
   try {
-    await run()
+    return await run()
   } finally {
     useSimulators.getState().setBusy(key, null)
     refreshSoon()
   }
 }
 
-export const openDevice = (device: SimDevice) =>
-  withBusy(device, 'opening', async () => {
-    const { name } = device
-    const toastId = toast.loading(t`Opening ${name}…`)
-    try {
-      const coldBoot = device.platform === 'android' && useSettings.getState().simulatorColdBoot
-      const outcome = await ipc.simulatorOpen(device.platform, device.id, coldBoot)
-      switch (outcome) {
-        case 'alreadyRunning':
-          toast(t`${name} is already running`, { id: toastId, description: t`Its emulator window is open.` })
-          break
-        case 'openedInDeviceHub':
-          toast.success(t`${name} is booted`, { id: toastId, description: translate(DEVICE_HUB_HINT) })
-          break
-        case 'opened':
-          toast.success(t`${name} is open`, {
-            id: toastId,
-            description:
-              device.platform === 'ios'
-                ? t`In Simulator. Booting can take a moment.`
-                : t`In its emulator window. Booting can take a moment.`
-          })
-      }
-    } catch (error) {
-      toast.error(t`Could not open ${name}`, { id: toastId, description: errorText(error) })
-    }
+export const bootDevice = (device: SimDevice) =>
+  withBusy(device, 'opening', () => {
+    const coldBoot = device.platform === 'android' && useSettings.getState().simulatorColdBoot
+    return ipc.simulatorOpen(device.platform, device.id, coldBoot)
   })
 
-export const shutDownDevice = (device: SimDevice) =>
-  withBusy(device, 'shuttingDown', async () => {
-    const { name } = device
-    try {
-      await ipc.simulatorShutdown(device.platform, device.id)
-    } catch (error) {
-      toast.error(t`Could not shut down ${name}`, { description: errorText(error) })
+export const openDevice = async (device: SimDevice) => {
+  if (isBusy(device)) return
+  const { name } = device
+  const toastId = toast.loading(t`Opening ${name}…`)
+  try {
+    const outcome = await bootDevice(device)
+    switch (outcome) {
+      case 'alreadyRunning':
+        toast(t`${name} is already running`, { id: toastId, description: t`Its emulator window is open.` })
+        break
+      case 'openedInDeviceHub':
+        toast.success(t`${name} is booted`, { id: toastId, description: translate(DEVICE_HUB_HINT) })
+        break
+      case 'opened':
+        toast.success(t`${name} is open`, {
+          id: toastId,
+          description:
+            device.platform === 'ios'
+              ? t`In Simulator. Booting can take a moment.`
+              : t`In its emulator window. Booting can take a moment.`
+        })
     }
-  })
+  } catch (error) {
+    toast.error(t`Could not open ${name}`, { id: toastId, description: errorText(error) })
+  }
+}
 
-export const eraseDevice = (device: SimDevice) =>
-  withBusy(device, 'erasing', async () => {
-    const { name } = device
-    try {
-      await ipc.simulatorErase(device.id)
-      toast.success(t`${name} is erased`)
-    } catch (error) {
-      toast.error(t`Could not erase ${name}`, { description: errorText(error) })
-    }
-  })
+export const stopDevice = (device: SimDevice) =>
+  withBusy(device, 'shuttingDown', () => ipc.simulatorShutdown(device.platform, device.id))
+
+export const shutDownDevice = async (device: SimDevice) => {
+  if (isBusy(device)) return
+  const { name } = device
+  try {
+    await stopDevice(device)
+  } catch (error) {
+    toast.error(t`Could not shut down ${name}`, { description: errorText(error) })
+  }
+}
+
+export const eraseDevice = async (device: SimDevice) => {
+  if (isBusy(device)) return
+  const { name } = device
+  try {
+    await withBusy(device, 'erasing', () => ipc.simulatorErase(device.id))
+    toast.success(t`${name} is erased`)
+  } catch (error) {
+    toast.error(t`Could not erase ${name}`, { description: errorText(error) })
+  }
+}
 
 export const groupDevices = (devices: Array<SimDevice>, platform: SimPlatform): Array<RuntimeGroup> => {
   const running = devices.filter(isRunning)

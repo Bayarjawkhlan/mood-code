@@ -1,20 +1,48 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::actions::RewoundPrompt;
+use crate::automations::{
+    AutomationBotTrigger, AutomationDetail, AutomationDraft, AutomationProposalView,
+    AutomationReview, AutomationTemplateView,
+};
+use crate::bots::{BotChatKind, BotHomeView, BotView};
+use crate::changes::{ChangeScope, ChangesView, ReviewNoteInput};
+use crate::composer::{
+    ComposerCommandView, ComposerTarget, FileMatch, QueuedPromptView, ThreadChoice,
+};
 use crate::git::{GitBranchView, GitCommitPlan, GitPushView, GitStatusView};
 use crate::inbox::InboxView;
+use crate::issues::{
+    IssueDetailView, IssueFilter, IssueLabelView, IssueRef, IssueRow, IssueSource, IssueSources,
+};
+use crate::jobs::{
+    JobAct, JobBoardState, JobCard, JobCommit, JobDetail, JobEdit, JobInput, JobKindView, JobLook,
+    JobLookAction, JobRecipeView, JobWhen, JobWhenView, JobsMergeLook, ListedJob,
+};
+use crate::projects::{
+    FolderView, ProjectChange, ProjectDetail, ProjectPicture, ProjectRemovalLook,
+};
 use crate::pull_requests::{
     PullRequestAction, PullRequestDetail, PullRequestRepo, PullRequestScope,
     PullRequestStateFilter, PullRequestSummary,
 };
+use crate::push::{PushEvent, PushTarget};
 use crate::schedules::{ScheduleRunView, ScheduleView};
+use crate::search::{FileSearchHit, FileSearchQuery, SearchPlace, ThreadHit};
+use crate::sessions::{SessionPlace, SessionSource, SessionSourceCount, SessionView};
 use crate::settings::{
-    AccountActionKind, ProviderLimitsView, ServerSettingsView, SettingChange, UsageRange, UsageView,
+    AccessLevel, AccountActionKind, AccountModelChange, AccountModelView, ProviderLimitsView,
+    ServerSettingsView, SettingChange, UsageRange, UsageView,
 };
+use crate::simulators::{SimulatorInput, SimulatorNote, SimulatorView};
 use crate::views::{
     ApprovalView, ChatItemView, EnvironmentChoice, FileEntry, ModelPick, ProjectView, PromptImage,
     ProviderView, QuestionView, SnoozeOption, SubThreadView, TerminalView, ThreadStatus,
     ThreadSummary,
+};
+use crate::worktrees::{
+    RemovedWorktreeView, WorktreeLook, WorktreeMergeLook, WorktreeRef, WorktreeView,
 };
 
 pub const DEFAULT_TRANSCRIPT_LIMIT: u32 = 50;
@@ -69,7 +97,7 @@ pub struct FileMove {
     pub to: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(
     tag = "type",
@@ -104,6 +132,14 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         before: Option<String>,
+        // One of `before`, `after` and `around` at most: older items, newer ones, or the page that has this item in the
+        // middle. The last two, and an archived thread, need `search.v1`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        after: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        around: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         limit: Option<u32>,
@@ -272,6 +308,606 @@ pub enum Command {
     },
     MarkScheduleRead {
         schedule_id: String,
+    },
+    // Behind `composer.v1`. A `sendPrompt`, `startThread` or `editQueued` whose text starts with `/` goes through only
+    // when its first word is listed here without `inserts`.
+    ListComposerCommands {
+        target: ComposerTarget,
+    },
+    ReadComposerCommand {
+        target: ComposerTarget,
+        name: String,
+    },
+    SearchFiles {
+        target: ComposerTarget,
+        query: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        limit: Option<u32>,
+    },
+    // Asks the agent for its guess too, which comes later as `suggestedPromptsChanged`.
+    GetSuggestedPrompts {
+        thread_id: String,
+    },
+    ListQueued {
+        thread_id: String,
+    },
+    EditQueued {
+        thread_id: String,
+        queued_id: String,
+        text: String,
+    },
+    RemoveQueued {
+        thread_id: String,
+        queued_id: String,
+    },
+    // `beforeId` null moves it to the end.
+    MoveQueued {
+        thread_id: String,
+        queued_id: String,
+        before_id: Option<String>,
+    },
+    // Stops the running turn first.
+    SendQueuedNow {
+        thread_id: String,
+        queued_id: String,
+    },
+    // Behind `threadChoice.v1`.
+    GetThreadChoice {
+        thread_id: String,
+    },
+    // At least one of the two. During a turn it takes effect with the next one.
+    SetThreadChoice {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        model: Option<ModelPick>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        access: Option<AccessLevel>,
+    },
+    // Behind `turnChanges.v1`.
+    GetChanges {
+        thread_id: String,
+        scope: ChangeScope,
+    },
+    // `path` as `getChanges` gave it for the same scope.
+    GetChangePatch {
+        thread_id: String,
+        scope: ChangeScope,
+        path: String,
+    },
+    // Behind `reviewNotes.v1`. All the notes go to the agent as one prompt.
+    SendReviewNotes {
+        thread_id: String,
+        notes: Vec<ReviewNoteInput>,
+    },
+    // Behind `threadActions.v1`.
+    RenameThread {
+        thread_id: String,
+        title: String,
+    },
+    PinThread {
+        thread_id: String,
+        pinned: bool,
+    },
+    // `itemId` missing forks the whole chat; else up to the end of the turn that item belongs to.
+    ForkThread {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        item_id: Option<String>,
+    },
+    // To before the prompt `itemId`. With `filesOnly` in `ThreadActions`, `restoreFiles` has to be true.
+    RewindThread {
+        thread_id: String,
+        item_id: String,
+        restore_files: bool,
+    },
+    // Behind `bots.v1`. Creating a bot and editing its soul, skills, access and triggers stay on the desktop.
+    ListBots,
+    // Every bot's chats and looks, which `listThreads` leaves out; workers are in `listThreads`.
+    ListBotThreads,
+    GetBotHome {
+        bot_id: String,
+    },
+    GetBotPicture {
+        bot_id: String,
+    },
+    // The home chat, made when the bot has none, or a chat nobody has written in yet. `sendPrompt` writes in it.
+    OpenBotChat {
+        bot_id: String,
+        kind: BotChatKind,
+    },
+    SetBotPaused {
+        bot_id: String,
+        paused: bool,
+    },
+    SetBotMuted {
+        bot_id: String,
+        muted: bool,
+    },
+    // `unread: false` marks every thread of the bot as read.
+    MarkBotUnread {
+        bot_id: String,
+        unread: bool,
+    },
+    // Sends nothing: the result is a new chat and the text to put in its message box.
+    StartBotSuggestion {
+        bot_id: String,
+        suggestion_id: String,
+    },
+    DismissBotSuggestion {
+        bot_id: String,
+        suggestion_id: String,
+    },
+    // `interrupt` on the look's thread stops it.
+    LookAroundNow {
+        bot_id: String,
+    },
+    // Only for a trigger with `proposedBy`. Turning it down deletes it. Approving needs the `fingerprint` of the
+    // `BotTriggerView` the user read.
+    AnswerBotTrigger {
+        bot_id: String,
+        trigger_id: String,
+        approve: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        fingerprint: Option<String>,
+    },
+    SetBotTriggerEnabled {
+        bot_id: String,
+        trigger_id: String,
+        enabled: bool,
+    },
+    // `done: false` puts a closed item back under Planned.
+    SetBotItemDone {
+        bot_id: String,
+        item_id: String,
+        done: bool,
+    },
+    // Work goes on for whoever asked for the item, with their access.
+    HandOverBotItem {
+        bot_id: String,
+        item_id: String,
+    },
+    // Behind `jobs.v1`. Recipes, merge rules, the check command and Break down stay on the desktop.
+    GetJobBoard,
+    // Older finished jobs than the board came with, the newest first.
+    ListFinishedJobs {
+        offset: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        limit: Option<u32>,
+    },
+    // In titles and descriptions, finished jobs too.
+    SearchJobs {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
+    },
+    GetJob {
+        job_id: String,
+    },
+    GetJobReport {
+        job_id: String,
+    },
+    GetJobChanges {
+        job_id: String,
+    },
+    // `path` and `commit` as `getJobChanges` gave them.
+    GetJobChangePatch {
+        job_id: String,
+        commit: String,
+        path: String,
+    },
+    GetJobOptions,
+    // Finds the jobs in a pasted list, for the user to look over before `addJobs`.
+    ReadJobList {
+        text: String,
+    },
+    // They go to Pending, all or none; nothing starts before `queueJob` or `actOnJob`.
+    // `requestId`, here and below: sent again with the same id, a command gets the first answer and does nothing twice.
+    AddJobs {
+        jobs: Vec<JobInput>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    // The thread itself becomes the job's.
+    AddJobFromThread {
+        thread_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    // `picks` are places in `followUps` of the hand-in `at`. Who asked for the job stands behind them too.
+    AddJobFollowUps {
+        job_id: String,
+        at: u64,
+        picks: Vec<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    CopyJob {
+        job_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    EditJob {
+        job_id: String,
+        edit: Box<JobEdit>,
+    },
+    GetJobWhen {
+        job_id: String,
+    },
+    QueueJob {
+        job_id: String,
+        when: JobWhen,
+        // Raises the job's own agent to Auto; refused unless `canRunOnAuto`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        runs_on_auto: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    PreviewJob {
+        job_id: String,
+        action: JobLookAction,
+    },
+    ActOnJob {
+        job_id: String,
+        act: JobAct,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    UndoJobMove {
+        undo_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    // Every ready job of the project, or the landing branch `branch`.
+    PreviewJobsMerge {
+        project_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        branch: Option<String>,
+    },
+    MergeJobs {
+        project_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        branch: Option<String>,
+        look_id: String,
+    },
+    // Takes back that a landing branch is to be merged. For one job it is the act `cancelMerge`.
+    CancelJobsMerge {
+        project_id: String,
+        branch: String,
+    },
+    // `commit` as in the project's `lastMerge`.
+    UndoJobsMerge {
+        project_id: String,
+        commit: String,
+    },
+    // Ends an undo that was cut off: the merge stays.
+    KeepJobsMerge {
+        project_id: String,
+        commit: String,
+    },
+    SetJobFactory {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        paused: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        total: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        per_project: Option<u32>,
+    },
+    DismissJobsAway,
+    // Behind `issues.v1`, read with the desktop's own GitHub CLI and Linear connection.
+    GetIssueSources,
+    ListIssues {
+        source: IssueSource,
+        filter: IssueFilter,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        after: Option<String>,
+    },
+    ListIssueLabels {
+        project_id: String,
+    },
+    GetIssue {
+        issue: IssueRef,
+    },
+    // One that is on the board already is left out. Text that is not the user's own stays marked as its author's.
+    AddJobsFromIssues {
+        issues: Vec<IssueRef>,
+        project_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    // What stands in the list is only a part of it (`automations.v1`).
+    GetAutomation {
+        schedule_id: String,
+    },
+    ListAutomationTemplates,
+    // An empty draft, or one from a template. `projectId` is the project it works in.
+    NewAutomationDraft {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        template_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
+    },
+    // Says what keeps a draft from being saved and when it would run; saves nothing.
+    ReviewAutomation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        schedule_id: Option<String>,
+        draft: AutomationDraft,
+    },
+    // `templateId` adds the check command of that template. `paused` makes it paused.
+    CreateAutomation {
+        draft: AutomationDraft,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        template_id: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        paused: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    SaveAutomation {
+        schedule_id: String,
+        version: String,
+        draft: AutomationDraft,
+    },
+    // Runs the draft without saving it. A new one is made first, paused, so the run has a place in its history.
+    // `triggerId` names a GitHub trigger to test with its newest event.
+    TestAutomation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        schedule_id: Option<String>,
+        draft: AutomationDraft,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        template_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        trigger_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    DuplicateAutomation {
+        schedule_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    DeleteAutomation {
+        schedule_id: String,
+    },
+    SetAutomationSuggests {
+        schedule_id: String,
+        suggests: bool,
+    },
+    AnswerAutomationImprovement {
+        schedule_id: String,
+        apply: bool,
+        fingerprint: String,
+    },
+    // Holds every automation back while each keeps its own switch.
+    SetSchedulesPaused {
+        paused: bool,
+    },
+    GetAutomationProposal {
+        thread_id: String,
+        proposal_id: String,
+    },
+    // A yes needs the `fingerprint` of what was shown.
+    AnswerAutomationProposal {
+        thread_id: String,
+        proposal_id: String,
+        approve: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        fingerprint: Option<String>,
+    },
+    ListBotTriggers,
+    GetProject {
+        project_id: String,
+    },
+    GetProjectPicture {
+        project_id: String,
+    },
+    // Folders in the home folder of the desktop, or of an environment. "" is home itself.
+    ListFolders {
+        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        environment_id: Option<String>,
+    },
+    AddProject {
+        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        environment_id: Option<String>,
+    },
+    ChangeProject {
+        project_id: String,
+        change: ProjectChange,
+    },
+    PreviewProjectRemoval {
+        project_id: String,
+    },
+    // Removes it and its threads from Mood Code, never from the disk.
+    RemoveProject {
+        project_id: String,
+        look_id: String,
+    },
+    // `withSize` reads every file, so ask for it after the list is shown.
+    ListWorktrees {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        project_id: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        with_size: bool,
+    },
+    PreviewWorktreeRemoval {
+        worktree: WorktreeRef,
+    },
+    RemoveWorktree {
+        worktree: WorktreeRef,
+        look_id: String,
+    },
+    PreviewWorktreeMerge {
+        thread_id: String,
+    },
+    // Into its base branch. `removeWorktree` and `deleteBranch` are what happens after it.
+    MergeWorktree {
+        thread_id: String,
+        look_id: String,
+        squash: bool,
+        remove_worktree: bool,
+        delete_branch: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        request_id: Option<String>,
+    },
+    // The files of a sub-thread's worktree become uncommitted changes in the folder of the thread above it.
+    MergeIntoParent {
+        thread_id: String,
+    },
+    KeepWorktree {
+        worktree: WorktreeRef,
+        keep: bool,
+    },
+    BringBackWorktree {
+        thread_id: String,
+    },
+    // Titles and message text over all threads. A new search stops the one before. A desktop that passes a search on sets
+    // `client`, here and below, so that its phones do not stop each other's.
+    SearchThreads {
+        query: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        cursor: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        limit: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        environment_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        client: Option<String>,
+    },
+    SearchInFiles {
+        project_id: String,
+        search_id: u32,
+        query: FileSearchQuery,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        client: Option<String>,
+    },
+    CancelSearchInFiles {
+        project_id: String,
+        search_id: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        client: Option<String>,
+    },
+    // Sessions of the agents' own command lines, made outside Mood Code on the desktop itself.
+    SearchSessions {
+        query: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        source: Option<SessionSource>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        offset: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        limit: Option<u32>,
+    },
+    // `before` is `nextBefore` of the page before, for older entries.
+    GetSession {
+        source: SessionSource,
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        before: Option<u32>,
+    },
+    ImportSession {
+        source: SessionSource,
+        id: String,
+        place: SessionPlace,
+        resume: bool,
+    },
+    // Which models of an account the menus offer, and in which order (`agentSettings.v1`).
+    ListAccountModels {
+        provider_id: String,
+    },
+    SetAccountModel {
+        provider_id: String,
+        model: String,
+        change: AccountModelChange,
+    },
+    // Simulators (`simulators.v1`). A `deviceId` is one that `listSimulators` returned.
+    ListSimulators,
+    // Boots the device and shows it on the computer. Answers once it can be used, which can take minutes the first time.
+    OpenSimulator {
+        device_id: String,
+    },
+    ShutDownSimulator {
+        device_id: String,
+    },
+    // Pictures arrive as `simulatorPicture` until unwatched or the connection closes. A connection watches one device; a
+    // new watch ends the one before. `maxSide` is the longer side in pixels.
+    WatchSimulator {
+        device_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        max_side: Option<u32>,
+    },
+    UnwatchSimulator,
+    // Only for the device this connection watches. The first input on a device can take minutes.
+    SendSimulatorInput {
+        device_id: String,
+        input: SimulatorInput,
+    },
+    // Push (`push.v1`). The token and the events replace the ones from before; phones only.
+    RegisterPush {
+        token: String,
+        events: Vec<PushEvent>,
+    },
+    UnregisterPush,
+    GetPush,
+    // `id` is what the notification carried in its data.
+    OpenPush {
+        id: String,
+    },
+    // False before the app goes to the background: from then on the phone counts as away, although it is connected.
+    SetAppActive {
+        active: bool,
     },
     TerminalList {
         project_id: String,
@@ -456,6 +1092,10 @@ pub enum CommandResult {
     GetTranscript {
         items: Vec<ChatItemView>,
         has_more: bool,
+        // There are items after this page; only for `after` and `around`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        has_newer: bool,
         epoch: String,
     },
     WatchThread,
@@ -553,6 +1193,10 @@ pub enum CommandResult {
     },
     ListSchedules {
         schedules: Vec<ScheduleView>,
+        // Every automation is held back (`automations.v1`).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        all_paused: bool,
     },
     // Newest run first.
     GetScheduleHistory {
@@ -565,6 +1209,382 @@ pub enum CommandResult {
     },
     SetScheduleEnabled,
     MarkScheduleRead,
+    ListComposerCommands {
+        commands: Vec<ComposerCommandView>,
+    },
+    ReadComposerCommand {
+        text: String,
+    },
+    // Best match first; `hasMore` when the limit cut the list.
+    SearchFiles {
+        files: Vec<FileMatch>,
+        has_more: bool,
+    },
+    GetSuggestedPrompts {
+        prompts: Vec<String>,
+    },
+    ListQueued {
+        queue: Vec<QueuedPromptView>,
+    },
+    EditQueued,
+    RemoveQueued,
+    MoveQueued,
+    SendQueuedNow,
+    // `providers` lists only the accounts this thread can move to, the current one included when it is turned on.
+    GetThreadChoice {
+        choice: ThreadChoice,
+        providers: Vec<ProviderView>,
+        can_change_access: bool,
+    },
+    SetThreadChoice {
+        choice: ThreadChoice,
+    },
+    GetChanges {
+        changes: ChangesView,
+    },
+    // `patch` starts at the first hunk; null for a binary file, empty for a rename without edits.
+    GetChangePatch {
+        path: String,
+        #[serde(default)]
+        patch: Option<String>,
+        binary: bool,
+        truncated: bool,
+    },
+    SendReviewNotes {
+        disposition: Disposition,
+    },
+    RenameThread {
+        title: String,
+    },
+    PinThread,
+    ForkThread {
+        thread_id: String,
+    },
+    // `prompt` goes back in the composer; null when only the files went back, or when it was not the owner's own.
+    // `filesProblem` says why the files stayed as they are although the chat was rewound.
+    RewindThread {
+        #[serde(default)]
+        prompt: Option<RewoundPrompt>,
+        files_restored: bool,
+        #[serde(default)]
+        files_problem: Option<String>,
+    },
+    ListBots {
+        bots: Vec<BotView>,
+    },
+    ListBotThreads {
+        threads: Vec<ThreadSummary>,
+    },
+    GetBotHome {
+        home: BotHomeView,
+    },
+    // A square image of at most 128 px a side.
+    GetBotPicture {
+        picture_id: String,
+        media_type: String,
+        data_base64: String,
+    },
+    OpenBotChat {
+        thread_id: String,
+    },
+    SetBotPaused,
+    SetBotMuted,
+    MarkBotUnread,
+    StartBotSuggestion {
+        thread_id: String,
+        text: String,
+    },
+    DismissBotSuggestion,
+    LookAroundNow,
+    AnswerBotTrigger,
+    SetBotTriggerEnabled,
+    SetBotItemDone,
+    HandOverBotItem {
+        thread_id: String,
+    },
+    // The jobs that are not finished and the newest finished ones. `omitted` counts open jobs left out of a very long
+    // board; `searchJobs` finds them.
+    GetJobBoard {
+        state: JobBoardState,
+        cards: Vec<JobCard>,
+        omitted: u32,
+    },
+    ListFinishedJobs {
+        cards: Vec<JobCard>,
+        has_more: bool,
+    },
+    SearchJobs {
+        cards: Vec<JobCard>,
+        has_more: bool,
+    },
+    GetJob {
+        job: JobDetail,
+    },
+    GetJobReport {
+        text: String,
+        truncated: bool,
+    },
+    // `commit` is the state the list shows: `getJobChangePatch` names it.
+    GetJobChanges {
+        changes: ChangesView,
+        commits: Vec<JobCommit>,
+        commit: String,
+    },
+    // Like `getChangePatch`.
+    GetJobChangePatch {
+        path: String,
+        #[serde(default)]
+        patch: Option<String>,
+        binary: bool,
+        truncated: bool,
+    },
+    // `projectId` is where a new job goes by default. Accounts and models are in `newThreadOptions`.
+    GetJobOptions {
+        project_id: Option<String>,
+        recipes: Vec<JobRecipeView>,
+        kinds: Vec<JobKindView>,
+    },
+    ReadJobList {
+        jobs: Vec<ListedJob>,
+    },
+    AddJobs {
+        job_ids: Vec<String>,
+    },
+    AddJobFromThread {
+        job_id: String,
+    },
+    AddJobFollowUps {
+        job_ids: Vec<String>,
+    },
+    CopyJob {
+        job_id: String,
+    },
+    EditJob,
+    GetJobWhen {
+        when: JobWhenView,
+    },
+    QueueJob {
+        undo_id: Option<String>,
+    },
+    PreviewJob {
+        look: JobLook,
+    },
+    // `done: false` means nothing happened: `look` is the question as it stands now. `undoId` is there when the desktop
+    // offers Undo too.
+    ActOnJob {
+        done: bool,
+        look: Option<JobLook>,
+        undo_id: Option<String>,
+    },
+    UndoJobMove,
+    PreviewJobsMerge {
+        look: JobsMergeLook,
+    },
+    MergeJobs {
+        done: bool,
+        look: Option<JobsMergeLook>,
+    },
+    CancelJobsMerge,
+    UndoJobsMerge,
+    KeepJobsMerge,
+    SetJobFactory,
+    DismissJobsAway,
+    GetIssueSources {
+        sources: IssueSources,
+    },
+    // `leftOut` counts issues Linear gave without what a list needs.
+    ListIssues {
+        issues: Vec<IssueRow>,
+        total: Option<u32>,
+        next_cursor: Option<String>,
+        left_out: u32,
+    },
+    ListIssueLabels {
+        labels: Vec<IssueLabelView>,
+    },
+    GetIssue {
+        issue: IssueDetailView,
+    },
+    // `failed` could not be read or added, and `problem` says why.
+    AddJobsFromIssues {
+        job_ids: Vec<String>,
+        already: u32,
+        failed: Vec<IssueRef>,
+        problem: Option<String>,
+    },
+    GetAutomation {
+        automation: AutomationDetail,
+    },
+    ListAutomationTemplates {
+        templates: Vec<AutomationTemplateView>,
+        environments: Vec<EnvironmentChoice>,
+        time_zone: String,
+    },
+    // `check` is the template's own command, added when the draft is created with that `templateId`.
+    NewAutomationDraft {
+        draft: AutomationDraft,
+        check: Option<String>,
+    },
+    ReviewAutomation {
+        review: AutomationReview,
+    },
+    CreateAutomation {
+        schedule_id: String,
+    },
+    SaveAutomation,
+    // The thread of the run comes with `schedulesChanged` and `getScheduleHistory`. `sample`: no event matched, so the test
+    // used made-up values.
+    TestAutomation {
+        schedule_id: String,
+        run_id: String,
+        sample: bool,
+    },
+    DuplicateAutomation {
+        schedule_id: String,
+    },
+    DeleteAutomation,
+    SetAutomationSuggests,
+    AnswerAutomationImprovement,
+    SetSchedulesPaused,
+    GetAutomationProposal {
+        proposal: AutomationProposalView,
+    },
+    AnswerAutomationProposal {
+        schedule_id: Option<String>,
+    },
+    ListBotTriggers {
+        triggers: Vec<AutomationBotTrigger>,
+    },
+    GetProject {
+        project: ProjectDetail,
+    },
+    GetProjectPicture {
+        picture_id: String,
+        picture: ProjectPicture,
+    },
+    ListFolders {
+        home: String,
+        path: String,
+        folders: Vec<FolderView>,
+        truncated: bool,
+    },
+    AddProject {
+        project: ProjectView,
+        is_new: bool,
+    },
+    ChangeProject {
+        project: ProjectDetail,
+    },
+    PreviewProjectRemoval {
+        look: ProjectRemovalLook,
+    },
+    // `done` false: something changed since the look, and nothing was done. `look` is the new question.
+    RemoveProject {
+        done: bool,
+        look: Option<ProjectRemovalLook>,
+    },
+    ListWorktrees {
+        worktrees: Vec<WorktreeView>,
+        removed: Vec<RemovedWorktreeView>,
+    },
+    PreviewWorktreeRemoval {
+        look: WorktreeLook,
+    },
+    RemoveWorktree {
+        done: bool,
+        look: Option<WorktreeLook>,
+        branch_deleted: bool,
+    },
+    PreviewWorktreeMerge {
+        look: WorktreeMergeLook,
+    },
+    // `problem`: it is merged, but the worktree stayed.
+    MergeWorktree {
+        done: bool,
+        look: Option<WorktreeMergeLook>,
+        commit: Option<String>,
+        removed: bool,
+        problem: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        branch_deleted: bool,
+    },
+    MergeIntoParent {
+        files: u32,
+    },
+    KeepWorktree,
+    // `notice` says what is not as it was, such as another branch name.
+    BringBackWorktree {
+        notice: Option<String>,
+    },
+    // Send `nextCursor` back for more; null at the end. `environments` can be searched on their own.
+    SearchThreads {
+        hits: Vec<ThreadHit>,
+        next_cursor: Option<String>,
+        environments: Vec<SearchPlace>,
+    },
+    // `limited`: there are more than these. `stopped`: a newer search or a cancel ended it. `leftOut` counts files that were
+    // not read. `problem` says what is wrong with the pattern or a glob.
+    SearchInFiles {
+        files: Vec<FileSearchHit>,
+        matches: u32,
+        limited: bool,
+        stopped: bool,
+        left_out: u32,
+        problem: Option<String>,
+    },
+    CancelSearchInFiles,
+    // `indexing`: the desktop still reads new sessions, so ask again a little later.
+    SearchSessions {
+        sessions: Vec<SessionView>,
+        counts: Vec<SessionSourceCount>,
+        total: u32,
+        has_more: bool,
+        indexing: bool,
+    },
+    // `truncated`: the session is longer than the desktop reads. `canResume`: an import can go on in the same session.
+    GetSession {
+        session: SessionView,
+        items: Vec<ChatItemView>,
+        next_before: Option<u32>,
+        truncated: bool,
+        can_resume: bool,
+    },
+    ImportSession {
+        thread_id: String,
+        is_new: bool,
+    },
+    ListAccountModels {
+        models: Vec<AccountModelView>,
+    },
+    SetAccountModel {
+        models: Vec<AccountModelView>,
+    },
+    // `notes` is what the computer lacks; a platform without devices and without a note simply has none.
+    ListSimulators {
+        simulators: Vec<SimulatorView>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SimulatorNote>>", optional))]
+        notes: Vec<SimulatorNote>,
+    },
+    OpenSimulator,
+    ShutDownSimulator,
+    WatchSimulator,
+    UnwatchSimulator,
+    SendSimulatorInput,
+    RegisterPush {
+        events: Vec<PushEvent>,
+    },
+    UnregisterPush,
+    // The token itself is never sent back.
+    GetPush {
+        registered: bool,
+        events: Vec<PushEvent>,
+    },
+    OpenPush {
+        target: PushTarget,
+    },
+    SetAppActive,
     TerminalList {
         terminals: Vec<TerminalView>,
     },
@@ -755,6 +1775,119 @@ impl Command {
             | Self::RunSchedule { .. }
             | Self::SetScheduleEnabled { .. }
             | Self::MarkScheduleRead { .. }
+            | Self::ListComposerCommands { .. }
+            | Self::ReadComposerCommand { .. }
+            | Self::SearchFiles { .. }
+            | Self::GetSuggestedPrompts { .. }
+            | Self::ListQueued { .. }
+            | Self::EditQueued { .. }
+            | Self::RemoveQueued { .. }
+            | Self::MoveQueued { .. }
+            | Self::SendQueuedNow { .. }
+            | Self::GetThreadChoice { .. }
+            | Self::SetThreadChoice { .. }
+            | Self::GetChanges { .. }
+            | Self::GetChangePatch { .. }
+            | Self::SendReviewNotes { .. }
+            | Self::RenameThread { .. }
+            | Self::PinThread { .. }
+            | Self::ForkThread { .. }
+            | Self::RewindThread { .. }
+            | Self::ListBots
+            | Self::ListBotThreads
+            | Self::GetBotHome { .. }
+            | Self::GetBotPicture { .. }
+            | Self::OpenBotChat { .. }
+            | Self::SetBotPaused { .. }
+            | Self::SetBotMuted { .. }
+            | Self::MarkBotUnread { .. }
+            | Self::StartBotSuggestion { .. }
+            | Self::DismissBotSuggestion { .. }
+            | Self::LookAroundNow { .. }
+            | Self::AnswerBotTrigger { .. }
+            | Self::SetBotTriggerEnabled { .. }
+            | Self::SetBotItemDone { .. }
+            | Self::HandOverBotItem { .. }
+            | Self::GetJobBoard
+            | Self::ListFinishedJobs { .. }
+            | Self::SearchJobs { .. }
+            | Self::GetJob { .. }
+            | Self::GetJobReport { .. }
+            | Self::GetJobChanges { .. }
+            | Self::GetJobChangePatch { .. }
+            | Self::GetJobOptions
+            | Self::ReadJobList { .. }
+            | Self::AddJobs { .. }
+            | Self::AddJobFromThread { .. }
+            | Self::AddJobFollowUps { .. }
+            | Self::CopyJob { .. }
+            | Self::EditJob { .. }
+            | Self::GetJobWhen { .. }
+            | Self::QueueJob { .. }
+            | Self::PreviewJob { .. }
+            | Self::ActOnJob { .. }
+            | Self::UndoJobMove { .. }
+            | Self::PreviewJobsMerge { .. }
+            | Self::MergeJobs { .. }
+            | Self::CancelJobsMerge { .. }
+            | Self::UndoJobsMerge { .. }
+            | Self::KeepJobsMerge { .. }
+            | Self::SetJobFactory { .. }
+            | Self::DismissJobsAway
+            | Self::GetIssueSources
+            | Self::ListIssues { .. }
+            | Self::ListIssueLabels { .. }
+            | Self::GetIssue { .. }
+            | Self::AddJobsFromIssues { .. }
+            | Self::GetAutomation { .. }
+            | Self::ListAutomationTemplates
+            | Self::NewAutomationDraft { .. }
+            | Self::ReviewAutomation { .. }
+            | Self::CreateAutomation { .. }
+            | Self::SaveAutomation { .. }
+            | Self::TestAutomation { .. }
+            | Self::DuplicateAutomation { .. }
+            | Self::DeleteAutomation { .. }
+            | Self::SetAutomationSuggests { .. }
+            | Self::AnswerAutomationImprovement { .. }
+            | Self::SetSchedulesPaused { .. }
+            | Self::GetAutomationProposal { .. }
+            | Self::AnswerAutomationProposal { .. }
+            | Self::ListBotTriggers
+            | Self::GetProject { .. }
+            | Self::GetProjectPicture { .. }
+            | Self::ListFolders { .. }
+            | Self::AddProject { .. }
+            | Self::ChangeProject { .. }
+            | Self::PreviewProjectRemoval { .. }
+            | Self::RemoveProject { .. }
+            | Self::ListWorktrees { .. }
+            | Self::PreviewWorktreeRemoval { .. }
+            | Self::RemoveWorktree { .. }
+            | Self::PreviewWorktreeMerge { .. }
+            | Self::MergeWorktree { .. }
+            | Self::MergeIntoParent { .. }
+            | Self::KeepWorktree { .. }
+            | Self::BringBackWorktree { .. }
+            | Self::SearchThreads { .. }
+            | Self::SearchInFiles { .. }
+            | Self::CancelSearchInFiles { .. }
+            | Self::SearchSessions { .. }
+            | Self::GetSession { .. }
+            | Self::ImportSession { .. }
+            | Self::ListAccountModels { .. }
+            | Self::SetAccountModel { .. }
+            | Self::ListSimulators
+            | Self::OpenSimulator { .. }
+            | Self::ShutDownSimulator { .. }
+            | Self::WatchSimulator { .. }
+            | Self::UnwatchSimulator
+            | Self::SendSimulatorInput { .. }
+            | Self::RegisterPush { .. }
+            | Self::UnregisterPush
+            | Self::GetPush
+            | Self::OpenPush { .. }
+            | Self::SetAppActive { .. }
             | Self::TerminalList { .. }
             | Self::TerminalOpen { .. }
             | Self::TerminalInput { .. }

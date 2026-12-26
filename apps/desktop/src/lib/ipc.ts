@@ -3,7 +3,15 @@ import { emit, listen } from '@tauri-apps/api/event'
 import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import type { Command, FileExpected, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type {
+  Command,
+  FileExpected,
+  FileTransferMode,
+  Outcome,
+  PushEvent,
+  PushTarget,
+  Event as RemoteEvent
+} from '@mood-code/protocol'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -219,7 +227,20 @@ export type BroughtBackWorktree = { worktree: CreatedWorktree | null; branchTake
 // Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
 export type IgnoredFiles = { count: number; complete: boolean }
 
-export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null; ignored: IgnoredFiles }
+export type WorktreeTips = { branch: string | null; base: string | null }
+
+export type WorktreeState = {
+  exists: boolean
+  uncommitted: number
+  // Null without a base, and when Git could not compare the two.
+  unmerged: number | null
+  ignored: IgnoredFiles
+  // The branch that is checked out, which can be another one than the worktree was made for; null when detached.
+  head: string | null
+  // Commits no branch or tag has; `named` holds the newest.
+  loose: { count: number; named: Array<{ commit: string; summary: string }> }
+  tips: WorktreeTips
+}
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
@@ -551,6 +572,8 @@ export type SimDevice = {
   runtime: string | null
   state: SimDeviceState
   kind: SimDeviceKind
+  // Taps and typing work on it; the others can only be watched.
+  takesInput: boolean
 }
 export type IosMissingReason = 'noDeveloperTools' | 'commandLineToolsOnly' | 'broken'
 type IosTool =
@@ -1180,6 +1203,7 @@ export type SessionEvent =
   // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
   | { type: 'limitReached'; resetsAt: number | null }
   | { type: 'notice'; message: string }
+  | { type: 'backgroundEnded'; count: number }
   | { type: 'error'; message: string }
   | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
   // `decision` null: the request went away unanswered (the turn ended or the CLI withdrew it).
@@ -2502,6 +2526,7 @@ export type RemoteBridgeMessage =
   | { type: 'command'; dispatchId: number; deviceId: string; command: Command }
   | { type: 'watchSet'; threadIds: Array<string> }
   | { type: 'connections'; count: number; desktops: number }
+  | { type: 'deviceGone'; deviceId: string }
 
 export type EnvironmentStatus =
   | { state: 'connecting' }
@@ -2600,6 +2625,35 @@ export type EnvironmentMessage =
 export type SnapshotRef = { type: 'turn'; turn: number } | { type: 'checkpoint'; turnId: string }
 
 export type TakenSnapshot = { skipped: Array<{ path: string; bytes: number }> }
+
+// `head` is the last commit, `now` the folder as it is.
+export type SnapshotPoint =
+  | { type: 'turn'; turn: number }
+  | { type: 'end'; turn: number }
+  | { type: 'head' | 'now' }
+  | { type: 'tree'; id: string }
+
+export type TurnTotals = { files: number; added: number; removed: number }
+
+// `added` and `removed` are null for a binary file.
+type FileDelta = {
+  path: string
+  oldPath: string | null
+  change: 'added' | 'modified' | 'deleted' | 'renamed'
+  added: number | null
+  removed: number | null
+}
+
+// The totals count every file, also past the limit; `tooLarge` counts new files over 20 MB, which are not compared.
+export type SnapshotDiff = {
+  fromTree: string
+  toTree: string
+  files: Array<FileDelta>
+  total: number
+  added: number
+  removed: number
+  tooLarge: number
+}
 
 export type HandoffRequest = {
   root: string | null
@@ -2768,8 +2822,9 @@ export const ipc = {
     invoke<WorktreeUsage>('worktree_usage', { root, path, branch, start }),
   worktreeBringBack: (root: string, path: string, branch: string, start: string) =>
     invoke<BroughtBackWorktree>('worktree_bring_back', { root, path, branch, start }),
-  worktreeState: (root: string, path: string, base: string | null) =>
-    invoke<WorktreeState>('worktree_state', { root, path, base }),
+  // `branch` is the one the worktree was made for.
+  worktreeState: (root: string, path: string, base: string | null, branch: string | null) =>
+    invoke<WorktreeState>('worktree_state', { root, path, base, branch }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
   worktreeFromParent: (
     parent: string,
@@ -2782,11 +2837,26 @@ export const ipc = {
   worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
     invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
   worktreeUnmerged: (path: string, subThreadId: string) => invoke<number>('worktree_unmerged', { path, subThreadId }),
-  worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
-    invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
-  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
-  worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
-    invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
+  // With `shown` it stops when the branch or its base has other commits.
+  worktreeMerge: (
+    root: string,
+    path: string,
+    branch: string,
+    base: string,
+    squash: boolean,
+    message: string,
+    shown: WorktreeTips | null = null
+  ) => invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, options: { squash, message, shown } }),
+  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged. `shown` is
+  // the `jobFingerprint` of what the user agreed to lose. Without one, commits on no branch keep the worktree.
+  worktreeRemove: (
+    root: string,
+    path: string,
+    branch: string | null,
+    base: string | null,
+    force: boolean,
+    shown: string | null = null
+  ) => invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, options: { force, shown } }),
   // `withSize` walks every file of each worktree, which is slow with a `node_modules` in it.
   worktreeList: (root: string, location: string, withSize: boolean) =>
     invoke<Array<WorktreeEntry>>('worktree_list', { root, location, withSize }),
@@ -2798,6 +2868,8 @@ export const ipc = {
   simulatorDevices: (platform: SimPlatform) => invoke<Array<SimDevice>>('simulator_devices', { platform }),
   simulatorOpen: (platform: SimPlatform, id: string, coldBoot: boolean) =>
     invoke<SimOpenOutcome>('simulator_open', { platform, id, coldBoot }),
+  // Resolves once the device has booted.
+  simulatorWaitBooted: (platform: SimPlatform, id: string) => invoke<void>('simulator_wait_booted', { platform, id }),
   simulatorShutdown: (platform: SimPlatform, id: string) => invoke<void>('simulator_shutdown', { platform, id }),
   simulatorErase: (id: string) => invoke<void>('simulator_erase', { id }),
   simulatorEngine: () => invoke<SimulatorEngine>('simulator_engine'),
@@ -2889,8 +2961,14 @@ export const ipc = {
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
-  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision, reason: string | null) =>
-    invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason }),
+  // `deviceId`: the paired device that answered, or null for this window.
+  agentAnswerApproval: (
+    sessionId: string,
+    requestId: string,
+    decision: ApprovalDecision,
+    reason: string | null,
+    deviceId: string | null
+  ) => invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason, deviceId }),
   agentAnswerQuestion: (sessionId: string, requestId: string, answers: Array<string> | null) =>
     invoke<void>('agent_answer_question', { sessionId, requestId, answers }),
   agentInspectPaths: (paths: Array<string>) => invoke<Array<AttachedPath>>('agent_inspect_paths', { paths }),
@@ -2950,6 +3028,12 @@ export const ipc = {
     invoke<TakenSnapshot | null>('snapshot_take', { root, threadId, turn }),
   snapshotRestore: (root: string, threadId: string, snapshot: SnapshotRef) =>
     invoke<void>('snapshot_restore', { root, threadId, snapshot }),
+  snapshotTakeEnd: (root: string, threadId: string, turn: number) =>
+    invoke<TurnTotals | null>('snapshot_take_end', { root, threadId, turn }),
+  snapshotDiff: (root: string, threadId: string, from: SnapshotPoint, to: SnapshotPoint, limit: number) =>
+    invoke<SnapshotDiff>('snapshot_diff', { root, threadId, from, to, limit }),
+  snapshotPatch: (root: string, threadId: string, from: SnapshotPoint, to: SnapshotPoint, path: string) =>
+    invoke<GitFilePatch | null>('snapshot_patch', { root, threadId, from, to, path }),
   snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
   // Resolves once the download has started; `onVoiceDownload` reports the rest.
@@ -3215,8 +3299,9 @@ export const ipc = {
   scheduleFiles: (scheduleId: string) => invoke<ScheduleFiles>('schedule_files', { scheduleId }),
   scheduleWriteInstructions: (scheduleId: string, text: string) =>
     invoke<void>('schedule_write_instructions', { scheduleId, text }),
-  scheduleResolveProposal: (scheduleId: string, apply: boolean) =>
-    invoke<void>('schedule_resolve_proposal', { scheduleId, apply }),
+  // With `shown` it stops when either text is another one.
+  scheduleResolveProposal: (scheduleId: string, apply: boolean, shown: ScheduleFiles | null = null) =>
+    invoke<void>('schedule_resolve_proposal', { scheduleId, apply, shown }),
   // True when a kept draft became the proposal.
   scheduleFinishDraft: (scheduleId: string, keep: boolean) =>
     invoke<boolean>('schedule_finish_draft', { scheduleId, keep }),
@@ -3246,6 +3331,7 @@ export const ipc = {
   jobCommit: (worktree: string, branch: string, message: string) =>
     invoke<JobCommitted>('job_commit', { worktree, branch, message }),
   jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
+  jobFingerprint: (worktree: string) => invoke<string | null>('job_fingerprint', { worktree }),
   jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
   jobReportSave: (jobId: string, text: string) => invoke<void>('job_report_save', { jobId, text }),
   jobReportRead: (jobId: string) => invoke<string>('job_report_read', { jobId }),
@@ -3413,8 +3499,9 @@ export const ipc = {
     invoke<string>('bots_pull_request_repo', { botId, projectId }),
   botsTriggerUpdate: (botId: string, triggerId: string, draft: TriggerDraft) =>
     invoke<Trigger>('bots_trigger_update', { botId, triggerId, draft }),
-  botsTriggerApprove: (botId: string, triggerId: string) =>
-    invoke<Trigger>('bots_trigger_approve', { botId, triggerId }),
+  // Refused when the trigger is no longer the one that was `read`.
+  botsTriggerApprove: (botId: string, triggerId: string, read: Trigger | null) =>
+    invoke<Trigger>('bots_trigger_approve', { botId, triggerId, read }),
   botsTriggerArgs: (args: unknown) => invoke<TriggerFields>('bots_trigger_args', { args }),
   // Its event as it would arrive now: the newest one on GitHub that fits, or made-up values.
   botsTriggerTest: (botId: string, triggerId: string) =>
@@ -3487,7 +3574,9 @@ export const ipc = {
   threadsApprove: (query: CoordinatorApprovalQuery, decision: 'allow' | 'deny', reason: string) =>
     invoke<CoordinatorApprovalVerdict>('threads_approve', { query, decision, reason }),
   threadsCheck: () => invoke<ThreadToolsCheck>('threads_check'),
-  remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
+  remotePublish: (events: Array<RemoteEvent>, forWatchers: Array<{ threadId: string; event: RemoteEvent }> = []) =>
+    invoke<void>('remote_publish', { events, forWatchers }),
+  remotePush: (event: PushEvent, target: PushTarget) => invoke<void>('remote_push', { event, target }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
@@ -3506,6 +3595,7 @@ export const ipc = {
   remoteFilesUnwatch: (deviceId: string, projectId: string) =>
     invoke<void>('remote_files_unwatch', { deviceId, projectId }),
   // Rejects unless the folder, relative to home, is a real folder inside it.
+  remoteProjectChoices: (path: string) => invoke<Outcome>('remote_project_choices', { path }),
   remoteProjectFolder: (path: string) => invoke<string>('remote_project_folder', { path }),
   remoteMirrorFolder: (projectId: string) => invoke<string>('remote_mirror_folder', { projectId }),
   // The ids phones use for an environment's terminals; null once too many are relayed.

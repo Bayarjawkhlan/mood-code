@@ -1,5 +1,7 @@
 pub mod agent;
+pub mod control;
 pub mod engine;
+pub mod screen;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,6 +21,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const LIST_TIMEOUT: Duration = Duration::from_secs(30);
 // A first boot migrates the simulator's data and can take minutes on a slow disk.
 const BOOT_TIMEOUT: Duration = Duration::from_secs(300);
+const ANDROID_BOOT_TIMEOUT: Duration = Duration::from_secs(240);
 // An emulator that cannot start (unknown AVD, missing system image) exits within a second or two.
 const EMULATOR_START_GRACE: Duration = Duration::from_secs(3);
 const ANDROID_STUDIO_CASK: &str = "brew install --cask android-studio";
@@ -52,6 +55,13 @@ pub enum DeviceKind {
     Headset,
 }
 
+impl DeviceKind {
+    // agent-device can tap and type on these only.
+    pub(crate) const fn takes_input(self) -> bool {
+        matches!(self, Self::Phone | Self::Tablet)
+    }
+}
+
 #[derive(Serialize, Clone, PartialEq, Eq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SimDevice {
@@ -61,6 +71,7 @@ pub struct SimDevice {
     runtime: Option<String>,
     state: DeviceState,
     kind: DeviceKind,
+    takes_input: bool,
 }
 
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -487,13 +498,17 @@ fn parse_simctl(json: &str) -> AppResult<Vec<SimDevice>> {
             devices
                 .into_iter()
                 .filter(|device| device.is_available != Some(false) && is_udid(&device.udid))
-                .map(move |device| SimDevice {
-                    platform: Platform::Ios,
-                    kind: ios_kind(device.device_type_identifier.as_deref().unwrap_or("")),
-                    state: ios_state(&device.state),
-                    id: device.udid,
-                    name: device.name,
-                    runtime: Some(runtime.clone()),
+                .map(move |device| {
+                    let kind = ios_kind(device.device_type_identifier.as_deref().unwrap_or(""));
+                    SimDevice {
+                        platform: Platform::Ios,
+                        kind,
+                        takes_input: kind.takes_input(),
+                        state: ios_state(&device.state),
+                        id: device.udid,
+                        name: device.name,
+                        runtime: Some(runtime.clone()),
+                    }
                 })
         })
         .collect())
@@ -672,6 +687,7 @@ async fn android_devices(tools: &Tools) -> AppResult<Vec<SimDevice>> {
             name: info.name,
             runtime: info.api.map(|api| format!("API {api}")),
             kind: info.kind,
+            takes_input: info.kind.takes_input(),
         })
         .collect();
     devices.sort_by_key(|device| device.name.to_lowercase());
@@ -726,6 +742,46 @@ async fn wait_for_ios(tools: &Tools, udid: &str) -> AppResult<()> {
     let xcrun = ios_ready(tools).await?;
     let result = run(&xcrun, &["simctl", "bootstatus", udid], BOOT_TIMEOUT).await?;
     succeeded(result, "The simulator did not finish booting").map(|_| ())
+}
+
+async fn wait_for_android(tools: &Tools, name: &str) -> AppResult<()> {
+    require_avd_name(name)?;
+    let Some(adb) = &tools.adb else {
+        return Ok(());
+    };
+    let started = std::time::Instant::now();
+    while started.elapsed() < ANDROID_BOOT_TIMEOUT {
+        if running_avds(adb)
+            .await
+            .get(name)
+            .is_some_and(|(_, state)| *state == DeviceState::Booted)
+        {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    Err(AppError::msg("The emulator is still starting."))
+}
+
+async fn all_devices(tools: &Tools, platform: Option<Platform>) -> AppResult<Vec<SimDevice>> {
+    let mut devices = Vec::new();
+    let mut errors = Vec::new();
+    if platform != Some(Platform::Android) && cfg!(target_os = "macos") {
+        match ios_devices(tools).await {
+            Ok(found) => devices.extend(found),
+            Err(error) => errors.push(error.to_string()),
+        }
+    }
+    if platform != Some(Platform::Ios) {
+        match android_devices(tools).await {
+            Ok(found) => devices.extend(found),
+            Err(error) => errors.push(error.to_string()),
+        }
+    }
+    if devices.is_empty() && !errors.is_empty() {
+        return Err(AppError::msg(errors.join(" ")));
+    }
+    Ok(devices)
 }
 
 fn log_excerpt(text: &str) -> String {
@@ -885,6 +941,15 @@ pub async fn simulator_open(
     match platform {
         Platform::Ios => open_ios(&tools, &id).await,
         Platform::Android => open_android(&tools, &id, cold_boot).await,
+    }
+}
+
+#[tauri::command]
+pub async fn simulator_wait_booted(platform: Platform, id: String) -> AppResult<()> {
+    let tools = Tools::system();
+    match platform {
+        Platform::Ios => wait_for_ios(&tools, &id).await,
+        Platform::Android => wait_for_android(&tools, &id).await,
     }
 }
 
@@ -1216,6 +1281,17 @@ esac"#,
 
         fn tools(&self) -> Tools {
             Tools::in_dir(self.dir.path())
+        }
+
+        pub(crate) fn shut_down(&self) {
+            let json = self.dir.path().join("simctl.json");
+            let list = std::fs::read_to_string(&json).unwrap();
+            let list = list.replace("\"Booted\"", "\"Shutdown\"");
+            std::fs::write(&json, list).unwrap();
+        }
+
+        pub(crate) fn boot(&self) {
+            std::fs::write(self.dir.path().join("simctl.json"), SIMCTL).unwrap();
         }
 
         pub(crate) fn calls(&self) -> String {

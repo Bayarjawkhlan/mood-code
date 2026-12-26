@@ -1,12 +1,24 @@
 import { Alert } from 'react-native'
 
 import { msg } from '@lingui/core/macro'
-import { CAPABILITY_UNREAD, type SnoozeOption, type ThreadSummary } from '@mood-code/protocol'
+import { CAPABILITY_JOBS, CAPABILITY_UNREAD, type SnoozeOption, type ThreadSummary } from '@mood-code/protocol'
+import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
 
 import { errorMessage, request } from '@/connection/session'
+import { chatTitle } from '@/features/bots/labels'
+import { makeJobOfThread } from '@/features/jobs/actions'
+import { canMakeJob } from '@/features/jobs/board'
+import { showActions } from '@/lib/action-sheet'
+import { askFirst } from '@/lib/ask-first'
+import { openJob, openThread } from '@/lib/open-thread'
 import { i18n } from '@/locales/i18n'
+import { dismissAlert, showToast } from '@/stores/alerts'
 import { useConnection } from '@/stores/connection'
+import { jobOfThread } from '@/stores/jobs'
 import { patchThread, upsertThread, useThreads } from '@/stores/threads'
+
+const PROGRESS_AFTER_MS = 600
 
 async function run(action: () => Promise<unknown>) {
   try {
@@ -18,19 +30,8 @@ async function run(action: () => Promise<unknown>) {
   }
 }
 
-function confirmed(title: string) {
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      i18n._(msg`Settle this thread?`),
-      title,
-      [
-        { text: i18n._(msg`Cancel`), style: 'cancel', onPress: () => resolve(false) },
-        { text: i18n._(msg`Settle`), onPress: () => resolve(true) }
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) }
-    )
-  })
-}
+const confirmed = (title: string) =>
+  askFirst({ title: i18n._(msg`Settle this thread?`), message: title, yes: i18n._(msg`Settle`) })
 
 // Settling moves the row into the Settled section at once; the desktop's update confirms it, a failure puts it back.
 export async function settle(thread: ThreadSummary, settled: boolean) {
@@ -72,4 +73,77 @@ export async function markUnread(thread: ThreadSummary, unread: boolean) {
 export function markOpenedRead(threadId: string) {
   patchThread(threadId, { unread: false })
   if (desktopKeepsUnread()) void request({ type: 'markUnread', threadId, unread: false }).catch(() => undefined)
+}
+
+export async function renameThread(threadId: string, title: string) {
+  return run(async () => {
+    const renamed = await request({ type: 'renameThread', threadId, title })
+    patchThread(threadId, { title: renamed.title })
+  })
+}
+
+export async function pin(thread: ThreadSummary, pinned: boolean) {
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  patchThread(thread.id, { pinned })
+  if (!(await run(() => request({ type: 'pinThread', threadId: thread.id, pinned }))))
+    patchThread(thread.id, { pinned: thread.pinned })
+}
+
+// A fork or a restore usually takes a moment, but on a large repository it can take most of a minute.
+export async function withProgress<T>(title: string, message: string, action: Promise<T>) {
+  let shown: number | null = null
+  const timer = setTimeout(() => {
+    shown = showToast('working', title, message)
+  }, PROGRESS_AFTER_MS)
+  try {
+    return await action
+  } finally {
+    clearTimeout(timer)
+    if (shown !== null) dismissAlert(shown)
+  }
+}
+
+export async function fork(thread: ThreadSummary, itemId: string | null, open: (threadId: string) => void) {
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  await run(async () => {
+    const { threadId } = await withProgress(
+      i18n._(msg`Forking the thread…`),
+      thread.title,
+      request({ type: 'forkThread', threadId: thread.id, ...(itemId === null ? {} : { itemId }) })
+    )
+    open(threadId)
+  })
+}
+
+export function openRename(threadId: string) {
+  router.push({ pathname: '/thread/[threadId]/rename', params: { threadId } })
+}
+
+export function showRowActions(thread: ThreadSummary, open: (threadId: string) => void = openThread) {
+  const { actions } = thread
+  const job = jobOfThread(thread.id)
+  const hasJobs = useConnection.getState().hello?.capabilities.includes(CAPABILITY_JOBS) === true
+  showActions(
+    chatTitle((descriptor) => i18n._(descriptor), thread),
+    [
+      ...(actions?.rename ? [{ label: i18n._(msg`Rename`), onPress: () => openRename(thread.id) }] : []),
+      ...(actions?.pin
+        ? [
+            {
+              label: thread.pinned ? i18n._(msg`Unpin`) : i18n._(msg`Pin`),
+              onPress: () => void pin(thread, !thread.pinned)
+            }
+          ]
+        : []),
+      ...(actions?.fork ? [{ label: i18n._(msg`Fork`), onPress: () => void fork(thread, null, open) }] : []),
+      ...(job
+        ? [{ label: i18n._(msg`Open its job`), onPress: () => openJob(job.id) }]
+        : hasJobs && canMakeJob(thread)
+          ? [{ label: i18n._(msg`Make a job`), onPress: () => void makeJobOfThread(thread.id) }]
+          : []),
+      thread.unread
+        ? { label: i18n._(msg`Mark as read`), onPress: () => void markUnread(thread, false) }
+        : { label: i18n._(msg`Mark as unread`), onPress: () => void markUnread(thread, true) }
+    ]
+  )
 }

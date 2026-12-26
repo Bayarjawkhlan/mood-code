@@ -103,6 +103,8 @@ src/
     and every action.
   - `snapshots.rs`: turn snapshots (ADR 0020) under `refs/mood/<thread>/turn-<N>` through a temporary index, restore
     and prune; also restores and prunes the older `refs/mood-code/checkpoints` refs.
+  - `turn_changes.rs`: the end snapshot of a turn (`turn-<N>-end`), and the changed files and patches between two
+    snapshots, HEAD or the folder now, for the prompt cards and the phone.
   - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/` or the Worktrees
     page's location: start from the fetched remote tip, fast-forward the local default branch (spec `desktop/0059`),
     create with the `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove, list

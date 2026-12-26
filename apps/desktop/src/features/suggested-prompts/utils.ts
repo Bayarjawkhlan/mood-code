@@ -19,6 +19,17 @@ const guesses = new Map<string, Guess>()
 // The open menu of a thread, which Claude's guess may still reach.
 const waiting = new Map<string, (guess: string) => void>()
 
+let guessListener: ((threadId: string) => void) | null = null
+
+export const onGuess = (listener: (threadId: string) => void) => {
+  guessListener = listener
+}
+
+const keepGuess = (threadId: string, guess: Guess) => {
+  guesses.set(threadId, guess)
+  if (guess.text !== null) guessListener?.(threadId)
+}
+
 export const forgetGuess = (threadId: string) => {
   guesses.delete(threadId)
 }
@@ -66,7 +77,7 @@ export const noteGuess = (threadId: string, guess: string) => {
   const turn = thread && getsSuggestedPrompts(thread) ? finishedTurn(thread) : null
   if (!turn) return
   const text = cleanGuess(guess, turn.prompt.text)
-  guesses.set(threadId, { promptId: turn.prompt.id, text })
+  keepGuess(threadId, { promptId: turn.prompt.id, text })
   if (text !== null) waiting.get(threadId)?.(text)
 }
 
@@ -85,7 +96,7 @@ const askForGuess = (
     // One that was stopped says nothing about the turn, so the next Tab asks again.
     if (answer.kind === 'stopped' || !thread || finishedTurn(thread)?.prompt.id !== prompt.id) return onAnswer(null)
     // A failure is kept too, so a CLI that cannot guess is not asked again for the same turn.
-    guesses.set(threadId, { promptId: prompt.id, text })
+    keepGuess(threadId, { promptId: prompt.id, text })
     onAnswer(text)
   }
   ipc.sessionGuessNextPrompt(threadId, messageId).then(settle, (error: unknown) => {
@@ -99,22 +110,45 @@ const askForGuess = (
   }
 }
 
+const offerOf = (threadId: string) => {
+  const thread = findThread(threadId)
+  const turn = thread && getsSuggestedPrompts(thread) ? finishedTurn(thread) : null
+  if (!thread || !turn) return null
+  const texts = textsInReply(turn.reply)
+  const known = guesses.get(threadId)
+  return { thread, prompt: turn.prompt, texts, guess: known?.promptId === turn.prompt.id ? known : null }
+}
+
+export const suggestedPrompts = (threadId: string) => {
+  const offer = offerOf(threadId)
+  return offer ? promptsToOffer(offer.guess?.text ?? null, offer.texts) : []
+}
+
+const asked = new Map<string, string>()
+
+// For a phone, which hears of the guess from `onGuess`. Asking again would stop the guess that is being made.
+export const askForSuggestedPrompts = (threadId: string, isOpen: boolean) => {
+  const offer = offerOf(threadId)
+  if (!offer || offer.guess !== null || !isOpen || offer.thread.agent !== 'codex') return
+  const { prompt } = offer
+  if (prompt.messageId === null || asked.get(threadId) === prompt.id) return
+  asked.set(threadId, prompt.id)
+  askForGuess(threadId, prompt, prompt.messageId, () => asked.delete(threadId))
+}
+
 // `isOpen`: the thread's CLI session runs, which Codex needs to be asked for its guess.
 export const offerPrompts = (
   threadId: string,
   isOpen: boolean,
   onChange: (offer: PromptOffer) => void
 ): OfferedPrompts | null => {
-  const thread = findThread(threadId)
-  const turn = thread && getsSuggestedPrompts(thread) ? finishedTurn(thread) : null
-  if (!thread || !turn) return null
-  const texts = textsInReply(turn.reply)
-  const known = guesses.get(threadId)
-  const guess = known?.promptId === turn.prompt.id ? known : null
-  const { messageId } = turn.prompt
+  const offer = offerOf(threadId)
+  if (!offer) return null
+  const { thread, texts, guess, prompt } = offer
+  const { messageId } = prompt
   const prompts = promptsToOffer(guess?.text ?? null, texts)
   if (guess === null && isOpen && thread.agent === 'codex' && messageId !== null) {
-    const stop = askForGuess(threadId, turn.prompt, messageId, (text) =>
+    const stop = askForGuess(threadId, prompt, messageId, (text) =>
       onChange({ prompts: promptsToOffer(text, texts), isThinking: false })
     )
     return { prompts, isThinking: true, stop }

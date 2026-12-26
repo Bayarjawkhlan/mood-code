@@ -4,7 +4,7 @@ import { ContextMenuCheckboxItem, ContextMenuItem, ContextMenuSeparator } from '
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { CornerLeftUpIcon, GitMergeIcon } from 'lucide-react'
-import { mergeIntoParent, setWakeOnResults } from '../utils'
+import { canMergeIntoParent, mergeIntoParent, setWakeOnResults } from '../utils'
 
 type SubThreadContextItemsProps = { thread: Thread }
 
@@ -14,9 +14,9 @@ export const SubThreadContextItems = ({ thread }: SubThreadContextItemsProps) =>
   const parentExists = useWorkspace((state) => parentId !== null && state.threads.some((item) => item.id === parentId))
   const hasSubThreads = useWorkspace((state) => state.threads.some((item) => item.parent?.threadId === thread.id))
 
+  const canMerge = useWorkspace((state) => canMergeIntoParent(thread, state.threads))
+
   if (!parentExists && !hasSubThreads) return null
-  const canMerge =
-    parentExists && thread.parent?.workspace === 'own' && thread.worktree?.path != null && thread.bot === undefined
   return (
     <>
       <ContextMenuSeparator />

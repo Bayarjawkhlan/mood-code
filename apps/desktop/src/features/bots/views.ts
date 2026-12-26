@@ -50,6 +50,12 @@ export const triggerAfter = (trigger: Pick<Trigger, 'anchorAt'>, runs: ReadonlyA
 export const isTriggerLive = (bot: Pick<Bot, 'paused'>, trigger: Pick<Trigger, 'enabled' | 'proposal'>) =>
   trigger.enabled && trigger.proposal === null && !bot.paused
 
+// What the Automations page lists: a GitHub trigger shows on the bot's page only.
+export const scheduleTriggers = (bots: ReadonlyArray<Bot>) =>
+  bots.flatMap((bot) =>
+    bot.triggers.filter((trigger) => trigger.when.type === 'schedule').map((trigger) => ({ bot, trigger }))
+  )
+
 export const triggerEntries = (
   bots: ReadonlyArray<Bot>,
   runs: Readonly<Record<string, ReadonlyArray<TriggerRun> | undefined>>

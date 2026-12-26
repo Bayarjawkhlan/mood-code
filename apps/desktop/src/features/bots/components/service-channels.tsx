@@ -4,22 +4,13 @@ import { formatClock, timeAgo } from '@/lib/dates'
 import { ipc } from '@/lib/ipc'
 import type { Bot, ConnectionService, Person } from '@/lib/ipc'
 import { useBots } from '../store'
-import { leftChannels, mentionText } from '../views'
+import { leftChannels, mentionText, spotsOf } from '../views'
 import { ChannelRow } from './channel-row'
 import type { Dot } from './channel-row'
 import { RemotePicker } from './remote-picker'
 import { NotConnected } from './service-fields'
 
 type ServiceChannelProps = { service: ConnectionService; bot: Bot; now: number }
-
-const spotsOf = (bot: Bot, service: ConnectionService) => {
-  const names = bot.triggers.flatMap(({ enabled, proposal, when }) => {
-    if (!enabled || proposal !== null) return []
-    if (service === 'linear') return when.type === 'linear' ? when.teams.map(({ name }) => name) : []
-    return when.type === 'slack' ? when.channels.map(({ name }) => `#${name}`) : []
-  })
-  return [...new Set(names)]
-}
 
 export const ServiceChannel = ({ service, bot, now }: ServiceChannelProps) => {
   const { t } = useLingui()

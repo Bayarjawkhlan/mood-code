@@ -188,7 +188,7 @@ src/
   `bots_requests_take` commands). `services/`: triggers from Linear and Slack: `linear.rs` (the poller), `slack.rs` (the
   connection, catching up, who is meant), `inbox.rs` (`bot-services.json`: cursors, handled ids, open requests),
   `prompt.rs` (prompts and answers), `mod.rs` (`Desk`, the access a run gets, the one answer, the `bots_service_*`
-  commands). `work/`: the draft pull request of a finished run (ADR 0031): `folder.rs` (reading a
+  commands). `work/`: the draft pull request of a finished run ([ADR 0033](../../../../../docs/adr/0033-slack-and-linear-are-live-connections.md)): `folder.rs` (reading a
   folder the agent writes to, without following a link), `object.rs` (Git's names for files), `record.rs` (the note made
   before the run, `bot-runs/`), `ignored.rs` (`.gitignore` without Git), `changes.rs` (what is different now), `rules.rs`
   (what has to stay here), `owners.rs` (the owner's ignored files by hashes), `words.rs` (texts that call nobody and close

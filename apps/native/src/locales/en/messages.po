@@ -1219,7 +1219,7 @@ msgstr "Applies to the composer, with a hardware keyboard too. The phone cannot 
 #: src/app/bot/[botId]/trigger.tsx:165
 #: src/app/pull/index.tsx:188
 #: src/app/thread/[threadId]/proposal.tsx:164
-#: src/features/bots/actions.ts:166
+#: src/features/bots/actions.ts:168
 #: src/features/pull-requests/actions.ts:58
 msgid "Approve"
 msgstr "Approve"
@@ -1228,7 +1228,7 @@ msgstr "Approve"
 msgid "Approve “{name}”"
 msgstr "Approve “{name}”"
 
-#: src/features/bots/actions.ts:161
+#: src/features/bots/actions.ts:163
 msgid "Approve “{name}”?"
 msgstr "Approve “{name}”?"
 
@@ -1236,7 +1236,7 @@ msgstr "Approve “{name}”?"
 msgid "Approve #{number}?"
 msgstr "Approve #{number}?"
 
-#: src/features/bots/actions.ts:165
+#: src/features/bots/actions.ts:167
 msgid "Approve with Full access"
 msgstr "Approve with Full access"
 
@@ -2122,7 +2122,7 @@ msgstr "Could not change the bot"
 msgid "Could not change the factory"
 msgstr "Could not change the factory"
 
-#: src/features/bots/actions.ts:193
+#: src/features/bots/actions.ts:195
 msgid "Could not change the item"
 msgstr "Could not change the item"
 
@@ -2146,7 +2146,7 @@ msgstr "Could not change the setting"
 msgid "Could not change the thread"
 msgstr "Could not change the thread"
 
-#: src/features/bots/actions.ts:138
+#: src/features/bots/actions.ts:140
 msgid "Could not change the trigger"
 msgstr "Could not change the trigger"
 
@@ -2191,7 +2191,7 @@ msgstr "Could not dismiss it"
 msgid "Could not duplicate the automation"
 msgstr "Could not duplicate the automation"
 
-#: src/features/bots/actions.ts:202
+#: src/features/bots/actions.ts:204
 msgid "Could not hand it over"
 msgstr "Could not hand it over"
 
@@ -2437,7 +2437,7 @@ msgstr "Could not stop the turn"
 msgid "Could not switch branch"
 msgstr "Could not switch branch"
 
-#: src/features/bots/actions.ts:184
+#: src/features/bots/actions.ts:186
 msgid "Could not turn it down"
 msgstr "Could not turn it down"
 
@@ -5109,7 +5109,7 @@ msgstr "Not added"
 msgid "Not all of the message came back"
 msgstr "Not all of the message came back"
 
-#: src/features/bots/actions.ts:168
+#: src/features/bots/actions.ts:170
 msgid "Not approved"
 msgstr "Not approved"
 
@@ -5643,6 +5643,7 @@ msgid "Opening…"
 msgstr "Opening…"
 
 #: src/app/bot/[botId]/trigger.tsx:133
+#: src/features/bots/actions.ts:121
 msgid "Opens a draft pull request in {repo}"
 msgstr "Opens a draft pull request in {repo}"
 
@@ -8040,7 +8041,7 @@ msgstr "The text is cut short here. The rest can only be read on the computer."
 msgid "The thread’s own account"
 msgstr "The thread’s own account"
 
-#: src/features/bots/actions.ts:180
+#: src/features/bots/actions.ts:182
 msgid "The trigger is removed. It never runs."
 msgstr "The trigger is removed. It never runs."
 
@@ -8617,11 +8618,11 @@ msgstr "Tuesday"
 
 #: src/app/bot/[botId]/trigger.tsx:172
 #: src/app/thread/[threadId]/proposal.tsx:170
-#: src/features/bots/actions.ts:181
+#: src/features/bots/actions.ts:183
 msgid "Turn down"
 msgstr "Turn down"
 
-#: src/features/bots/actions.ts:179
+#: src/features/bots/actions.ts:181
 msgid "Turn down “{name}”?"
 msgstr "Turn down “{name}”?"
 
@@ -8636,12 +8637,12 @@ msgid "Turn finished"
 msgstr "Turn finished"
 
 #: src/features/automations/actions.ts:188
-#: src/features/bots/actions.ts:135
+#: src/features/bots/actions.ts:137
 msgid "Turn on"
 msgstr "Turn on"
 
 #: src/features/automations/actions.ts:184
-#: src/features/bots/actions.ts:130
+#: src/features/bots/actions.ts:132
 msgid "Turn on “{name}”?"
 msgstr "Turn on “{name}”?"
 
@@ -8649,7 +8650,7 @@ msgstr "Turn on “{name}”?"
 msgid "Turn on a provider on the desktop, then come back."
 msgstr "Turn on a provider on the desktop, then come back."
 
-#: src/features/bots/actions.ts:134
+#: src/features/bots/actions.ts:136
 msgid "Turn on with Full access"
 msgstr "Turn on with Full access"
 

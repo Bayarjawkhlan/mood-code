@@ -1219,7 +1219,7 @@ msgstr "Gilt für das Eingabefeld, auch mit einer Hardware-Tastatur. Das Telefon
 #: src/app/bot/[botId]/trigger.tsx:165
 #: src/app/pull/index.tsx:188
 #: src/app/thread/[threadId]/proposal.tsx:164
-#: src/features/bots/actions.ts:166
+#: src/features/bots/actions.ts:168
 #: src/features/pull-requests/actions.ts:58
 msgid "Approve"
 msgstr "Genehmigen"
@@ -1228,7 +1228,7 @@ msgstr "Genehmigen"
 msgid "Approve “{name}”"
 msgstr "„{name}“ genehmigen"
 
-#: src/features/bots/actions.ts:161
+#: src/features/bots/actions.ts:163
 msgid "Approve “{name}”?"
 msgstr "„{name}“ genehmigen?"
 
@@ -1236,7 +1236,7 @@ msgstr "„{name}“ genehmigen?"
 msgid "Approve #{number}?"
 msgstr "#{number} genehmigen?"
 
-#: src/features/bots/actions.ts:165
+#: src/features/bots/actions.ts:167
 msgid "Approve with Full access"
 msgstr "Mit Vollzugriff genehmigen"
 
@@ -2122,7 +2122,7 @@ msgstr "Bot konnte nicht geändert werden"
 msgid "Could not change the factory"
 msgstr "Fabrik konnte nicht geändert werden"
 
-#: src/features/bots/actions.ts:193
+#: src/features/bots/actions.ts:195
 msgid "Could not change the item"
 msgstr "Eintrag konnte nicht geändert werden"
 
@@ -2146,7 +2146,7 @@ msgstr "Die Einstellung konnte nicht geändert werden"
 msgid "Could not change the thread"
 msgstr "Der Thread konnte nicht geändert werden"
 
-#: src/features/bots/actions.ts:138
+#: src/features/bots/actions.ts:140
 msgid "Could not change the trigger"
 msgstr "Auslöser konnte nicht geändert werden"
 
@@ -2191,7 +2191,7 @@ msgstr "Verwerfen fehlgeschlagen"
 msgid "Could not duplicate the automation"
 msgstr "Die Automatisierung konnte nicht dupliziert werden"
 
-#: src/features/bots/actions.ts:202
+#: src/features/bots/actions.ts:204
 msgid "Could not hand it over"
 msgstr "Übergeben fehlgeschlagen"
 
@@ -2437,7 +2437,7 @@ msgstr "Durchlauf konnte nicht gestoppt werden"
 msgid "Could not switch branch"
 msgstr "Branch konnte nicht gewechselt werden"
 
-#: src/features/bots/actions.ts:184
+#: src/features/bots/actions.ts:186
 msgid "Could not turn it down"
 msgstr "Ablehnen fehlgeschlagen"
 
@@ -5109,7 +5109,7 @@ msgstr "Nicht hinzugefügt"
 msgid "Not all of the message came back"
 msgstr "Die Nachricht kam nicht vollständig zurück"
 
-#: src/features/bots/actions.ts:168
+#: src/features/bots/actions.ts:170
 msgid "Not approved"
 msgstr "Nicht genehmigt"
 
@@ -5643,6 +5643,7 @@ msgid "Opening…"
 msgstr "Wird geöffnet…"
 
 #: src/app/bot/[botId]/trigger.tsx:133
+#: src/features/bots/actions.ts:121
 msgid "Opens a draft pull request in {repo}"
 msgstr "Öffnet einen Pull-Request-Entwurf in {repo}"
 
@@ -8040,7 +8041,7 @@ msgstr "Der Text ist hier gekürzt. Den Rest kannst du nur auf dem Computer lese
 msgid "The thread’s own account"
 msgstr "Das Konto des Threads"
 
-#: src/features/bots/actions.ts:180
+#: src/features/bots/actions.ts:182
 msgid "The trigger is removed. It never runs."
 msgstr "Der Auslöser wird entfernt. Er läuft nie."
 
@@ -8617,11 +8618,11 @@ msgstr "Dienstag"
 
 #: src/app/bot/[botId]/trigger.tsx:172
 #: src/app/thread/[threadId]/proposal.tsx:170
-#: src/features/bots/actions.ts:181
+#: src/features/bots/actions.ts:183
 msgid "Turn down"
 msgstr "Ablehnen"
 
-#: src/features/bots/actions.ts:179
+#: src/features/bots/actions.ts:181
 msgid "Turn down “{name}”?"
 msgstr "„{name}“ ablehnen?"
 
@@ -8636,12 +8637,12 @@ msgid "Turn finished"
 msgstr "Durchlauf beendet"
 
 #: src/features/automations/actions.ts:188
-#: src/features/bots/actions.ts:135
+#: src/features/bots/actions.ts:137
 msgid "Turn on"
 msgstr "Einschalten"
 
 #: src/features/automations/actions.ts:184
-#: src/features/bots/actions.ts:130
+#: src/features/bots/actions.ts:132
 msgid "Turn on “{name}”?"
 msgstr "„{name}“ einschalten?"
 
@@ -8649,7 +8650,7 @@ msgstr "„{name}“ einschalten?"
 msgid "Turn on a provider on the desktop, then come back."
 msgstr "Schalte am Desktop einen Anbieter ein und komm dann zurück."
 
-#: src/features/bots/actions.ts:134
+#: src/features/bots/actions.ts:136
 msgid "Turn on with Full access"
 msgstr "Mit Vollzugriff einschalten"
 

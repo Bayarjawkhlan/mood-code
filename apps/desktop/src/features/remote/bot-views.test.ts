@@ -6,7 +6,7 @@ import { requestFrom } from '@/features/bots/caps'
 import type { TriggerRun } from '@/features/bots/types'
 import { aPrompt, aThread } from '@/features/orchestration/fixtures'
 import type { PromptRequest, Thread } from '@/features/workspace/types'
-import type { Bot, ProviderInstance, Trigger } from '@/lib/ipc'
+import type { Bot, ProviderInstance, ServiceStatus, Trigger } from '@/lib/ipc'
 import { botThreadRefusal, toBotHome, toBotView, toPromptRequestView, withNextRuns } from './bot-views'
 import type { BotFacts } from './bot-views'
 import { byteLength } from './clip'
@@ -72,6 +72,7 @@ const facts = (patch: Partial<BotFacts> = {}): BotFacts => ({
   looks: {},
   runs: {},
   github: {},
+  services: {},
   ...patch
 })
 
@@ -262,4 +263,23 @@ it('says where the runs of a Slack or Linear trigger open draft pull requests', 
   expect(slack).toMatchObject({ kind: 'slack', pullRequestsIn: 'rs/cors' })
   expect(linear?.kind).toBe('linear')
   expect(linear).not.toHaveProperty('pullRequestsIn')
+  const off = toBotHome({ ...bot, commitsWork: false }, facts(), NOW).triggers
+  expect(off[0]).not.toHaveProperty('pullRequestsIn')
+})
+
+it('tells when Slack stopped letting the bot in, and leaves out a service no trigger uses', () => {
+  const bot = aBot({ triggers: [aTrigger({ when: { type: 'slack', channels: [{ id: 'C1', name: 'dev' }] } })] })
+  const slack: ServiceStatus = {
+    state: 'signedOut',
+    login: null,
+    checkedAt: null,
+    resumesAt: null,
+    message: 'The token was revoked',
+    isBehind: false,
+    leftChannels: []
+  }
+  const { channels } = toBotHome(bot, facts({ services: { slack, linear: slack } }), NOW)
+  expect(channels.slice(1)).toEqual([
+    { source: 'slack', state: 'signedOut', repos: ['#dev'], message: 'The token was revoked' }
+  ])
 })

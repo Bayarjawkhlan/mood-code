@@ -54,7 +54,7 @@ type BotCommand = CommandOf<
 >
 
 const facts = (): BotFacts => {
-  const { items, suggestions, suggestionsSeenAt, looks, runs, github } = useBots.getState()
+  const { items, suggestions, suggestionsSeenAt, looks, runs, github, services } = useBots.getState()
   return {
     threads: useWorkspace.getState().threads,
     approvals: useApprovals.getState().byThread,
@@ -65,6 +65,7 @@ const facts = (): BotFacts => {
     suggestionsSeenAt,
     looks,
     runs,
+    services,
     github
   }
 }

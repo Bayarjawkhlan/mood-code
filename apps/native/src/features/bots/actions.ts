@@ -116,7 +116,9 @@ function howItRuns(trigger: BotTriggerView) {
   const when = withHiddenNamed(trigger.when)
   const place = withHiddenNamed(placeLabel(t, trigger.worksIn))
   const access = accessLabel(t, trigger.access)
-  return i18n._(msg`When: ${when}\nWorks in: ${place}\nAccess: ${access}`)
+  const facts = i18n._(msg`When: ${when}\nWorks in: ${place}\nAccess: ${access}`)
+  const repo = trigger.pullRequestsIn && withHiddenNamed(trigger.pullRequestsIn)
+  return repo ? `${facts}\n${i18n._(msg`Opens a draft pull request in ${repo}`)}` : facts
 }
 
 function promptPreview(trigger: BotTriggerView) {

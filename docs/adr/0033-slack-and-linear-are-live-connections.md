@@ -1,4 +1,4 @@
-# 0031. Slack and Linear are live connections of the desktop app
+# 0033. Slack and Linear are live connections of the desktop app
 
 - Date: 2026-12-24
 - Status: Accepted

@@ -41,3 +41,11 @@ it('names characters nobody would see in what is approved', async () => {
   expect(approve?.message).toContain('shop[U+2066]')
   expect(turnOn?.message).toContain('Sort them.[U+FEFF] Then push.')
 })
+
+it('names the repository that gets a draft pull request before a yes', async () => {
+  const opens = { ...trigger, pullRequestsIn: 'rs/cors' }
+  await approveTrigger('moss', opens)
+  await setTriggerEnabled('moss', opens, true)
+  await setTriggerEnabled('moss', trigger, true)
+  expect(shown.map(({ message }) => message.includes('draft pull request in rs/cors'))).toEqual([true, true, false])
+})

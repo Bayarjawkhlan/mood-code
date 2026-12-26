@@ -11,6 +11,7 @@ import { isRunAsking } from '@/features/threads/asking'
 import { isRunning, onPromptGate, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { PromptRequest, Thread } from '@/features/workspace/types'
+import { holdRemovalsWhile, isBeingRemoved } from '@/features/worktrees/removal'
 import { ipc } from '@/lib/ipc'
 import type { Bot, ChannelRequest, PullWords, ScheduleFire, Trigger, WorkEnd } from '@/lib/ipc'
 import { isLimited, lowerAccess } from './caps'
@@ -365,9 +366,10 @@ const endWork = async (
     requester: run.request?.requester ?? null,
     words
   }
-  return ipc
-    .botsWorkEnd(bot.id, trigger.id, { worktree, endedAt: thread.lastTurnEndedAt }, about)
-    .catch((error: unknown) => ({ ...NO_WORK, problem: errorText(error) }))
+  if (isBeingRemoved(worktree)) return { ...NO_WORK, problem: t`The worktree of this run is being deleted` }
+  return holdRemovalsWhile(worktree, () =>
+    ipc.botsWorkEnd(bot.id, trigger.id, { worktree, endedAt: thread.lastTurnEndedAt }, about)
+  ).catch((error: unknown) => ({ ...NO_WORK, problem: errorText(error) }))
 }
 
 const ending = new Set<string>()

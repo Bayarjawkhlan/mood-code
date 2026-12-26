@@ -3,6 +3,7 @@ import type {
   Bot,
   BotNotify,
   ChannelRequest,
+  ConnectionService,
   PullWords,
   Repeat,
   ScheduleEntry,
@@ -313,3 +314,12 @@ export const wantsNotice = (notify: BotNotify, needsYou: boolean) =>
 
 // The name Rust keeps a bot's always-allow rules under, `rule_owner` there.
 export const ruleOwner = (botId: string) => `bot:${botId}`
+
+export const spotsOf = (bot: Bot, service: ConnectionService) => {
+  const names = bot.triggers.flatMap(({ enabled, proposal, when }) => {
+    if (!enabled || proposal !== null) return []
+    if (service === 'linear') return when.type === 'linear' ? when.teams.map(({ name }) => name) : []
+    return when.type === 'slack' ? when.channels.map(({ name }) => `#${name}`) : []
+  })
+  return [...new Set(names)]
+}

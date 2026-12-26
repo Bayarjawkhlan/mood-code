@@ -259,5 +259,9 @@ pub fn look(record: &Record, format: Format) -> Settled<Look> {
             looking.put(path.clone(), None)?;
         }
     }
+    // A worktree deleted during the walk reads as one whose files the run deleted.
+    if Folder::open(&record.worktree)?.identity()? != record.identity {
+        return hold(Hold::NoRecord);
+    }
     Ok(looking.look)
 }

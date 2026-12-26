@@ -28,6 +28,20 @@ export const holdTurnsWhile = async <T>(target: string, remove: () => Promise<T>
   }
 }
 
+const reading = new Set<string>()
+
+export const isBeingRead = (target: string) => reading.has(target)
+
+// A file deleted while a run's changes are read would go into its pull request as one the run deleted.
+export const holdRemovalsWhile = async <T>(target: string, read: () => Promise<T>) => {
+  reading.add(target)
+  try {
+    return await read()
+  } finally {
+    reading.delete(target)
+  }
+}
+
 type LeaveListener = (threadId: string) => Promise<void>
 
 let leaveListener: LeaveListener = () => Promise.resolve()

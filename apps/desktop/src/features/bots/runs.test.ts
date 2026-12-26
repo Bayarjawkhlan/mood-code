@@ -10,6 +10,7 @@ import type { PendingApproval } from '@/features/threads/types'
 import { closeSession, resumeAfterLimitNow, sendHandoff, sendPrompt } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, PromptRequest, Thread } from '@/features/workspace/types'
+import { isBeingRead } from '@/features/worktrees/removal'
 import type * as Ipc from '@/lib/ipc'
 import type {
   AgentKind,
@@ -56,6 +57,7 @@ const app = vi.hoisted(() => ({
   opened: [] as Array<{ sessionId: string; noPush?: boolean }>,
   made: [] as Array<{ forBot?: boolean; leavesPrivate?: boolean }>,
   ended: [] as Array<{ place: unknown; about: unknown }>,
+  wasHeld: false,
   workEnd: null as WorkEnd | null,
   sentAs: { kind: 'posted' } as SentAnswer,
   done: [] as Array<string>,
@@ -137,6 +139,7 @@ vi.mock('@/lib/ipc', async (original) => {
     },
     botsWorkEnd: (_bot: string, _trigger: string, place: unknown, about: unknown) => {
       app.ended.push({ place, about })
+      app.wasHeld = isBeingRead('/trees/1')
       return app.workEnd
     },
     gitBranches: () => ({ current: 'main', defaultBranch: 'main', branches: [] }),
@@ -1303,6 +1306,8 @@ describe('requests from Linear and Slack', () => {
         }
       }
     ])
+    expect(app.wasHeld).toBe(true)
+    expect(isBeingRead('/trees/1')).toBe(false)
     expect(app.made).toEqual([{ forBot: true, leavesPrivate: true }])
     expect(app.replies).toEqual([['service:s1', 'Fixed.', 'Draft pull request: https://github.com/rs/cors/pull/7']])
     expect(statuses()).toEqual(['done'])

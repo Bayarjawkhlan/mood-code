@@ -23,11 +23,21 @@ import { rowState } from '@/features/bots/rail'
 import { newCount } from '@/features/bots/suggestions'
 import type { BoardColumn, BoardItem, Look, Suggestion, TriggerRun } from '@/features/bots/types'
 import { activityLabel, botNeedsYou, botRing, isBotMuted, isBotWorking, triggerWhenLabel } from '@/features/bots/utils'
+import { spotsOf } from '@/features/bots/views'
 import { providerLabel } from '@/features/models/utils'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import { isRunning, threadChoice } from '@/features/threads/utils'
 import type { PromptRequest, Thread, UserItem } from '@/features/workspace/types'
-import type { Bot, ChannelStatus, Face, ProviderInstance, Trigger, WorkIn } from '@/lib/ipc'
+import type {
+  Bot,
+  ChannelStatus,
+  ConnectionService,
+  Face,
+  ProviderInstance,
+  ServiceStatus,
+  Trigger,
+  WorkIn
+} from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
 import { clipBytes } from './clip'
 import {
@@ -53,6 +63,7 @@ export type BotFacts = {
   looks: Readonly<Record<string, ReadonlyArray<Look> | undefined>>
   runs: Readonly<Record<string, ReadonlyArray<TriggerRun> | undefined>>
   github: Readonly<Record<string, ChannelStatus | undefined>>
+  services: Readonly<Partial<Record<ConnectionService, ServiceStatus>>>
 }
 
 type Picture = Extract<Face, { type: 'picture' }>
@@ -199,6 +210,15 @@ const toChannelView = (bot: Bot, status: ChannelStatus | undefined): BotChannelV
   }
 }
 
+const toServiceChannels = (bot: Bot, services: BotFacts['services']) =>
+  (['slack', 'linear'] as const).flatMap((service): Array<BotChannelView> => {
+    const spots = spotsOf(bot, service)
+    if (spots.length === 0) return []
+    const status = services[service]
+    const state = bot.paused ? 'paused' : (status?.state ?? 'off')
+    return [{ source: service, state, repos: spots, message: status?.message ?? null }]
+  })
+
 const toWorkPlace = (bot: Bot, workIn: WorkIn): BotWorkPlace => {
   if (workIn.type === 'chat') return { type: 'chat' }
   const project = bot.projects.find((candidate) => candidate.id === workIn.projectId)
@@ -238,7 +258,7 @@ export const toTriggerView = (bot: Bot, trigger: Trigger, run: TriggerRun | unde
     prompt: prompt.text,
     ...(prompt.truncated && { promptTruncated: true }),
     worksIn: toWorkPlace(bot, trigger.workIn),
-    ...(trigger.pullRequestsIn !== null && { pullRequestsIn: trigger.pullRequestsIn }),
+    ...(bot.commitsWork && trigger.pullRequestsIn !== null && { pullRequestsIn: trigger.pullRequestsIn }),
     access: lowerAccess(trigger.access, bot.accessOwner),
     enabled: trigger.enabled,
     proposedBy: trigger.proposal?.by ?? null,
@@ -275,7 +295,7 @@ export const toBotHome = (bot: Bot, facts: BotFacts, now: number): BotHomeView =
         }
       : null,
     ...toBoard(bot, facts, now),
-    channels: [toChannelView(bot, facts.github[bot.id])],
+    channels: [toChannelView(bot, facts.github[bot.id]), ...toServiceChannels(bot, facts.services)],
     triggers: bot.triggers.map((trigger) => toTriggerView(bot, trigger, facts.runs[trigger.id]?.[0]))
   }
 }

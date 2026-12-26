@@ -30,7 +30,7 @@ import { CLEANUP_INTERVAL_MS, DAY_MS, UNUSED_IDLE_MS } from './constants'
 import { addSetupTab, closeSetupTabs, isInUse, isOpenIn, onInUseChange } from './in-use'
 import { startsInWorktree } from './migrate'
 import { worktreeSlug } from './names'
-import { holdTurnsWhile, isBeingRemoved, leftWorktree, removalOf } from './removal'
+import { holdTurnsWhile, isBeingRead, isBeingRemoved, leftWorktree, removalOf } from './removal'
 import { useWorktreeDialog } from './store'
 import { isInside, isSettledTarget, settledSince, threadsOn, unusedTargets, worksIn, worktreeTarget } from './targets'
 import type { UnusedWorktree, WorkspaceChoice } from './types'
@@ -336,7 +336,12 @@ const sharersOf = (thread: Thread) => {
   return target === null ? [thread] : threadsOn(useWorkspace.getState().threads, target)
 }
 
+const stillRead = () =>
+  t`Mood Code is still handling what the last run changed in this worktree. Try again in a moment.`
+
 export const runningProblem = (thread: Thread) => {
+  const target = thread.worktree ? worktreeTarget(thread.worktree) : null
+  if (target !== null && isBeingRead(target)) return stillRead()
   const running = [thread, ...sharersOf(thread)].find((candidate) => candidate.turnStartedAt !== null)
   if (!running) return null
   const { title } = running
@@ -347,7 +352,7 @@ export const runningProblem = (thread: Thread) => {
 
 const refusesWhileRunning = (thread: Thread) => {
   const problem = runningProblem(thread)
-  if (problem !== null) toast.error(t`Stop the agent first`, { description: problem })
+  if (problem !== null) toast.error(t`The worktree is in use`, { description: problem })
   return problem !== null
 }
 
@@ -534,6 +539,7 @@ export const isStaleWorktree = (entry: WorktreeEntry, threads: Array<Thread>) =>
 type Agreed = Required<Pick<Removal, 'force' | 'shown'>>
 
 export const removeThreadlessWorktree = async (project: Project, entry: UnusedWorktree, { force, shown }: Agreed) => {
+  if (isBeingRead(entry.path)) throw new Error(stillRead())
   const removed = await ipc.worktreeRemove(project.path, entry.path, entry.branch, null, force, shown)
   useRail.getState().dropWorktreePin(entry.path)
   return removed
@@ -596,7 +602,7 @@ export const cleanUpWorktree = async (
   isReady: () => boolean,
   { remembers, gone = worktreeAt(target) }: Pick<Forgetting, 'remembers' | 'gone'> = { remembers: true }
 ): Promise<WorktreeCleanup | null> => {
-  if (isBeingRemoved(target) || !isReady()) return null
+  if (isBeingRemoved(target) || isBeingRead(target) || !isReady()) return null
   return holdTurnsWhile(target, async () => {
     const result = await ipc.worktreeCleanup(projectPath, target, rule)
     if (typeof rule === 'string') {

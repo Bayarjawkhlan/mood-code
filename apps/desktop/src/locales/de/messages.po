@@ -4633,8 +4633,8 @@ msgid "Agents with their own skills folder get a link to each shared skill."
 msgstr "Agenten mit eigenem Skills-Ordner bekommen einen Link auf jeden geteilten Skill."
 
 #: src/features/settings/constants.ts:970
-msgid "ai completion autocomplete ghost text copilot codestral openai anthropic openrouter mistral ollama api key"
-msgstr "KI Vervollständigung Autovervollständigung grauer Text copilot codestral openai anthropic openrouter mistral ollama API Schlüssel"
+msgid "ai completion autocomplete ghost text copilot openai anthropic openrouter mistral ollama api key"
+msgstr "KI Vervollständigung Autovervollständigung grauer Text copilot openai anthropic openrouter mistral ollama API Schlüssel"
 
 #: src/features/settings/constants.ts:986
 msgid "ai completion autocomplete ghost text off privacy"

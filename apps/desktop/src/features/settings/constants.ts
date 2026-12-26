@@ -967,7 +967,7 @@ export const SETTINGS_SECTIONS = [
         field: 'codeSuggestionProvider',
         title: msg`Provider`,
         description: msg`An AI model writes the next piece of code in gray at the cursor, and Tab takes it. You bring your own key.`,
-        keywords: msg`ai completion autocomplete ghost text copilot codestral openai anthropic openrouter mistral ollama api key`,
+        keywords: msg`ai completion autocomplete ghost text copilot openai anthropic openrouter mistral ollama api key`,
         group: msg`AI suggestions`
       },
       {

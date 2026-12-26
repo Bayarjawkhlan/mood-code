@@ -44,18 +44,17 @@ impl Prompt<'_> {
 enum Way {
     Chat,
     Messages,
-    MistralFill,
     OllamaFill,
     OllamaChat,
 }
 
 fn way_of(setup: &Setup) -> Way {
     match setup.provider {
-        Provider::Openai | Provider::Openrouter | Provider::OpenaiCompatible => Way::Chat,
+        Provider::Openai
+        | Provider::Openrouter
+        | Provider::Mistral
+        | Provider::OpenaiCompatible => Way::Chat,
         Provider::Anthropic | Provider::AnthropicCompatible => Way::Messages,
-        // Only its code models fill a gap; the others are asked like any chat model.
-        Provider::Mistral if setup.model.contains("codestral") => Way::MistralFill,
-        Provider::Mistral => Way::Chat,
         Provider::Ollama => Way::OllamaFill,
     }
 }
@@ -65,7 +64,6 @@ impl Way {
         match self {
             Self::Chat => "/chat/completions",
             Self::Messages => "/messages",
-            Self::MistralFill => "/fim/completions",
             Self::OllamaFill => "/api/generate",
             Self::OllamaChat => "/api/chat",
         }
@@ -129,12 +127,6 @@ fn body(way: Way, setup: &Setup, prompt: &Prompt<'_>) -> Value {
             }
             body
         }
-        Way::MistralFill => json!({
-            "model": model,
-            "prompt": prompt.before,
-            "suffix": prompt.after,
-            "max_tokens": FILL_TOKENS,
-        }),
         Way::OllamaFill => {
             let mut body = json!({
                 "model": model,
@@ -182,7 +174,7 @@ fn text_of(content: Option<&Value>) -> String {
 
 fn read_answer(way: Way, answer: &Value) -> Result<String, Failure> {
     let (text, end) = match way {
-        Way::Chat | Way::MistralFill => (
+        Way::Chat => (
             text_of(answer.pointer("/choices/0/message/content")),
             text_at(answer, "/choices/0/finish_reason"),
         ),
@@ -351,7 +343,7 @@ async fn ask_in(
         .body(body(way, setup, prompt).to_string());
     let answer = read_answer(way, &send(request, setup.provider, key).await?)?;
     Ok(match way {
-        Way::MistralFill | Way::OllamaFill => answer,
+        Way::OllamaFill => answer,
         Way::Chat | Way::Messages | Way::OllamaChat => clean::unwrapped(&answer, prompt.name),
     })
 }
@@ -388,9 +380,11 @@ fn model_names(provider: Provider, answer: &Value) -> Vec<String> {
     };
     let mut models: Vec<&Value> = answer[list].as_array().into_iter().flatten().collect();
     if provider == Provider::Mistral {
-        let can = |model: &Value, what: &str| model["capabilities"][what] == true;
-        models.retain(|model| can(model, "completion_fim") || can(model, "completion_chat"));
-        models.sort_by_key(|model| !can(model, "completion_fim"));
+        // Mistral still lists Codestral until it shuts down on 2026-12-31.
+        let is_codestral = |model: &Value| text_at(model, "/id").contains("codestral");
+        models.retain(|model| {
+            model["capabilities"]["completion_chat"] == true && !is_codestral(model)
+        });
     }
     let mut names: Vec<String> = Vec::new();
     for model in models {

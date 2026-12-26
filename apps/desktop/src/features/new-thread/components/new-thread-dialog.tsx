@@ -21,7 +21,7 @@ import { opensAutomation, takeAutomate } from '@/features/schedules/utils'
 import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { formatCombo } from '@/features/shortcuts/utils'
-import { AUTOMATE_ENTRY, JOB_ENTRY } from '@/features/threads/constants'
+import { composerEntries } from '@/features/threads/composer-entries'
 import {
   choiceProvider,
   defaultChoice,
@@ -307,7 +307,12 @@ const NewThreadForm = ({ isSwitchingRef, onStarted }: NewThreadFormProps) => {
           ref={composerRef}
           autoFocus
           hasActions={false}
-          commands={environmentId === undefined ? [AUTOMATE_ENTRY, JOB_ENTRY, ...cliCommands] : cliCommands}
+          commands={composerEntries({
+            isLocal: environmentId === undefined,
+            hasSideQuestion: false,
+            cli: cliCommands,
+            plugins: []
+          })}
           listFiles={listFiles}
           className='min-h-28'
           dictation={dictation}

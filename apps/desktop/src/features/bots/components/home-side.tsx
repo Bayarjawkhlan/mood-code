@@ -95,7 +95,9 @@ export const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
       </h2>
       {shown.length === 0 && starters.length === 0 ? (
         <p className='text-[13px] text-muted-foreground'>
-          <Trans>None yet. A trigger starts work on a schedule or a GitHub event.</Trans>
+          <Trans>
+            None yet. A trigger starts work at a set time or when something happens on GitHub, Linear or Slack.
+          </Trans>
         </p>
       ) : shown.length === 0 ? null : (
         <ul className='flex flex-col border-t border-line'>
@@ -124,7 +126,7 @@ export const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
                           <Trans>{when} · paused with the bot</Trans>
                         ) : !trigger.enabled ? (
                           <Trans>{when} · off</Trans>
-                        ) : trigger.when.type === 'github' ? (
+                        ) : trigger.when.type !== 'schedule' ? (
                           <Trans>{when} · watching</Trans>
                         ) : (
                           when

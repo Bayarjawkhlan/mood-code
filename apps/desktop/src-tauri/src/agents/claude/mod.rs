@@ -6,7 +6,7 @@ pub mod transcript;
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,11 +19,11 @@ pub use protocol::{Guard, Start, catalog};
 
 use self::parse::StreamParser;
 use self::protocol::Incoming;
-use super::approval::{self, Ask, PendingApproval, Replies};
+use super::approval::{self, Answerer, Ask, PendingApproval, Replies};
 use super::ledger::SharedLedger;
 use super::provider::Runtime;
 use super::question::{self, PendingQuestion};
-use super::{ImageInput, SessionEvent, SessionOptions, SinkSlot};
+use super::{Access, ImageInput, SessionEvent, SessionOptions, SinkSlot};
 use crate::error::{AppError, AppResult};
 
 const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -41,6 +41,7 @@ pub struct Control {
     stderr: StderrTail,
     alive: AtomicBool,
     next_request: AtomicU64,
+    background_tasks: AtomicUsize,
 }
 
 pub struct ClaudeProcess {
@@ -51,6 +52,7 @@ pub struct ClaudeProcess {
     options: SessionOptions,
     launched_dirs: Vec<String>,
     asked_for_suggestions: bool,
+    launched_full: bool,
 }
 
 pub struct Spawned {
@@ -154,12 +156,14 @@ impl ClaudeProcess {
                 stderr: stderr_tail,
                 alive: AtomicBool::new(true),
                 next_request: AtomicU64::new(1),
+                background_tasks: AtomicUsize::new(0),
             }),
             closing: Arc::new(AtomicBool::new(false)),
             kill: Some(kill_tx),
             options: launch.options.clone(),
             launched_dirs: launch.options.extra_dirs.clone(),
             asked_for_suggestions: launch.options.suggest_prompts,
+            launched_full: launch.options.access == Access::Full,
         };
         let parser = StreamParser::new(
             launch.runtime.reference.clone(),
@@ -198,6 +202,7 @@ impl ClaudeProcess {
                 pending,
                 stderr,
                 alive,
+                background_tasks,
                 ..
             } = &*control;
             let mut lines = crate::system::process::lossy_lines(BufReader::new(stdout));
@@ -233,6 +238,12 @@ impl ClaudeProcess {
                             )
                         };
                         if approval {
+                            approval::log_answer(
+                                &sink.thread_id(),
+                                &request_id,
+                                None,
+                                Answerer::Cli,
+                            );
                             sink.emit(SessionEvent::ApprovalResolved {
                                 request_id,
                                 decision: None,
@@ -248,6 +259,7 @@ impl ClaudeProcess {
                         for event in apply_parsed(parser.parse(&value), &ledger) {
                             sink.emit(event);
                         }
+                        background_tasks.store(parser.background_tasks(), Ordering::SeqCst);
                     }
                     None => {}
                 }
@@ -303,6 +315,14 @@ impl ClaudeProcess {
         self.pid
     }
 
+    pub fn background_tasks(&self) -> usize {
+        if self.is_alive() {
+            self.control.background_tasks.load(Ordering::SeqCst)
+        } else {
+            0
+        }
+    }
+
     // `--add-dir` is a launch flag only, so other folders need a new process.
     pub fn launched_dirs(&self) -> &[String] {
         &self.launched_dirs
@@ -311,6 +331,11 @@ impl ClaudeProcess {
     // A launch flag too. True as well when the CLI turned out not to know it, or every prompt would start it again.
     pub fn asked_for_suggestions(&self) -> bool {
         self.asked_for_suggestions
+    }
+
+    // Claude Code refuses `bypassPermissions` in a process that did not start with it.
+    pub fn cannot_reach(&self, access: Access) -> bool {
+        access == Access::Full && !self.launched_full
     }
 
     pub async fn apply_options(&mut self, options: &SessionOptions) -> AppResult<()> {
@@ -568,7 +593,7 @@ fn tail_text(tail: &StderrTail) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::agents::approval::AllowRule;
 
@@ -686,6 +711,86 @@ for line in sys.stdin:
             .unwrap();
             assert_eq!(spawned.initialize["asked"], knows);
             assert!(spawned.process.asked_for_suggestions());
+        }
+    }
+
+    #[cfg(unix)]
+    const FAKE_WITH_TASKS: &str = r#"
+import json, os, sys
+for line in sys.stdin:
+    message = json.loads(line)
+    print(os.environ["TASKS"], flush=True)
+    print(json.dumps({"type": "control_response", "response": {"subtype": "success",
+        "request_id": message["request_id"], "response": {}}}), flush=True)
+"#;
+
+    #[cfg(unix)]
+    pub async fn fake_process(dir: &Path, stream_line: &str) -> ClaudeProcess {
+        let script = dir.join("fake_with_tasks.py");
+        std::fs::write(&script, FAKE_WITH_TASKS).unwrap();
+        let runtime = Runtime {
+            reference: super::super::AccountRef::new(super::super::AgentKind::Claude, None),
+            program: "python3".into(),
+            launch_args: vec!["-I".into(), script.to_string_lossy().into_owned()],
+            env: vec![("TASKS".into(), stream_line.into())],
+        };
+        let launch = Launch {
+            runtime: &runtime,
+            cwd: dir,
+            start: &Start::New {
+                session_id: "s".into(),
+            },
+            options: &SessionOptions::default(),
+            extra_args: &[],
+            guard: Guard::Open,
+        };
+        ClaudeProcess::spawn(
+            launch,
+            SharedLedger::new(None),
+            SinkSlot::new(Arc::new(|_| {})),
+        )
+        .await
+        .unwrap()
+        .process
+    }
+
+    #[tokio::test]
+    async fn only_a_process_started_with_full_access_can_reach_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("fake_claude.py");
+        std::fs::write(&script, FAKE_CLAUDE).unwrap();
+        let start = Start::New {
+            session_id: "s".into(),
+        };
+        let runtime = Runtime {
+            reference: super::super::AccountRef::new(super::super::AgentKind::Claude, None),
+            program: "python3".into(),
+            launch_args: vec!["-I".into(), script.to_string_lossy().into_owned()],
+            env: vec![("KNOWS".into(), "yes".into())],
+        };
+        for access in [Access::Supervised, Access::AutoEdits, Access::Full] {
+            let spawned = ClaudeProcess::spawn(
+                Launch {
+                    runtime: &runtime,
+                    cwd: dir.path(),
+                    start: &start,
+                    options: &SessionOptions {
+                        access,
+                        ..SessionOptions::default()
+                    },
+                    extra_args: &[],
+                    guard: Guard::Open,
+                },
+                SharedLedger::new(None),
+                SinkSlot::new(Arc::new(|_| {})),
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                spawned.process.cannot_reach(Access::Full),
+                access != Access::Full
+            );
+            assert!(!spawned.process.cannot_reach(Access::Supervised));
         }
     }
 }

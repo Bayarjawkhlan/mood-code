@@ -34,4 +34,4 @@
 
 ## Text
 
-The app is English only and has no translation library.
+The app is in English and German: every user-visible string follows [translations](i18n.md).

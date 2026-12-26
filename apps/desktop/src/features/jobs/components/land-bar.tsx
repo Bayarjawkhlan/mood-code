@@ -7,15 +7,21 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 import { ChevronDownIcon } from 'lucide-react'
-import { MERGE_SHOWN_MS } from '../constants'
 import { useJobDialogs } from '../dialogs'
 import { landModeLabel, landProblemLabel, undoCutOffLabel, whenLabel } from '../labels'
-import { cancelLandNight, jobsOnNight, landsAsIs, leaveMerged, readyToLand, undoMerge } from '../landing'
+import {
+  cancelLandNight,
+  isMergeShown,
+  jobsOnNight,
+  landsAsIs,
+  leaveMerged,
+  mergingIn,
+  nightsWithJobs,
+  readyToLand,
+  undoMerge
+} from '../landing'
 import { useJobs } from '../store'
 import type { MergeRecord, Night } from '../types'
-
-const isShown = (record: MergeRecord | undefined, now: number): record is MergeRecord =>
-  record !== undefined && (record.cutOff !== null || now - record.at < MERGE_SHOWN_MS)
 
 // One line per project: how finished jobs get into it, and what waits to be merged there.
 export const LandBar = ({ now }: { now: number }) => {
@@ -30,9 +36,9 @@ export const LandBar = ({ now }: { now: number }) => {
   const isBusy = ({ id }: Project) => {
     const record = merges[id]
     return (
-      nights.some((night) => night.projectId === id && jobsOnNight(night, jobs).length > 0) ||
+      nightsWithJobs(id, nights, jobs).length > 0 ||
       readyToLand(id).length > 1 ||
-      isShown(record, now) ||
+      isMergeShown(record, now) ||
       (modes[id] !== undefined && modes[id] !== 'ask' && withJobs.has(id))
     )
   }
@@ -59,11 +65,9 @@ const LandRow = ({ project, now }: { project: Project; now: number }) => {
   const setLandAsk = useJobDialogs((state) => state.setLandAsk)
 
   const { id: projectId, name } = project
-  const open = nights.filter((night) => night.projectId === projectId && jobsOnNight(night, jobs).length > 0)
+  const open = nightsWithJobs(projectId, nights, jobs)
   const ready = readyToLand(projectId, views)
-  const merging = jobs.find(
-    (job) => job.projectId === projectId && job.landing?.problem === null && job.phase.kind !== 'finished'
-  )
+  const merging = mergingIn(projectId, jobs)
   return (
     <li className='flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-1.5 text-[12.5px] text-fg2 last:border-b-0'>
       <span className='flex min-w-0 items-center gap-1.5'>
@@ -99,7 +103,7 @@ const LandRow = ({ project, now }: { project: Project; now: number }) => {
         {open.map((night) => (
           <NightLine key={night.branch} night={night} count={jobsOnNight(night, jobs).length} />
         ))}
-        {isShown(record, now) ? <LastMerge record={record} projectId={projectId} now={now} /> : null}
+        {isMergeShown(record, now) ? <LastMerge record={record} projectId={projectId} now={now} /> : null}
       </span>
     </li>
   )

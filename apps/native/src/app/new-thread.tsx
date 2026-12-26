@@ -1,16 +1,18 @@
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { FlatList, Pressable, View } from 'react-native'
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
+  CAPABILITY_COMPOSER,
   CAPABILITY_NEW_THREAD,
   CAPABILITY_WORKTREE,
+  type ComposerTarget,
   type ModelPick,
   type ProjectView,
   type ProviderView
 } from '@mood-code/protocol'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import Animated, {
   SlideInLeft,
   SlideInRight,
@@ -30,6 +32,7 @@ import { request } from '@/connection/session'
 import { Composer } from '@/features/chat/composer'
 import { ModelMenu } from '@/features/threads/model-menu'
 import { environmentNames } from '@/features/threads/utils'
+import { openThread } from '@/lib/open-thread'
 import { type PickedImage, promptImages } from '@/lib/pick-images'
 import { useKeyboardHeight } from '@/lib/use-keyboard-height'
 import { useCapability, useConnection } from '@/stores/connection'
@@ -44,6 +47,8 @@ type Target = ProjectView | null | undefined
 type Options = { providers: ProviderView[]; branch: string | null; worktreeDefault: boolean }
 
 const STEP_MS = 380
+// The sheet's gap under the status bar and its header.
+const SHEET_HEADER = 88
 
 function shortenPath(path: string) {
   return path.replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~')
@@ -140,9 +145,21 @@ export default function NewThreadSheet() {
   const machineName = useConnection((state) => state.hello?.machineName ?? '')
   const canStart = useCapability(CAPABILITY_NEW_THREAD)
   const canWorktree = useCapability(CAPABILITY_WORKTREE)
+  const canCompose = useCapability(CAPABILITY_COMPOSER)
 
+  // Set when the sheet opens with a text already written, from an issue.
+  const {
+    projectId: givenId,
+    draft,
+    textBy
+  } = useLocalSearchParams<{
+    projectId?: string
+    draft?: string
+    textBy?: string
+  }>()
+  const [given] = useState(() => projects.find((project) => project.id === givenId))
   const [query, setQuery] = useState('')
-  const [target, setTarget] = useState<Target>(undefined)
+  const [target, setTarget] = useState<Target>(given)
   const [forward, setForward] = useState(true)
   const [options, setOptions] = useState<Options>({ providers: [], branch: null, worktreeDefault: false })
   const [pick, setPick] = useState<ModelPick | null>(null)
@@ -156,6 +173,13 @@ export default function NewThreadSheet() {
   const environments = useMemo(() => environmentNames(projects), [projects])
   const showEnvironments = environments.length > 1
   const choosing = target === undefined
+
+  const projectId = target?.id
+  const providerId = pick?.providerId
+  const composerTarget = useMemo((): ComposerTarget | undefined => {
+    if (!canCompose) return undefined
+    return { type: 'newThread', ...(projectId && { projectId }), ...(providerId && { providerId }) }
+  }, [canCompose, projectId, providerId])
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -192,6 +216,11 @@ export default function NewThreadSheet() {
       })
   }
 
+  const loadGiven = useRef(loadOptions)
+  useEffect(() => {
+    if (given) loadGiven.current(given)
+  }, [given])
+
   const choose = (next: ProjectView | null) => {
     loadOptions(next)
     setForward(true)
@@ -220,8 +249,7 @@ export default function NewThreadSheet() {
       text,
       imageCount: images.length
     })
-    router.dismiss()
-    router.push({ pathname: '/thread/[threadId]', params: { threadId: result.threadId } })
+    openThread(result.threadId)
   }
 
   const environmentOf = (project: ProjectView | null) => project?.environmentName ?? machineName
@@ -341,7 +369,7 @@ export default function NewThreadSheet() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, paddingHorizontal: 18 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
               <Icon name='folder' size={15} color={theme.textSecondary} />
-              <Txt variant='meta' tone='secondary' numberOfLines={1} ellipsizeMode='middle'>
+              <Txt variant='meta' tone='secondary' numberOfLines={1} ellipsizeMode='middle' style={{ flexShrink: 1 }}>
                 {shortenPath(target.path)}
               </Txt>
             </View>
@@ -362,7 +390,12 @@ export default function NewThreadSheet() {
                 })}
               >
                 <Icon name='branch' size={15} color={inWorktree ? theme.text : theme.textSecondary} />
-                <Txt variant='meta' tone={inWorktree ? 'primary' : 'secondary'} numberOfLines={1}>
+                <Txt
+                  variant='meta'
+                  tone={inWorktree ? 'primary' : 'secondary'}
+                  numberOfLines={1}
+                  style={{ flexShrink: 1 }}
+                >
                   {inWorktree ? t`New worktree from ${branch}` : branch}
                 </Txt>
               </Pressable>
@@ -380,7 +413,16 @@ export default function NewThreadSheet() {
             ) : null}
           </View>
         ) : null}
+        {textBy === undefined ? null : (
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 18 }}>
+            <Icon name='pencil' size={14} color={theme.textSecondary} style={{ marginTop: 2 }} />
+            <Txt variant='caption' tone='secondary' style={{ flex: 1 }}>
+              {t`The quoted text is by ${textBy}, and its agent is told so. Read it before you send it.`}
+            </Txt>
+          </View>
+        )}
         <Composer
+          threadId={draft}
           placeholder={t`Ask anything…`}
           inputLabel={t`First prompt`}
           sendLabel={t`Start thread`}
@@ -389,6 +431,8 @@ export default function NewThreadSheet() {
           canAttach={canStart}
           autoFocus
           alwaysStacked
+          target={composerTarget}
+          menuTop={insets.top + SHEET_HEADER}
           accessory={
             pick && options.providers.length > 0 ? (
               <ModelMenu providers={options.providers} pick={pick} onPick={setPick} />

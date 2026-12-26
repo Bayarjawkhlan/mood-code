@@ -1,4 +1,4 @@
-import type { StarterTrigger } from '@/lib/ipc'
+import type { ConnectionService, StarterTrigger } from '@/lib/ipc'
 
 type Identity = {
   name: string
@@ -40,8 +40,22 @@ export const soulText = ({ name, purpose, watches, does, reports, rules }: Ident
 }
 
 // The owner's first message in the bot's chat.
-export const kickoffText = (kickoff: string, triggers: ReadonlyArray<StarterTrigger>, language: string) => {
+const SERVICE_NAMES: Record<ConnectionService, string> = { linear: 'Linear', slack: 'Slack' }
+
+export const kickoffText = (
+  kickoff: string,
+  triggers: ReadonlyArray<StarterTrigger>,
+  language: string,
+  connected: ReadonlyArray<ConnectionService>
+) => {
   const parts = [`Hello! This is our first chat. ${kickoff}`]
+  const useful = connected.filter((service) => kickoff.includes(SERVICE_NAMES[service]))
+  if (useful.length > 0) {
+    const names = useful.map((service) => SERVICE_NAMES[service]).join(' and ')
+    parts.push(
+      `Mood Code itself is connected to ${names}. People can start you from there and get your answer there, once I add a trigger for it in your Triggers section. That gives you no tools: if you have none of your own for ${names}, do not stop, tell me what works through such a trigger and what needs an MCP server.`
+    )
+  }
   if (triggers.length > 0) {
     const names = triggers.map((trigger) => `“${trigger.name}”`).join(', ')
     parts.push(

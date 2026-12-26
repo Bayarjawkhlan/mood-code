@@ -3,7 +3,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ use mood_protocol::handshake::{
 use mood_protocol::{Body, Command, CommandResult, Envelope, ErrorCode, Outcome, ProtocolError};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
+use tokio::sync::{Mutex as AsyncMutex, mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep_until, timeout, timeout_at};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
@@ -29,7 +29,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 
 use super::config::DeviceKind;
-use super::hub::{ConnHandle, ConnId, Outgoing, QUEUE_LEN};
+use super::hub::{ConnHandle, ConnId, Outgoing, PictureFrame, Pulse, QUEUE_LEN};
 use super::net::{PeerKind, peer_kind};
 use super::pairing::{APPROVAL_TIMEOUT_SECS, fingerprint};
 use super::{Remote, now_millis};
@@ -48,11 +48,15 @@ const MAX_NAME_CHARS: usize = 64;
 const MAX_PLATFORM_CHARS: usize = 32;
 // A phone that stops reading would block a send forever and hold its queue in memory.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+// Follows each picture; its pong says that the phone has it, and not only this computer's send buffer.
+const PICTURE_PING: &[u8] = b"picture";
 const WRITER_GRACE: Duration = Duration::from_secs(5);
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 const NOT_PAIRED: &str = "This phone is not paired with this computer.";
 const NO_DESKTOP_CODE: &str =
     "No pairing code is showing on that computer. Open Settings → Devices → Pair a desktop there.";
+
+type PictureReceipt = Arc<std::sync::Mutex<Option<oneshot::Sender<()>>>>;
 
 type Socket = WebSocketStream<Budgeted<TcpStream>>;
 
@@ -590,7 +594,10 @@ async fn run_session(
     let (sink, stream) = ws.split();
     let (tx, rx) = mpsc::channel(QUEUE_LEN);
     let (close, closed) = watch::channel(None);
+    let (pictures_tx, pictures) = mpsc::channel(1);
+    let receipt = PictureReceipt::default();
     let queued = Arc::new(AtomicUsize::new(0));
+    let pulse = Arc::new(Pulse::default());
     let conn = remote.0.hub.next_id();
     remote.0.hub.register(
         conn,
@@ -601,7 +608,9 @@ async fn run_session(
             tx,
             close.clone(),
             Arc::clone(&queued),
-        ),
+        )
+        .with_pictures(pictures_tx)
+        .with_pulse(Arc::clone(&pulse)),
     );
     // A stop, reset or revoke between the hello check and register would otherwise miss this connection.
     if *stopped.borrow() || remote.generation() != generation {
@@ -611,14 +620,13 @@ async fn run_session(
     }
     remote.connections_changed();
     remote.touch(&device_id, true);
-    let last_pong = Arc::new(AtomicU64::new(now_millis()));
     let mut writer = tokio::spawn(write_loop(
         sink,
         sealer,
-        rx,
+        (rx, pictures, Arc::clone(&receipt)),
         closed,
         queued,
-        Arc::clone(&last_pong),
+        Arc::clone(&pulse),
     ));
     let session = Session {
         remote: remote.clone(),
@@ -629,10 +637,11 @@ async fn run_session(
         in_flight: Arc::new(AtomicUsize::new(0)),
         window: (Instant::now(), 0),
         close: close.clone(),
+        receipt,
     };
     // The writer ending (a send that timed out, a close it sent) drops the reader, and so the socket.
     let writer_done = tokio::select! {
-        ended = read_loop(session, stream, opener, last_pong) => {
+        ended = read_loop(session, stream, opener, pulse) => {
             if let Some(code) = ended {
                 let _ = close.send(Some(code));
             }
@@ -654,7 +663,9 @@ async fn run_session(
     remote.send_watch_set();
     remote.0.bridge.forget_conn(conn);
     remote.0.file_watches.forget_conn(conn);
+    remote.0.simulators.unwatch(conn);
     remote.touch(&device_id, true);
+    remote.device_gone(&device_id);
     remote.connections_changed();
 }
 
@@ -680,10 +691,14 @@ async fn send_bounded<S: futures_util::Sink<Message> + Unpin>(
 async fn write_loop(
     mut sink: SplitSink<Socket, Message>,
     mut sealer: Sealer,
-    mut rx: mpsc::Receiver<Outgoing>,
+    (mut rx, mut pictures, receipt): (
+        mpsc::Receiver<Outgoing>,
+        mpsc::Receiver<PictureFrame>,
+        PictureReceipt,
+    ),
     mut closed: watch::Receiver<Option<u16>>,
     queued: Arc<AtomicUsize>,
-    last_pong: Arc<AtomicU64>,
+    pulse: Arc<Pulse>,
 ) {
     let mut ping = tokio::time::interval_at(Instant::now() + PING_EVERY, PING_EVERY);
     let close_code = loop {
@@ -694,6 +709,7 @@ async fn write_loop(
                 if let Some(code) = *closed.borrow() { break code }
                 continue;
             }
+            () = pulse.ping.notified() => Message::Ping(Vec::new().into()),
             outgoing = rx.recv() => match outgoing {
                 Some(Outgoing::Frame(json)) => {
                     queued.fetch_sub(json.len(), Ordering::AcqRel);
@@ -704,9 +720,20 @@ async fn write_loop(
                 None => break close_code::GOING_AWAY,
             },
             _ = ping.tick() => {
-                let silent = now_millis().saturating_sub(last_pong.load(Ordering::Acquire));
-                if silent > PONG_TIMEOUT.as_millis() as u64 { break close_code::TOO_SLOW }
+                if pulse.silent_ms() > PONG_TIMEOUT.as_millis() as u64 { break close_code::TOO_SLOW }
                 Message::Ping(Vec::new().into())
+            }
+            Some(picture) = pictures.recv() => {
+                let Ok(sealed) = sealer.seal(&picture.frame) else { break close_code::GOING_AWAY };
+                match send_bounded(&mut sink, Message::binary(sealed), &mut closed, SEND_TIMEOUT).await {
+                    Ok(()) => {}
+                    Err(Some(code)) => break code,
+                    Err(None) => return,
+                }
+                if let Ok(mut waiting) = receipt.lock() {
+                    *waiting = Some(picture.received);
+                }
+                Message::Ping(PICTURE_PING.into())
             }
         };
         match send_bounded(&mut sink, message, &mut closed, SEND_TIMEOUT).await {
@@ -728,6 +755,7 @@ pub struct Session {
     pub in_flight: Arc<AtomicUsize>,
     window: (Instant, u32),
     close: watch::Sender<Option<u16>>,
+    receipt: PictureReceipt,
 }
 
 impl Session {
@@ -756,6 +784,17 @@ impl Session {
         );
     }
 
+    // For work that outlasts the command: the connection reads on, and the work still counts as in flight.
+    pub fn later(&self, id: String) -> Answer {
+        self.in_flight.fetch_add(1, Ordering::AcqRel);
+        Answer {
+            remote: self.remote.clone(),
+            conn: self.conn,
+            id,
+            in_flight: Arc::clone(&self.in_flight),
+        }
+    }
+
     fn close(&self, code: u16) {
         let _ = self.close.send(Some(code));
     }
@@ -770,11 +809,36 @@ impl Session {
     }
 }
 
+pub struct Answer {
+    remote: Remote,
+    conn: ConnId,
+    id: String,
+    in_flight: Arc<AtomicUsize>,
+}
+
+impl Answer {
+    pub fn send(self, result: Result<CommandResult, (ErrorCode, String)>) {
+        self.in_flight.fetch_sub(1, Ordering::AcqRel);
+        let outcome = match result {
+            Ok(result) => Outcome::Ok {
+                result: Box::new(result),
+            },
+            Err((code, message)) => Outcome::Error {
+                error: ProtocolError::new(code, message),
+            },
+        };
+        self.remote
+            .0
+            .hub
+            .send(self.conn, Envelope::reply(self.id, outcome));
+    }
+}
+
 async fn read_loop(
     mut session: Session,
     mut stream: SplitStream<Socket>,
     mut opener: Opener,
-    last_pong: Arc<AtomicU64>,
+    pulse: Arc<Pulse>,
 ) -> Option<u16> {
     let mut close_wait = session.close.subscribe();
     loop {
@@ -784,8 +848,14 @@ async fn read_loop(
         };
         let frame = match message {
             Some(Ok(Message::Binary(frame))) => frame,
-            Some(Ok(Message::Pong(_))) => {
-                last_pong.store(now_millis(), Ordering::Release);
+            Some(Ok(Message::Pong(payload))) => {
+                pulse.beat();
+                if payload.as_ref() == PICTURE_PING
+                    && let Ok(mut waiting) = session.receipt.lock()
+                    && let Some(received) = waiting.take()
+                {
+                    let _ = received.send(());
+                }
                 continue;
             }
             Some(Ok(Message::Ping(_) | Message::Frame(_))) => continue,
@@ -795,7 +865,7 @@ async fn read_loop(
             }
             _ => return Some(close_code::GOING_AWAY),
         };
-        last_pong.store(now_millis(), Ordering::Release);
+        pulse.beat();
         let Ok(plain) = opener.open(&frame) else {
             session.close(close_code::BAD_FRAME);
             return None;
@@ -1309,15 +1379,6 @@ mod tests {
             panic!("expected a refusal");
         };
         assert_eq!(error.code, ErrorCode::BadRequest);
-        let slash = Command::SendPrompt {
-            thread_id: "t1".into(),
-            text: "/model opus".into(),
-            images: Vec::new(),
-        };
-        let Outcome::Error { error } = request(&mut phone, slash).await else {
-            panic!("expected a refusal");
-        };
-        assert_eq!(error.code, ErrorCode::BadRequest);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1681,6 +1742,75 @@ mod tests {
         })
         .await;
         assert!(ended.is_ok(), "the server kept the socket open");
+    }
+
+    async fn is_heard(desktop: &Desktop, device_id: &str, within: Duration) -> bool {
+        let hub = &desktop.remote.0.hub;
+        let mark = hub.mark(device_id);
+        let answer = async {
+            while !hub.is_here(device_id, mark) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        timeout(within, answer).await.is_ok()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_listed_phone_is_here_only_while_it_answers_a_ping_and_is_in_front() {
+        let desktop = desktop(false).await;
+        let mut phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        let device_id = phone.device_id.clone();
+        // The socket is open and nobody reads it, as with a phone that lost its network.
+        let (short, long) = (Duration::from_millis(300), Duration::from_secs(20));
+        assert!(!is_heard(&desktop, &device_id, short).await);
+        assert_eq!(desktop.remote.0.hub.count(), 1);
+        let away = request(&mut phone, Command::SetAppActive { active: false }).await;
+        assert!(matches!(away, Outcome::Ok { .. }));
+        let id = device_id.clone();
+        let (stop, mut stopped) = watch::channel(());
+        let reading = tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = phone.ws.next() => {}
+                    _ = stopped.changed() => return phone,
+                }
+            }
+        });
+        assert!(!is_heard(&desktop, &id, short).await);
+        let conn = desktop.remote.0.hub.conn_of(&id).unwrap();
+        desktop.remote.0.hub.set_away(conn, false);
+        assert!(is_heard(&desktop, &id, long).await);
+        drop(stop);
+        let mut phone = reading.await.unwrap();
+        let back = request(&mut phone, Command::SetAppActive { active: true }).await;
+        assert!(matches!(back, Outcome::Ok { .. }));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_push_token_that_arrives_after_the_revoke_does_not_stay() {
+        use crate::remote::push::Phones;
+        use mood_protocol::push::PushEvent;
+        const TOKEN: &str = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]";
+        let desktop = desktop(false).await;
+        let remote = &desktop.remote;
+        let phone = paired_phone(&desktop, random_secret().unwrap()).await;
+        let id = phone.device_id.as_str();
+        assert!(!remote.may_push(id));
+        remote
+            .update_config(|config| {
+                config.enabled = true;
+                Ok(())
+            })
+            .unwrap();
+        assert!(remote.may_push(id));
+        let register = || remote.register_push(id, TOKEN.into(), vec![PushEvent::Failed]);
+        register().unwrap();
+        assert!(remote.0.push.registration(id).is_some());
+        remote.forget_device(id).unwrap();
+        assert_eq!(remote.0.push.registration(id), None);
+        assert!(register().is_err());
+        assert_eq!(remote.0.push.registration(id), None);
+        assert!(!remote.may_push(id));
     }
 
     #[tokio::test(flavor = "multi_thread")]

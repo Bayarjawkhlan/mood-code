@@ -3,7 +3,15 @@ import { emit, listen } from '@tauri-apps/api/event'
 import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import type { Command, FileExpected, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type {
+  Command,
+  FileExpected,
+  FileTransferMode,
+  Outcome,
+  PushEvent,
+  PushTarget,
+  Event as RemoteEvent
+} from '@mood-code/protocol'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -194,6 +202,10 @@ export type WorktreeOptions = {
   keepMainUpToDate: boolean
   // The remote's version is used only while it has every commit of the local branch.
   keepsLocal?: boolean
+  // Notes how the project is before the agent starts, for the end of a bot's run.
+  forBot?: boolean
+  // Copies none of the owner's ignored files into the worktree.
+  leavesPrivate?: boolean
 }
 
 export type PrOptions = {
@@ -215,7 +227,20 @@ export type BroughtBackWorktree = { worktree: CreatedWorktree | null; branchTake
 // Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
 export type IgnoredFiles = { count: number; complete: boolean }
 
-export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null; ignored: IgnoredFiles }
+export type WorktreeTips = { branch: string | null; base: string | null }
+
+export type WorktreeState = {
+  exists: boolean
+  uncommitted: number
+  // Null without a base, and when Git could not compare the two.
+  unmerged: number | null
+  ignored: IgnoredFiles
+  // The branch that is checked out, which can be another one than the worktree was made for; null when detached.
+  head: string | null
+  // Commits no branch or tag has; `named` holds the newest.
+  loose: { count: number; named: Array<{ commit: string; summary: string }> }
+  tips: WorktreeTips
+}
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
@@ -547,6 +572,8 @@ export type SimDevice = {
   runtime: string | null
   state: SimDeviceState
   kind: SimDeviceKind
+  // Taps and typing work on it; the others can only be watched.
+  takesInput: boolean
 }
 export type IosMissingReason = 'noDeveloperTools' | 'commandLineToolsOnly' | 'broken'
 type IosTool =
@@ -604,7 +631,7 @@ export type IssueDetail = {
   comments: Array<IssueComment>
 }
 
-export type ConnectionService = 'linear'
+export type ConnectionService = 'linear' | 'slack'
 // Rust never sends a key back. Times are Unix ms.
 export type ConnectionStatus = {
   service: ConnectionService
@@ -1176,6 +1203,7 @@ export type SessionEvent =
   // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
   | { type: 'limitReached'; resetsAt: number | null }
   | { type: 'notice'; message: string }
+  | { type: 'backgroundEnded'; count: number }
   | { type: 'error'; message: string }
   | { type: 'approvalRequested'; requestId: string; kind: ApprovalKind; tool: string; detail: string }
   // `decision` null: the request went away unanswered (the turn ended or the CLI withdrew it).
@@ -1297,7 +1325,7 @@ export type BotPackage = {
 }
 export type FoundPackage = { package: BotPackage; source: string }
 type BotProject = { id: string; name: string; path: string }
-// `homeFolder` may start with `~/`; Rust stores it expanded.
+// `homeFolder` may start with `~/`; Rust stores it expanded. Empty on a new bot: Rust picks it, as dev builds have their own.
 export type BotSettings = {
   name: string
   handle: string
@@ -1310,6 +1338,7 @@ export type BotSettings = {
   face: Face
   lookAround: LookAround
   notify: BotNotify
+  commitsWork: boolean
 }
 export type GithubEvent =
   | 'ciFailed'
@@ -1327,6 +1356,11 @@ export type GithubEvent =
 export type TriggerWhen =
   | { type: 'schedule'; repeat: Repeat }
   | { type: 'github'; event: GithubEvent; repos: Array<string>; filters: Array<EventFilter> }
+  | { type: 'linear'; event: LinearEvent; teams: Array<Spot>; label: string | null }
+  | { type: 'slack'; channels: Array<Spot> }
+export type LinearEvent = 'labelAdded' | 'mentioned'
+// A Linear team or a Slack channel. The id decides, the name is only shown.
+export type Spot = { id: string; name: string }
 // `chat` posts into the bot's chat; the others start a worker in one of the bot's projects.
 export type WorkIn =
   | { type: 'chat' }
@@ -1347,10 +1381,16 @@ export type Trigger = {
   overlap: TriggerOverlap
   retries: number
   proposal: TriggerProposal | null
+  // Where Mood Code opens a draft pull request after a run, as it was when the owner turned that on.
+  pullRequestsIn: string | null
   anchorAt: number
   createdAt: number
 }
-export type TriggerDraft = Omit<Trigger, 'id' | 'proposal' | 'anchorAt' | 'createdAt'>
+export type TriggerDraft = Omit<Trigger, 'id' | 'proposal' | 'pullRequestsIn' | 'anchorAt' | 'createdAt'> & {
+  opensPullRequests: boolean
+  // The repository the owner saw beside the switch. Rust turns it on for no other.
+  pullRequestsIn: string | null
+}
 // What bot_trigger_create or bot_trigger_update asked for; null for what it left out.
 export type TriggerFields = {
   triggerId: string | null
@@ -1369,7 +1409,14 @@ type BotChannel = 'github'
 export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
 // `atOnce` is how many requests without a trigger run at the same time; the others wait.
 type GithubChannel = { enabled: boolean; repos: Array<string>; atOnce: number }
-export type AccessDraft = { askers: Array<Asker>; github: GithubChannel; openReads: boolean }
+// Known by `id` alone. `name` is what the service called them when they were added.
+export type Person = { service: ConnectionService; id: string; name: string; maxAccess: Access; canAskFor: string }
+export type AccessDraft = {
+  askers: Array<Asker>
+  people: Array<Person>
+  github: GithubChannel
+  openReads: boolean
+}
 type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
 // `login` is the gh account replies post as; times are Unix ms.
 export type ChannelStatus = {
@@ -1379,8 +1426,18 @@ export type ChannelStatus = {
   resumesAt: number | null
   message: string | null
 }
-type ActivityKind = 'dropped' | 'received' | 'triggerFired' | 'answered' | 'notAnswered' | 'replyFailed'
-// `reference` is `owner/name#number`; `detail` is the trigger's name, the reply's URL or the error.
+// `nobodyNamed`: the service did not say who did it. `alreadyWorking`: a run for the same issue was still going.
+type ActivityKind =
+  | 'dropped'
+  | 'received'
+  | 'triggerFired'
+  | 'answered'
+  | 'notAnswered'
+  | 'replyFailed'
+  | 'nobodyNamed'
+  | 'alreadyWorking'
+  | 'edited'
+// `reference` is `owner/name#number`, an issue key or a channel; `detail` is the trigger's name, the reply's URL or the error.
 export type BotActivity = {
   at: number
   kind: ActivityKind
@@ -1391,7 +1448,8 @@ export type BotActivity = {
 }
 // A GitHub request that passed Who can ask (or an event for a trigger). `prompt` is what
 // the agent gets, with the outside text wrapped as untrusted; `text` is the person's own words for the chat.
-export type ChannelRequest = {
+export type GithubRequest = {
+  source?: undefined
   id: string
   botId: string
   triggerId: string | null
@@ -1411,6 +1469,58 @@ export type ChannelRequest = {
   // Set on a test run's event: the newest real one, or made-up values.
   test: 'real' | 'sample' | null
 }
+// The same from Linear or Slack. `about` names the issue or message thread, which has one chat of the bot.
+export type ServiceRequest = Pick<
+  GithubRequest,
+  'id' | 'botId' | 'requester' | 'access' | 'url' | 'text' | 'title' | 'prompt' | 'reply' | 'receivedAt' | 'state'
+> & {
+  source: ConnectionService
+  triggerId: string
+  event: LinearEvent
+  personId: string
+  asker: 'owner' | 'asker'
+  about: string
+  reference: string
+}
+export type ChannelRequest = GithubRequest | ServiceRequest
+// `worktree` is the top of the checkout, also for a project in a folder of its repository.
+export type WorkPlace = { worktree: string; endedAt: number | null }
+export type PullWords = { title: string; text: string }
+// `words`: what the bot wrote for the pull request.
+export type WorkAbout = {
+  title: string
+  reference: string | null
+  url: string | null
+  requester: string | null
+  words: PullWords | null
+}
+// What became of an answer in Linear or Slack. `later` is tried again for a day; `unsure` is not, or it could be there
+// twice.
+export type SentAnswer =
+  | { kind: 'nothing' | 'posted' | 'withheld' }
+  | { kind: 'later' | 'unsure' | 'failed'; reason: string }
+
+// `isBehind` while more was said than one look reads. `leftChannels` are ids of Slack channels the app is not in.
+export type ServiceStatus = ChannelStatus & { isBehind: boolean; leftChannels: Array<string> }
+
+export type WorkHold =
+  | { kind: 'noRecord' | 'startNotPublished' | 'secretInWords' }
+  | { kind: 'otherBranch'; branch: string }
+  | {
+      kind: 'runsOnGithub' | 'secret' | 'filter' | 'ownersFile' | 'ignoreList' | 'notPlain' | 'tooLarge'
+      file: string
+    }
+  | { kind: 'nested'; folder: string }
+  | { kind: 'tooMany'; limit: number }
+// `leftOut`: files of the worktree that are not in the pull request. `hasCommits`: the bot committed although its owner
+// does not want it to. `problem` can name folders.
+export type WorkEnd = {
+  pullRequest: string | null
+  leftOut: Array<string>
+  hasCommits: boolean
+  hold: WorkHold | null
+  problem: string | null
+}
 // `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
 // `face` null: a bot from before faces, which gets one from its name (`faceOf`).
 export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
@@ -1425,6 +1535,7 @@ export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
   starterTriggers: Array<StarterTrigger>
   triggers: Array<Trigger>
   askers: Array<Asker>
+  people: Array<Person>
   github: GithubChannel
   // The owner lets other people ask although its agent can read any file on this Mac.
   openReads: boolean
@@ -2415,6 +2526,7 @@ export type RemoteBridgeMessage =
   | { type: 'command'; dispatchId: number; deviceId: string; command: Command }
   | { type: 'watchSet'; threadIds: Array<string> }
   | { type: 'connections'; count: number; desktops: number }
+  | { type: 'deviceGone'; deviceId: string }
 
 export type EnvironmentStatus =
   | { state: 'connecting' }
@@ -2513,6 +2625,35 @@ export type EnvironmentMessage =
 export type SnapshotRef = { type: 'turn'; turn: number } | { type: 'checkpoint'; turnId: string }
 
 export type TakenSnapshot = { skipped: Array<{ path: string; bytes: number }> }
+
+// `head` is the last commit, `now` the folder as it is.
+export type SnapshotPoint =
+  | { type: 'turn'; turn: number }
+  | { type: 'end'; turn: number }
+  | { type: 'head' | 'now' }
+  | { type: 'tree'; id: string }
+
+export type TurnTotals = { files: number; added: number; removed: number }
+
+// `added` and `removed` are null for a binary file.
+type FileDelta = {
+  path: string
+  oldPath: string | null
+  change: 'added' | 'modified' | 'deleted' | 'renamed'
+  added: number | null
+  removed: number | null
+}
+
+// The totals count every file, also past the limit; `tooLarge` counts new files over 20 MB, which are not compared.
+export type SnapshotDiff = {
+  fromTree: string
+  toTree: string
+  files: Array<FileDelta>
+  total: number
+  added: number
+  removed: number
+  tooLarge: number
+}
 
 export type HandoffRequest = {
   root: string | null
@@ -2681,25 +2822,41 @@ export const ipc = {
     invoke<WorktreeUsage>('worktree_usage', { root, path, branch, start }),
   worktreeBringBack: (root: string, path: string, branch: string, start: string) =>
     invoke<BroughtBackWorktree>('worktree_bring_back', { root, path, branch, start }),
-  worktreeState: (root: string, path: string, base: string | null) =>
-    invoke<WorktreeState>('worktree_state', { root, path, base }),
+  // `branch` is the one the worktree was made for.
+  worktreeState: (root: string, path: string, base: string | null, branch: string | null) =>
+    invoke<WorktreeState>('worktree_state', { root, path, base, branch }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
   worktreeFromParent: (
     parent: string,
     projectId: string,
     subThreadId: string,
     branch: string,
-    location: string | null
-  ) => invoke<SubWorktree>('worktree_from_parent', { parent, projectId, subThreadId, branch, location }),
+    options: { location: string | null; leavesPrivate: boolean }
+  ) => invoke<SubWorktree>('worktree_from_parent', { parent, projectId, subThreadId, branch, options }),
   // Applies the sub-thread's changes since its start (or its last merge) to the parent's folder, uncommitted.
   worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
     invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
   worktreeUnmerged: (path: string, subThreadId: string) => invoke<number>('worktree_unmerged', { path, subThreadId }),
-  worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
-    invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
-  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
-  worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
-    invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
+  // With `shown` it stops when the branch or its base has other commits.
+  worktreeMerge: (
+    root: string,
+    path: string,
+    branch: string,
+    base: string,
+    squash: boolean,
+    message: string,
+    shown: WorktreeTips | null = null
+  ) => invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, options: { squash, message, shown } }),
+  // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged. `shown` is
+  // the `jobFingerprint` of what the user agreed to lose. Without one, commits on no branch keep the worktree.
+  worktreeRemove: (
+    root: string,
+    path: string,
+    branch: string | null,
+    base: string | null,
+    force: boolean,
+    shown: string | null = null
+  ) => invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, options: { force, shown } }),
   // `withSize` walks every file of each worktree, which is slow with a `node_modules` in it.
   worktreeList: (root: string, location: string, withSize: boolean) =>
     invoke<Array<WorktreeEntry>>('worktree_list', { root, location, withSize }),
@@ -2711,6 +2868,8 @@ export const ipc = {
   simulatorDevices: (platform: SimPlatform) => invoke<Array<SimDevice>>('simulator_devices', { platform }),
   simulatorOpen: (platform: SimPlatform, id: string, coldBoot: boolean) =>
     invoke<SimOpenOutcome>('simulator_open', { platform, id, coldBoot }),
+  // Resolves once the device has booted.
+  simulatorWaitBooted: (platform: SimPlatform, id: string) => invoke<void>('simulator_wait_booted', { platform, id }),
   simulatorShutdown: (platform: SimPlatform, id: string) => invoke<void>('simulator_shutdown', { platform, id }),
   simulatorErase: (id: string) => invoke<void>('simulator_erase', { id }),
   simulatorEngine: () => invoke<SimulatorEngine>('simulator_engine'),
@@ -2739,6 +2898,10 @@ export const ipc = {
   codeSuggestionKeysChanged: () => emit('code-suggestion-keys-changed'),
   onCodeSuggestionKeysChanged: (handler: () => void) => listen('code-suggestion-keys-changed', () => handler()),
   linearTeams: () => invoke<Array<LinearTeam>>('linear_teams'),
+  linearPeople: () => invoke<Array<{ id: string; name: string; isMe: boolean }>>('linear_people'),
+  // Only the channels the app was added to.
+  slackChannels: () => invoke<Array<Spot>>('slack_channels'),
+  slackPeople: () => invoke<Array<{ id: string; name: string }>>('slack_people'),
   linearIssues: (query: LinearQuery) => invoke<LinearPage>('linear_issues', { query }),
   // In the order of `ids`; one that is gone or out of reach is left out.
   linearIssuesRead: (ids: Array<string>) => invoke<Array<LinearIssue>>('linear_issues_read', { ids }),
@@ -2798,8 +2961,14 @@ export const ipc = {
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
-  agentAnswerApproval: (sessionId: string, requestId: string, decision: ApprovalDecision, reason: string | null) =>
-    invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason }),
+  // `deviceId`: the paired device that answered, or null for this window.
+  agentAnswerApproval: (
+    threadId: string,
+    requestId: string,
+    decision: ApprovalDecision,
+    reason: string | null,
+    deviceId: string | null
+  ) => invoke<void>('agent_answer_approval', { threadId, requestId, decision, reason, deviceId }),
   agentAnswerQuestion: (sessionId: string, requestId: string, answers: Array<string> | null) =>
     invoke<void>('agent_answer_question', { sessionId, requestId, answers }),
   agentInspectPaths: (paths: Array<string>) => invoke<Array<AttachedPath>>('agent_inspect_paths', { paths }),
@@ -2859,6 +3028,12 @@ export const ipc = {
     invoke<TakenSnapshot | null>('snapshot_take', { root, threadId, turn }),
   snapshotRestore: (root: string, threadId: string, snapshot: SnapshotRef) =>
     invoke<void>('snapshot_restore', { root, threadId, snapshot }),
+  snapshotTakeEnd: (root: string, threadId: string, turn: number) =>
+    invoke<TurnTotals | null>('snapshot_take_end', { root, threadId, turn }),
+  snapshotDiff: (root: string, threadId: string, from: SnapshotPoint, to: SnapshotPoint, limit: number) =>
+    invoke<SnapshotDiff>('snapshot_diff', { root, threadId, from, to, limit }),
+  snapshotPatch: (root: string, threadId: string, from: SnapshotPoint, to: SnapshotPoint, path: string) =>
+    invoke<GitFilePatch | null>('snapshot_patch', { root, threadId, from, to, path }),
   snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
   // Resolves once the download has started; `onVoiceDownload` reports the rest.
@@ -3124,8 +3299,9 @@ export const ipc = {
   scheduleFiles: (scheduleId: string) => invoke<ScheduleFiles>('schedule_files', { scheduleId }),
   scheduleWriteInstructions: (scheduleId: string, text: string) =>
     invoke<void>('schedule_write_instructions', { scheduleId, text }),
-  scheduleResolveProposal: (scheduleId: string, apply: boolean) =>
-    invoke<void>('schedule_resolve_proposal', { scheduleId, apply }),
+  // With `shown` it stops when either text is another one.
+  scheduleResolveProposal: (scheduleId: string, apply: boolean, shown: ScheduleFiles | null = null) =>
+    invoke<void>('schedule_resolve_proposal', { scheduleId, apply, shown }),
   // True when a kept draft became the proposal.
   scheduleFinishDraft: (scheduleId: string, keep: boolean) =>
     invoke<boolean>('schedule_finish_draft', { scheduleId, keep }),
@@ -3155,6 +3331,7 @@ export const ipc = {
   jobCommit: (worktree: string, branch: string, message: string) =>
     invoke<JobCommitted>('job_commit', { worktree, branch, message }),
   jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
+  jobFingerprint: (worktree: string) => invoke<string | null>('job_fingerprint', { worktree }),
   jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
   jobReportSave: (jobId: string, text: string) => invoke<void>('job_report_save', { jobId, text }),
   jobReportRead: (jobId: string) => invoke<string>('job_report_read', { jobId }),
@@ -3196,8 +3373,8 @@ export const ipc = {
     invoke<Array<StandingRule>>('automation_rule_remove', { scheduleId, ruleId }),
   automationRuleOffers: (sessionId: string, requestId: string) =>
     invoke<Array<RuleKind>>('automation_rule_offers', { sessionId, requestId }),
-  automationAllowAlways: (sessionId: string, requestId: string, rule: RuleKind) =>
-    invoke<void>('automation_allow_always', { sessionId, requestId, rule }),
+  automationAllowAlways: (threadId: string, requestId: string, rule: RuleKind) =>
+    invoke<void>('automation_allow_always', { threadId, requestId, rule }),
   automationPropose: (tool: string, args: Record<string, unknown>, own: string | null) =>
     invoke<{ id: string; change: AutomationChange }>('automation_propose', { tool, args, own }),
   automationProposalAnswer: (proposalId: string, allow: boolean) =>
@@ -3318,14 +3495,17 @@ export const ipc = {
     starter: StarterTrigger | null,
     proposal: TriggerProposal | null
   ) => invoke<Trigger>('bots_trigger_create', { botId, draft, starter, proposal }),
+  botsPullRequestRepo: (botId: string, projectId: string) =>
+    invoke<string>('bots_pull_request_repo', { botId, projectId }),
   botsTriggerUpdate: (botId: string, triggerId: string, draft: TriggerDraft) =>
     invoke<Trigger>('bots_trigger_update', { botId, triggerId, draft }),
-  botsTriggerApprove: (botId: string, triggerId: string) =>
-    invoke<Trigger>('bots_trigger_approve', { botId, triggerId }),
+  // Refused when the trigger is no longer the one that was `read`.
+  botsTriggerApprove: (botId: string, triggerId: string, read: Trigger | null) =>
+    invoke<Trigger>('bots_trigger_approve', { botId, triggerId, read }),
   botsTriggerArgs: (args: unknown) => invoke<TriggerFields>('bots_trigger_args', { args }),
   // Its event as it would arrive now: the newest one on GitHub that fits, or made-up values.
   botsTriggerTest: (botId: string, triggerId: string) =>
-    invoke<ChannelRequest>('bots_trigger_test', { botId, triggerId }),
+    invoke<GithubRequest>('bots_trigger_test', { botId, triggerId }),
   botsStarterDrop: (botId: string, starter: StarterTrigger) => invoke<Bot>('bots_starter_drop', { botId, starter }),
   // One value that changes with the bot's projects and repositories; null when it has neither.
   botsLookState: (botId: string) => invoke<string | null>('bots_look_state', { botId }),
@@ -3343,14 +3523,27 @@ export const ipc = {
   // Newest first.
   botsActivity: (botId: string) => invoke<Array<BotActivity>>('bots_activity', { botId }),
   // They stay queued until `botsRequestsDone`, so a quit in between loses none.
-  botsRequestsTake: () => invoke<Array<ChannelRequest>>('bots_requests_take'),
+  botsRequestsTake: () => invoke<Array<GithubRequest>>('bots_requests_take'),
   botsRequestsDone: (ids: Array<string>) => invoke<void>('bots_requests_done', { ids }),
   onBotRequests: (handler: () => void) => listen<null>('bot-requests', () => handler()),
   // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
   // Tells the person who asked that others are before them.
   botsGithubQueued: (requestId: string) => invoke<void>('bots_github_queued', { requestId }),
-  botsGithubReply: (requestId: string, text: string | null) =>
-    invoke<string | null>('bots_github_reply', { requestId, text }),
+  // `note` is what Mood Code adds about the work, which is never shortened.
+  botsGithubReply: (requestId: string, text: string | null, note: string | null) =>
+    invoke<string | null>('bots_github_reply', { requestId, text, note }),
+  // By service, and missing before its first look.
+  botsServiceStatus: () => invoke<Partial<Record<ConnectionService, ServiceStatus>>>('bots_service_status'),
+  // They stay queued until `botsServiceRequestsDone`.
+  botsServiceRequests: () => invoke<Array<ServiceRequest>>('bots_service_requests'),
+  botsServiceRequestsDone: (ids: Array<string>) => invoke<void>('bots_service_requests_done', { ids }),
+  // The runs that still go. Every other request Rust handed over was lost, and is answered as failed.
+  botsServiceRequestsKnown: (ids: Array<string>) => invoke<void>('bots_service_requests_known', { ids }),
+  // `text` null when the run did not finish. Posts once per request.
+  botsServiceReply: (requestId: string, text: string | null, note: string | null) =>
+    invoke<SentAnswer>('bots_service_reply', { requestId, text, note }),
+  botsWorkEnd: (botId: string, triggerId: string, place: WorkPlace, about: WorkAbout) =>
+    invoke<WorkEnd>('bots_work_end', { botId, triggerId, place, about }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),
@@ -3381,7 +3574,9 @@ export const ipc = {
   threadsApprove: (query: CoordinatorApprovalQuery, decision: 'allow' | 'deny', reason: string) =>
     invoke<CoordinatorApprovalVerdict>('threads_approve', { query, decision, reason }),
   threadsCheck: () => invoke<ThreadToolsCheck>('threads_check'),
-  remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
+  remotePublish: (events: Array<RemoteEvent>, forWatchers: Array<{ threadId: string; event: RemoteEvent }> = []) =>
+    invoke<void>('remote_publish', { events, forWatchers }),
+  remotePush: (event: PushEvent, target: PushTarget) => invoke<void>('remote_push', { event, target }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
@@ -3400,6 +3595,7 @@ export const ipc = {
   remoteFilesUnwatch: (deviceId: string, projectId: string) =>
     invoke<void>('remote_files_unwatch', { deviceId, projectId }),
   // Rejects unless the folder, relative to home, is a real folder inside it.
+  remoteProjectChoices: (path: string) => invoke<Outcome>('remote_project_choices', { path }),
   remoteProjectFolder: (path: string) => invoke<string>('remote_project_folder', { path }),
   remoteMirrorFolder: (projectId: string) => invoke<string>('remote_mirror_folder', { projectId }),
   // The ids phones use for an environment's terminals; null once too many are relayed.

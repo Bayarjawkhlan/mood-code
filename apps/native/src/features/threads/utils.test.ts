@@ -7,6 +7,7 @@ import {
   groupByProject,
   liveEnvironmentFilter,
   projectRunsOn,
+  rowAllows,
   runningSubagents,
   splitThreads,
   subagentsRunningLabel
@@ -151,5 +152,27 @@ describe('subagentsRunningLabel', () => {
   it('reads both counts with the started count picking the plural', () => {
     expect(subagentsRunningLabel(t, { running: 1, started: 4 })).toBe('1 of 4 subagents running')
     expect(subagentsRunningLabel(t, { running: 1, started: 1 })).toBe('1 of 1 subagent running')
+  })
+})
+
+describe('threads of a bot', () => {
+  const home: ThreadSummary = { ...thread('home'), bot: { role: 'chat', botId: 'moss', isHome: true } }
+  const side: ThreadSummary = { ...thread('side'), bot: { role: 'chat', botId: 'moss', isHome: false } }
+  const look: ThreadSummary = { ...thread('look'), bot: { role: 'look', botId: 'moss' } }
+  const worker: ThreadSummary = {
+    ...thread('worker'),
+    bot: { role: 'worker', botId: 'moss', source: 'chat', requester: null }
+  }
+
+  it('leaves chats and looks out of the thread list and keeps workers', () => {
+    const { active } = splitThreads({ home, side, look, worker }, { projectId: null, environment: null, query: '' })
+    expect(active.map((item) => item.id)).toEqual(['worker'])
+  })
+
+  it('offers only what the desktop accepts', () => {
+    expect(rowAllows(home)).toEqual({ settle: false, snooze: false })
+    expect(rowAllows(side)).toEqual({ settle: true, snooze: false })
+    expect(rowAllows(look)).toEqual({ settle: false, snooze: false })
+    expect(rowAllows(worker)).toEqual({ settle: true, snooze: true })
   })
 })

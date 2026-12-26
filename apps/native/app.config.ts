@@ -9,6 +9,8 @@ const CAMERA_PERMISSION =
 const MICROPHONE_PERMISSION = 'Mood Code uses the microphone to turn what you say into a prompt.'
 const SPEECH_PERMISSION = 'Mood Code turns what you say into text for your prompts.'
 const PHOTOS_PERMISSION = 'Mood Code attaches the photos you choose to a prompt.'
+const FACE_ID_PERMISSION =
+  'Mood Code checks that it is you before it opens a terminal, merges, discards changes or allows Full access.'
 
 // Xcode 27 rejects any pod target below iOS 15, and some pods still declare 11.0 to 13.4.
 const MIN_POD_DEPLOYMENT_TARGET = '15.1'
@@ -71,7 +73,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
             'Mood Code verbindet sich über dein lokales Netzwerk mit der Mood-Code-App auf deinem Computer.',
           NSMicrophoneUsageDescription: 'Mood Code nutzt das Mikrofon, um Gesprochenes in einen Prompt zu verwandeln.',
           NSSpeechRecognitionUsageDescription: 'Mood Code wandelt Gesprochenes in Text für deine Prompts um.',
-          NSPhotoLibraryUsageDescription: 'Mood Code hängt die Fotos, die du auswählst, an einen Prompt an.'
+          NSPhotoLibraryUsageDescription: 'Mood Code hängt die Fotos, die du auswählst, an einen Prompt an.',
+          NSFaceIDUsageDescription:
+            'Mood Code prüft, dass du es bist, bevor es ein Terminal öffnet, mergt, Änderungen verwirft oder Vollzugriff erlaubt.'
         }
       }
     },
@@ -79,7 +83,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       'expo-router',
       ['expo-localization', { supportedLocales: { ios: ['en', 'de'], android: ['en', 'de'] } }],
       'expo-status-bar',
-      'expo-secure-store',
+      ['expo-secure-store', { faceIDPermission: FACE_ID_PERMISSION }],
+      ['expo-local-authentication', { faceIDPermission: FACE_ID_PERMISSION }],
       'expo-font',
       [
         'expo-splash-screen',
@@ -116,6 +121,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           speechRecognitionPermission: SPEECH_PERMISSION
         }
       ],
+      // Prebuild adds this plugin with its push entitlement even when it is not listed, and a free Apple team cannot sign
+      // that entitlement. So it is listed, with remote notifications off until there is a project id.
+      ['expo-notifications', { enableRemoteNotifications: Boolean(easProjectId) }],
       [
         'expo-build-properties',
         {

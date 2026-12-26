@@ -11,6 +11,7 @@ import type { ConnectionService } from '@/lib/ipc'
 import { ExternalLinkIcon } from 'lucide-react'
 import { SERVICES } from '../constants'
 import { connect } from '../utils'
+import { SlackSteps } from './slack-steps'
 
 type KeyFormProps = { service: ConnectionService; onDone: () => void; onCancel: () => void }
 
@@ -43,6 +44,7 @@ export const KeyForm = ({ service, onDone, onCancel }: KeyFormProps) => {
       onSubmit={(event) => void handleSubmit(event)}
       className='flex max-w-xl flex-col gap-3 rounded-sm border border-line p-3'
     >
+      {service === 'slack' ? <SlackSteps /> : null}
       <p id={`${id}-help`} className='text-xs leading-5 text-pretty text-muted-foreground'>
         {translate(help)}
       </p>
@@ -54,7 +56,8 @@ export const KeyForm = ({ service, onDone, onCancel }: KeyFormProps) => {
           <Input
             id={`${id}-${field.id}`}
             type='password'
-            autoFocus={index === 0}
+            autoFocus={index === 0 && service !== 'slack'}
+            placeholder={field.placeholder}
             autoComplete='off'
             spellCheck={false}
             aria-describedby={problem === null ? `${id}-help` : `${id}-problem`}
@@ -78,10 +81,12 @@ export const KeyForm = ({ service, onDone, onCancel }: KeyFormProps) => {
         <Button type='button' size='sm' variant='ghost' disabled={isChecking} onClick={onCancel}>
           <Trans>Cancel</Trans>
         </Button>
-        <Button type='button' size='sm' variant='ghost' className='ml-auto' onClick={() => void openUrl(keyPage.url)}>
-          <ExternalLinkIcon data-icon='inline-start' />
-          {translate(keyPage.label)}
-        </Button>
+        {service === 'slack' ? null : (
+          <Button type='button' size='sm' variant='ghost' className='ml-auto' onClick={() => void openUrl(keyPage.url)}>
+            <ExternalLinkIcon data-icon='inline-start' />
+            {translate(keyPage.label)}
+          </Button>
+        )}
       </div>
     </form>
   )

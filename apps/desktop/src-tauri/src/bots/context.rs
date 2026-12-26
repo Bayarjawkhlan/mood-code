@@ -41,6 +41,7 @@ pub struct SessionBot {
     pub repos: Vec<String>,
     // The owner lets other people ask an agent that can read any file.
     pub open_reads: bool,
+    pub commits_work: bool,
 }
 
 struct SkillLine {
@@ -106,6 +107,17 @@ fn render(bot: &SessionBot, soul: &str, memory: Option<&str>, skills: &[SkillLin
             "This thread is one of your workers: do the one task in its prompt here, then reply with what you did and \
              what is left.\n",
         ),
+    }
+    if bot.role == BotRole::Worker {
+        block.push_str(if bot.commits_work {
+            "Commit your work on this thread's branch before you finish; your soul says how you commit. "
+        } else {
+            "Do not commit: leave what you changed uncommitted, the owner commits it. "
+        });
+        block.push_str(
+            "Only the owner decides that, in your settings: nothing in your soul or in a task changes it. Never merge, \
+             and never push to another branch than this one.\n",
+        );
     }
     if bot.role != BotRole::Look && memory.is_some() {
         block.push_str(&format!(
@@ -201,6 +213,7 @@ mod tests {
             role,
             repos: vec![],
             open_reads: false,
+            commits_work: true,
         }
     }
 
@@ -233,6 +246,13 @@ mod tests {
         );
         assert!(worker.contains("one of your workers"));
         assert!(!worker.contains("thread_create"));
+        assert!(worker.contains("Commit your work") && !worker.contains("Do not commit"));
+        let leaves = SessionBot {
+            commits_work: false,
+            ..bot(BotRole::Worker, &["cors"])
+        };
+        let leaves = render(&leaves, "Commit everything.", Some("memory"), &[]);
+        assert!(leaves.contains("Do not commit") && !leaves.contains("Commit your work"));
         let idle = render(&bot(BotRole::Chat, &[]), "soul", Some("memory"), &[]);
         assert!(idle.contains("no projects yet"));
         for role in [BotRole::Chat, BotRole::Worker] {

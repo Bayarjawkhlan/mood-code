@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { Alert, View } from 'react-native'
+import { Alert } from 'react-native'
 
 import { type MenuAction, MenuView } from '@expo/ui/community/menu'
 import { useLingui } from '@lingui/react/macro'
@@ -8,7 +8,7 @@ import { CAPABILITY_RUNS_ON, type EnvironmentChoice, type ThreadSummary } from '
 import * as Haptics from 'expo-haptics'
 
 import { Icon } from '@/components/icon'
-import { Txt } from '@/components/text'
+import { MenuLabel } from '@/components/menu-label'
 import { errorMessage, request } from '@/connection/session'
 import { useCapability, useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
@@ -49,7 +49,7 @@ export function EnvironmentMenu({ thread, running }: Props) {
     return {
       id: choice.environmentId ?? LOCAL,
       title: choice.canRun ? title : t`${title} · ${reason}`,
-      attributes: { disabled: !choice.canRun },
+      attributes: { disabled: running || !choice.canRun },
       state: choice.environmentId === current ? 'on' : 'off'
     }
   })
@@ -65,35 +65,18 @@ export function EnvironmentMenu({ thread, running }: Props) {
     }
   }
 
-  const label = (
-    <View
-      accessible
-      accessibilityRole='button'
-      accessibilityLabel={t`Runs on`}
-      accessibilityValue={{ text: name }}
-      accessibilityState={{ disabled: running }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10 }}
-    >
-      <Icon name='desktop' size={13} color={theme.textSecondary} />
-      <Txt variant='meta' tone='secondary' numberOfLines={1} style={{ flexShrink: 1 }}>
-        {running ? t`${name} · change after this turn` : name}
-      </Txt>
-      {running ? null : <Icon name='chevronDown' size={10} color={theme.textSecondary} weight='semibold' />}
-    </View>
-  )
-
-  if (running) return <View style={{ alignSelf: 'flex-start' }}>{label}</View>
-
   return (
-    <View style={{ alignSelf: 'flex-start' }}>
-      <MenuView
-        title={t`Run the agent on`}
-        actions={actions}
-        onPressAction={({ nativeEvent }) => void choose(nativeEvent.event)}
-        colorScheme={theme.scheme}
-      >
-        {label}
-      </MenuView>
-    </View>
+    <MenuView
+      title={running ? t`Change it after this turn` : t`Run the agent on`}
+      actions={actions}
+      onPressAction={({ nativeEvent }) => void choose(nativeEvent.event)}
+      colorScheme={theme.scheme}
+    >
+      <MenuLabel
+        leading={<Icon name='desktop' size={13} color={theme.textSecondary} />}
+        text={name}
+        accessibilityLabel={t`Runs on`}
+      />
+    </MenuView>
   )
 }

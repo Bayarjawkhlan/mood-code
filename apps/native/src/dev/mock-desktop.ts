@@ -1,39 +1,63 @@
 import {
   type ApprovalView,
+  type AutomationBotTrigger,
+  CAPABILITY_AGENT_SETTINGS,
   CAPABILITY_ARCHIVE,
+  CAPABILITY_AUTOMATIONS,
+  CAPABILITY_BOTS,
+  CAPABILITY_COMPOSER,
   CAPABILITY_FILES,
   CAPABILITY_GIT,
   CAPABILITY_INBOX,
+  CAPABILITY_ISSUES,
+  CAPABILITY_JOBS,
   CAPABILITY_NEW_THREAD,
+  CAPABILITY_PROJECTS,
   CAPABILITY_PROMPT_IMAGES,
   CAPABILITY_PULL_REQUESTS,
+  CAPABILITY_PUSH,
+  CAPABILITY_REVIEW_NOTES,
   CAPABILITY_RUNS_ON,
   CAPABILITY_SCHEDULES,
+  CAPABILITY_SEARCH,
   CAPABILITY_SERVER_SETTINGS,
+  CAPABILITY_SESSIONS,
+  CAPABILITY_SIMULATORS,
   CAPABILITY_TERMINAL,
   CAPABILITY_THREADS,
+  CAPABILITY_THREAD_ACTIONS,
+  CAPABILITY_THREAD_CHOICE,
+  CAPABILITY_TURN_CHANGES,
   CAPABILITY_UNREAD,
   CAPABILITY_USAGE,
   CAPABILITY_WORKTREE,
+  CAPABILITY_WORKTREES,
   CLOSE_CODES,
   type ChatItemView,
   type Command,
   type CommandResult,
+  DEFAULT_FILE_SEARCH_LIMIT,
   type Envelope,
   type EnvironmentChoice,
   type Event,
   type InboxView,
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
+  type PromptImage,
+  type PromptRequestView,
   type ProtocolError,
   type ProviderLimitsView,
   type ProviderView,
+  type QuestionView,
+  type QueuedPromptView,
   type ServerSettingsView,
   type SettingChange,
   type SnoozeOption,
   type SubThreadView,
   type TerminalView,
+  type ThreadChoice,
   type ThreadSummary,
+  type TurnStatus,
   type UsageRange,
   type UsageView
 } from '@mood-code/protocol'
@@ -57,9 +81,30 @@ import {
 import { setSocketFactory } from '@/connection/socket'
 import { type DesktopEnd, memorySocketPair, unreachableSocket } from '@/dev/memory-socket'
 import {
+  AGENT_TOGGLES,
+  MORE_ACCOUNTS,
+  agentSettings,
+  answerModels,
+  changeAgentSetting
+} from '@/dev/mock-agent-settings'
+import { PROPOSAL_NOTICES, createMockAutomations, moreSchedules } from '@/dev/mock-automations'
+import { botThreadRefusal, createMockBots } from '@/dev/mock-bots'
+import { answerChanges, nextTurn, turnTotals } from '@/dev/mock-changes'
+import {
+  BUG_REPORT,
+  LATE_SUGGESTION,
+  MOCK_COMMANDS,
+  MOCK_SUGGESTIONS,
+  refusedSlash,
+  searchPaths,
+  threadActionsOf
+} from '@/dev/mock-composer'
+import {
+  ALL_ACTIONS,
   MOCK_APPROVALS,
   MOCK_MACHINE,
   MOCK_PROJECTS,
+  MOCK_QUEUES,
   MOCK_SUBTHREADS,
   STREAM_TEXT,
   mockThreads,
@@ -67,10 +112,17 @@ import {
 } from '@/dev/mock-data'
 import { mockList, mockRead } from '@/dev/mock-files'
 import { answerGit } from '@/dev/mock-git'
+import { createMockIssues } from '@/dev/mock-issues'
+import { createMockJobs } from '@/dev/mock-jobs'
+import { createMockProjects } from '@/dev/mock-projects'
 import { answerPullRequests } from '@/dev/mock-pull-requests'
+import { answerPush } from '@/dev/mock-push'
 import { type MockSchedule, mockInbox, mockRunThread, mockSchedules, scheduleView } from '@/dev/mock-schedules'
+import { createMockSearch } from '@/dev/mock-search'
 import { type MockShell, createMockShell } from '@/dev/mock-shell'
+import { createMockSimulators } from '@/dev/mock-simulators'
 import { randomBytes } from '@/lib/random'
+import { isOnBotPage } from '@/stores/threads'
 
 const LAN_HOST = '192.168.1.20'
 const TAILSCALE_HOST = '100.101.102.103'
@@ -79,7 +131,13 @@ const PAIR_APPROVAL_DELAY_MS = 3500
 
 type Answer = { result: CommandResult } | { error: ProtocolError } | null
 
-type Connection = { send: (event: Event) => void; watching: Set<string> }
+const simulators = createMockSimulators()
+
+type Connection = {
+  send: (event: Event) => void
+  watching: Set<string>
+  simulators: ReturnType<typeof simulators.connect>
+}
 
 type Turn = { timers: ReturnType<typeof setTimeout>[]; assistantId: string | null }
 
@@ -93,11 +151,25 @@ const threads = new Map<string, ThreadSummary>()
 const archived = new Map<string, ThreadSummary>()
 const transcripts = new Map<string, ChatItemView[]>()
 const approvals = new Map<string, ApprovalView[]>()
+const questions = new Map<string, QuestionView[]>()
 const subThreads = new Map<string, SubThreadView[]>()
-const queues = new Map<string, string[]>()
+const queues = new Map<string, QueuedPromptView[]>()
+const promptImages = new Map<string, PromptImage[]>()
+const choices = new Map<string, ThreadChoice>()
+// A new epoch tells the phone that items it already has are gone.
+const epochs = new Map<string, string>()
 const turns = new Map<string, Turn>()
 const terminals = new Map<string, Terminal>()
+const NO_REPO_PROJECT = 'p-ledger'
+let bots: ReturnType<typeof createMockBots> | null = null
+let jobs: ReturnType<typeof createMockJobs> | null = null
+let issues: ReturnType<typeof createMockIssues> | null = null
+let automations: ReturnType<typeof createMockAutomations> | null = null
+let projectDesk: ReturnType<typeof createMockProjects> | null = null
+let search: ReturnType<typeof createMockSearch> | null = null
+let projects = MOCK_PROJECTS
 let schedules: MockSchedule[] = []
+let schedulesPaused = false
 let inbox: InboxView | null = null
 let counter = 0
 let seeded = false
@@ -114,7 +186,7 @@ function seed() {
     { kind: 'user', id: 'audit-u1', text: 'Run the schedule "Weekday repo audit".', imageCount: 0 },
     { kind: 'assistant', id: 'audit-a1', text: 'Checking for dependencies with known advisories first.' }
   ])
-  schedules = mockSchedules(now)
+  schedules = [...mockSchedules(now), ...moreSchedules(now)]
   const sample = threads.values().next().value
   if (sample) {
     const old = now - 9 * 24 * 60 * 60 * 1000
@@ -129,10 +201,97 @@ function seed() {
       lastActivityAt: old,
       settledAt: old
     })
+    transcripts.set('thr-archived', [
+      { kind: 'user', id: 'arch-u1', text: 'Try to sync two databases over a file on a shared disk.', imageCount: 0 },
+      {
+        kind: 'assistant',
+        id: 'arch-a1',
+        text: 'It works for one writer. With two, the lock file is lost on some disks.'
+      },
+      { kind: 'user', id: 'arch-u2', text: 'Then we drop the spike and go over the relay.', imageCount: 0 }
+    ])
   }
   for (const [id, items] of Object.entries(mockTranscripts())) transcripts.set(id, items)
   for (const [id, list] of Object.entries(MOCK_APPROVALS)) approvals.set(id, list)
   for (const [id, list] of Object.entries(MOCK_SUBTHREADS)) subThreads.set(id, list)
+  for (const [id, list] of Object.entries(MOCK_QUEUES)) queues.set(id, list)
+  bots = createMockBots({
+    threads,
+    transcripts,
+    approvals,
+    questions,
+    broadcast,
+    update: updateThread,
+    runTurn: runRequest,
+    nextId
+  })
+  jobs = createMockJobs({ threads, broadcast, transcript: (threadId) => transcripts.get(threadId) ?? [] })
+  issues = createMockIssues(jobs)
+  for (const { threadId, proposalId, text } of PROPOSAL_NOTICES)
+    transcripts.set(threadId, [
+      ...(transcripts.get(threadId) ?? []),
+      { kind: 'notice', id: `notice-${proposalId}`, tone: 'info', text, proposal: { id: proposalId, status: 'asking' } }
+    ])
+  automations = createMockAutomations({
+    all: () => schedules,
+    put: putSchedules,
+    run: runSchedule,
+    isPaused: () => schedulesPaused,
+    setPaused: (paused) => {
+      schedulesPaused = paused
+      putSchedules(schedules)
+    },
+    environments: MOCK_ENVIRONMENTS,
+    nextId,
+    botTriggers,
+    proposalChanged: (threadId, proposalId, status) => {
+      const item = transcripts.get(threadId)?.find(({ id }) => id === `notice-${proposalId}`)
+      if (item?.kind === 'notice') replace(threadId, { ...item, proposal: { id: proposalId, status } })
+    }
+  })
+  projectDesk = createMockProjects({
+    projects: () => projects,
+    put: (next) => {
+      projects = next
+      broadcast({ type: 'projectsChanged', projects })
+    },
+    threads,
+    updateThread,
+    broadcast,
+    environments: MOCK_ENVIRONMENTS,
+    nextId
+  })
+  search = createMockSearch({
+    threads,
+    archived,
+    transcripts,
+    subThreads,
+    addThread: (seed, items) => {
+      const id = nextId('t')
+      const thread: ThreadSummary = {
+        projectId: null,
+        status: 'idle',
+        turnStartedAt: null,
+        lastActivityAt: Date.now(),
+        unread: false,
+        pinned: false,
+        snoozedUntil: null,
+        settledAt: null,
+        pendingApprovals: 0,
+        queued: 0,
+        subThreadsRunning: 0,
+        limit: null,
+        preview: 'Imported.',
+        actions: threadActionsOf(seed.agent, false),
+        ...seed,
+        id
+      }
+      threads.set(id, thread)
+      transcripts.set(id, items)
+      broadcast({ type: 'threadCreated', thread })
+      return id
+    }
+  })
   const shell = createMockShell('mood-code')
   terminals.set('term-1', { terminalId: 'term-1', title: 'Terminal 1', cols: 80, rows: 24, projectId: 'p-mood', shell })
 }
@@ -143,19 +302,41 @@ function broadcast(event: Event, threadId?: string) {
   for (const connection of connections) {
     if (!threadId || connection.watching.has(threadId)) connection.send(event)
   }
-  if (event.type === 'threadCreated' || event.type === 'threadUpdated' || event.type === 'threadRemoved') syncInbox()
+  if (event.type === 'jobsChanged') syncInbox()
+  if (event.type === 'threadCreated' || event.type === 'threadUpdated' || event.type === 'threadRemoved') {
+    syncInbox()
+    bots?.sync()
+  }
 }
 
 function syncInbox() {
-  const next = mockInbox(threads.values())
+  const next = mockInbox(threads.values(), jobs?.needsYou())
   if (inbox !== null && JSON.stringify(inbox) === JSON.stringify(next)) return
   inbox = next
   broadcast({ type: 'inboxChanged', inbox: next })
 }
 
+function putSchedules(next: MockSchedule[]) {
+  schedules = next
+  broadcast({
+    type: 'schedulesChanged',
+    schedules: schedules.map(scheduleView),
+    ...(schedulesPaused && { allPaused: true })
+  })
+}
+
 function changeSchedule(id: string, change: (schedule: MockSchedule) => MockSchedule) {
-  schedules = schedules.map((schedule) => (schedule.id === id ? change(schedule) : schedule))
-  broadcast({ type: 'schedulesChanged', schedules: schedules.map(scheduleView) })
+  putSchedules(schedules.map((schedule) => (schedule.id === id ? change(schedule) : schedule)))
+}
+
+function botTriggers(): AutomationBotTrigger[] {
+  const listed = bots?.answer({ type: 'listBots' })
+  if (!listed || !('result' in listed) || listed.result.type !== 'listBots') return []
+  return listed.result.bots.flatMap(({ id, name }) => {
+    const home = bots?.answer({ type: 'getBotHome', botId: id })
+    if (!home || !('result' in home) || home.result.type !== 'getBotHome') return []
+    return home.result.home.triggers.map((trigger) => ({ botId: id, botName: name, trigger }))
+  })
 }
 
 function runSchedule(schedule: MockSchedule) {
@@ -256,28 +437,79 @@ function stream(threadId: string, itemId: string, text: string, startMs: number,
   return at + 100
 }
 
-function endTurn(threadId: string, status: 'done' | 'stopped', preview: string) {
+function endTurn(threadId: string, status: TurnStatus, preview: string, isLimit = false) {
   const turn = turns.get(threadId)
   for (const timer of turn?.timers ?? []) clearTimeout(timer)
   turns.delete(threadId)
   const thread = threads.get(threadId)
   const durationMs = thread?.turnStartedAt ? Date.now() - thread.turnStartedAt : null
-  broadcast({ type: 'turnEnded', threadId, status, durationMs, costUsd: 0.04 }, threadId)
   if (thread?.turnSubThreads) {
     const { turnSubThreads: _ended, ...rest } = thread
     threads.set(threadId, rest)
   }
-  const queue = queues.get(threadId) ?? []
-  const next = queue.shift()
+  const [next, ...queue] = queues.get(threadId) ?? []
+  setQueue(threadId, queue)
+  const prompt = transcripts.get(threadId)?.findLast((item) => item.kind === 'user')
+  if (prompt?.kind === 'user') {
+    const isRepo = thread?.projectId !== NO_REPO_PROJECT
+    setTimeout(
+      () =>
+        replace(threadId, {
+          ...prompt,
+          actions: ALL_ACTIONS,
+          ...(isRepo && { turnChanges: turnTotals(nextTurn()) })
+        }),
+      700
+    )
+  }
   updateThread(threadId, {
     status: 'idle',
     turnStartedAt: null,
     lastActivityAt: Date.now(),
     queued: queue.length,
-    preview
+    preview,
+    limit: isLimit ? { resetsAt: Date.now() + 95 * 60_000 } : null
   })
-  if (next !== undefined) setTimeout(() => runTurn(threadId, next), 400)
+  broadcast({ type: 'turnEnded', threadId, status, durationMs, costUsd: 0.04 })
+  if (next) setTimeout(() => runTurn(threadId, next.text, next.imageCount), 1200)
 }
+
+function setQueue(threadId: string, queue: QueuedPromptView[]) {
+  queues.set(threadId, queue)
+  broadcast({ type: 'queueChanged', threadId, queue }, threadId)
+}
+
+function changeQueue(threadId: string, queue: QueuedPromptView[]) {
+  setQueue(threadId, queue)
+  updateThread(threadId, { queued: queue.length })
+}
+
+const BOT_CHOICE: ThreadChoice = {
+  providerId: 'claude:default',
+  model: 'claude-opus-5-5',
+  effort: 'high',
+  access: 'auto'
+}
+
+function choiceOf(thread: ThreadSummary): ThreadChoice {
+  if (thread.bot) return choices.get(thread.id) ?? BOT_CHOICE
+  const isClaude = thread.agent === 'claude'
+  const fallback: ThreadChoice = isClaude
+    ? { providerId: 'claude:default', model: 'claude-opus-5-5', effort: 'high', access: 'autoEdits' }
+    : { providerId: 'codex:default', model: 'gpt-5.5-codex', effort: null, access: 'supervised' }
+  return choices.get(thread.id) ?? fallback
+}
+
+function sendPrompt(thread: ThreadSummary, text: string, images: PromptImage[]): 'sent' | 'queued' {
+  if (thread.status === 'running' || thread.status === 'waitingApproval') {
+    changeQueue(thread.id, [...(queues.get(thread.id) ?? []), { id: nextId('q'), text, imageCount: images.length }])
+    return 'queued'
+  }
+  setTimeout(() => runTurn(thread.id, text, images.length, images))
+  return 'sent'
+}
+
+const refuse = (message: string): Answer => ({ error: { code: 'invalidState', message, retryable: false } })
 
 function reply(text: string) {
   const lower = text.toLowerCase()
@@ -287,14 +519,31 @@ function reply(text: string) {
   return `On it. I read the relevant files and made the change.\n\n- Updated \`src/features/workspace/store.ts\`\n- Added a migration for the old shape\n\nRun \`pnpm check-types\` to confirm.`
 }
 
-function runTurn(threadId: string, text: string, imageCount = 0) {
+const runRequest = (threadId: string, text: string, request?: PromptRequestView) =>
+  setTimeout(() => runTurn(threadId, text, 0, [], request), 300)
+
+function runTurn(
+  threadId: string,
+  text: string,
+  imageCount = 0,
+  images: PromptImage[] = [],
+  request?: PromptRequestView
+) {
+  const promptId = nextId('user')
+  const unnamed = threads.get(threadId)
+  if (unnamed?.bot?.role === 'chat' && unnamed.title === '') {
+    const named = { ...unnamed, title: text.split(/\s+/).slice(0, 7).join(' ') }
+    threads.set(threadId, named)
+    broadcast({ type: 'threadCreated', thread: named })
+  }
+  if (images.length > 0) promptImages.set(promptId, images)
   updateThread(threadId, {
     status: 'running',
     turnStartedAt: Date.now(),
     lastActivityAt: Date.now(),
     preview: text.slice(0, 80)
   })
-  append(threadId, { kind: 'user', id: nextId('user'), text, imageCount })
+  append(threadId, { kind: 'user', id: promptId, text, imageCount, ...(request && { request }) })
   const toolId = nextId('tool')
   later(threadId, 700, () =>
     append(threadId, {
@@ -322,7 +571,9 @@ function runTurn(threadId: string, text: string, imageCount = 0) {
   turnFor(threadId).assistantId = assistantId
   later(threadId, 1500, () => append(threadId, { kind: 'assistant', id: assistantId, text: '' }))
   const answer = reply(text)
-  stream(threadId, assistantId, answer, 1600, () => endTurn(threadId, 'done', answer.slice(0, 90)))
+  const isLimit = /\blimit\b/i.test(text)
+  const status = isLimit || /\bfail\b/i.test(text) ? 'failed' : 'done'
+  stream(threadId, assistantId, answer, 1600, () => endTurn(threadId, status, answer.slice(0, 90), isLimit))
 }
 
 function runSeededStream(threadId: string) {
@@ -458,25 +709,36 @@ let serverSettings: ServerSettingsView = {
       plan: null,
       canSignIn: true,
       canSignOut: false
-    }
+    },
+    ...MORE_ACCOUNTS
   ],
-  toggles: MOCK_TOGGLES.map((key) => ({ key, value: key !== 'commitEditFirst' && key !== 'autoSettle' }))
+  toggles: [
+    ...MOCK_TOGGLES.map((key) => ({ key, value: key !== 'commitEditFirst' && key !== 'autoSettle' })),
+    ...Object.entries(AGENT_TOGGLES).map(([key, value]) => ({ key, value }))
+  ],
+  agents: agentSettings()
 }
 
-function changeSetting(change: SettingChange): ServerSettingsView | null {
+function changeSetting(change: SettingChange): ServerSettingsView | Answer {
   switch (change.setting) {
     case 'access':
       return { ...serverSettings, access: change.access }
     case 'defaultModel':
       return { ...serverSettings, defaultModel: change.pick ?? null }
     case 'toggle':
-      if (!MOCK_TOGGLES.includes(change.key)) return null
+      if (!serverSettings.toggles.some(({ key }) => key === change.key))
+        return refuse('That setting is not known here.')
       return {
         ...serverSettings,
         toggles: serverSettings.toggles.map((toggle) =>
           toggle.key === change.key ? { ...toggle, value: change.value } : toggle
         )
       }
+    default: {
+      const refused = changeAgentSetting(change)
+      serverSettings = { ...serverSettings, agents: agentSettings() }
+      return refused ?? serverSettings
+    }
   }
 }
 
@@ -532,17 +794,20 @@ function cleanPath(path: string): string | null {
   return parts.includes('..') ? null : parts.join('/')
 }
 
-function answer(command: Command, connection: Connection): Answer {
+function answer(command: Command, connection: Connection): Answer | Promise<Answer> {
+  const refusal = 'threadId' in command ? botThreadRefusal(command, threads.get(command.threadId ?? '')) : null
+  if (refusal) return refusal
   switch (command.type) {
     case 'hello':
       return null
     case 'ping':
       return { result: { type: 'ping', serverTime: Date.now() } }
     case 'listProjects':
-      return { result: { type: 'listProjects', projects: MOCK_PROJECTS } }
+      return { result: { type: 'listProjects', projects } }
     case 'listThreads': {
       const list = [...threads.values()].filter(
         (thread) =>
+          !isOnBotPage(thread) &&
           (!command.projectId || thread.projectId === command.projectId) &&
           (!command.statuses || command.statuses.includes(thread.status))
       )
@@ -571,6 +836,7 @@ function answer(command: Command, connection: Connection): Answer {
           type: 'getThread',
           thread,
           approvals: approvals.get(thread.id) ?? [],
+          questions: questions.get(thread.id) ?? [],
           queued: thread.queued,
           subThreads: subThreads.get(thread.id) ?? []
         }
@@ -581,10 +847,28 @@ function answer(command: Command, connection: Connection): Answer {
       const items = transcripts.get(key)
       if (!items) return notFound(`transcript ${key}`)
       const limit = Math.min(command.limit ?? 50, 200)
-      const end = command.before ? items.findIndex((item) => item.id === command.before) : items.length
-      if (end === -1) return { error: { code: 'staleCursor', message: 'cursor not found', retryable: false } }
-      const start = Math.max(0, end - limit)
-      return { result: { type: 'getTranscript', items: items.slice(start, end), hasMore: start > 0, epoch: 'mock-1' } }
+      const from = command.around ?? command.after ?? command.before
+      const at = items.findIndex((item) => item.id === from)
+      if (from !== undefined && at === -1)
+        return { error: { code: 'staleCursor', message: 'cursor not found', retryable: false } }
+      const start =
+        from === undefined
+          ? Math.max(0, items.length - limit)
+          : command.around !== undefined
+            ? Math.max(0, at - Math.floor(limit / 2))
+            : command.after !== undefined
+              ? at + 1
+              : Math.max(0, at - limit)
+      const end = command.before !== undefined ? at : Math.min(items.length, start + limit)
+      return {
+        result: {
+          type: 'getTranscript',
+          items: items.slice(start, end),
+          hasMore: start > 0,
+          ...(end < items.length && command.before === undefined && { hasNewer: true }),
+          epoch: epochs.get(key) ?? 'mock-1'
+        }
+      }
     }
     case 'watchThread':
       connection.watching.add(command.threadId)
@@ -596,18 +880,14 @@ function answer(command: Command, connection: Connection): Answer {
     case 'sendPrompt': {
       const thread = threads.get(command.threadId)
       if (!thread) return notFound(`thread ${command.threadId}`)
-      if (thread.status === 'running' || thread.status === 'waitingApproval') {
-        const queue = queues.get(thread.id) ?? []
-        queue.push(command.text)
-        queues.set(thread.id, queue)
-        updateThread(thread.id, { queued: queue.length })
-        return { result: { type: 'sendPrompt', disposition: 'queued' } }
+      const refused = refusedSlash(command.text)
+      if (refused !== null) return { error: { code: 'badRequest', message: refused, retryable: false } }
+      return {
+        result: { type: 'sendPrompt', disposition: sendPrompt(thread, command.text, command.images ?? []) }
       }
-      setTimeout(() => runTurn(thread.id, command.text, command.images?.length ?? 0))
-      return { result: { type: 'sendPrompt', disposition: 'sent' } }
     }
     case 'newThreadOptions': {
-      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      const project = projects.find((candidate) => candidate.id === command.projectId)
       if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
       return {
         result: {
@@ -619,8 +899,10 @@ function answer(command: Command, connection: Connection): Answer {
       }
     }
     case 'startThread': {
-      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      const project = projects.find((candidate) => candidate.id === command.projectId)
       if (command.projectId !== undefined && !project) return notFound(`project ${command.projectId}`)
+      const refused = refusedSlash(command.text)
+      if (refused !== null) return { error: { code: 'badRequest', message: refused, retryable: false } }
       const agent = MOCK_PROVIDERS.find((provider) => provider.id === command.choice?.providerId)?.agent ?? 'claude'
       const id = nextId('t')
       const words = command.text.split(/\s+/).slice(0, 6)
@@ -640,7 +922,8 @@ function answer(command: Command, connection: Connection): Answer {
         queued: 0,
         subThreadsRunning: 0,
         limit: null,
-        preview: command.text.slice(0, 80)
+        preview: command.text.slice(0, 80),
+        actions: threadActionsOf(agent, false)
       }
       threads.set(id, thread)
       transcripts.set(id, [])
@@ -692,21 +975,39 @@ function answer(command: Command, connection: Connection): Answer {
           id: toolId,
           name: approval.tool,
           detail: approval.detail,
-          output:
-            'Your keypair was generated successfully\nPrivate: ~/.tauri/mood-code.key (keep it secret)\nPublic: dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk=',
+          output: threads.get(threadId)?.bot
+            ? ' Test Files  1 passed (1)\n      Tests  50 passed (50)'
+            : 'Your keypair was generated successfully\nPrivate: ~/.tauri/mood-code.key (keep it secret)\nPublic: dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk=',
           outputTruncated: false,
           isError: false
         })
       )
       const assistantId = nextId('assistant')
       later(threadId, 1800, () => append(threadId, { kind: 'assistant', id: assistantId, text: '' }))
-      const text =
-        'Generated the new key. Next, replace `TAURI_SIGNING_PRIVATE_KEY` in the GitHub secrets with the contents of `~/.tauri/mood-code.key`, and the public key in `tauri.conf.json` is already updated.'
-      stream(threadId, assistantId, text, 1900, () => endTurn(threadId, 'done', 'Generated the new signing key.'))
+      const isBots = threads.get(threadId)?.bot !== undefined
+      const text = isBots
+        ? 'It passed 50 times in a row, so the fake clock fixes it.'
+        : 'Generated the new key. Next, replace `TAURI_SIGNING_PRIVATE_KEY` in the GitHub secrets with the contents of `~/.tauri/mood-code.key`, and the public key in `tauri.conf.json` is already updated.'
+      stream(threadId, assistantId, text, 1900, () => endTurn(threadId, 'done', text.slice(0, 90)))
       return { result: { type: 'answerApproval' } }
     }
-    case 'answerQuestion':
-      return { error: { code: 'notFound', message: 'The mock desktop asks no questions.', retryable: false } }
+    case 'answerQuestion': {
+      const { threadId, requestId } = command
+      const list = questions.get(threadId) ?? []
+      if (!list.some((question) => question.requestId === requestId))
+        return refuse('That question was already answered.')
+      questions.set(
+        threadId,
+        list.filter((question) => question.requestId !== requestId)
+      )
+      broadcast({ type: 'questionResolved', threadId, requestId }, threadId)
+      updateThread(threadId, { status: 'running', pendingQuestions: 0, turnStartedAt: Date.now() })
+      const assistantId = nextId('assistant')
+      const text = `Understood: ${command.answers.join(', ')}. Both items are on the board now.`
+      later(threadId, 600, () => append(threadId, { kind: 'assistant', id: assistantId, text: '' }))
+      stream(threadId, assistantId, text, 700, () => endTurn(threadId, 'done', text))
+      return { result: { type: 'answerQuestion' } }
+    }
     case 'getSnoozeOptions':
       return { result: { type: 'getSnoozeOptions', options: snoozeOptions() } }
     case 'snooze':
@@ -747,7 +1048,7 @@ function answer(command: Command, connection: Connection): Answer {
       return { result: { type: 'getServerSettings', settings: serverSettings } }
     case 'setServerSetting': {
       const next = changeSetting(command.change)
-      if (!next) return { error: { code: 'badRequest', message: 'not allowed', retryable: false } }
+      if (next === null || 'error' in next || 'result' in next) return next
       serverSettings = next
       broadcast({ type: 'serverSettingsChanged', settings: next })
       return { result: { type: 'setServerSetting', settings: next } }
@@ -766,9 +1067,15 @@ function answer(command: Command, connection: Connection): Answer {
     case 'actOnPullRequest':
       return answerPullRequests(command)
     case 'getInbox':
-      return { result: { type: 'getInbox', inbox: inbox ?? mockInbox(threads.values()) } }
+      return { result: { type: 'getInbox', inbox: inbox ?? mockInbox(threads.values(), jobs?.needsYou()) } }
     case 'listSchedules':
-      return { result: { type: 'listSchedules', schedules: schedules.map(scheduleView) } }
+      return {
+        result: {
+          type: 'listSchedules',
+          schedules: schedules.map(scheduleView),
+          ...(schedulesPaused && { allPaused: true })
+        }
+      }
     case 'getScheduleHistory': {
       const schedule = schedules.find((candidate) => candidate.id === command.scheduleId)
       if (!schedule) return notFound(`schedule ${command.scheduleId}`)
@@ -817,7 +1124,7 @@ function answer(command: Command, connection: Connection): Answer {
         }
       }
     case 'terminalOpen': {
-      const project = MOCK_PROJECTS.find((candidate) => candidate.id === command.projectId)
+      const project = projects.find((candidate) => candidate.id === command.projectId)
       if (!project) return notFound(`project ${command.projectId}`)
       const terminalId = nextId('term')
       const count = [...terminals.values()].filter((terminal) => terminal.projectId === project.id).length
@@ -888,6 +1195,274 @@ function answer(command: Command, connection: Connection): Answer {
     case 'appUpdate':
     case 'desktopUnpair':
       return { error: { code: 'badRequest', message: 'Only a paired desktop can do that.', retryable: false } }
+    case 'listComposerCommands':
+      return { result: { type: 'listComposerCommands', commands: MOCK_COMMANDS } }
+    case 'readComposerCommand':
+      return { result: { type: 'readComposerCommand', text: BUG_REPORT } }
+    case 'searchFiles': {
+      const isNoProject = command.target.type === 'newThread' && command.target.projectId === undefined
+      const found = isNoProject
+        ? { files: [], hasMore: false }
+        : searchPaths(command.query, command.limit ?? DEFAULT_FILE_SEARCH_LIMIT)
+      return { result: { type: 'searchFiles', ...found } }
+    }
+    case 'getSuggestedPrompts': {
+      const { threadId } = command
+      if (threads.get(threadId)?.agent !== 'claude' || !transcripts.get(threadId)?.length)
+        return { result: { type: 'getSuggestedPrompts', prompts: [] } }
+      setTimeout(
+        () =>
+          broadcast(
+            { type: 'suggestedPromptsChanged', threadId, prompts: [LATE_SUGGESTION, ...MOCK_SUGGESTIONS] },
+            threadId
+          ),
+        2500
+      )
+      return { result: { type: 'getSuggestedPrompts', prompts: MOCK_SUGGESTIONS } }
+    }
+    case 'listQueued':
+      return { result: { type: 'listQueued', queue: queues.get(command.threadId) ?? [] } }
+    case 'editQueued':
+    case 'removeQueued':
+    case 'moveQueued':
+    case 'sendQueuedNow': {
+      const { threadId, queuedId } = command
+      const queue = queues.get(threadId) ?? []
+      const item = queue.find((candidate) => candidate.id === queuedId)
+      if (!item)
+        return {
+          error: { code: 'notFound', message: 'That prompt was already sent or removed.', retryable: false }
+        }
+      const others = queue.filter((candidate) => candidate !== item)
+      if (command.type === 'editQueued') {
+        const refused = refusedSlash(command.text)
+        if (refused !== null) return { error: { code: 'badRequest', message: refused, retryable: false } }
+        changeQueue(
+          threadId,
+          queue.map((candidate) => (candidate === item ? { ...item, text: command.text } : candidate))
+        )
+        return { result: { type: 'editQueued' } }
+      }
+      if (command.type === 'removeQueued') {
+        changeQueue(threadId, others)
+        return { result: { type: 'removeQueued' } }
+      }
+      if (command.type === 'moveQueued') {
+        const at = others.findIndex((candidate) => candidate.id === command.beforeId)
+        changeQueue(threadId, at === -1 ? [...others, item] : others.toSpliced(at, 0, item))
+        return { result: { type: 'moveQueued' } }
+      }
+      changeQueue(threadId, [item, ...others])
+      append(threadId, { kind: 'notice', id: nextId('notice'), text: 'Stopped by you.', tone: 'info' })
+      endTurn(threadId, 'stopped', 'Stopped.')
+      return { result: { type: 'sendQueuedNow' } }
+    }
+    case 'getThreadChoice': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      return {
+        result: {
+          type: 'getThreadChoice',
+          choice: choiceOf(thread),
+          providers: MOCK_PROVIDERS.filter((provider) => provider.agent === thread.agent),
+          canChangeAccess: thread.scheduleId === undefined
+        }
+      }
+    }
+    case 'setThreadChoice': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const choice = { ...choiceOf(thread), ...command.model, ...(command.access && { access: command.access }) }
+      choices.set(thread.id, choice)
+      broadcast({ type: 'threadChoiceChanged', threadId: thread.id, choice }, thread.id)
+      return { result: { type: 'setThreadChoice', choice } }
+    }
+    case 'getChanges':
+    case 'getChangePatch': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      return answerChanges(command, thread.projectId !== NO_REPO_PROJECT)
+    }
+    case 'sendReviewNotes': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const text = command.notes
+        .map((note) => {
+          const lines = note.from === note.to ? `${note.from}` : `${note.from}-${note.to}`
+          return `${note.path}:${lines}\n${note.quote.map((line) => `> ${line}`).join('\n')}\n${note.text}`
+        })
+        .join('\n\n')
+      return { result: { type: 'sendReviewNotes', disposition: sendPrompt(thread, text, []) } }
+    }
+    case 'renameThread':
+      if (!threads.has(command.threadId)) return notFound(`thread ${command.threadId}`)
+      updateThread(command.threadId, { title: command.title })
+      return { result: { type: 'renameThread', title: command.title } }
+    case 'pinThread':
+      if (!threads.has(command.threadId)) return notFound(`thread ${command.threadId}`)
+      updateThread(command.threadId, { pinned: command.pinned })
+      return { result: { type: 'pinThread' } }
+    case 'forkThread': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      const items = transcripts.get(thread.id) ?? []
+      const start = items.findIndex((item) => item.id === command.itemId)
+      const next = items.findIndex((item, index) => index > start && item.kind === 'user')
+      const kept = start === -1 || next === -1 ? items : items.slice(0, next)
+      const { turnSubThreads: _running, ...rest } = thread
+      const id = nextId('t-fork')
+      const copy: ThreadSummary = {
+        ...rest,
+        id,
+        title: `${thread.title} (fork)`,
+        status: 'idle',
+        turnStartedAt: null,
+        lastActivityAt: Date.now(),
+        pinned: false,
+        queued: 0,
+        subThreadsRunning: 0,
+        pendingApprovals: 0
+      }
+      threads.set(id, copy)
+      transcripts.set(id, kept)
+      broadcast({ type: 'threadCreated', thread: copy })
+      return { result: { type: 'forkThread', threadId: id } }
+    }
+    case 'rewindThread': {
+      const thread = threads.get(command.threadId)
+      if (!thread) return notFound(`thread ${command.threadId}`)
+      if (thread.status === 'running') return refuse('Stop the current turn to rewind.')
+      const items = transcripts.get(thread.id) ?? []
+      const at = items.findIndex((item) => item.id === command.itemId)
+      const item = items[at]
+      if (item?.kind !== 'user') return notFound(`prompt ${command.itemId}`)
+      if (thread.agent !== 'claude')
+        return { result: { type: 'rewindThread', prompt: null, filesRestored: true, filesProblem: null } }
+      transcripts.set(thread.id, items.slice(0, at))
+      const epoch = nextId('epoch')
+      epochs.set(thread.id, epoch)
+      setTimeout(() => {
+        broadcast({ type: 'transcriptReset', threadId: thread.id, epoch }, thread.id)
+        updateThread(thread.id, { lastActivityAt: Date.now() })
+      })
+      const images = promptImages.get(item.id) ?? []
+      const filesProblem =
+        command.restoreFiles && thread.id === 't-branch' ? 'src/branch.ts changed while it was restored.' : null
+      return {
+        result: {
+          type: 'rewindThread',
+          prompt: item.request ? null : { text: item.text, images, imagesOmitted: item.imageCount - images.length },
+          filesRestored: command.restoreFiles && filesProblem === null,
+          filesProblem
+        }
+      }
+    }
+    case 'listBots':
+    case 'listBotThreads':
+    case 'getBotHome':
+    case 'getBotPicture':
+    case 'openBotChat':
+    case 'setBotPaused':
+    case 'setBotMuted':
+    case 'markBotUnread':
+    case 'startBotSuggestion':
+    case 'dismissBotSuggestion':
+    case 'lookAroundNow':
+    case 'answerBotTrigger':
+    case 'setBotTriggerEnabled':
+    case 'setBotItemDone':
+    case 'handOverBotItem':
+      return bots?.answer(command) ?? notFound('bots')
+    case 'getJobBoard':
+    case 'listFinishedJobs':
+    case 'searchJobs':
+    case 'getJob':
+    case 'getJobReport':
+    case 'getJobChanges':
+    case 'getJobChangePatch':
+    case 'getJobOptions':
+    case 'readJobList':
+    case 'addJobs':
+    case 'addJobFromThread':
+    case 'addJobFollowUps':
+    case 'copyJob':
+    case 'editJob':
+    case 'getJobWhen':
+    case 'queueJob':
+    case 'previewJob':
+    case 'actOnJob':
+    case 'undoJobMove':
+    case 'previewJobsMerge':
+    case 'mergeJobs':
+    case 'cancelJobsMerge':
+    case 'undoJobsMerge':
+    case 'keepJobsMerge':
+    case 'setJobFactory':
+    case 'dismissJobsAway':
+      return jobs?.answer(command) ?? notFound('jobs')
+    case 'getIssueSources':
+    case 'listIssues':
+    case 'listIssueLabels':
+    case 'getIssue':
+    case 'addJobsFromIssues':
+      return issues?.answer(command) ?? notFound('issues')
+    case 'listAutomationTemplates':
+    case 'newAutomationDraft':
+    case 'createAutomation':
+    case 'testAutomation':
+    case 'reviewAutomation':
+    case 'getAutomation':
+    case 'saveAutomation':
+    case 'duplicateAutomation':
+    case 'deleteAutomation':
+    case 'setSchedulesPaused':
+    case 'listBotTriggers':
+    case 'answerAutomationImprovement':
+    case 'setAutomationSuggests':
+    case 'getAutomationProposal':
+    case 'answerAutomationProposal':
+      return automations?.answer(command) ?? notFound('automations')
+    case 'getProject':
+    case 'getProjectPicture':
+    case 'listFolders':
+    case 'addProject':
+    case 'changeProject':
+    case 'previewProjectRemoval':
+    case 'removeProject':
+    case 'listWorktrees':
+    case 'previewWorktreeRemoval':
+    case 'removeWorktree':
+    case 'keepWorktree':
+    case 'previewWorktreeMerge':
+    case 'mergeWorktree':
+    case 'mergeIntoParent':
+    case 'bringBackWorktree':
+      return projectDesk?.answer(command) ?? notFound('projects')
+    case 'searchThreads':
+    case 'searchInFiles':
+    case 'cancelSearchInFiles':
+    case 'searchSessions':
+    case 'getSession':
+    case 'importSession':
+      return search?.answer(command) ?? notFound('search')
+    case 'listAccountModels':
+    case 'setAccountModel':
+      return answerModels(command)
+    case 'listSimulators':
+    case 'openSimulator':
+    case 'shutDownSimulator':
+    case 'watchSimulator':
+    case 'unwatchSimulator':
+    case 'sendSimulatorInput':
+      return connection.simulators.answer(command)
+    case 'registerPush':
+    case 'unregisterPush':
+    case 'getPush':
+    case 'openPush':
+    case 'setAppActive':
+      return answerPush(command, jobs?.needsYou()[0]?.id)
+    default:
+      return { error: { code: 'unknownCommand', message: 'The demo desktop does not do that yet.', retryable: false } }
   }
 }
 
@@ -899,12 +1474,15 @@ function serve(end: DesktopEnd) {
   const send = (envelope: Envelope) => {
     if (ciphers && !closed) end.send(ciphers.sealer.seal(utf8Encode(JSON.stringify(envelope))))
   }
+  const sendEvent = (event: Event) => send({ protocolVersion: PROTOCOL_VERSION, kind: 'event', event })
   const connection: Connection = {
-    send: (event) => send({ protocolVersion: PROTOCOL_VERSION, kind: 'event', event }),
-    watching: new Set()
+    send: sendEvent,
+    watching: new Set(),
+    simulators: simulators.connect(sendEvent)
   }
   end.onClose(() => {
     closed = true
+    connection.simulators.stop()
     connections.delete(connection)
   })
 
@@ -982,7 +1560,23 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_PULL_REQUESTS,
                 CAPABILITY_GIT,
                 CAPABILITY_INBOX,
-                CAPABILITY_SCHEDULES
+                CAPABILITY_SCHEDULES,
+                CAPABILITY_COMPOSER,
+                CAPABILITY_THREAD_CHOICE,
+                CAPABILITY_TURN_CHANGES,
+                CAPABILITY_REVIEW_NOTES,
+                CAPABILITY_THREAD_ACTIONS,
+                CAPABILITY_BOTS,
+                CAPABILITY_JOBS,
+                CAPABILITY_ISSUES,
+                CAPABILITY_AUTOMATIONS,
+                CAPABILITY_PROJECTS,
+                CAPABILITY_WORKTREES,
+                CAPABILITY_SEARCH,
+                CAPABILITY_SESSIONS,
+                CAPABILITY_SIMULATORS,
+                CAPABILITY_AGENT_SETTINGS,
+                CAPABILITY_PUSH
               ],
               desktopReady: true,
               serverTime: Date.now()
@@ -991,19 +1585,20 @@ function serve(end: DesktopEnd) {
         })
         return
       }
-      const outcome = answer(envelope.command, connection)
-      if (!outcome) return
       const id = envelope.id
-      setTimeout(
-        () =>
-          send({
-            protocolVersion: PROTOCOL_VERSION,
-            kind: 'reply',
-            id,
-            outcome: 'result' in outcome ? { status: 'ok', ...outcome } : { status: 'error', ...outcome }
-          }),
-        40 + Math.floor(randomBytes(1)[0] ?? 0) / 4
-      )
+      void Promise.resolve(answer(envelope.command, connection)).then((outcome) => {
+        if (!outcome) return
+        setTimeout(
+          () =>
+            send({
+              protocolVersion: PROTOCOL_VERSION,
+              kind: 'reply',
+              id,
+              outcome: 'result' in outcome ? { status: 'ok', ...outcome } : { status: 'error', ...outcome }
+            }),
+          40 + Math.floor(randomBytes(1)[0] ?? 0) / 4
+        )
+      })
     } catch {
       end.close(CLOSE_CODES.badFrame)
     }

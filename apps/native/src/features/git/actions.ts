@@ -1,11 +1,13 @@
 import { msg } from '@lingui/core/macro'
-import type { GitCommitPlan, GitPushView, GitStatusView } from '@mood-code/protocol'
+import type { ChangeScope, GitCommitPlan, GitPushView, GitStatusView } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 
 import { errorMessage, request } from '@/connection/session'
+import { confirmIdentity } from '@/features/security/confirm-identity'
 import { showActions } from '@/lib/action-sheet'
 import { i18n } from '@/locales/i18n'
 import { showToast } from '@/stores/alerts'
+import { setChanges } from '@/stores/changes'
 import { setGitStatus } from '@/stores/git'
 
 import { parsePullRequestUrl } from './utils'
@@ -23,6 +25,17 @@ export async function loadGitStatus(threadId: string) {
   }
 }
 
+// Null when it worked; else the desktop's reason, such as a folder that is no git repository.
+export async function loadChanges(threadId: string, scope: ChangeScope) {
+  try {
+    const { changes } = await request({ type: 'getChanges', threadId, scope })
+    setChanges(threadId, scope, changes)
+    return null
+  } catch (error) {
+    return errorMessage(error)
+  }
+}
+
 function failed(title: string, error: unknown) {
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
   showToast('failure', title, errorMessage(error))
@@ -31,7 +44,7 @@ function failed(title: string, error: unknown) {
 function succeeded(title: string, message: string, push: GitPushView | null) {
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
   const pullRequest = push?.pullRequestUrl ? parsePullRequestUrl(push.pullRequestUrl) : null
-  showToast('success', title, message, pullRequest ?? undefined)
+  showToast('success', title, message, pullRequest ? { pullRequest } : {})
 }
 
 function pushedText(push: GitPushView) {
@@ -106,6 +119,7 @@ export function confirmPush(threadId: string, status: GitStatusView, createPr: b
 }
 
 async function discard(threadId: string, path: string) {
+  if (!(await confirmIdentity(i18n._(msg`Discard changes`)))) return false
   try {
     await request({ type: 'gitDiscard', threadId, path })
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)

@@ -6,6 +6,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use serde_json::{Value, json};
 
+use super::control::{PHONE_SESSION, close_session};
 use super::engine::{self, Engine};
 use super::{DeviceState, OpenOutcome, Platform, SimDevice, Tools};
 use crate::error::{AppError, AppResult};
@@ -30,9 +31,8 @@ pub const READ_ONLY: [&str; 3] = [
     "simulator_screenshot",
 ];
 // The first launch on a simulator prepares agent-device's XCTest runner, which can take minutes.
-const LAUNCH_TIMEOUT: Duration = Duration::from_secs(600);
-const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
-const ANDROID_BOOT_TIMEOUT: Duration = Duration::from_secs(240);
+pub(super) const LAUNCH_TIMEOUT: Duration = Duration::from_secs(600);
+pub(super) const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
 const SCREENSHOTS_KEPT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const MAX_OUTPUT: usize = 20_000;
 const KEYS: [&str; 5] = ["home", "back", "enter", "dismiss_keyboard", "app_switcher"];
@@ -184,20 +184,20 @@ impl Target {
 }
 
 #[derive(Debug, PartialEq)]
-struct Invocation {
-    args: Vec<String>,
-    stdin: Option<String>,
+pub(super) struct Invocation {
+    pub(super) args: Vec<String>,
+    pub(super) stdin: Option<String>,
 }
 
-fn invocation(args: Vec<String>) -> Invocation {
+pub(super) fn invocation(args: Vec<String>) -> Invocation {
     Invocation { args, stdin: None }
 }
 
-fn strings(parts: &[&str]) -> Vec<String> {
+pub(super) fn strings(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_string()).collect()
 }
 
-fn selector(platform: Platform, device: &str, session: &str) -> Vec<String> {
+pub(super) fn selector(platform: Platform, device: &str, session: &str) -> Vec<String> {
     let (platform, flag) = match platform {
         Platform::Ios => ("ios", "--udid"),
         Platform::Android => ("android", "--serial"),
@@ -246,14 +246,14 @@ fn point(args: &Value, x: &str, y: &str) -> Option<Result<[String; 2], String>> 
     })
 }
 
-fn is_plain_text(text: &str) -> bool {
+pub(super) fn is_plain_text(text: &str) -> bool {
     !text
         .chars()
         .any(|c| c.is_control() && c != '\n' && c != '\t')
 }
 
 // Everything the agent typed follows `--`, so text that starts with a dash can never become a flag.
-fn action(name: &str, args: &Value, device: &[String]) -> Result<Invocation, String> {
+pub(super) fn action(name: &str, args: &Value, device: &[String]) -> Result<Invocation, String> {
     let with = |command: &[&str], tail: &[&str]| {
         let mut all = strings(command);
         all.extend_from_slice(device);
@@ -387,7 +387,7 @@ fn action(name: &str, args: &Value, device: &[String]) -> Result<Invocation, Str
 }
 
 // agent-device prints its error on both streams and a log path after it; the agent needs the message once.
-fn clean_output(text: &str) -> String {
+pub(super) fn clean_output(text: &str) -> String {
     let mut lines: Vec<&str> = Vec::new();
     for line in text.lines() {
         let trimmed = line.trim_end();
@@ -401,6 +401,19 @@ fn clean_output(text: &str) -> String {
     }
     let joined = lines.join("\n").trim().to_string();
     crate::agents::truncate(&joined, MAX_OUTPUT)
+}
+
+fn phone_session((ok, text): &(bool, String)) -> Option<String> {
+    if *ok || !text.contains("(DEVICE_IN_USE)") {
+        return None;
+    }
+    let from = text.find(PHONE_SESSION)?;
+    Some(
+        text[from..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+            .collect(),
+    )
 }
 
 pub struct Reply {
@@ -539,25 +552,7 @@ impl Agent {
     }
 
     async fn devices(&self, platform: Option<Platform>) -> AppResult<Vec<SimDevice>> {
-        let tools = self.tools();
-        let mut devices = Vec::new();
-        let mut errors = Vec::new();
-        if platform != Some(Platform::Android) && cfg!(target_os = "macos") {
-            match super::ios_devices(&tools).await {
-                Ok(found) => devices.extend(found),
-                Err(error) => errors.push(error.to_string()),
-            }
-        }
-        if platform != Some(Platform::Ios) {
-            match super::android_devices(&tools).await {
-                Ok(found) => devices.extend(found),
-                Err(error) => errors.push(error.to_string()),
-            }
-        }
-        if devices.is_empty() && !errors.is_empty() {
-            return Err(AppError::msg(errors.join(" ")));
-        }
-        Ok(devices)
+        super::all_devices(&self.tools(), platform).await
     }
 
     fn remember(&self, target: Option<Target>) {
@@ -631,7 +626,11 @@ impl Agent {
         Ok(selector(target.platform, &device, &self.session))
     }
 
-    async fn run(&self, invocation: &Invocation, limit: Duration) -> AppResult<(bool, String)> {
+    async fn run_once(
+        &self,
+        invocation: &Invocation,
+        limit: Duration,
+    ) -> AppResult<(bool, String)> {
         let engine = self.engine().await?;
         let command = engine.command(&invocation.args);
         let output = crate::git::output(command, invocation.stdin.as_deref(), limit).await?;
@@ -643,6 +642,17 @@ impl Agent {
             stderr.into_owned()
         };
         Ok((output.status.success(), clean_output(&text)))
+    }
+
+    // A paired phone that tapped this device holds it for a while; an agent goes first.
+    async fn run(&self, invocation: &Invocation, limit: Duration) -> AppResult<(bool, String)> {
+        let result = self.run_once(invocation, limit).await?;
+        let Some(session) = phone_session(&result) else {
+            return Ok(result);
+        };
+        let close = self::invocation(close_session(&session));
+        self.run_once(&close, ACTION_TIMEOUT).await?;
+        self.run_once(invocation, limit).await
     }
 
     // agent-device acts only inside a session; a bare `open` starts one without launching an app.
@@ -748,7 +758,13 @@ impl Agent {
             }
             Platform::Android => {
                 let outcome = super::open_android(&tools, &target.id, false).await?;
-                self.wait_for_android(&target.id).await?;
+                super::wait_for_android(&tools, &target.id)
+                    .await
+                    .map_err(|error| {
+                        AppError::msg(format!(
+                            "{error} Call simulator_list to see when it is booted."
+                        ))
+                    })?;
                 outcome
             }
         };
@@ -761,26 +777,6 @@ impl Agent {
             OpenOutcome::AlreadyRunning => "It was already running.",
         };
         Ok(Reply::text(format!("Device: {label}\nBooted. {shown}")))
-    }
-
-    async fn wait_for_android(&self, id: &str) -> AppResult<()> {
-        let Some(adb) = self.tools().adb else {
-            return Ok(());
-        };
-        let started = std::time::Instant::now();
-        while started.elapsed() < ANDROID_BOOT_TIMEOUT {
-            if super::running_avds(&adb)
-                .await
-                .get(id)
-                .is_some_and(|(_, state)| *state == DeviceState::Booted)
-            {
-                return Ok(());
-            }
-            tokio::time::sleep(Duration::from_secs(2)).await;
-        }
-        Err(AppError::msg(
-            "The emulator is still starting. Call simulator_list to see when it is booted.",
-        ))
     }
 
     async fn act(&self, name: &str, args: &Value) -> AppResult<Reply> {
@@ -896,6 +892,22 @@ mod tests {
 
     fn line(invocation: &Invocation) -> String {
         invocation.args.join(" ")
+    }
+
+    #[test]
+    fn an_agent_takes_a_device_back_from_a_phone() {
+        let refused = |session: &str| {
+            let text = format!(
+                "Error (DEVICE_IN_USE): Device is already in use by session \"{session}\". Not dispatched."
+            );
+            phone_session(&(false, text))
+        };
+        assert_eq!(
+            refused("mood-code-phone-1a2b3c4d").as_deref(),
+            Some("mood-code-phone-1a2b3c4d")
+        );
+        assert_eq!(refused("mood-code-1a2b3c4d5e6f"), None);
+        assert_eq!(phone_session(&(true, "mood-code-phone-1".into())), None);
     }
 
     #[test]

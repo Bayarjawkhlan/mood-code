@@ -1,8 +1,8 @@
 import { MAX_RETRIES } from '@/features/schedules/constants'
 import { parseWhen } from '@/features/schedules/parse'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
-import type { Bot, Repeat, StarterTrigger, Trigger, TriggerDraft, WorkIn } from '@/lib/ipc'
-import { isRecord } from '@/lib/parse'
+import type { Bot, Repeat, Spot, StarterTrigger, Trigger, TriggerDraft, TriggerWhen, WorkIn } from '@/lib/ipc'
+import { isRecord, parseList } from '@/lib/parse'
 import type { TriggerForm } from './types'
 import { defaultTriggerLabel } from './views'
 
@@ -29,8 +29,16 @@ export const withLabel = (bot: Bot, github: GithubWhen): GithubWhen => {
   return isMissing ? { ...github, filters: [...github.filters, labelFilter(bot)] } : github
 }
 
+// Something other people can set off starts at the lowest access.
 export const defaultsFor = (whenKind: TriggerForm['whenKind'], bot: Bot): Pick<TriggerForm, 'access' | 'overlap'> =>
-  whenKind === 'github' ? { access: 'supervised', overlap: 'wait' } : { access: bot.accessOwner, overlap: 'skip' }
+  whenKind === 'schedule' ? { access: bot.accessOwner, overlap: 'skip' } : { access: 'supervised', overlap: 'wait' }
+
+const newLinear = (bot: Bot): TriggerForm['linear'] => ({
+  type: 'linear',
+  event: 'labelAdded',
+  teams: [],
+  label: defaultTriggerLabel(bot.handle)
+})
 
 export const triggerForm = (bot: Bot, trigger: Trigger | null, starter: StarterTrigger | null): TriggerForm => {
   const from = trigger ?? starter
@@ -43,18 +51,55 @@ export const triggerForm = (bot: Bot, trigger: Trigger | null, starter: StarterT
       trigger?.when.type === 'github'
         ? trigger.when
         : newGithub(starter?.when.type === 'github' ? starter.when.event : 'ciFailed', bot),
+    linear: trigger?.when.type === 'linear' ? trigger.when : newLinear(bot),
+    slack: trigger?.when.type === 'slack' ? trigger.when : { type: 'slack', channels: [] },
     prompt: from?.prompt ?? '',
     workIn: trigger?.workIn ?? { type: 'chat' },
     ...(trigger ? { access: trigger.access, overlap: trigger.overlap } : defaultsFor(whenKind, bot)),
     enabled: trigger?.enabled ?? true,
-    retries: trigger?.retries ?? 0
+    retries: trigger?.retries ?? 0,
+    opensPullRequests: trigger != null && trigger.pullRequestsIn !== null
   }
 }
 
-export const draftOfForm = ({ whenKind, repeat, github, ...rest }: TriggerForm): TriggerDraft => ({
-  ...rest,
-  when: whenKind === 'github' ? github : { type: 'schedule', repeat }
-})
+const whenOf = ({ whenKind, repeat, github, linear, slack }: TriggerForm): TriggerWhen => {
+  switch (whenKind) {
+    case 'schedule':
+      return { type: 'schedule', repeat }
+    case 'github':
+      return github
+    case 'linear':
+      return linear.event === 'labelAdded' ? { ...linear, label: linear.label ?? '' } : { ...linear, label: null }
+    case 'slack':
+      return slack
+  }
+}
+
+// A draft pull request needs a branch of its own, and a bot that commits.
+export const mayOpenPullRequests = (bot: Pick<Bot, 'commitsWork'>, { workIn }: Pick<TriggerForm, 'workIn'>) =>
+  bot.commitsWork && workIn.type === 'worktree'
+
+// Where the trigger opens them already. For another project the owner turns it on again.
+export const pinnedRepository = (trigger: Trigger | null, { workIn }: Pick<TriggerForm, 'workIn'>) =>
+  trigger !== null && JSON.stringify(trigger.workIn) === JSON.stringify(workIn) ? trigger.pullRequestsIn : null
+
+export const draftOfForm = (form: TriggerForm, repository: string | null): TriggerDraft => {
+  const { name, prompt, workIn, access, enabled, overlap, retries } = form
+  const opensPullRequests = form.opensPullRequests && workIn.type === 'worktree'
+  const pullRequestsIn = opensPullRequests ? repository : null
+  return {
+    name,
+    when: whenOf(form),
+    prompt,
+    workIn,
+    access,
+    enabled,
+    overlap,
+    retries,
+    opensPullRequests,
+    pullRequestsIn
+  }
+}
 
 export const isSameForm = (one: TriggerForm, other: TriggerForm) => JSON.stringify(one) === JSON.stringify(other)
 
@@ -86,17 +131,32 @@ const parseWorkIn = (raw: unknown): WorkIn | null => {
     : null
 }
 
+const parseSpot = (raw: unknown): Spot | null =>
+  isRecord(raw) && typeof raw.id === 'string' && typeof raw.name === 'string' ? { id: raw.id, name: raw.name } : null
+
+const parseLinear = (raw: unknown): TriggerForm['linear'] | null => {
+  if (!isRecord(raw)) return null
+  const event = pick(raw.event, ['labelAdded', 'mentioned'])
+  const label = typeof raw.label === 'string' ? raw.label : null
+  return event ? { type: 'linear', event, teams: parseList(raw.teams, parseSpot), label } : null
+}
+
+const parseSlack = (raw: unknown): TriggerForm['slack'] | null =>
+  isRecord(raw) ? { type: 'slack', channels: parseList(raw.channels, parseSpot) } : null
+
 const pick = <T extends string>(raw: unknown, options: ReadonlyArray<T>) => options.find((option) => option === raw)
 
 export const parseTriggerForm = (raw: unknown): Partial<TriggerForm> | null => {
   if (!isRecord(raw)) return null
   const access = ACCESS_OPTIONS.find((option) => option.id === raw.access)?.id
-  const whenKind = pick(raw.whenKind, ['schedule', 'github'])
+  const whenKind = pick(raw.whenKind, ['schedule', 'github', 'linear', 'slack'])
   const overlap = pick(raw.overlap, ['skip', 'wait', 'parallel'])
   const repeat = parseRepeat(raw.repeat)
   const github = parseGithub(raw.github)
+  const linear = parseLinear(raw.linear)
+  const slack = parseSlack(raw.slack)
   const workIn = parseWorkIn(raw.workIn)
-  const { name, prompt, enabled, retries } = raw
+  const { name, prompt, enabled, retries, opensPullRequests } = raw
   const form: Partial<TriggerForm> = {
     ...(typeof name === 'string' && { name }),
     ...(typeof prompt === 'string' && { prompt }),
@@ -110,6 +170,9 @@ export const parseTriggerForm = (raw: unknown): Partial<TriggerForm> | null => {
     ...(overlap && { overlap }),
     ...(repeat && { repeat }),
     ...(github && { github }),
+    ...(linear && { linear }),
+    ...(slack && { slack }),
+    ...(typeof opensPullRequests === 'boolean' && { opensPullRequests }),
     ...(workIn && { workIn })
   }
   return Object.keys(form).length === 0 ? null : form

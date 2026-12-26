@@ -6,8 +6,10 @@ mod hub;
 pub mod keys;
 mod net;
 pub mod pairing;
+mod push;
 mod relay;
 mod server;
+mod simulators;
 mod terminals;
 mod watch;
 
@@ -20,6 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mood_protocol::envelope::close_code;
 use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
+use mood_protocol::push::{PushEvent, PushTarget};
 use mood_protocol::{
     CommandResult, ErrorCode, Event, FileExpected, FileTransferMode, Outcome, ProtocolError,
 };
@@ -30,9 +33,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::error::{AppError, AppResult, blocking};
 use crate::system::keys::store_for;
 use crate::terminal::{Mirrored, Terminals};
-use bridge::{Bridge, BridgeMessage};
+use bridge::{Bridge, BridgeMessage, WatcherEvent};
 use config::{ConfigPatch, DeviceKind, ListenMode, PairedDevice, RemoteConfig};
-use hub::Hub;
+use hub::{Hub, Mark};
 use net::{NetAddress, PeerKind};
 use pairing::{DesktopLinkData, PairLinkData, PairStart, Pairing, PairingStatus};
 use relay::{RelayTarget, Relays};
@@ -106,6 +109,8 @@ struct Inner {
     mirror: terminals::Mirror,
     relays: Relays,
     file_watches: watch::FileWatches,
+    simulators: simulators::SimulatorWatches,
+    push: Arc<push::Push>,
     seen: Mutex<HashMap<String, u64>>,
 }
 
@@ -151,6 +156,9 @@ impl Remote {
                 Mirrored::Output(bytes) => mirror.0.mirror.output(&mirror.0.hub, terminal, bytes),
                 Mirrored::Exited(code) => mirror.0.mirror.exited(&mirror.0.hub, terminal, code),
             }));
+        tauri::async_runtime::spawn_blocking(|| {
+            simulators::forget_old_pictures(&std::env::temp_dir());
+        });
         let remote = self.clone();
         tauri::async_runtime::spawn(async move {
             remote.apply_server().await;
@@ -160,6 +168,8 @@ impl Remote {
 
     fn load(&self, data_dir: PathBuf) {
         let loaded = config::load(&data_dir);
+        let paired = loaded.devices.iter().map(|device| device.id.clone());
+        self.0.push.load(&data_dir, &paired.collect());
         if let Ok(mut config) = self.0.config.lock() {
             *config = loaded;
         }
@@ -246,11 +256,12 @@ impl Remote {
 
     fn add_device(&self, id: &str, device: server::NewDevice, generation: u64) -> AppResult<()> {
         let now = now_millis();
+        let mut replaced = Vec::new();
         self.update_config(|config| {
             if self.generation() != generation {
                 return Err(AppError::msg("The pairing key was reset."));
             }
-            config.devices.push(PairedDevice {
+            replaced = config.add_device(PairedDevice {
                 id: id.to_owned(),
                 name: device.name,
                 platform: device.platform,
@@ -261,6 +272,12 @@ impl Remote {
             });
             Ok(())
         })?;
+        for old in replaced {
+            if let Err(error) = self.0.push.forget(&old) {
+                eprintln!("Could not remove the notifications of a phone: {error}");
+            }
+            self.0.hub.close_device(&old, close_code::REPLACED, None);
+        }
         self.changed();
         Ok(())
     }
@@ -307,6 +324,15 @@ impl Remote {
             desktops: self.0.hub.desktop_count(),
         });
         self.changed();
+    }
+
+    // A second connection of the same phone goes on with what the first one asked.
+    fn device_gone(&self, device_id: &str) {
+        if self.0.hub.conn_of(device_id).is_none() {
+            self.0.bridge.send(BridgeMessage::DeviceGone {
+                device_id: device_id.to_owned(),
+            });
+        }
     }
 
     fn send_watch_set(&self) {
@@ -469,6 +495,7 @@ impl Remote {
             grants::remove_listening(data_dir);
         }
         self.0.hub.close_all(close_code::GOING_AWAY, None);
+        self.0.simulators.shutdown();
     }
 
     pub fn page_loading(&self) {
@@ -585,11 +612,30 @@ impl Remote {
     }
 
     pub(crate) fn forget_device(&self, device_id: &str) -> AppResult<()> {
-        self.update_config(|config| {
+        let saved = self.update_config(|config| {
             config.devices.retain(|device| device.id != device_id);
             Ok(())
-        })?;
-        Ok(())
+        });
+        // After the device: `register_push` refuses from here on, and what it saved just before goes now.
+        // The next start drops a token whose file could not be written.
+        if let Err(error) = self.0.push.forget(device_id) {
+            eprintln!("Could not remove the notifications of a phone: {error}");
+        }
+        saved.map(|_| ())
+    }
+
+    fn register_push(
+        &self,
+        device_id: &str,
+        token: String,
+        events: Vec<PushEvent>,
+    ) -> AppResult<Vec<PushEvent>> {
+        let events = self.0.push.register(device_id, token, events)?;
+        if self.device_key(device_id).is_none() {
+            self.0.push.forget(device_id)?;
+            return Err(AppError::msg("This phone is no longer paired."));
+        }
+        Ok(events)
     }
 
     pub(crate) fn disconnect_device(&self, device_id: &str) {
@@ -609,11 +655,14 @@ impl Remote {
             Some(&revoked_notice(Some("The computer reset its pairing key."))),
         );
         self.connections_changed();
-        self.update_config(|config| {
+        let saved = self.update_config(|config| {
             config.devices.clear();
             Ok(())
-        })?;
-        Ok(())
+        });
+        if let Err(error) = self.0.push.forget_all() {
+            eprintln!("Could not remove the notifications of the phones: {error}");
+        }
+        saved.map(|_| ())
     }
 
     pub fn status(&self) -> AppResult<RemoteStatus> {
@@ -647,6 +696,23 @@ impl Remote {
             pairing: self.0.pairing.status(now_millis()),
             dispatcher: self.0.bridge.attached(),
         })
+    }
+}
+
+impl push::Phones for Remote {
+    fn may_push(&self, device_id: &str) -> bool {
+        self.0
+            .config
+            .lock()
+            .is_ok_and(|config| config.enabled && config.device(device_id).is_some())
+    }
+
+    fn mark(&self, device_id: &str) -> Mark {
+        self.0.hub.mark(device_id)
+    }
+
+    fn is_here(&self, device_id: &str, since: Mark) -> bool {
+        self.0.hub.is_here(device_id, since)
     }
 }
 
@@ -728,6 +794,16 @@ pub async fn remote_reply(
     outcome: Outcome,
 ) -> AppResult<()> {
     bridge::reply(&remote, dispatch_id, outcome);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remote_push(
+    remote: State<'_, Remote>,
+    event: PushEvent,
+    target: PushTarget,
+) -> AppResult<()> {
+    push::announce(&remote.0.push, event, &target, remote.inner());
     Ok(())
 }
 
@@ -875,6 +951,13 @@ pub async fn remote_project_folder(path: String) -> AppResult<String> {
 }
 
 #[tauri::command]
+pub async fn remote_project_choices(path: String) -> AppResult<Outcome> {
+    let home = crate::providers::accounts::home()
+        .ok_or_else(|| AppError::msg("This computer has no home folder."))?;
+    blocking(move || Ok(outcome(files::project_choices(&home, &path)))).await
+}
+
+#[tauri::command]
 pub async fn remote_terminal_relay(
     remote: State<'_, Remote>,
     environment_id: String,
@@ -901,8 +984,12 @@ fn outcome(result: Result<CommandResult, mood_protocol::ProtocolError>) -> Outco
 }
 
 #[tauri::command]
-pub async fn remote_publish(remote: State<'_, Remote>, events: Vec<Event>) -> AppResult<()> {
-    bridge::publish(&remote, events);
+pub async fn remote_publish(
+    remote: State<'_, Remote>,
+    events: Vec<Event>,
+    for_watchers: Vec<WatcherEvent>,
+) -> AppResult<()> {
+    bridge::publish(&remote, events, for_watchers);
     Ok(())
 }
 

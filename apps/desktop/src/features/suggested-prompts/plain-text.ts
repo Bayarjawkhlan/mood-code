@@ -1,4 +1,4 @@
-import { withoutHidden } from '@/features/bots/hidden'
+import { withoutHidden } from '@mood-code/protocol/hidden'
 
 export const cleaned = (text: string) => withoutHidden(text).replace(/\r\n/g, '\n').trim()
 

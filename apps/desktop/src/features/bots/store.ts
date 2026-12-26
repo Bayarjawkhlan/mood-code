@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Bot, ChannelRequest, ChannelStatus } from '@/lib/ipc'
+import type { Bot, ChannelStatus, ConnectionService, GithubRequest, ServiceStatus } from '@/lib/ipc'
 import { trimmed } from './board'
 import { LOOKS_KEPT, TRIGGER_RUNS_LIMIT } from './constants'
 import { remembered } from './suggestions'
@@ -38,7 +38,7 @@ type BotsStore = {
   // Newest first, by trigger id. Persisted in state.json beside the threads the runs point at, like the seven below.
   runs: Record<string, Array<TriggerRun>>
   // Requests without a trigger that wait for their turn, the oldest first.
-  waiting: Array<ChannelRequest>
+  waiting: Array<GithubRequest>
   // Every bot's items in one list, in the owner's order.
   items: Array<BoardItem>
   // Newest first, by bot id.
@@ -57,6 +57,8 @@ type BotsStore = {
   openFiles: Record<string, string>
   // The GitHub channel's state by bot id, from Rust's poller.
   github: Record<string, ChannelStatus>
+  // Linear's and Slack's, which all bots share.
+  services: Partial<Record<ConnectionService, ServiceStatus>>
   setBots: (bots: Array<Bot>) => void
   setSection: (botId: string, section: BotSection) => void
   setDialog: (dialog: BotDialogState | null) => void
@@ -64,7 +66,7 @@ type BotsStore = {
   addRun: (run: TriggerRun) => void
   updateRun: (triggerId: string, runId: string, patch: Partial<Omit<TriggerRun, 'id'>>) => void
   dropRuns: (triggerId: string) => void
-  addWaiting: (request: ChannelRequest) => void
+  addWaiting: (request: GithubRequest) => void
   dropWaiting: (requestId: string) => void
   openTrigger: (botId: string, selection: TriggerSelection) => void
   openChat: (botId: string, threadId: string) => void
@@ -72,6 +74,7 @@ type BotsStore = {
   setFileDraft: (botId: string, name: string, draft: FileDraft | null) => void
   setTriggerDraft: (botId: string, key: string, draft: Partial<TriggerForm> | null) => void
   setGithub: (github: Record<string, ChannelStatus>) => void
+  setServices: (services: Partial<Record<ConnectionService, ServiceStatus>>) => void
   setItems: (update: (items: Array<BoardItem>) => Array<BoardItem>, botId: string) => void
   setSuggestions: (botId: string, update: (suggestions: Array<Suggestion>) => Array<Suggestion>) => void
   markSuggestionsSeen: (botId: string) => void
@@ -109,6 +112,7 @@ export const useBots = create<BotsStore>()((set) => ({
   openChats: {},
   openFiles: {},
   github: {},
+  services: {},
   setBots: (bots) => set({ bots, isLoaded: true }),
   setSection: (botId, section) => set((state) => ({ sections: { ...state.sections, [botId]: section } })),
   setDialog: (dialog) => set({ dialog }),
@@ -136,6 +140,7 @@ export const useBots = create<BotsStore>()((set) => ({
   setTriggerDraft: (botId, key, draft) =>
     set((state) => ({ triggerDrafts: withDraft(state.triggerDrafts, botId, key, draft) })),
   setGithub: (github) => set({ github }),
+  setServices: (services) => set({ services }),
   setItems: (update, botId) => set((state) => ({ items: trimmed(update(state.items), botId) })),
   setSuggestions: (botId, update) =>
     set((state) => ({

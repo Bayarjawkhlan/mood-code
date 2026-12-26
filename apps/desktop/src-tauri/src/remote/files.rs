@@ -3,6 +3,7 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use mood_protocol::commands::{MAX_FILE_READ_BYTES, MAX_FILE_WRITE_BYTES};
+use mood_protocol::projects::FolderView;
 use mood_protocol::views::{FileEntry, FileKind};
 use mood_protocol::{
     CommandResult, ErrorCode, FileExpected, FileMove, FileTransferMode, ProtocolError,
@@ -574,21 +575,48 @@ pub fn transfer(root: &Path, paths: &[String], folder: &str, mode: FileTransferM
 }
 
 // Real folders only: a symlinked folder could lead out of home, and dot folders are app data, not projects.
-pub fn folders(home: &Path, path: &str) -> FileResult {
+fn folder_names(home: &Path, path: &str) -> Result<(PathBuf, Vec<String>), ProtocolError> {
     let (_, target) = home_folder(home, path)?;
-    let mut folders: Vec<String> = std::fs::read_dir(&target)
+    let mut names: Vec<String> = std::fs::read_dir(&target)
         .map_err(|error| io_error(&error))?
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| !name.starts_with('.'))
         .collect();
-    folders.sort_by_key(|name| name.to_lowercase());
+    names.sort_by_key(|name| name.to_lowercase());
+    Ok((target, names))
+}
+
+pub fn folders(home: &Path, path: &str) -> FileResult {
+    let (_, mut folders) = folder_names(home, path)?;
     folders.truncate(MAX_ENTRIES);
     Ok(CommandResult::DesktopFolderList {
         home: shown(home),
         path: shown(&relative(path)?),
         folders,
+    })
+}
+
+// `project_id` stays empty: only the web view knows the projects.
+pub fn project_choices(home: &Path, path: &str) -> FileResult {
+    let (target, names) = folder_names(home, path)?;
+    let truncated = names.len() > MAX_ENTRIES;
+    let folders = names
+        .into_iter()
+        .take(MAX_ENTRIES)
+        .map(|name| FolderView {
+            git: target.join(&name).join(".git").exists(),
+            name,
+            project_id: None,
+        })
+        .collect();
+    let home = home.canonicalize().map_err(|error| io_error(&error))?;
+    Ok(CommandResult::ListFolders {
+        home: shown(&home),
+        path: shown(&relative(path)?),
+        folders,
+        truncated,
     })
 }
 
@@ -604,14 +632,31 @@ pub fn project_folder(home: &Path, path: &str) -> Result<PathBuf, ProtocolError>
     Ok(target)
 }
 
-fn home_folder(home: &Path, path: &str) -> Result<(PathBuf, PathBuf), ProtocolError> {
-    let hidden = Path::new(path).components().any(|component| {
+fn has_dot_folder(path: &Path) -> bool {
+    path.components().any(|component| {
         matches!(component, Component::Normal(part) if part.to_string_lossy().starts_with('.'))
-    });
-    if hidden {
-        return Err(forbidden());
+    })
+}
+
+fn outside_home() -> ProtocolError {
+    ProtocolError::new(
+        ErrorCode::ForbiddenPath,
+        "Only folders inside the home folder can be opened, and no hidden ones.",
+    )
+}
+
+fn home_folder(home: &Path, path: &str) -> Result<(PathBuf, PathBuf), ProtocolError> {
+    if has_dot_folder(Path::new(path)) {
+        return Err(outside_home());
     }
-    let Resolved { root, target, .. } = resolve(home, path)?;
+    let Resolved { root, target, .. } = resolve(home, path).map_err(|error| match error.code {
+        ErrorCode::ForbiddenPath => outside_home(),
+        _ => error,
+    })?;
+    // A link with a plain name can still lead into a dot folder.
+    if target.strip_prefix(&root).is_ok_and(has_dot_folder) {
+        return Err(outside_home());
+    }
     if !target.is_dir() {
         return Err(ProtocolError::new(
             ErrorCode::BadRequest,
@@ -1072,6 +1117,42 @@ mod tests {
     }
 
     #[test]
+    fn project_choices_name_git_folders_and_leave_out_links_and_dot_folders() {
+        let (home, outside) = project();
+        std::fs::create_dir_all(home.path().join("app/.git")).unwrap();
+        std::fs::create_dir(home.path().join(".config")).unwrap();
+        symlink(home.path().join("app"), home.path().join("linked")).unwrap();
+        let CommandResult::ListFolders {
+            home: root,
+            folders,
+            truncated,
+            ..
+        } = project_choices(home.path(), "").unwrap()
+        else {
+            panic!("not a folder list");
+        };
+        let shown: Vec<_> = folders
+            .iter()
+            .map(|folder| (folder.name.as_str(), folder.git))
+            .collect();
+        assert_eq!(shown, vec![("app", true), ("src", false)]);
+        assert!(!truncated);
+        assert_eq!(root, home.path().canonicalize().unwrap().to_string_lossy());
+        for path in [
+            "leak-dir",
+            "../",
+            outside.path().to_str().unwrap(),
+            "app/.git",
+        ] {
+            assert_eq!(
+                code(project_choices(home.path(), path)),
+                ErrorCode::ForbiddenPath,
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
     fn folder_listings_stay_in_home_and_skip_links_files_and_dot_folders() {
         let (home, _outside) = project();
         std::fs::create_dir(home.path().join(".config")).unwrap();
@@ -1096,7 +1177,10 @@ mod tests {
         };
         assert_eq!((path.as_str(), names), ("src", vec!["nested".to_string()]));
         std::fs::create_dir(home.path().join(".config/app")).unwrap();
+        symlink(home.path().join(".config"), home.path().join("plain")).unwrap();
         for path in [
+            "plain",
+            "plain/app",
             "..",
             "/etc",
             "leak-dir",

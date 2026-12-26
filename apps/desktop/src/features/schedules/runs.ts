@@ -394,6 +394,10 @@ const continuedThread = (schedule: Schedule, runId: string) => {
   return thread && thread.turnStartedAt === null ? thread : undefined
 }
 
+// A skipped run holds what its check printed, which is no result and may be nobody's business but the owner's.
+export const lastResultOf = ({ history }: Pick<Schedule, 'history'>, runId: string) =>
+  history.find((run) => run.id !== runId && run.status !== 'skipped' && run.result !== null)?.result ?? null
+
 const launch = async (scheduleId: string, runId: string) => {
   const isStillWanted = () => findRun(scheduleId, runId)?.status === 'running'
   try {
@@ -437,7 +441,7 @@ const prepare = async (scheduleId: string, runId: string, isStillWanted: () => b
     eventId: run.eventId,
     after: run.after,
     checkOutput,
-    lastResult: saved.history.find((other) => other.id !== runId && other.result !== null)?.result ?? null
+    lastResult: lastResultOf(saved, runId)
   })
   const earlier = schedule.session === 'continue' ? continuedThread(saved, runId) : undefined
   const needsWorktree = !earlier && schedule.workspace === 'worktree' && schedule.folder !== null && !environment

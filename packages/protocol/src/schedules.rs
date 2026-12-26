@@ -47,4 +47,16 @@ pub struct ScheduleView {
     #[serde(default)]
     pub last_run: Option<ScheduleRunView>,
     pub run_count: u32,
+    // What starts it, or that it is paused or completed, in the desktop's words (`automations.v1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub when: Option<String>,
+    // Why the desktop paused it by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub problem: Option<String>,
+    // The project it works in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub project_id: Option<String>,
 }

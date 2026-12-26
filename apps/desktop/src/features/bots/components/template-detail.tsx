@@ -5,7 +5,7 @@ import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import type { LucideIcon } from 'lucide-react'
 import { ActivityIcon, BookOpenIcon, CheckIcon, CircleAlertIcon, ClockIcon, PlugIcon } from 'lucide-react'
-import { connectorState } from '../connectors'
+import { connectorState, isConnectedOnly } from '../connectors'
 import type { ConnectorFacts } from '../connectors'
 import { starterWhenLabel } from '../starter-labels'
 import { CONNECTORS, TEMPLATE_CATEGORIES } from '../templates/constants'
@@ -29,6 +29,7 @@ export const TemplateDetail = ({ template, facts, isFocused, onUse }: TemplateDe
   const name = translate(template.name)
   const category = TEMPLATE_CATEGORIES.find((item) => item.id === template.category)
   const missing = template.connectors.filter((connector) => connectorState(connector, facts) === 'missing')
+  const noted = template.connectors.filter((connector) => isConnectedOnly(connector, facts))
   const connectors = [
     ...template.connectors.map((id) => ({ id, isOptional: false })),
     ...(template.alsoUses ?? []).map((id) => ({ id, isOptional: true }))
@@ -44,7 +45,7 @@ export const TemplateDetail = ({ template, facts, isFocused, onUse }: TemplateDe
           </div>
         </header>
         <p className='text-[13.5px]'>{translate(template.line)}</p>
-        {missing.length > 0 || template.setupNote ? (
+        {missing.length > 0 || noted.length > 0 || template.setupNote ? (
           <div className='flex flex-col gap-2 rounded-[3px] border border-line bg-panel px-3 py-2.5'>
             {missing.length > 0 ? (
               <h4 className='flex items-center gap-2 text-[13px] font-medium'>
@@ -52,7 +53,7 @@ export const TemplateDetail = ({ template, facts, isFocused, onUse }: TemplateDe
                 <Trans>Needs setup</Trans>
               </h4>
             ) : null}
-            {missing.map((connector) => (
+            {[...missing, ...noted].map((connector) => (
               <ConnectorHelp key={connector} connector={connector} facts={facts} />
             ))}
             {template.setupNote ? <p className='text-[12.5px] text-fg2'>{translate(template.setupNote)}</p> : null}

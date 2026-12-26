@@ -11,11 +11,12 @@ import { isRunAsking } from '@/features/threads/asking'
 import { isRunning, onPromptGate, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { PromptRequest, Thread } from '@/features/workspace/types'
+import { holdRemovalsWhile, isBeingRemoved } from '@/features/worktrees/removal'
 import { ipc } from '@/lib/ipc'
-import type { Bot, ChannelRequest, ScheduleFire, Trigger } from '@/lib/ipc'
+import type { Bot, ChannelRequest, PullWords, ScheduleFire, Trigger, WorkEnd } from '@/lib/ipc'
 import { isLimited, lowerAccess } from './caps'
 import { chatForRequest, chatForTrigger } from './chat-threads'
-import { aboutOf } from './chats'
+import { referenceOf } from './chats'
 import { STUCK_MS, TRIGGER_SYNC_DELAY_MS } from './constants'
 import { addItem, itemsOf, patchItem } from './items'
 import {
@@ -32,13 +33,19 @@ import type { TriggerRun } from './types'
 import {
   chatRunState,
   isBlocking,
+  isEventRun,
   isTriggerLive,
+  noteOfWork,
+  pushNote,
   repliesDue,
   runRequestOf,
+  splitReply,
   triggerEntries,
   triggerPrompt,
   turnReply
 } from './views'
+import type { TriggerOccasion } from './views'
+import { tellWorkEnd } from './work-notices'
 
 // Rust says when a time is due and which GitHub events arrived; this side decides whether a run starts, waits or is
 // skipped, and sends it into a chat or a worker of the bot.
@@ -75,7 +82,7 @@ const newRun = (bot: Bot, trigger: Trigger, asked: RunRequest, patch: Partial<Tr
   reason: null,
   request: asked.request,
   requestId: asked.request?.id ?? null,
-  detail: asked.request === null ? null : aboutOf(asked.request),
+  detail: asked.request === null ? null : referenceOf(asked.request),
   url: asked.request?.url ?? null,
   failedTries: 0,
   retryAt: null,
@@ -89,7 +96,7 @@ const isWaitingTurn = (run: TriggerRun) => run.status === 'queued' && run.retryA
 
 const waitingCounts = (triggerId: string) => {
   const waiting = runsOf(triggerId).filter(isWaitingTurn)
-  const events = waiting.filter((run) => run.kind === 'github').length
+  const events = waiting.filter(isEventRun).length
   return { times: waiting.length - events, events }
 }
 
@@ -106,7 +113,7 @@ const requestRun = (bot: Bot, trigger: Trigger, asked: RunRequest) => {
   const decision = decideStart({
     overlap: isByHand && trigger.overlap === 'wait' ? 'skip' : trigger.overlap,
     isGoing: isTriggerGoing(trigger),
-    isEvent: asked.kind === 'github',
+    isEvent: isEventRun(asked),
     hasOwnWorktree: trigger.workIn.type === 'worktree',
     waiting: waitingCounts(trigger.id),
     startedLastHour: startedLastHour(recentStarts(), Date.now())
@@ -131,7 +138,7 @@ const requestRun = (bot: Bot, trigger: Trigger, asked: RunRequest) => {
           endedAt: Date.now(),
           reason,
           requestId: asked.request?.id ?? null,
-          detail: asked.request === null ? null : aboutOf(asked.request),
+          detail: asked.request === null ? null : referenceOf(asked.request),
           url: asked.request?.url ?? null
         }
       )
@@ -212,14 +219,13 @@ const pump = () => {
 const dueText = (dueAt: number) =>
   new Date(dueAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-const textOf = (trigger: Trigger, run: TriggerRun) => {
-  if (run.request) return triggerPrompt(trigger.name, { kind: 'event', request: run.request }, trigger.prompt)
-  return triggerPrompt(
-    trigger.name,
-    run.kind === 'test' ? { kind: 'test' } : { kind: 'scheduled', due: dueText(run.dueAt), late: run.late },
-    trigger.prompt
-  )
+const occasionOf = (run: TriggerRun): TriggerOccasion => {
+  if (run.request) return { kind: 'event', request: run.request }
+  return run.kind === 'test' ? { kind: 'test' } : { kind: 'scheduled', due: dueText(run.dueAt), late: run.late }
 }
+
+const textOf = (trigger: Trigger, run: TriggerRun) =>
+  `${triggerPrompt(trigger.name, occasionOf(run), trigger.prompt)}${pushNote(trigger, run)}`
 
 // Something the owner has to fix first; trying again would only repeat it.
 class SetupError extends Error {}
@@ -257,7 +263,7 @@ const deliver = async (bot: Bot, trigger: Trigger, run: TriggerRun) => {
     chat,
     {
       prompt: text,
-      title: run.request ? `${trigger.name} · ${aboutOf(run.request)}` : trigger.name,
+      title: run.request ? `${trigger.name} · ${referenceOf(run.request)}` : trigger.name,
       project: project.name,
       workspace: workIn.type === 'worktree' ? 'own' : 'shared'
     },
@@ -287,7 +293,7 @@ const closeStuckItem = (run: TriggerRun) => {
 
 type End = { status: 'done' | 'failed' | 'stopped'; isFinal: boolean }
 
-type Facts = Pick<TriggerRun, 'costUsd' | 'tokens'> & { reply: string | null }
+type Facts = Pick<TriggerRun, 'costUsd' | 'tokens'> & { reply: string | null; note?: string | null }
 
 const finish = (triggerId: string, runId: string, end: End, reason: string | null, facts: Facts | null) => {
   const run = findRun(triggerId, runId)
@@ -316,7 +322,12 @@ const finish = (triggerId: string, runId: string, end: End, reason: string | nul
     costUsd: facts?.costUsd ?? null,
     tokens: facts?.tokens ?? null
   })
-  closeRequest(run.request, end.status === 'done' ? (facts?.reply ?? null) : null)
+  const { threadId } = run
+  const { reply = null, note = null } = facts ?? {}
+  // Without words a service would hear that the work failed.
+  const silent = run.request?.source === undefined && note === null ? null : 'Done.'
+  if (end.status === 'done') closeRequest(run.request, reply ?? silent, { threadId, note })
+  else closeRequest(run.request, null, { threadId })
   if (end.status === 'done')
     for (const item of itemsOf(run.botId))
       if (item.threadId === run.threadId && item.state === 'working' && item.request?.trigger === trigger?.name)
@@ -336,6 +347,47 @@ const settling = new Map<string, ReturnType<typeof setTimeout>>()
 
 const isChatRun = (thread: Thread) => thread.bot?.role === 'chat'
 
+const NO_WORK: WorkEnd = { pullRequest: null, leftOut: [], hasCommits: false, hold: null, problem: null }
+
+const endWork = async (
+  run: TriggerRun,
+  thread: Thread,
+  bot: Bot,
+  trigger: Trigger,
+  words: PullWords | null
+): Promise<WorkEnd> => {
+  const { path, root } = thread.worktree ?? {}
+  const worktree = root ?? path
+  if (worktree == null) return { ...NO_WORK, problem: t`The worktree of this run could not be found` }
+  const about = {
+    title: run.request?.source === undefined ? trigger.name : (run.request.title ?? trigger.name),
+    reference: run.request ? referenceOf(run.request) : null,
+    url: run.request?.url ?? null,
+    requester: run.request?.requester ?? null,
+    words
+  }
+  if (isBeingRemoved(worktree)) return { ...NO_WORK, problem: t`The worktree of this run is being deleted` }
+  return holdRemovalsWhile(worktree, () =>
+    ipc.botsWorkEnd(bot.id, trigger.id, { worktree, endedAt: thread.lastTurnEndedAt }, about)
+  ).catch((error: unknown) => ({ ...NO_WORK, problem: errorText(error) }))
+}
+
+const ending = new Set<string>()
+
+const finishWork = async (run: TriggerRun, thread: Thread, facts: Facts) => {
+  const bot = findBot(run.botId)
+  const trigger = bot?.triggers.find((item) => item.id === run.triggerId)
+  const isOwnTree = trigger?.workIn.type === 'worktree'
+  const { reply, words } = splitReply(facts.reply)
+  ending.add(run.id)
+  const end = bot && trigger && isOwnTree ? await endWork(run, thread, bot, trigger, words) : NO_WORK
+  ending.delete(run.id)
+  tellWorkEnd(thread.id, end)
+  const wantsPullRequest = bot?.commitsWork === true && trigger?.pullRequestsIn != null
+  const note = noteOfWork(end, wantsPullRequest)
+  finish(run.triggerId, run.id, { status: 'done', isFinal: false }, null, { ...facts, reply, note })
+}
+
 const settleWorkerRun = (run: TriggerRun) => {
   settling.delete(run.id)
   if (run.threadId === null) return
@@ -343,17 +395,17 @@ const settleWorkerRun = (run: TriggerRun) => {
   const thread = findThread(run.threadId)
   if (state.state !== 'settled' || !thread) return
   const { costUsd, tokens } = runFacts(threadsNow(), run.threadId, run.startedAt)
-  finish(
-    run.triggerId,
-    run.id,
-    { status: state.status, isFinal: false },
-    state.status === 'failed' ? lastError(thread) : null,
-    { costUsd, tokens, reply: finalReply(thread.items) }
-  )
+  const facts = { costUsd, tokens, reply: finalReply(thread.items) }
+  if (state.status === 'done') {
+    void finishWork(run, thread, facts)
+    return
+  }
+  const reason = state.status === 'failed' ? lastError(thread) : null
+  finish(run.triggerId, run.id, { status: state.status, isFinal: false }, reason, facts)
 }
 
 const checkRun = (run: TriggerRun) => {
-  if (run.threadId === null) return
+  if (run.threadId === null || ending.has(run.id)) return
   const thread = findThread(run.threadId)
   if (!thread) {
     finish(run.triggerId, run.id, { status: 'failed', isFinal: true }, t`its thread was deleted`, null)
@@ -495,14 +547,24 @@ const handleRequest = (request: ChannelRequest) => {
     return true
   }
   if (isKnownRequest(request)) return true
-  if (request.triggerId === null) {
+  if (request.source === undefined && request.triggerId === null) {
     addWaiting(request)
     return true
   }
   const trigger = bot.triggers.find((item) => item.id === request.triggerId)
   if (!trigger || !isTriggerLive(bot, trigger)) closeRequest(request, null)
-  else requestRun(bot, trigger, { kind: 'github', dueAt: request.receivedAt, late: false, request })
+  else requestRun(bot, trigger, { kind: request.source ?? 'github', dueAt: request.receivedAt, late: false, request })
   return true
+}
+
+// A request that Rust handed over and that no run has any more was lost on the way, and still gets its one answer.
+const tellKnownRequests = () => {
+  const ids = allRuns().flatMap((run) =>
+    run.request?.source !== undefined && (run.status === 'queued' || run.status === 'running') ? [run.request.id] : []
+  )
+  ipc
+    .botsServiceRequestsKnown(ids)
+    .catch((error: unknown) => console.error('Could not say which requests still go', error))
 }
 
 let taking = false
@@ -520,13 +582,17 @@ export const takeRequests = async () => {
   try {
     do {
       isTakeAsked = false
-      const handled = (await ipc.botsRequestsTake()).filter(handleRequest).map((request) => request.id)
-      if (handled.length === 0) continue
+      const [ofGithub, ofServices] = await Promise.all([ipc.botsRequestsTake(), ipc.botsServiceRequests()])
+      const idsOf = (requests: ReadonlyArray<ChannelRequest>) => requests.filter(handleRequest).map(({ id }) => id)
+      const github = idsOf(ofGithub)
+      const services = idsOf(ofServices)
+      if (github.length + services.length === 0) continue
       await saveNow()
-      await ipc.botsRequestsDone(handled)
+      if (github.length > 0) await ipc.botsRequestsDone(github)
+      if (services.length > 0) await ipc.botsServiceRequestsDone(services)
     } while (isTakeAsked)
   } catch (error) {
-    console.error('Could not take the GitHub requests', error)
+    console.error('Could not take the requests for bots', error)
   } finally {
     taking = false
   }
@@ -537,7 +603,7 @@ const posted = new Set<string>()
 const postReplies = (thread: Thread) => {
   for (const due of repliesDue(thread.items, posted)) {
     posted.add(due.requestId)
-    ipc.botsGithubReply(due.requestId, due.text).catch((error: unknown) => {
+    ipc.botsGithubReply(due.requestId, due.text, null).catch((error: unknown) => {
       const name = findBot(thread.bot?.botId ?? '')?.name ?? ''
       toast.error(t`Could not post ${name}’s reply on GitHub`, { description: errorText(error) })
     })
@@ -569,6 +635,7 @@ export const startTriggerRuns = (save: () => Promise<void>) => {
   const begin = () => {
     if (cancelled || timer !== undefined || !store().isLoaded) return
     recover()
+    tellKnownRequests()
     going = goingRuns()
     timer = setInterval(pulse, PULSE_MS)
     pulse()

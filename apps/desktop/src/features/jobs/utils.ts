@@ -18,13 +18,14 @@ import { dropBreakdown } from './breakdown'
 import { useCarry } from './carry'
 import { DEFAULT_JOB_LIMITS, DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
 import { useJobDialogs } from './dialogs'
+import type { JobAsk } from './dialogs'
 import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
 import { pinStart } from './gatekeeper'
 import { isLinearOnBoard, issuesOnBoard } from './issues'
 import { canFlipKind, flippedKind, withKind } from './kinds'
-import { whenLabel } from './labels'
-import { landRulesOf } from './landing'
+import { holdsBackNoMore, whenLabel } from './labels'
+import { isLanding, landRulesOf } from './landing'
 import { planMove, reorder } from './moves'
 import type { Move } from './moves'
 import { errorText, findJob } from './now'
@@ -44,7 +45,18 @@ import {
 import { canRunOnAuto, mayStopToAsk } from './several'
 import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, movedParts, useJobs, withEvent } from './store'
-import type { Job, JobColumn, JobDraft, JobEditor, JobPhase, JobSource, LandMode, QueuePlan } from './types'
+import type {
+  HandIn,
+  Job,
+  JobColumn,
+  JobDraft,
+  JobEditor,
+  JobPhase,
+  JobSource,
+  JobView,
+  LandMode,
+  QueuePlan
+} from './types'
 
 const store = () => useJobs.getState()
 
@@ -63,6 +75,25 @@ const tellWithUndo = (message: string, { description, undo }: UndoOptions) =>
     action: { label: t`Undo`, onClick: undo }
   })
 
+// What a move did, for whoever asked for it to tell. `undo` answers whether it still could.
+export type Moved = { jobId: string; message: string; description?: string; undo: (() => boolean) | null }
+
+const tellMoved = ({ jobId, message, description, undo }: Moved) => {
+  if (undo === null) {
+    toast(message, { id: MOVE_TOAST, description })
+    return
+  }
+  tellWithUndo(message, {
+    description,
+    undo: () => {
+      if (undo()) wantCard(jobId)
+      else toast(movedOn(), { id: UNDONE_TOAST })
+    }
+  })
+}
+
+export const movedOn = () => t`The job has moved on since, so it stays where it is.`
+
 const wantCard = (jobId: string) => useCarry.getState().want({ ids: [jobId], column: 'pending' })
 
 // The cards next to a job in its column, the one below it first, as they are on the board now.
@@ -76,17 +107,25 @@ const neighboursOf = (jobId: string) => {
   return null
 }
 
-// Puts a job back as it was, as long as nothing else has happened to it since.
-const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
-  if (findJob(before.id)?.phase !== after) {
-    toast(t`The job has moved on since, so it stays where it is.`, { id: UNDONE_TOAST })
-    return
+const openJobs = () => store().jobs.filter((job) => store().views.get(job.id)?.group !== 'finished')
+
+// Puts a job back as it was, as long as nothing else has happened to it since. Called right after the move.
+const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => {
+  const { id } = before
+  // A phone's undo is kept for a while, so it does not hold on to the whole job with its images.
+  const parts = movedParts(before)
+  const { landing, landed } = findJob(id) ?? before
+  return () => {
+    const now = findJob(id)
+    if (now?.phase !== after || now.landing !== landing || now.landed !== landed || isLanding(now)) return false
+    // Other jobs may have been told to wait for this one since.
+    if (parts.phase.kind === 'queued' && wouldLoop(openJobs(), { ...now, ...parts })) return false
+    // Only what the move changed goes back; the job may have been edited since.
+    change(id, (job) => ({ ...job, ...parts }))
+    alsoUndo?.()
+    refreshNow()
+    return true
   }
-  // Only what the move changed goes back; the job may have been edited since.
-  change(before.id, (job) => ({ ...job, ...movedParts(before) }))
-  alsoUndo?.()
-  refreshNow()
-  wantCard(before.id)
 }
 
 const phaseOf = (jobId: string) => findJob(jobId)?.phase ?? { kind: 'pending' as const, at: 0 }
@@ -129,6 +168,8 @@ const cutTitle = (title: string) => {
   const line = title.replace(/\s+/g, ' ').trim()
   return line.length <= MAX_TITLE_CHARS ? line : `${line.slice(0, MAX_TITLE_CHARS - 1).trimEnd()}…`
 }
+
+export const pointsOf = (texts: ReadonlyArray<string>) => texts.map((text) => ({ id: newId(), text }))
 
 const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   ...withKind(draft),
@@ -192,12 +233,18 @@ export const addToldJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> => {
   return jobs
 }
 
-// New jobs come in on top of Pending, right under the line they were typed in, in the order they were given.
+export const boardIsFull = () => t`The board holds ${MAX_JOBS} jobs. Delete finished ones to add more.`
+
 export const addJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> => {
-  if (store().jobs.length + drafts.length > MAX_JOBS) {
-    toast.error(t`The board holds ${MAX_JOBS} jobs. Delete finished ones to add more.`)
-    return []
-  }
+  const jobs = putJobs(drafts)
+  if (jobs === null) toast.error(boardIsFull())
+  return jobs ?? []
+}
+
+// New jobs come in on top of Pending, right under the line they were typed in, in the order they were given. Null when
+// the board has no room for all of them.
+export const putJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> | null => {
+  if (store().jobs.length + drafts.length > MAX_JOBS) return null
   const now = Date.now()
   const first = Math.min(0, ...orders()) - drafts.length
   const jobs = drafts.map((draft, index) => jobOf(draft, first + index, now))
@@ -209,12 +256,35 @@ export const addJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> => {
 }
 
 // Whoever asked for the job, or wrote its text, stands behind what came out of it too.
-export const addFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
+const followUpDrafts = (job: Job, titles: ReadonlyArray<string>): Array<JobDraft> => {
   const { title: jobTitle, request, textBy } = job
   const quote = { label: t`Follow-up of “${jobTitle}”`, url: null, text: '' }
-  const added = addJobs(
-    titles.map((title) => ({ ...emptyDraft(job.projectId ?? undefined), title, quote, request, textBy }))
-  )
+  return titles.map((title) => ({ ...emptyDraft(job.projectId ?? undefined), title, quote, request, textBy }))
+}
+
+const withAdded = (handIn: HandIn, titles: ReadonlyArray<string>): HandIn => ({
+  ...handIn,
+  added: [...new Set([...(handIn.added ?? []), ...titles])]
+})
+
+// Null when the board has no room for all of them.
+export const putFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
+  const made = putJobs(followUpDrafts(job, titles))
+  if (made === null) return null
+  store().change(job.id, (current) => {
+    const { handIn, lastHandIn } = current
+    if (handIn) return { ...current, handIn: withAdded(handIn, titles) }
+    return lastHandIn ? { ...current, lastHandIn: withAdded(lastHandIn, titles) } : current
+  })
+  return made
+}
+
+export const addFollowUps = (job: Job, titles: ReadonlyArray<string>) => {
+  const added = putFollowUps(job, titles)
+  if (added === null) {
+    toast.error(boardIsFull())
+    return
+  }
   if (added.length === 1) tellAdded(added[0])
   else if (added.length > 1) toast(plural(added.length, { other: 'Added # jobs to Pending' }))
 }
@@ -228,7 +298,7 @@ const tellAdded = (job: Job | undefined, options?: ExternalToast) => {
     })
 }
 
-const draftOfJob = (job: Job): JobDraft => ({
+export const draftOfJob = (job: Job): JobDraft => ({
   title: job.title,
   description: job.description,
   images: job.images,
@@ -264,30 +334,40 @@ export const openJobEditor = (jobId: string) => {
 export const saveJobEditor = (): Job | null => {
   const { editor, openEditor } = store()
   if (!editor || editor.draft.title.trim() === '') return null
-  const { jobId } = editor
-  const draft = {
-    ...editor.draft,
-    title: cutTitle(editor.draft.title),
-    doneWhen: editor.draft.doneWhen.filter((check) => check.text.trim() !== '')
-  }
+  const { jobId, draft } = editor
   if (jobId === null) {
-    const [job] = addJobs([draft])
+    const [job] = addJobs([cleanDraft(draft)])
     if (job) openEditor(null)
     if (job) rememberReview(editor)
     return job ?? null
   }
-  const before = findJob(jobId)
-  if (!before) return null
-  const isMoved = before.projectId !== draft.projectId
-  // Waves count inside a project, so the number means nothing in another one.
-  const wave = isMoved && before.wave !== null ? openWave(draft.projectId, store().jobs, store().views) : before.wave
-  if (isMoved && wouldLoop(store().jobs, { ...before, projectId: draft.projectId, wave })) {
+  if (!findJob(jobId)) return null
+  if (!saveJob(jobId, draft)) {
     toast.error(t`In that project it would wait for itself, so nothing was saved.`, {
       description: t`A job there waits for this one and is in an earlier wave. Change what it waits for first.`
     })
     return null
   }
   rememberReview(editor)
+  openEditor(null)
+  return findJob(jobId) ?? null
+}
+
+const cleanDraft = (draft: JobDraft): JobDraft => ({
+  ...draft,
+  title: cutTitle(draft.title),
+  doneWhen: draft.doneWhen.filter((check) => check.text.trim() !== '')
+})
+
+// False when it would wait for itself in the project it goes to. Nothing is saved then.
+export const saveJob = (jobId: string, wanted: JobDraft): boolean => {
+  const before = findJob(jobId)
+  if (!before) return false
+  const draft = cleanDraft(wanted)
+  const isMoved = before.projectId !== draft.projectId
+  // Waves count inside a project, so the number means nothing in another one.
+  const wave = isMoved && before.wave !== null ? openWave(draft.projectId, store().jobs, store().views) : before.wave
+  if (isMoved && wouldLoop(store().jobs, { ...before, projectId: draft.projectId, wave })) return false
   change(jobId, (current) => ({
     ...current,
     // Once it began, its agent and its files know the kind better than the text does.
@@ -298,15 +378,19 @@ export const saveJobEditor = (): Job | null => {
     wave,
     startError: isMoved ? null : current.startError
   }))
-  openEditor(null)
   refreshNow()
-  return findJob(jobId) ?? null
+  return true
 }
 
 // Only a switch the user moved is a choice worth keeping.
-const rememberReview = ({ jobId, draft, saved }: JobEditor) => {
-  const before = jobId === null ? remembersReview(draft.projectId) : saved.wantsReview
-  if (draft.projectId !== null && draft.wantsReview !== before) store().setReview(draft.projectId, draft.wantsReview)
+const rememberReview = ({ jobId, draft, saved }: JobEditor) =>
+  keepReview(draft, jobId === null ? remembersReview(draft.projectId) : saved.wantsReview)
+
+export const keepReview = (
+  { projectId, wantsReview }: Pick<JobDraft, 'projectId' | 'wantsReview'>,
+  before: boolean
+) => {
+  if (projectId !== null && wantsReview !== before) store().setReview(projectId, wantsReview)
 }
 
 export const flipKind = (jobId: string) => {
@@ -338,12 +422,21 @@ const phaseForThread = (thread: Thread, now: number): JobPhase => {
   return thread.lastTurnStatus === 'done' ? { kind: 'handedIn', at: now } : { kind: 'paused', at: now, why: 'user' }
 }
 
-// The thread itself becomes the job's: a second agent on the same work would only get in its way.
 export const makeJobOfThread = (threadId: string) => {
-  const thread = useWorkspace.getState().threads.find((candidate) => candidate.id === threadId)
   const known = jobOfThread(threadId)
   if (known) return openJobOnBoard(known.id)
-  if (!thread || !canBecomeJob(thread)) return
+  const job = adoptThread(threadId)
+  if (!job) return
+  toast(t`This thread is a job now`, {
+    description: job.title,
+    action: { label: t`Open`, onClick: () => openJobOnBoard(job.id) }
+  })
+}
+
+// The thread itself becomes the job's: a second agent on the same work would only get in its way.
+export const adoptThread = (threadId: string): Job | null => {
+  const thread = useWorkspace.getState().threads.find((candidate) => candidate.id === threadId)
+  if (!thread || !canBecomeJob(thread)) return null
   const now = Date.now()
   const { worktree } = thread
   const phase = phaseForThread(thread, now)
@@ -371,10 +464,7 @@ export const makeJobOfThread = (threadId: string) => {
   // Its agent goes on, so the start is noted now and not when it hands in.
   pinStart(job.id).catch((error: unknown) => console.error('Could not read where a job starts', error))
   refreshNow()
-  toast(t`This thread is a job now`, {
-    description: job.title,
-    action: { label: t`Open`, onClick: () => openJobOnBoard(job.id) }
-  })
+  return job
 }
 
 type FoundIssue = {
@@ -386,7 +476,7 @@ type FoundIssue = {
   isOwn: boolean
 }
 
-const ofGithub = ({ number, url, title, body, author, isOwn }: IssueDetail): FoundIssue => ({
+export const ofGithub = ({ number, url, title, body, author, isOwn }: IssueDetail): FoundIssue => ({
   source: { kind: 'issue', number, url },
   label: `GitHub issue #${number}`,
   title,
@@ -395,7 +485,7 @@ const ofGithub = ({ number, url, title, body, author, isOwn }: IssueDetail): Fou
   isOwn
 })
 
-const ofLinear = ({ id, key, url, title, body, author, isOwn }: LinearIssue): FoundIssue => ({
+export const ofLinear = ({ id, key, url, title, body, author, isOwn }: LinearIssue): FoundIssue => ({
   source: { kind: 'task', tracker: 'linear', id, key, url },
   label: `Linear issue ${key}`,
   title,
@@ -420,20 +510,27 @@ const isOnBoard = ({ source }: FoundIssue) => {
 // The issues dialog can stay open, and a toast in the corner covers its button to add jobs.
 const OVER_ISSUES: ExternalToast = { position: 'top-center' }
 
+// The jobs made of the issues that are not on the board yet. Null when it has no room for them.
+export const putIssues = (issues: ReadonlyArray<FoundIssue>, projectId: ProjectId): Array<Job> | null =>
+  putJobs(issues.filter((issue) => !isOnBoard(issue)).map((issue) => draftOfIssue(issue, projectId)))
+
 const addIssues = (issues: ReadonlyArray<FoundIssue>, projectId: ProjectId): boolean => {
-  const fresh = issues.filter((issue) => !isOnBoard(issue))
-  if (fresh.length === 0) {
+  const added = putIssues(issues, projectId)
+  if (added === null) {
+    toast.error(boardIsFull())
+    return false
+  }
+  if (added.length === 0) {
     if (issues.length > 0) toast(t`Already on the board`, OVER_ISSUES)
     return true
   }
-  const added = addJobs(fresh.map((issue) => draftOfIssue(issue, projectId)))
   if (added.length === 1) tellAdded(added[0], OVER_ISSUES)
   else if (added.length > 1)
     toast(plural(added.length, { other: 'Added # jobs to Pending' }), {
       ...OVER_ISSUES,
       action: { label: t`Open`, onClick: () => showPage('jobs') }
     })
-  return added.length > 0
+  return true
 }
 
 const tellUnread = (description?: string) =>
@@ -445,8 +542,8 @@ export const makeJobOfLinear = (issue: LinearIssue, projectId: ProjectId) => add
 
 const ISSUES_AT_ONCE = 6
 
-// The list has no texts, so each issue is read first. Resolves to the ones that could not be read or added.
-export const makeJobsOfIssues = async (root: string, numbers: ReadonlyArray<number>, projectId: ProjectId) => {
+// The list has no texts, so each issue is read first. It stops at the first ones that cannot be read.
+export const readIssues = async (root: string, numbers: ReadonlyArray<number>) => {
   const issues: Array<IssueDetail> = []
   let problem: string | null = null
   for (let index = 0; index < numbers.length && problem === null; index += ISSUES_AT_ONCE) {
@@ -458,6 +555,12 @@ export const makeJobsOfIssues = async (root: string, numbers: ReadonlyArray<numb
       else problem = errorText(result.reason)
     }
   }
+  return { issues, problem }
+}
+
+// Resolves to the ones that could not be read or added.
+export const makeJobsOfIssues = async (root: string, numbers: ReadonlyArray<number>, projectId: ProjectId) => {
+  const { issues, problem } = await readIssues(root, numbers)
   const areAdded = addIssues(issues.map(ofGithub), projectId)
   if (problem !== null) tellUnread(problem)
   const done = new Set(areAdded ? issues.map(({ number }) => number) : [])
@@ -513,11 +616,14 @@ export const takeJobCommand = ({ text, images, attachments }: ComposerSubmission
   return true
 }
 
+export const copyDraft = (job: Job): JobDraft => ({
+  ...draftOfJob(job),
+  source: { kind: 'job', jobId: job.id, title: job.title }
+})
+
 export const copyJob = (jobId: string): Job | null => {
   const job = findJob(jobId)
-  if (!job) return null
-  const source = { kind: 'job' as const, jobId, title: job.title }
-  return addJobs([{ ...draftOfJob(job), source }])[0] ?? null
+  return job ? (addJobs([copyDraft(job)])[0] ?? null) : null
 }
 
 // The file is gone, so unlike without a report there is no undo.
@@ -533,20 +639,38 @@ export const deleteJobAndReport = (jobId: string) => {
 }
 
 export const deleteJob = (jobId: string) => {
-  const before = store().jobs
   const job = findJob(jobId)
   if (!job || store().views.get(jobId)?.isOpen) return
   if (job.report) return useJobDialogs.getState().setAsk({ kind: 'delete', jobId })
-  const linked = before.filter((other) => other.after.includes(jobId)).map((other) => other.id)
   const beside = neighboursOf(jobId)
+  const { message, description, undo } = removeJob(job)
+  useCarry.getState().want(beside)
+  tellWithUndo(message, {
+    description,
+    undo: () => {
+      if (undo()) return wantCard(jobId)
+      const taken = job.threadId === null ? null : jobOfThread(job.threadId)
+      if (taken) openJobOnBoard(taken.id)
+    }
+  })
+}
+
+// Jobs that wait for a job that is gone wait for it no longer.
+export const waitingFor = (jobId: string) => store().jobs.filter((other) => other.after.includes(jobId))
+
+// Takes a job without a report off the board. The undo cannot bring it back once its thread is another job's.
+export const removeJob = (job: Job): Moved & { undo: () => boolean } => {
+  const jobId = job.id
+  const linked = waitingFor(jobId).map((other) => other.id)
   store().remove(new Set([jobId]))
   refreshNow()
-  useCarry.getState().want(beside)
-  tellWithUndo(t`Job deleted`, {
+  return {
+    jobId,
+    message: t`Job deleted`,
     description: job.threadId === null ? job.title : t`Its thread and its files stay where they are.`,
     undo: () => {
-      const taken = job.threadId === null ? null : jobOfThread(job.threadId)
-      if (taken) return openJobOnBoard(taken.id)
+      if (findJob(jobId) || (job.threadId !== null && jobOfThread(job.threadId))) return false
+      if (job.phase.kind === 'queued' && wouldLoop(openJobs(), job)) return false
       store().add([job])
       for (const id of linked) {
         const other = findJob(id)
@@ -554,9 +678,9 @@ export const deleteJob = (jobId: string) => {
         if (other && !wouldLoop(store().jobs, { ...other, after })) change(id, (current) => ({ ...current, after }))
       }
       refreshNow()
-      wantCard(jobId)
+      return true
     }
-  })
+  }
 }
 
 // Turns the ticked part of a plan into jobs. Its first wave joins the one that is open in the project.
@@ -574,7 +698,7 @@ export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
       ...emptyDraft(projectId),
       title: job.title,
       description: job.description.trim(),
-      doneWhen: job.doneWhen.filter((text) => text.trim() !== '').map((text) => ({ id: newId(), text })),
+      doneWhen: pointsOf(job.doneWhen.filter((text) => text.trim() !== '')),
       touches: job.files.map((file) => file.trim()).filter((file) => file !== '')
     }))
   )
@@ -590,26 +714,34 @@ export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
 
 // The queue
 
-const loopRefused = () =>
-  toast.error(t`That would make the job wait for itself, so nothing changed.`, {
-    id: MOVE_TOAST
-  })
+export const waitsForItself = () => t`That would make the job wait for itself, so nothing changed.`
 
-const queueJob = (jobId: string, plan: QueuePlan): boolean => {
+const loopRefused = () => toast.error(waitsForItself(), { id: MOVE_TOAST })
+
+const queueJob = (jobId: string, plan: QueuePlan, phase?: JobPhase): boolean => {
+  if (!findJob(jobId)) return false
+  const isQueued = putInQueue(jobId, plan, { phase })
+  if (!isQueued) loopRefused()
+  return isQueued
+}
+
+// False when the job would wait for itself. Nothing changes then.
+const putInQueue = (
+  jobId: string,
+  plan: QueuePlan,
+  { runsOnAuto = false, phase }: { runsOnAuto?: boolean; phase?: JobPhase } = {}
+): boolean => {
   const { jobs } = store()
   const job = findJob(jobId)
-  if (!job) return false
-  if (wouldLoop(jobs, { ...job, ...plan })) {
-    loopRefused()
-    return false
-  }
+  if (!job || wouldLoop(jobs, { ...job, ...plan })) return false
   const now = Date.now()
   const isQueued = job.phase.kind === 'queued'
   change(jobId, (current) => {
     const next: Job = {
       ...current,
       ...plan,
-      phase: { kind: 'queued', at: now },
+      ...(runsOnAuto && onAuto(current, now)),
+      phase: phase ?? { kind: 'queued', at: now },
       isDue: false,
       without: [],
       startError: null,
@@ -742,15 +874,46 @@ export const usualPlan = (job: Job): QueuePlan => {
 }
 
 // A job picked by hand joins the wave of the one it waits for, so the next wave waits for both.
-export const planAfter = (job: Job, afterId: string): QueuePlan => {
+const planAfter = (job: Job, afterId: string): QueuePlan => {
   const other = findJob(afterId)
   const wave = other?.projectId === job.projectId ? other?.wave : null
   return { wave: wave ?? usualPlan(job).wave, after: [afterId], startAt: null }
 }
 
-// Every way out of the question but a choice: the job is where it came from, as if nobody had asked.
-export const putBack = ({ jobId, before }: { jobId: string; before: Job }) => {
-  if (before.phase.kind === 'queued' || findJob(jobId)?.phase.kind !== 'queued') return
+// After several jobs it joins the last of their waves.
+export const planAfterAll = (job: Job, ids: ReadonlyArray<string>): QueuePlan => {
+  const waves = ids.map((id) => planAfter(job, id).wave ?? 0)
+  return { wave: Math.max(1, ...waves), after: [...ids], startAt: null }
+}
+
+// The waves of the job's project as it is asked when to start. `ahead` counts the jobs of earlier waves that hold one
+// back, and the last wave is always a new one.
+export const wavesFor = ({ id, projectId }: Pick<Job, 'id' | 'projectId'>, { jobs, views }: Placed) => {
+  const counts = new Map<number, { jobs: number; blocking: number }>()
+  for (const other of jobs) {
+    const view = views.get(other.id)
+    if (other.id === id || other.projectId !== projectId || other.wave === null) continue
+    if (!view || view.column === 'pending' || view.group === 'finished') continue
+    const known = counts.get(other.wave) ?? { jobs: 0, blocking: 0 }
+    counts.set(other.wave, { jobs: known.jobs + 1, blocking: known.blocking + (other.landed === null ? 1 : 0) })
+  }
+  const sorted = [...counts].toSorted(([a], [b]) => a - b)
+  const aheadOf = (wave: number) =>
+    sorted.reduce((sum, [number, { blocking }]) => (number < wave ? sum + blocking : sum), 0)
+  const newWave = Math.max(0, ...counts.keys()) + 1
+  return [...sorted.map(([wave, { jobs: count }]) => ({ wave, jobs: count })), { wave: newWave, jobs: 0 }].map(
+    (one) => ({ ...one, ahead: aheadOf(one.wave), isNew: one.wave === newWave })
+  )
+}
+
+type Placed = Pick<ReturnType<typeof store>, 'jobs' | 'views'>
+
+type QueueAsk = Pick<Extract<JobAsk, { kind: 'queue' }>, 'jobId' | 'before' | 'phase'>
+
+// Every way out of the question but a choice: the job is where it came from, as if nobody had asked. Whatever a phone
+// did with it meanwhile stays.
+export const putBack = ({ jobId, before, phase }: QueueAsk) => {
+  if (before.phase.kind === 'queued' || findJob(jobId)?.phase !== phase) return
   change(jobId, (current) => ({ ...current, ...movedParts(before) }))
   refreshNow()
 }
@@ -760,9 +923,10 @@ export const askHow = (jobId: string, wave?: number) => {
   const before = findJob(jobId)
   if (!before) return
   const plan = usualPlan(before)
+  const phase = { kind: 'queued' as const, at: Date.now() }
   // Open before the job is in the queue, or it could start while the user still picks when.
-  useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before })
-  if (!queueJob(jobId, { ...plan, wave: wave ?? plan.wave })) useJobDialogs.getState().setAsk(null)
+  useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before, phase })
+  if (!queueJob(jobId, { ...plan, wave: wave ?? plan.wave }, phase)) useJobDialogs.getState().setAsk(null)
 }
 
 const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
@@ -771,9 +935,15 @@ const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
   return t`Planned: ${when}`
 }
 
-// Closes the question with what was picked. Null puts the job back where it came from.
-export const offersAuto = (job: Job) => !readsOnly(job) && mayStopToAsk(accessOf(job)) && canRunOnAuto(job)
+export const mayStop = (job: Job) => mayStopToAsk(accessOf(job))
 
+// It starts when nobody may be there, and could wait for an approval all night.
+export const stopsUnwatched = (job: Job, view: JobView) =>
+  view.reason?.kind === 'planned' && !readsOnly(job) && mayStop(job)
+
+export const offersAuto = (job: Job) => !readsOnly(job) && mayStop(job) && canRunOnAuto(job)
+
+// Closes the question with what was picked. Null puts the job back where it came from.
 export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) => {
   const { ask, setAsk } = useJobDialogs.getState()
   if (ask?.kind !== 'queue') return
@@ -785,23 +955,51 @@ export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) =
     refreshNow()
     return
   }
-  if (!queueJob(jobId, plan)) return
-  if (runsOnAuto) change(jobId, (current) => ({ ...current, ...onAuto(current, Date.now()) }))
-  const after = phaseOf(jobId)
+  if (job.phase !== ask.phase) {
+    setAsk(null)
+    toast(movedOn(), { id: MOVE_TOAST })
+    refreshNow()
+    return
+  }
+  const moved = queueAs(before, plan, { runsOnAuto })
+  if (!moved) {
+    loopRefused()
+    return
+  }
   setAsk(null)
-  tellWithUndo(planLabel(plan, Date.now()), {
-    description: job.title,
-    undo: undoTo(before, after, () => {
-      if (runsOnAuto) change(jobId, (current) => ({ ...current, choice: before.choice }))
-    })
-  })
+  tellMoved(moved)
   refreshNow()
+}
+
+// For whoever queues the job elsewhere while the desktop still asks when it should start.
+export const dropHowQuestion = (jobId: string) => {
+  const { ask } = useJobDialogs.getState()
+  if (ask?.kind === 'queue' && ask.jobId === jobId) answerHow(null)
+}
+
+// Null when it would wait for itself. `before` is what an undo goes back to.
+export const queueAs = (before: Job, plan: QueuePlan, { runsOnAuto = false } = {}): Moved | null => {
+  const { id: jobId, title, choice } = before
+  if (!putInQueue(jobId, plan, { runsOnAuto })) return null
+  const queued = phaseOf(jobId)
+  // With room for it the job has started by now, and a job at work is stopped, not taken back.
+  const canUndo = queued.kind === 'queued'
+  return {
+    jobId,
+    message: planLabel(plan, Date.now()),
+    description: title,
+    undo: canUndo
+      ? undoTo(before, queued, () => {
+          if (runsOnAuto) change(jobId, (current) => ({ ...current, choice }))
+        })
+      : null
+  }
 }
 
 export const changeWhen = (jobId: string) => {
   answerHow(null)
   const before = findJob(jobId)
-  if (before) useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before })
+  if (before) useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before, phase: before.phase })
 }
 
 // Everything in the project that the same stuck jobs hold back goes on, not only the card that was clicked.
@@ -840,8 +1038,13 @@ const finishThread = (job: Job) => {
 }
 
 export const acceptJob = (jobId: string) => {
+  const moved = acceptAs(jobId)
+  if (moved) tellMoved(moved)
+}
+
+export const acceptAs = (jobId: string): Moved | null => {
   const job = findJob(jobId)
-  if (!job || store().views.get(jobId)?.isOpen) return
+  if (!job || store().views.get(jobId)?.isOpen) return null
   const now = Date.now()
   change(jobId, (current) =>
     withEvent({ ...current, phase: { kind: 'finished', at: now, how: 'accepted' } }, 'finished', now)
@@ -849,23 +1052,28 @@ export const acceptJob = (jobId: string) => {
   const after = phaseOf(jobId)
   const unsettle = finishThread(job)
   refreshNow()
-  tellWithUndo(t`Finished`, {
-    description: job.title,
-    undo: undoTo(job, after, unsettle)
-  })
+  return { jobId, message: t`Finished`, description: job.title, undo: undoTo(job, after, unsettle) }
 }
 
 // Work that is on a branch only is named first, or a finished job would hide it.
+export const hidesWork = ({ work, change: last, landed }: Pick<Job, 'work' | 'change' | 'landed'>) =>
+  work !== null && !last?.isOnBase && landed === null
+
 export const finishJob = (jobId: string) => {
   const job = findJob(jobId)
   if (!job || store().views.get(jobId)?.isOpen) return
-  if (job.work === null || job.change?.isOnBase || job.landed) acceptJob(jobId)
+  if (!hidesWork(job)) acceptJob(jobId)
   else useJobDialogs.getState().setAsk({ kind: 'settle', jobId })
 }
 
-export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded', { canUndo = true } = {}) => {
+export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded', options?: { canUndo: boolean }) => {
+  const moved = closeAs(jobId, how, options)
+  if (moved) tellMoved(moved)
+}
+
+export const closeAs = (jobId: string, how: 'anotherWay' | 'notNeeded', { canUndo = true } = {}): Moved | null => {
   const job = findJob(jobId)
-  if (!job || store().views.get(jobId)?.isOpen) return
+  if (!job || store().views.get(jobId)?.isOpen) return null
   const now = Date.now()
   const label = how === 'anotherWay' ? t`Done another way` : t`Not needed`
   change(jobId, (current) =>
@@ -883,18 +1091,30 @@ export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded', { canUn
   const after = phaseOf(jobId)
   const unsettle = finishThread(job)
   refreshNow()
-  if (canUndo) tellWithUndo(label, { description: job.title, undo: undoTo(job, after, unsettle) })
-  else toast(label, { id: MOVE_TOAST, description: job.title })
+  return { jobId, message: label, description: job.title, undo: canUndo ? undoTo(job, after, unsettle) : null }
 }
 
-const unqueue = (job: Job, keepsWork: boolean) => {
+export const unqueueAs = (job: Job, keepsWork: boolean): Moved => {
   // Taking it off also ends the wait for a usage limit, which an undo could not bring back.
   const canUndo = store().views.get(job.id)?.reason?.kind !== 'limit'
   takeOffQueue(job.id)
   const after = phaseOf(job.id)
-  const description = keepsWork ? t`It keeps its thread and its work.` : job.title
-  if (canUndo) tellWithUndo(t`Back in Pending`, { description, undo: undoTo(job, after) })
-  else toast(t`Back in Pending`, { id: MOVE_TOAST, description })
+  return {
+    jobId: job.id,
+    message: t`Back in Pending`,
+    description: keepsWork ? t`It keeps its thread and its work.` : job.title,
+    undo: canUndo ? undoTo(job, after) : null
+  }
+}
+
+export const takeAs = (job: Job): Moved => {
+  takeAsIs(job.id)
+  return {
+    jobId: job.id,
+    message: t`Taken as it is`,
+    description: holdsBackNoMore(),
+    undo: undoTo(job, phaseOf(job.id))
+  }
 }
 
 const run = (job: Job, move: Move, wave?: number) => {
@@ -922,17 +1142,13 @@ const run = (job: Job, move: Move, wave?: number) => {
       else void (move.kind === 'start' ? startJob(job.id) : goOnJob(job.id))
       return
     case 'unqueue':
-      unqueue(job, move.keepsWork)
+      tellMoved(unqueueAs(job, move.keepsWork))
       return
     case 'pause':
       pauseJob(job.id)
       return
     case 'takeAsIs':
-      takeAsIs(job.id)
-      tellWithUndo(t`Taken as it is`, {
-        description: t`The check and the review do not hold it back any more.`,
-        undo: undoTo(job, phaseOf(job.id))
-      })
+      tellMoved(takeAs(job))
       return
     case 'giveUp':
     case 'finish':
@@ -949,7 +1165,7 @@ const run = (job: Job, move: Move, wave?: number) => {
           description: t`The finished job stays in Done.`,
           undo: () => {
             if (findJob(copy.id)?.phase !== copy.phase) {
-              toast(t`The job has moved on since, so it stays where it is.`, { id: UNDONE_TOAST })
+              toast(movedOn(), { id: UNDONE_TOAST })
               return
             }
             store().remove(new Set([copy.id]))
@@ -996,9 +1212,12 @@ const moveInWaiting = (job: Job, target: DropTarget) => {
   if (wave === null) return
   const ids = idsIn('waiting', target.groupKey)
   if (wave !== job.wave) {
-    if (!queueJob(job.id, { wave, after: job.after, startAt: null })) return
-    const undo = undoTo(job, phaseOf(job.id))
-    tellWithUndo(t`Moved to wave ${wave}`, { description: job.title, undo })
+    const moved = queueAs(job, { wave, after: job.after, startAt: null })
+    if (!moved) {
+      loopRefused()
+      return
+    }
+    tellMoved({ ...moved, message: t`Moved to wave ${wave}` })
   }
   setOrder(reorder(ids, job.id, target.beforeId))
   refreshNow()

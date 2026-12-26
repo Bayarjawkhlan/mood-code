@@ -19,7 +19,7 @@ import { useTheme } from '@/theme/use-theme'
 
 export type RingState = 'idle' | 'working' | 'needsYou' | 'doneUnread' | 'failed' | 'snoozed' | 'subThread' | 'read'
 
-const LABELS: Record<RingState, MessageDescriptor> = {
+export const RING_LABELS: Record<RingState, MessageDescriptor> = {
   idle: msg`Idle`,
   working: msg`Working`,
   needsYou: msg`Needs you`,
@@ -111,7 +111,7 @@ export function StatusRing({ state, size = 16, decorative }: Props) {
     <Animated.View
       accessible={!decorative}
       accessibilityRole={decorative ? undefined : 'image'}
-      accessibilityLabel={decorative ? undefined : t(LABELS[state])}
+      accessibilityLabel={decorative ? undefined : t(RING_LABELS[state])}
       importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
       style={[{ width: size, height: size }, style]}
     >

@@ -1,9 +1,18 @@
 import type { ChatItem, PromptRequest, Thread, TurnStatus, UserItem } from '@/features/workspace/types'
-import type { Bot, BotNotify, ChannelRequest, Repeat, ScheduleEntry, Trigger } from '@/lib/ipc'
-import { aboutOf } from './chats'
+import type {
+  Bot,
+  BotNotify,
+  ChannelRequest,
+  ConnectionService,
+  PullWords,
+  Repeat,
+  ScheduleEntry,
+  Trigger,
+  WorkEnd,
+  WorkHold
+} from '@/lib/ipc'
+import { referenceOf } from './chats'
 import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
-
-export const defaultHomeFolder = (handle: string) => `~/.mood-code/bots/${handle}`
 
 export const botThreadIds = (threads: ReadonlyArray<Thread>, botId: string) =>
   threads.filter((thread) => thread.bot?.botId === botId).map((thread) => thread.id)
@@ -41,6 +50,12 @@ export const triggerAfter = (trigger: Pick<Trigger, 'anchorAt'>, runs: ReadonlyA
 
 export const isTriggerLive = (bot: Pick<Bot, 'paused'>, trigger: Pick<Trigger, 'enabled' | 'proposal'>) =>
   trigger.enabled && trigger.proposal === null && !bot.paused
+
+// What the Automations page lists: a GitHub trigger shows on the bot's page only.
+export const scheduleTriggers = (bots: ReadonlyArray<Bot>) =>
+  bots.flatMap((bot) =>
+    bot.triggers.filter((trigger) => trigger.when.type === 'schedule').map((trigger) => ({ bot, trigger }))
+  )
 
 export const triggerEntries = (
   bots: ReadonlyArray<Bot>,
@@ -96,6 +111,9 @@ export const triggerPrompt = (name: string, occasion: TriggerOccasion, prompt: s
   return `[Trigger "${name}" · ${when}]\n\n${prompt}`
 }
 
+// Something that happened, as opposed to a time that was due or a run started by hand.
+export const isEventRun = ({ kind }: Pick<TriggerRun, 'kind'>) => kind !== 'schedule' && kind !== 'test'
+
 // Whether later runs of its trigger wait for this one or are skipped.
 export const isBlocking = (run: Pick<TriggerRun, 'status' | 'retryAt' | 'isStuck'>, overlap: Trigger['overlap']) =>
   run.status === 'running' ? !(run.isStuck && overlap === 'wait') : run.status === 'queued' && run.retryAt !== null
@@ -137,21 +155,22 @@ export const chatFilterOf = (prompt: Pick<UserItem, 'text' | 'request'> | null):
 }
 
 export const promptRequestOf = (request: ChannelRequest, trigger: Pick<Trigger, 'name'> | null): PromptRequest => ({
-  source: trigger ? 'trigger' : 'github',
+  source: request.source ?? (trigger ? 'trigger' : 'github'),
   requestId: request.id,
   requester: request.requester,
   asker: request.asker,
   access: request.access,
-  reference: aboutOf(request),
+  reference: referenceOf(request),
   url: request.url,
   text: request.text,
   trigger: trigger?.name ?? null,
-  reply: request.reply
+  reply: request.reply,
+  ...(request.source !== undefined && { personId: request.personId, noPush: true })
 })
 
 // What a run's prompt carries. A time that was due works with the trigger's own access, not with the bot's.
 export const runRequestOf = (
-  trigger: Pick<Trigger, 'name' | 'access'>,
+  trigger: Pick<Trigger, 'name' | 'access' | 'pullRequestsIn'>,
   run: Pick<TriggerRun, 'id' | 'request'>
 ): PromptRequest => ({
   ...(run.request
@@ -168,8 +187,86 @@ export const runRequestOf = (
         trigger: trigger.name,
         reply: false
       }),
+  ...(trigger.pullRequestsIn !== null && { noPush: true }),
   runId: run.id
 })
+
+const PULL_WORDS = /<pull-request>([\s\S]*?)<\/pull-request>/g
+
+// For the agent. Its Git refuses a push in these runs, so it has to know who pushes.
+export const pushNote = (trigger: Pick<Trigger, 'workIn' | 'pullRequestsIn'>, run: Pick<TriggerRun, 'request'>) => {
+  if (trigger.workIn.type === 'chat') return ''
+  if (trigger.pullRequestsIn !== null)
+    return `
+
+Do not push, do not open a pull request, and stay on the branch you are on. Once you have finished, Mood Code puts the files you changed into one commit on a branch of its own and opens a draft pull request with it.
+When you changed files, end your last message with the words for that pull request. Mood Code takes them out of your answer:
+<pull-request>
+The title on the first line
+The text below it, in Markdown
+</pull-request>`
+  return run.request?.source === undefined ? '' : '\n\nDo not push and do not open a pull request. Only the owner does.'
+}
+
+// Takes the words for the pull request out of the bot's last message.
+export const splitReply = (reply: string | null): { reply: string | null; words: PullWords | null } => {
+  const written = [...(reply ?? '').matchAll(PULL_WORDS)].at(-1)?.[1]?.trim()
+  if (reply === null || written === undefined) return { reply, words: null }
+  const [title = '', ...text] = written.split('\n')
+  const rest = reply.replace(PULL_WORDS, '').trim()
+  return {
+    reply: rest === '' ? null : rest,
+    words: title.trim() === '' ? null : { title: title.trim(), text: text.join('\n').trim() }
+  }
+}
+
+const holdReply = (hold: WorkHold) => {
+  switch (hold.kind) {
+    case 'startNotPublished':
+      return 'I started from a commit that is not on GitHub yet, so there is no pull request.'
+    case 'runsOnGithub':
+      return 'My changes touch workflow files or something else a build service runs by itself, so there is no pull request.'
+    case 'tooMany': {
+      const { limit } = hold
+      return `I changed more than ${limit} files, the most a pull request of mine can have, so there is none.`
+    }
+    case 'tooLarge':
+      return 'My changes are too large, so there is no pull request. A file can have 10 MB and all of them 50 MB.'
+    case 'secret':
+    case 'ownersFile':
+    case 'secretInWords':
+      return 'My changes have something in them that looks private, so there is no pull request.'
+    case 'noRecord':
+    case 'otherBranch':
+    case 'filter':
+    case 'ignoreList':
+    case 'notPlain':
+    case 'nested':
+      return 'I could not open the draft pull request. My owner sees the reason in Mood Code.'
+  }
+}
+
+// Posted where the request came from, so in English and without names of files or folders.
+export const noteOfWork = (end: WorkEnd, wantsPullRequest: boolean) => {
+  if (end.pullRequest !== null) return `Draft pull request: ${end.pullRequest}`
+  if (!wantsPullRequest) return null
+  if (end.hold !== null) return `${holdReply(end.hold)} The work is still on my owner’s computer.`
+  if (end.problem !== null) return 'I could not open the draft pull request. My owner sees the reason in Mood Code.'
+  return null
+}
+
+// The channels of these triggers that Slack's app is not in any more, for a sentence.
+export const leftChannels = (
+  triggers: ReadonlyArray<Pick<Trigger, 'when' | 'enabled'>>,
+  left: ReadonlyArray<string> = []
+) => {
+  const names = triggers.flatMap(({ when, enabled }) =>
+    when.type === 'slack' && enabled
+      ? when.channels.filter(({ id }) => left.includes(id)).map(({ name }) => `#${name.replace(/^#/, '')}`)
+      : []
+  )
+  return [...new Set(names)].join(', ')
+}
 
 // The bot's answer to one prompt: its last reply before the next prompt.
 export const turnReply = (items: ReadonlyArray<ChatItem>, promptId: string) => {
@@ -217,3 +314,12 @@ export const wantsNotice = (notify: BotNotify, needsYou: boolean) =>
 
 // The name Rust keeps a bot's always-allow rules under, `rule_owner` there.
 export const ruleOwner = (botId: string) => `bot:${botId}`
+
+export const spotsOf = (bot: Bot, service: ConnectionService) => {
+  const names = bot.triggers.flatMap(({ enabled, proposal, when }) => {
+    if (!enabled || proposal !== null) return []
+    if (service === 'linear') return when.type === 'linear' ? when.teams.map(({ name }) => name) : []
+    return when.type === 'slack' ? when.channels.map(({ name }) => `#${name}`) : []
+  })
+  return [...new Set(names)]
+}

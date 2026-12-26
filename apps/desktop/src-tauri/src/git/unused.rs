@@ -333,7 +333,7 @@ pub fn bring_back(root: &Path, top: &Path, branch: &str, start: &str) -> AppResu
     let name = numbered(&wanted, |name| is_free_branch(root, name))?;
     let folder = top.to_string_lossy().into_owned();
     let place = numbered(&folder, |place| is_free_folder(root, Path::new(place)))?;
-    let made = create(root, Path::new(&place), &name, &start)?;
+    let made = create(root, Path::new(&place), &name, &start, true)?;
     Ok(BroughtBack {
         branch_taken: made.branch != branch,
         folder_taken: made.root != folder,
@@ -382,7 +382,7 @@ mod tests {
         fs::write(root.join(".env"), "SECRET=1\n").unwrap();
         let start = trimmed(&root, &["rev-parse", "HEAD"]).unwrap();
         let top = root.parent().unwrap().join("worktrees/ask-abcd");
-        let path = PathBuf::from(create(&root, &top, BRANCH, "main").unwrap().path);
+        let path = PathBuf::from(create(&root, &top, BRANCH, "main", true).unwrap().path);
         Fixture {
             _dir: dir,
             root,

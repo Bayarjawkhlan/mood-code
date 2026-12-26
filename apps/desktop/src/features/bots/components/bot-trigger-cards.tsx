@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { faceOf } from '../faces'
 import { useBots } from '../store'
 import { openBot, triggerWhenLabel } from '../utils'
-import { isTriggerLive } from '../views'
+import { isTriggerLive, scheduleTriggers } from '../views'
 import { BotAvatar } from './bot-avatar'
 
 // Bots' schedule triggers run on the Automations engine, so the Automations page lists them too; they are edited on
@@ -20,9 +20,7 @@ export const BotTriggerCards = () => {
     openBot(botId, navigate, 'triggers')
   }
 
-  const rows = bots.flatMap((bot) =>
-    bot.triggers.filter((trigger) => trigger.when.type === 'schedule').map((trigger) => ({ bot, trigger }))
-  )
+  const rows = scheduleTriggers(bots)
   if (rows.length === 0) return null
   return (
     <section

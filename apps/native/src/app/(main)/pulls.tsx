@@ -10,13 +10,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Button } from '@/components/button'
 import { FilterMenu, type FilterOption } from '@/components/filter-menu'
-import { GlassCapsule } from '@/components/glass'
+import { GlassCircle } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { StateView } from '@/components/state-view'
-import { StatusCapsule } from '@/components/status-capsule'
 import { Txt } from '@/components/text'
-import { Wordmark } from '@/components/wordmark'
 import { errorMessage, reconnectNow, request } from '@/connection/session'
+import { PageHeader } from '@/features/drawer/page-header'
 import { OfflineBanner } from '@/features/pairing/offline-banner'
 import { PullRequestRow } from '@/features/pull-requests/pr-row'
 import {
@@ -30,13 +29,12 @@ import {
   seenLabels
 } from '@/features/pull-requests/utils'
 import { appear, disappear } from '@/lib/motion'
-import { TAB_BAR_HEIGHT } from '@/lib/tab-bar'
 import { useNow } from '@/lib/use-now'
 import { useCapability, useConnection } from '@/stores/connection'
 import { appendPullRequests, pullRequestKey, setPullRequestList, usePullRequests } from '@/stores/pull-requests'
 import { useTheme } from '@/theme/use-theme'
 
-// A list read this recently is not fetched again when the tab comes back into view.
+// A list read this recently is not fetched again when the page comes back into view.
 const FRESH_MS = 60_000
 
 export default function PullsScreen() {
@@ -142,13 +140,10 @@ export default function PullsScreen() {
 
   const header = (
     <View style={{ paddingTop: insets.top + 8, paddingBottom: 6 }}>
-      <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 16 }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Wordmark />
-          <StatusCapsule onPress={() => router.push('/settings')} />
-        </View>
-        <GlassCapsule buttons={[{ icon: 'settings', label: t`Settings`, onPress: () => router.push('/settings') }]} />
-      </View>
+      <PageHeader
+        title={t`Pull requests`}
+        right={<GlassCircle icon='compose' label={t`New thread`} onPress={() => router.push('/new-thread')} />}
+      />
       {supported ? (
         <ScrollView
           horizontal
@@ -273,7 +268,7 @@ export default function PullsScreen() {
         }
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.5}
-        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 24 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         refreshControl={
           supported ? (
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.textSecondary} />

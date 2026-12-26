@@ -53,7 +53,7 @@ export function useCapability(capability: string) {
   return useConnection((state) => state.hello?.capabilities.includes(capability) ?? false)
 }
 
-// Showing or hiding a tab remounts the tab bar, so tabs follow the last known hello rather than the live one.
+// The drawer's pages follow the last known hello rather than the live one, so they stay put while the desktop is offline.
 export function useKnownCapability(capability: string) {
   return useConnection((state) =>
     (state.hello?.capabilities ?? activeDesktop(state)?.capabilities ?? []).includes(capability)

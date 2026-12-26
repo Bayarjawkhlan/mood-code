@@ -243,6 +243,10 @@ export class FakeGit {
       }
     },
     jobIsOnBase: () => false,
+    jobFingerprint: (folder: string) => {
+      const found = this.worktrees.get(folder)
+      return found ? `${this.tip(found.branch)}:${treeOf(found.files)}` : null
+    },
     jobRisk: (_root: string, from: string, commit: string) => this.risks(this.changed(from, this.get(commit).files)),
     jobLandLook: (
       _root: string,

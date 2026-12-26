@@ -5,7 +5,9 @@ use super::store::BotProject;
 use crate::agents::Access;
 use crate::automation::github::events::{GithubEvent, repo_of, same_repo};
 use crate::automation::github::filters::{Filter, FilterField, FilterOp};
+use crate::automation::outside;
 use crate::automation::repeat::Repeat;
+use crate::connections::Service;
 use crate::error::{AppError, AppResult};
 
 const NAME_MAX_CHARS: usize = 60;
@@ -28,6 +30,28 @@ pub enum TriggerWhen {
         repos: Vec<String>,
         filters: Vec<Filter>,
     },
+    Linear {
+        event: LinearEvent,
+        teams: Vec<Spot>,
+        label: Option<String>,
+    },
+    Slack {
+        channels: Vec<Spot>,
+    },
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum LinearEvent {
+    LabelAdded,
+    Mentioned,
+}
+
+// A Linear team or a Slack channel. The name is only shown; it may have changed since.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Spot {
+    pub id: String,
+    pub name: String,
 }
 
 // Before filters a trigger had one branch or label; files saved then still open.
@@ -50,6 +74,15 @@ enum SavedWhen {
         branch: Option<String>,
         #[serde(default)]
         label: Option<String>,
+    },
+    Linear {
+        event: LinearEvent,
+        teams: Vec<Spot>,
+        #[serde(default)]
+        label: Option<String>,
+    },
+    Slack {
+        channels: Vec<Spot>,
     },
 }
 
@@ -76,6 +109,26 @@ impl From<SavedWhen> for TriggerWhen {
                     filters,
                 }
             }
+            SavedWhen::Linear {
+                event,
+                teams,
+                label,
+            } => Self::Linear {
+                event,
+                teams,
+                label,
+            },
+            SavedWhen::Slack { channels } => Self::Slack { channels },
+        }
+    }
+}
+
+impl TriggerWhen {
+    pub fn service(&self) -> Option<Service> {
+        match self {
+            Self::Schedule { .. } | Self::Github { .. } => None,
+            Self::Linear { .. } => Some(Service::Linear),
+            Self::Slack { .. } => Some(Service::Slack),
         }
     }
 }
@@ -93,7 +146,9 @@ impl Overlap {
     fn of(when: &TriggerWhen) -> Self {
         match when {
             TriggerWhen::Schedule { .. } => Self::Skip,
-            TriggerWhen::Github { .. } => Self::Wait,
+            TriggerWhen::Github { .. } | TriggerWhen::Linear { .. } | TriggerWhen::Slack { .. } => {
+                Self::Wait
+            }
         }
     }
 }
@@ -119,7 +174,7 @@ pub enum WorkIn {
 }
 
 impl WorkIn {
-    fn project_id(&self) -> Option<&str> {
+    pub fn project_id(&self) -> Option<&str> {
         match self {
             Self::Chat => None,
             Self::Worktree { project_id } | Self::Checkout { project_id } => Some(project_id),
@@ -140,6 +195,9 @@ pub struct Trigger {
     pub overlap: Overlap,
     pub retries: u8,
     pub proposal: Option<Proposal>,
+    // The GitHub repository a finished run opens a draft pull request in, as `owner/name`. It is looked up when the
+    // owner turns this on, because an agent could change the remote's address later. None: it is off.
+    pub pull_requests_in: Option<String>,
     // What happened at or before this is handled: set on create, on a new `when`, and on every resume.
     pub anchor_at: i64,
     pub created_at: i64,
@@ -159,6 +217,8 @@ struct SavedTrigger {
     #[serde(default)]
     retries: u8,
     proposal: Option<Proposal>,
+    #[serde(default)]
+    pull_requests_in: Option<String>,
     anchor_at: i64,
     created_at: i64,
 }
@@ -176,6 +236,7 @@ impl From<SavedTrigger> for Trigger {
             enabled: saved.enabled,
             retries: saved.retries,
             proposal: saved.proposal,
+            pull_requests_in: saved.pull_requests_in,
             anchor_at: saved.anchor_at,
             created_at: saved.created_at,
         }
@@ -190,6 +251,10 @@ impl Trigger {
     pub fn is_schedule(&self) -> bool {
         matches!(self.when, TriggerWhen::Schedule { .. })
     }
+
+    pub fn is_github(&self) -> bool {
+        matches!(self.when, TriggerWhen::Github { .. })
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -203,6 +268,11 @@ pub struct TriggerDraft {
     pub enabled: bool,
     pub overlap: Overlap,
     pub retries: u8,
+    #[serde(default)]
+    pub opens_pull_requests: bool,
+    // The repository the owner saw beside the switch.
+    #[serde(default)]
+    pub pull_requests_in: Option<String>,
 }
 
 fn check_name(raw: &str) -> AppResult<String> {
@@ -222,6 +292,34 @@ const REPOS_MAX: usize = 20;
 const FILTERS_MAX: usize = 10;
 const FILTER_MAX_CHARS: usize = 255;
 const RETRIES_MAX: u8 = 3;
+const SPOTS_MAX: usize = 50;
+const LABEL_MAX_CHARS: usize = 100;
+
+fn checked_spots(
+    spots: Vec<Spot>,
+    is_id: impl Fn(&str) -> bool,
+    none: &str,
+) -> AppResult<Vec<Spot>> {
+    let mut known: Vec<Spot> = Vec::new();
+    for spot in spots {
+        if !is_id(&spot.id) {
+            return Err(AppError::msg(none));
+        }
+        if !known.iter().any(|other| other.id == spot.id) {
+            let name = outside::field(Some(&spot.name)).unwrap_or_else(|| spot.id.clone());
+            known.push(Spot { name, ..spot });
+        }
+    }
+    if known.is_empty() {
+        return Err(AppError::msg(none));
+    }
+    if known.len() > SPOTS_MAX {
+        return Err(AppError::msg(format!(
+            "A trigger can listen in at most {SPOTS_MAX} places"
+        )));
+    }
+    Ok(known)
+}
 
 fn checked_filters(event: GithubEvent, filters: Vec<Filter>) -> AppResult<Vec<Filter>> {
     let filters: Vec<Filter> = filters
@@ -286,6 +384,31 @@ fn checked_when(when: TriggerWhen) -> AppResult<TriggerWhen> {
                 filters: checked_filters(event, filters)?,
             })
         }
+        TriggerWhen::Linear {
+            event,
+            teams,
+            label,
+        } => {
+            let label: Option<String> = label
+                .map(|label| label.trim().chars().take(LABEL_MAX_CHARS).collect())
+                .filter(|label: &String| !label.is_empty() && event == LinearEvent::LabelAdded);
+            if event == LinearEvent::LabelAdded && label.is_none() {
+                return Err(AppError::msg("Say which label starts the trigger"));
+            }
+            let is_team = |id: &str| uuid::Uuid::try_parse(id).is_ok();
+            Ok(TriggerWhen::Linear {
+                event,
+                teams: checked_spots(teams, is_team, "Pick the Linear teams this trigger watches")?,
+                label,
+            })
+        }
+        TriggerWhen::Slack { channels } => Ok(TriggerWhen::Slack {
+            channels: checked_spots(
+                channels,
+                crate::connections::slack::is_channel,
+                "Pick the Slack channels this trigger listens in",
+            )?,
+        }),
     }
 }
 
@@ -324,6 +447,9 @@ pub fn checked(draft: TriggerDraft, projects: &[BotProject]) -> AppResult<Trigge
         prompt,
         when,
         overlap,
+        // Only a branch of its own can be pushed.
+        opens_pull_requests: draft.opens_pull_requests
+            && matches!(draft.work_in, WorkIn::Worktree { .. }),
         ..draft
     })
 }
@@ -332,7 +458,13 @@ fn capped(access: Access, proposal: Option<&Proposal>) -> Access {
     proposal.map_or(access, |proposal| access::lower(access, proposal.cap))
 }
 
-pub fn created(draft: TriggerDraft, proposal: Option<Proposal>, id: String, now: i64) -> Trigger {
+pub fn created(
+    draft: TriggerDraft,
+    proposal: Option<Proposal>,
+    pull_requests_in: Option<String>,
+    id: String,
+    now: i64,
+) -> Trigger {
     Trigger {
         id,
         name: draft.name,
@@ -344,13 +476,19 @@ pub fn created(draft: TriggerDraft, proposal: Option<Proposal>, id: String, now:
         overlap: draft.overlap,
         retries: draft.retries,
         proposal,
+        pull_requests_in,
         anchor_at: now,
         created_at: now,
     }
 }
 
 // A new `when` or a resume starts counting from now, so times that passed meanwhile never fire.
-pub fn updated(before: &Trigger, draft: TriggerDraft, now: i64) -> Trigger {
+pub fn updated(
+    before: &Trigger,
+    draft: TriggerDraft,
+    pull_requests_in: Option<String>,
+    now: i64,
+) -> Trigger {
     let restart = before.when != draft.when || (draft.enabled && !before.enabled);
     Trigger {
         id: before.id.clone(),
@@ -363,6 +501,7 @@ pub fn updated(before: &Trigger, draft: TriggerDraft, now: i64) -> Trigger {
         overlap: draft.overlap,
         retries: draft.retries,
         proposal: before.proposal.clone(),
+        pull_requests_in,
         anchor_at: if restart { now } else { before.anchor_at },
         created_at: before.created_at,
     }
@@ -413,6 +552,8 @@ mod tests {
             enabled: true,
             overlap: Overlap::Skip,
             retries: 0,
+            opens_pull_requests: false,
+            pull_requests_in: None,
         }
     }
 
@@ -535,16 +676,16 @@ mod tests {
             access: Access::Full,
             ..checked(draft(), &projects()).unwrap()
         };
-        let made = created(wide.clone(), Some(by_ana), "t1".into(), 100);
+        let made = created(wide.clone(), Some(by_ana), None, "t1".into(), 100);
         assert_eq!(made.access, Access::Supervised);
         assert!(made.enabled && !made.is_live());
-        let edited = updated(&made, wide.clone(), 200);
+        let edited = updated(&made, wide.clone(), None, 200);
         assert_eq!(edited.access, Access::Supervised);
         assert!(!edited.is_live() && !with_enabled(&made, true, 300).is_live());
         let agreed = approved(&edited, 400);
         assert!(agreed.is_live());
         assert_eq!((agreed.access, agreed.anchor_at), (Access::Supervised, 400));
-        assert_eq!(updated(&agreed, wide, 500).access, Access::Full);
+        assert_eq!(updated(&agreed, wide, None, 500).access, Access::Full);
     }
 
     #[test]
@@ -587,6 +728,7 @@ mod tests {
         let first = created(
             checked(draft(), &projects()).unwrap(),
             None,
+            None,
             "t1".into(),
             100,
         );
@@ -597,6 +739,7 @@ mod tests {
                 name: "Triage".into(),
                 ..draft()
             },
+            None,
             200,
         );
         assert_eq!(renamed.anchor_at, 100);
@@ -608,6 +751,7 @@ mod tests {
                 },
                 ..draft()
             },
+            None,
             300,
         );
         assert_eq!(moved.anchor_at, 300);
@@ -616,6 +760,63 @@ mod tests {
         assert_eq!(paused.anchor_at, 100);
         assert_eq!(with_enabled(&paused, true, 500).anchor_at, 500);
         assert_eq!(with_enabled(&first, true, 600).anchor_at, 100);
+    }
+
+    fn spot(id: &str) -> Spot {
+        Spot {
+            id: id.into(),
+            name: "x".into(),
+        }
+    }
+
+    #[test]
+    fn a_service_trigger_names_real_places_and_a_label() {
+        let team = "6f9619ff-8b86-4d01-b42d-00cf4fc964ff";
+        let linear = |event, teams, label: Option<&str>| TriggerDraft {
+            when: TriggerWhen::Linear {
+                event,
+                teams,
+                label: label.map(str::to_string),
+            },
+            ..draft()
+        };
+        let slack = |channels| TriggerDraft {
+            when: TriggerWhen::Slack { channels },
+            ..draft()
+        };
+        let mentioned = linear(LinearEvent::Mentioned, vec![spot(team)], Some("left over"));
+        assert!(matches!(
+            checked(mentioned, &projects()).unwrap().when,
+            TriggerWhen::Linear { label: None, .. }
+        ));
+        assert!(checked(slack(vec![spot("C123")]), &projects()).is_ok());
+        for bad in [
+            linear(LinearEvent::LabelAdded, vec![spot(team)], Some(" ")),
+            linear(LinearEvent::LabelAdded, vec![], Some("bot:moss")),
+            linear(LinearEvent::Mentioned, vec![spot("ENG")], None),
+            slack(vec![]),
+            slack(vec![spot("general")]),
+        ] {
+            assert!(checked(bad.clone(), &projects()).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_worktree_of_its_own_can_become_a_pull_request() {
+        let place = |work_in| TriggerDraft {
+            work_in,
+            opens_pull_requests: true,
+            ..draft()
+        };
+        let opens = |draft| checked(draft, &projects()).unwrap().opens_pull_requests;
+        let project_id = || "p1".to_string();
+        assert!(opens(place(WorkIn::Worktree {
+            project_id: project_id()
+        })));
+        assert!(!opens(place(WorkIn::Checkout {
+            project_id: project_id()
+        })));
+        assert!(!opens(place(WorkIn::Chat)));
     }
 
     #[test]

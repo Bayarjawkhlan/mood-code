@@ -8,7 +8,14 @@ import type { Project, Thread } from '@/features/workspace/types'
 import type { InUse, WorktreeCleanup } from '@/lib/ipc'
 import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
 import { watchInUseElsewhere } from './in-use'
-import { deleteWorktreeOfDeletedThread, restoreWorktree, watchWorktreeCleanup } from './utils'
+import { holdRemovalsWhile } from './removal'
+import {
+  deleteWorktreeOfDeletedThread,
+  mergeThreadWorktree,
+  removeThreadWorktree,
+  restoreWorktree,
+  watchWorktreeCleanup
+} from './utils'
 
 const { ipc, settings, held, busy, tellInUse, onSettings } = vi.hoisted(() => ({
   ipc: {
@@ -53,7 +60,10 @@ vi.mock('@/features/settings/store', () => ({
     }
   }
 }))
-vi.mock('@/features/jobs/store', () => ({ isHeldByJob: (id: string) => held.has(id), useJobs: {} }))
+vi.mock('@/features/jobs/store', () => ({
+  isHeldByJob: (id: string) => held.has(id),
+  useJobs: { getState: () => ({ jobs: [] }) }
+}))
 vi.mock('@/features/git/utils', () => ({ startCommit: vi.fn() }))
 vi.mock('@/features/terminal/utils', () => ({
   commandInput: vi.fn(),
@@ -75,6 +85,7 @@ const thread = (id: string, folder: string, extra: Partial<Thread> = {}) =>
     projectId: 'p',
     title: id,
     items: [],
+    queue: [],
     updatedAt: 0,
     turnStartedAt: null,
     settledAt: ago(20),
@@ -243,6 +254,17 @@ describe('cleaning up settled worktrees', () => {
     load()
     await deleteWorktreeOfDeletedThread(thread('gone', 'x'), undefined)
     expect(ipc.worktreeCleanup).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes and merges nothing while the changes of its last run are read', async () => {
+    load(thread('a', 'x'))
+    await holdRemovalsWhile('/w/x', async () => {
+      expect(await cleaned()).toEqual([])
+      expect(await removeThreadWorktree('a', { force: true })).toContain('last run')
+      expect(await mergeThreadWorktree('a', false)).toBeNull()
+    })
+    expect(ipc.worktreeRemove).not.toHaveBeenCalled()
+    expect(await cleaned()).toEqual(['/w/x pushed'])
   })
 
   it('lets the threads remember the worktree, a guest too, but not one that runs on another computer', async () => {

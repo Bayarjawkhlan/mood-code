@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import type { ProjectId } from '@/features/workspace/types'
 import type { StartWarning } from './engine'
-import type { Job, Night } from './types'
+import type { Job, JobPhase, Night } from './types'
 
 export type JobAsk =
   // The job is in the queue already, and is not started while this is open. `before` is what Escape brings back.
-  | { kind: 'queue'; jobId: string; before: Job }
+  // `phase` is the one it had when the question came up: with another one, somebody has decided meanwhile.
+  | { kind: 'queue'; jobId: string; before: Job; phase: JobPhase }
   | { kind: 'start'; jobId: string; warnings: Array<StartWarning> }
   | {
       kind: 'giveUp' | 'finish' | 'settle' | 'close' | 'reopen' | 'returnPlan' | 'throwAway' | 'delete'

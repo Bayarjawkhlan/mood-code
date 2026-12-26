@@ -2471,6 +2471,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3140,6 +3142,7 @@ dependencies = [
  "httparse",
  "if-addrs",
  "ignore",
+ "image",
  "libc",
  "lzma-rust2",
  "md-5",
@@ -3163,10 +3166,13 @@ dependencies = [
  "rubato",
  "rusqlite",
  "rustix",
+ "rustls",
+ "rustls-platform-verifier",
  "security-framework",
  "semver",
  "serde",
  "serde_json",
+ "sha1",
  "sha2 0.11.3",
  "similar",
  "subtle",
@@ -6059,7 +6065,11 @@ checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
 dependencies = [
  "futures-util",
  "log",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
  "tokio",
+ "tokio-rustls",
  "tungstenite",
 ]
 
@@ -6305,6 +6315,8 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.10.4",
+ "rustls",
+ "rustls-pki-types",
  "sha1",
  "thiserror 2.0.21",
 ]

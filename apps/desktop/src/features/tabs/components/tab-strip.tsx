@@ -9,8 +9,7 @@ import { faceOf } from '@/features/bots/faces'
 import { useBots } from '@/features/bots/store'
 import { botPath, botRing, openBot, useBotNeedsYou, useBotWorking } from '@/features/bots/utils'
 import { useEditor } from '@/features/editor/store'
-import { inboxCount } from '@/features/inbox/sections'
-import { useInbox } from '@/features/inbox/utils'
+import { useInboxCount } from '@/features/inbox/utils'
 import { useNewThread } from '@/features/new-thread/store'
 import { PAGES } from '@/features/shell/constants'
 import { fullPageOfPath } from '@/features/shell/pages'
@@ -167,7 +166,7 @@ const InboxTab = ({ isActive }: { isActive: boolean }) => {
   const navigate = useNavigate()
   const now = useNow(INBOX_TICK_MS)
 
-  const count = inboxCount(useInbox(now))
+  const count = useInboxCount(now)
 
   const page = PAGES.find((item) => item.id === 'inbox')
   if (!page) return null

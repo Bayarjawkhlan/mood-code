@@ -6,11 +6,13 @@ mod fetch;
 pub mod github;
 pub mod look;
 pub mod package;
+pub mod services;
 pub mod starter;
 mod store;
 mod text;
 pub mod tool_args;
 mod triggers;
+pub mod work;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -30,6 +32,7 @@ pub use context::{BotRequest, BotRole, SessionBot, block_hash};
 pub use github::{BotSource, GithubChannels};
 pub use look::may_run;
 use package::BotPackage;
+pub use services::BotServices;
 use starter::StarterTrigger;
 pub use store::{BOTS_FOLDER, SKILLS_DIR};
 use store::{Bot, BotFile, BotSettings, BotStore, NewTrigger, SOUL};
@@ -56,6 +59,7 @@ fn open_store(app: &AppHandle, memory: &Memory) -> AppResult<BotStore> {
         crate::app::store::data_dir(app)?.join("bots.json"),
         memory::vault_dir(app, memory)?,
         app.path().home_dir()?,
+        crate::app::store::user_dir(app)?.join(store::BOTS_FOLDER),
     ))
 }
 
@@ -100,6 +104,11 @@ pub fn is_rule_owner(owner: &str) -> bool {
     owner.starts_with("bot:")
 }
 
+fn look_soon(app: &AppHandle) {
+    app.state::<GithubPoller>().poll_soon();
+    app.state::<BotServices>().look_soon();
+}
+
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -125,6 +134,7 @@ pub async fn session_bot(
             handle: bot.handle,
             home_folder: bot.home_folder,
             open_reads: bot.open_reads,
+            commits_work: bot.commits_work,
             starters: bot.starter_triggers,
             role: request.role,
         }))
@@ -196,7 +206,7 @@ pub async fn bots_set_paused(
         store.set_paused(&id, paused, now_ms()).map(|_| ())
     })
     .await?;
-    app.state::<GithubPoller>().poll_soon();
+    look_soon(&app);
     Ok(())
 }
 
@@ -205,7 +215,6 @@ pub async fn bots_access_save(
     app: AppHandle,
     memory: State<'_, Memory>,
     bots: State<'_, Bots>,
-    poller: State<'_, GithubPoller>,
     id: String,
     draft: AccessDraft,
 ) -> AppResult<BotEntry> {
@@ -214,7 +223,7 @@ pub async fn bots_access_save(
         Ok(entry(store, bot))
     })
     .await?;
-    poller.poll_soon();
+    look_soon(&app);
     Ok(saved)
 }
 
@@ -403,8 +412,19 @@ pub async fn bots_trigger_create(
         store.create_trigger(&bot_id, new, now_ms())
     })
     .await?;
-    app.state::<GithubPoller>().poll_soon();
+    look_soon(&app);
     Ok(trigger)
+}
+
+#[tauri::command]
+pub async fn bots_pull_request_repo(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bot_id: String,
+    project_id: String,
+) -> AppResult<String> {
+    let store = open_store(&app, &memory)?;
+    blocking(move || store::repository_of(&store.get(&bot_id)?, Some(&project_id))).await
 }
 
 #[tauri::command]
@@ -420,7 +440,7 @@ pub async fn bots_trigger_update(
         store.update_trigger(&bot_id, &trigger_id, draft, now_ms())
     })
     .await?;
-    app.state::<GithubPoller>().poll_soon();
+    look_soon(&app);
     Ok(trigger)
 }
 
@@ -431,12 +451,13 @@ pub async fn bots_trigger_approve(
     bots: State<'_, Bots>,
     bot_id: String,
     trigger_id: String,
+    read: Option<Trigger>,
 ) -> AppResult<Trigger> {
     let trigger = change(&app, &memory, &bots, move |store| {
-        store.approve_trigger(&bot_id, &trigger_id, now_ms())
+        store.approve_trigger(&bot_id, &trigger_id, read.as_ref(), now_ms())
     })
     .await?;
-    app.state::<GithubPoller>().poll_soon();
+    look_soon(&app);
     Ok(trigger)
 }
 
@@ -468,7 +489,7 @@ pub async fn bots_trigger_set_enabled(
         store.set_trigger_enabled(&bot_id, &trigger_id, enabled, now_ms())
     })
     .await?;
-    app.state::<GithubPoller>().poll_soon();
+    look_soon(&app);
     Ok(trigger)
 }
 

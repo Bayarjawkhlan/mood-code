@@ -20,6 +20,7 @@ import {
   TerminalSquareIcon,
   WrenchIcon
 } from 'lucide-react'
+import { digitOf, isStrayAnswer, sendsReason } from '../approval-keys'
 import {
   answerOf,
   answersOf,
@@ -90,9 +91,6 @@ const isTyping = (element: Element | null) =>
   (element.isContentEditable || element.matches('input, textarea, select, iframe'))
 
 const isSubmitCombo = (event: KeyboardEvent) => event.key === 'Enter' && (event.metaKey || event.ctrlKey)
-
-const digitOf = (event: KeyboardEvent) =>
-  !event.metaKey && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key) ? Number(event.key) - 1 : null
 
 const isAtStart = (field: HTMLTextAreaElement) => field.selectionStart === 0 && field.selectionEnd === 0
 
@@ -307,8 +305,10 @@ const ApprovalPanel = ({
   const [reason, setReason] = useState('')
   const [answering, setAnswering] = useState<number | null>(null)
   const [rules, setRules] = useState<Array<RuleKind>>([])
+  const shownAt = useRef(Number.POSITIVE_INFINITY)
 
   useEffect(() => {
+    shownAt.current = performance.now()
     const active = document.activeElement
     const inPanel = active instanceof Element && active.closest('[data-request-panel]') !== null
     if (inPanel || !isTyping(active)) optionRefs.current[0]?.focus({ preventScroll: true })
@@ -362,9 +362,13 @@ const ApprovalPanel = ({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const field = textRef.current
-    if (event.target === field && field) {
-      const sends = event.key === 'Enter' && (!event.shiftKey || event.metaKey || event.ctrlKey)
-      if (sends && !event.nativeEvent.isComposing) {
+    const isInReason = event.target === field
+    if (!event.nativeEvent.isComposing && isStrayAnswer(event, isInReason, performance.now() - shownAt.current)) {
+      event.preventDefault()
+      return
+    }
+    if (isInReason && field) {
+      if (sendsReason(event) && !event.nativeEvent.isComposing) {
         event.preventDefault()
         if (reason.trim()) handleDeny()
       } else if (event.key === 'ArrowUp' && isAtStart(field)) {

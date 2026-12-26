@@ -3,6 +3,31 @@ import type { ProjectView, ThreadSummary, TurnSubThreadsView } from '@mood-code/
 
 import type { EnvironmentFilter, ThreadSorting } from '@/connection/storage'
 import type { Translate } from '@/locales/i18n'
+import { isOnBotPage } from '@/stores/threads'
+
+// The statuses a thread row can show, most urgent first.
+const THREAD_RINGS = ['needsYou', 'working', 'doneUnread', 'snoozed', 'idle'] as const
+
+export type ThreadRing = (typeof THREAD_RINGS)[number]
+
+export function threadRing(thread: ThreadSummary): ThreadRing {
+  if (thread.status === 'waitingApproval' || thread.pendingApprovals > 0 || (thread.pendingQuestions ?? 0) > 0)
+    return 'needsYou'
+  if (thread.status === 'running') return 'working'
+  if (thread.status === 'snoozed') return 'snoozed'
+  return thread.unread ? 'doneUnread' : 'idle'
+}
+
+export function mostUrgentRing(threads: readonly ThreadSummary[]): ThreadRing {
+  const rings = new Set(threads.map(threadRing))
+  return THREAD_RINGS.find((ring) => rings.has(ring)) ?? 'idle'
+}
+
+// The desktop refuses these on a bot's chats and looks.
+export function rowAllows(thread: ThreadSummary) {
+  const isHomeChat = thread.bot?.role === 'chat' && thread.bot.isHome
+  return { settle: !isHomeChat && thread.bot?.role !== 'look', snooze: !isOnBotPage(thread) }
+}
 
 export type ThreadFilter = { projectId: string | null; environment: EnvironmentFilter | null; query: string }
 
@@ -26,7 +51,7 @@ export function splitThreads(
   const active: ThreadSummary[] = []
   const settled: ThreadSummary[] = []
   for (const thread of Object.values(threads)) {
-    if (thread.scheduleId !== undefined || !matches(thread, filter)) continue
+    if (thread.scheduleId !== undefined || isOnBotPage(thread) || !matches(thread, filter)) continue
     if (thread.status === 'settled' || thread.settledAt !== null) settled.push(thread)
     else active.push(thread)
   }

@@ -5,7 +5,7 @@ pub mod diff;
 pub mod land;
 mod mend;
 mod moved;
-mod repo;
+pub(crate) mod repo;
 pub mod reports;
 pub mod risk;
 pub mod suggest;

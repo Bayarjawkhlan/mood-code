@@ -1,4 +1,5 @@
 import { Trans } from '@lingui/react/macro'
+import { commitWriterPatch } from '../helper-accounts'
 import { useSettings } from '../store'
 import { WriterAgentSelect } from './writer-select'
 
@@ -16,7 +17,7 @@ export const CommitAgentSelect = ({ id, describedBy }: CommitAgentSelectProps) =
       agent={commitAgent}
       instanceId={commitInstance}
       defaultLabel={<Trans>Default agent</Trans>}
-      onPick={({ agent, instanceId }) => update({ commitAgent: agent, commitInstance: instanceId, commitModel: '' })}
+      onPick={(instance) => update(commitWriterPatch(instance))}
     />
   )
 }

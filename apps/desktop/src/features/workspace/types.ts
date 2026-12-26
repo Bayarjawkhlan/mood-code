@@ -13,7 +13,8 @@ import type {
   SubThreadWorkspace,
   SubagentStatus,
   SyncBackReport,
-  ToolEdit
+  ToolEdit,
+  TurnTotals
 } from '@/lib/ipc'
 import type { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS, SNOOZE_DAYS, SNOOZE_UNITS } from './constants'
 
@@ -104,6 +105,10 @@ export type PromptRequest = {
   reply: boolean
   // The trigger run that sent it, which ends with this prompt's turn.
   runId?: string
+  // Who asked in Linear or Slack, where only the id says who somebody is.
+  personId?: string
+  // Mood Code pushes what comes of it, so the agent does not.
+  noPush?: true
 }
 
 // Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
@@ -147,6 +152,8 @@ export type UserItem = PromptBody & {
   sentAt?: number
   // How the turn this prompt started ended; missing while it runs and on turns saved before it was recorded.
   turn?: TurnRecord
+  // What the turn changed in the folder, from its snapshots. The diff of these files stays readable while it is here.
+  changes?: TurnTotals
 }
 
 export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null; tokens?: number }

@@ -1,5 +1,7 @@
+mod http;
 pub mod linear;
 mod record;
+pub mod slack;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -10,6 +12,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
+use tokio::sync::watch;
 
 use crate::error::{AppError, AppResult, blocking};
 use crate::system::keys::{KeyName, KeyStore, store_for};
@@ -25,15 +28,19 @@ const SAVE_CONTACT_AFTER_MS: i64 = 5 * 60_000;
 #[serde(rename_all = "camelCase")]
 pub enum Service {
     Linear,
+    Slack,
 }
 
 struct Slot {
     id: &'static str,
+    // How the service begins such a key, where it does. Two tokens side by side are easily swapped.
+    begins: &'static str,
     key: KeyName,
 }
 
 const LINEAR_SLOTS: &[Slot] = &[Slot {
     id: "apiKey",
+    begins: "",
     key: KeyName {
         service: "Mood Code connections",
         account: "linear/api-key",
@@ -42,18 +49,46 @@ const LINEAR_SLOTS: &[Slot] = &[Slot {
     },
 }];
 
+const SLACK_APP: usize = 0;
+const SLACK_BOT: usize = 1;
+
+const SLACK_SLOTS: &[Slot] = &[
+    Slot {
+        id: "appToken",
+        begins: "xapp-",
+        key: KeyName {
+            service: "Mood Code connections",
+            account: "slack/app-token",
+            file: "slack-app-token",
+            what: "the app-level token of Slack",
+        },
+    },
+    Slot {
+        id: "botToken",
+        begins: "xoxb-",
+        key: KeyName {
+            service: "Mood Code connections",
+            account: "slack/bot-token",
+            file: "slack-bot-token",
+            what: "the bot token of Slack",
+        },
+    },
+];
+
 impl Service {
-    const ALL: &[Self] = &[Self::Linear];
+    const ALL: &[Self] = &[Self::Linear, Self::Slack];
 
     fn id(self) -> &'static str {
         match self {
             Self::Linear => "linear",
+            Self::Slack => "slack",
         }
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Linear => "Linear",
+            Self::Slack => "Slack",
         }
     }
 
@@ -61,6 +96,7 @@ impl Service {
     fn slots(self) -> &'static [Slot] {
         match self {
             Self::Linear => LINEAR_SLOTS,
+            Self::Slack => SLACK_SLOTS,
         }
     }
 }
@@ -71,6 +107,11 @@ pub enum Failure {
     Refused,
     // Unix milliseconds.
     Limited { until: i64 },
+    // What was asked about is not there, or the service does not let its app see it.
+    NotThere(String),
+    // The service may have done what it was asked and only its answer is missing.
+    Unsure(String),
+    // Nothing was done.
     Other(String),
 }
 
@@ -132,7 +173,10 @@ pub struct Connections {
     inner: Arc<Mutex<Inner>>,
     // Held from the first key that is written or deleted until the record says so. Always taken before `inner`.
     changing: Arc<Mutex<()>>,
+    // Goes up with every connect, disconnect, refused key and key that works again.
+    moved: watch::Sender<u64>,
     linear_endpoint: String,
+    slack: slack::Place,
     stores: fn(&std::path::Path, KeyName) -> KeyStore,
 }
 
@@ -141,7 +185,9 @@ impl Default for Connections {
         Self {
             inner: Arc::default(),
             changing: Arc::default(),
+            moved: watch::Sender::new(0),
             linear_endpoint: linear::api::ENDPOINT.into(),
+            slack: slack::Place::default(),
             stores: store_for,
         }
     }
@@ -151,11 +197,29 @@ pub(crate) fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
+#[cfg(test)]
+impl Connections {
+    // With every address on this computer and the keys in a folder of the test.
+    pub fn local(dir: &std::path::Path, linear: String, slack: String) -> Self {
+        let connections = Self {
+            linear_endpoint: linear,
+            slack: slack::Place {
+                base: slack,
+                is_local: true,
+            },
+            stores: KeyStore::file,
+            ..Self::default()
+        };
+        connections.lock().unwrap().data_dir = Some(dir.into());
+        connections
+    }
+}
+
 fn minutes(until: i64, now: i64) -> i64 {
     ((until - now).max(0) + 59_999) / 60_000
 }
 
-fn told(service: Service, failure: Failure, now: i64) -> AppError {
+pub(crate) fn told(service: Service, failure: Failure, now: i64) -> AppError {
     let name = service.name();
     AppError::msg(match failure {
         Failure::Refused => format!(
@@ -167,12 +231,17 @@ fn told(service: Service, failure: Failure, now: i64) -> AppError {
                 minutes(until, now)
             )
         }
-        Failure::Other(text) => text,
+        Failure::NotThere(text) | Failure::Unsure(text) | Failure::Other(text) => text,
     })
 }
 
+// Something went wrong before the service was asked.
+fn of_mood_code(error: AppError) -> Failure {
+    Failure::Other(error.to_string())
+}
+
 // A pasted key ends up in a header, so whatever could not stand in one is refused before it is used or kept.
-fn clean_key(service: Service, raw: &str) -> AppResult<Zeroizing<String>> {
+fn clean_key(service: Service, slot: &Slot, raw: &str) -> AppResult<Zeroizing<String>> {
     let key = raw.trim();
     let is_key = !key.is_empty()
         && key.len() <= KEY_MAX_CHARS
@@ -180,6 +249,12 @@ fn clean_key(service: Service, raw: &str) -> AppResult<Zeroizing<String>> {
     if !is_key {
         let name = service.name();
         return Err(AppError::msg(format!("This is not a {name} key.")));
+    }
+    if !key.starts_with(slot.begins) {
+        return Err(AppError::msg(format!(
+            "That is not {}: it begins with {}.",
+            slot.key.what, slot.begins
+        )));
     }
     Ok(Zeroizing::new(key.to_string()))
 }
@@ -193,7 +268,7 @@ fn clean_keys(
         .iter()
         .map(|slot| {
             let text = raw.remove(slot.id).unwrap_or_default();
-            Ok((slot, clean_key(service, &text)?))
+            Ok((slot, clean_key(service, slot, &text)?))
         })
         .collect()
 }
@@ -283,19 +358,17 @@ impl Connections {
     }
 
     // Every request of a service goes through here, so a refused key is not tried again on its own and a limit is kept.
-    async fn ask_linear<T: DeserializeOwned>(
+    async fn ask<T, Asked: Future<Output = Result<T, Failure>>>(
         &self,
-        query: &str,
-        variables: Value,
+        service: Service,
+        slot: &'static Slot,
         is_test: bool,
-    ) -> AppResult<T> {
-        let service = Service::Linear;
+        call: impl FnOnce(Zeroizing<String>) -> Asked,
+    ) -> Result<T, Failure> {
         let began = self.may_ask(service, is_test)?;
-        let answer = match self.read_key(&LINEAR_SLOTS[0]).await? {
-            Some(key) => match Linear::new(self.linear_endpoint.clone(), key) {
-                Ok(linear) => linear.ask::<T>(query, variables).await,
-                Err(failure) => Err(failure),
-            },
+        let key = self.read_key(slot).await.map_err(of_mood_code)?;
+        let answer = match key {
+            Some(key) => call(key).await,
             // Somebody deleted it in the keychain.
             None => Err(Failure::Refused),
         };
@@ -304,26 +377,70 @@ impl Connections {
         if let Err(error) = blocking(move || this.note(service, began, failure.as_ref())).await {
             eprintln!("Could not save what is known about a connection: {error}");
         }
-        answer.map_err(|failure| told(service, failure, now_ms()))
+        answer
     }
 
-    fn may_ask(&self, service: Service, is_test: bool) -> AppResult<Began> {
-        let mut inner = self.lock()?;
+    async fn ask_linear<T: DeserializeOwned>(
+        &self,
+        query: &str,
+        variables: Value,
+        is_test: bool,
+    ) -> AppResult<T> {
+        let endpoint = self.linear_endpoint.clone();
+        self.ask(Service::Linear, &LINEAR_SLOTS[0], is_test, |key| async {
+            Linear::new(endpoint, key)?.ask(query, variables).await
+        })
+        .await
+        .map_err(|failure| told(Service::Linear, failure, now_ms()))
+    }
+
+    // Which connect or disconnect holds now. What was read with an older one says nothing about it.
+    pub fn change(&self, service: Service) -> u64 {
+        self.lock().map_or(0, |inner| inner.change_of(service))
+    }
+
+    pub fn is_connected(&self, service: Service) -> bool {
+        self.lock()
+            .is_ok_and(|inner| inner.records.get(service).is_some())
+    }
+
+    pub fn is_usable(&self, service: Service) -> bool {
+        self.lock().is_ok_and(|inner| {
+            let record = inner.records.get(service);
+            record.is_some_and(|record| record.refused_at.is_none())
+        })
+    }
+
+    pub fn waits_until(&self, service: Service) -> Option<i64> {
+        let inner = self.lock().ok()?;
+        let until = inner.trouble.get(&service)?.waits.as_ref()?.value;
+        (until > now_ms()).then_some(until)
+    }
+
+    pub fn watch(&self) -> watch::Receiver<u64> {
+        self.moved.subscribe()
+    }
+
+    fn has_moved(&self) {
+        self.moved.send_modify(|count| *count += 1);
+    }
+
+    fn may_ask(&self, service: Service, is_test: bool) -> Result<Began, Failure> {
+        let mut inner = self.lock().map_err(of_mood_code)?;
         let now = now_ms();
-        let name = service.name();
         let record = inner
             .records
             .get(service)
-            .ok_or_else(|| AppError::msg(format!("{name} is not connected.")))?;
+            .ok_or_else(|| Failure::Other(format!("{} is not connected.", service.name())))?;
         if record.refused_at.is_some() && !is_test {
-            return Err(told(service, Failure::Refused, now));
+            return Err(Failure::Refused);
         }
         let waits = inner
             .trouble
             .get(&service)
             .and_then(|trouble| Some(trouble.waits.as_ref()?.value));
         match waits {
-            Some(until) if until > now => Err(told(service, Failure::Limited { until }, now)),
+            Some(until) if until > now => Err(Failure::Limited { until }),
             _ => Ok(Began {
                 at: inner.tick(),
                 change: inner.change_of(service),
@@ -359,15 +476,20 @@ impl Connections {
                     at,
                 });
             }
-            Some(Failure::Other(text)) => {
+            // The service did answer.
+            Some(Failure::NotThere(_)) => {}
+            Some(Failure::Unsure(text) | Failure::Other(text)) => {
                 trouble.problem = Some(Learned {
                     value: text.clone(),
                     at,
                 });
             }
         }
-        if !matches!(failure, Some(Failure::Other(_))) {
+        if !matches!(failure, Some(Failure::Unsure(_) | Failure::Other(_))) {
             record.last_contact_at = Some(now);
+        }
+        if record.refused_at != refused_before {
+            self.has_moved();
         }
         let is_old = inner
             .saved_contact_at
@@ -396,6 +518,7 @@ impl Connections {
                     Err(failure) => Err(failure),
                 }
             }
+            Service::Slack => slack::account_of(&self.slack, &keys).await,
         }
         .map_err(|failure| match failure {
             Failure::Refused => {
@@ -418,7 +541,7 @@ impl Connections {
             for (slot, key) in &keys {
                 this.key_store(slot)?.write(key)?;
             }
-            this.change(service, asked_at, Some(Record::new(account, now_ms())))
+            this.put(service, asked_at, Some(Record::new(account, now_ms())))
         })
         .await
     }
@@ -434,12 +557,12 @@ impl Connections {
             for slot in service.slots() {
                 this.key_store(slot)?.delete()?;
             }
-            this.change(service, asked_at, None)
+            this.put(service, asked_at, None)
         })
         .await
     }
 
-    fn change(&self, service: Service, asked_at: u64, record: Option<Record>) -> AppResult<()> {
+    fn put(&self, service: Service, asked_at: u64, record: Option<Record>) -> AppResult<()> {
         let mut inner = self.lock()?;
         inner.changed.insert(service, asked_at);
         inner.trouble.remove(&service);
@@ -449,30 +572,30 @@ impl Connections {
             None => inner.records.remove(service),
         }
         inner.tell();
+        self.has_moved();
         inner.save()
     }
 
     async fn test(&self, service: Service) -> AppResult<()> {
-        match service {
-            Service::Linear => {
-                let change = self.lock()?.change_of(service);
-                let account = linear::test(self).await?;
-                let this = self.clone();
-                blocking(move || {
-                    let mut inner = this.lock()?;
-                    if inner.change_of(service) != change {
-                        return Ok(());
-                    }
-                    if let Some(record) = inner.records.get_mut(service) {
-                        record.account = account;
-                        record.is_found = false;
-                    }
-                    inner.tell();
-                    inner.save()
-                })
-                .await
+        let change = self.lock()?.change_of(service);
+        let account = match service {
+            Service::Linear => linear::test(self).await?,
+            Service::Slack => slack::test(self).await?,
+        };
+        let this = self.clone();
+        blocking(move || {
+            let mut inner = this.lock()?;
+            if inner.change_of(service) != change {
+                return Ok(());
             }
-        }
+            if let Some(record) = inner.records.get_mut(service) {
+                record.account = account;
+                record.is_found = false;
+            }
+            inner.tell();
+            inner.save()
+        })
+        .await
     }
 }
 

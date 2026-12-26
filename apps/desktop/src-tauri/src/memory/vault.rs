@@ -283,23 +283,92 @@ fn patterns(all: &[&str]) -> Vec<Regex> {
 static KEY_SHAPES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     patterns(&[
         r"sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}",
-        r"\b[rs]k_(?:live|test)_[A-Za-z0-9]{10,}",
-        r"\bgh[pousr]_[A-Za-z0-9]{30,}",
+        r"(?:\b|_)[rs]k_(?:live|test)_[A-Za-z0-9]{10,}",
+        r"(?:\b|_)gh[pousr]_[A-Za-z0-9]{30,}",
         r"github_pat_[A-Za-z0-9_]{20,}",
-        r"\bA(?:KIA|SIA)[0-9A-Z]{16}\b",
-        r"\bxox[abposr]-[A-Za-z0-9-]{10,}",
+        r"(?:\b|_)A(?:KIA|SIA)[0-9A-Z]{16}\b",
+        r"(?:\b|_)(?:xox[abposr]|xapp)-[A-Za-z0-9-]{10,}",
         r"AIza[0-9A-Za-z_\-]{35}",
         r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-        r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}",
+        r"(?:\b|_)eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}",
+        r"(?:\b|_)(?:npm|hf|lin_api|dop_v1)_[A-Za-z0-9]{30,}",
+        r"(?:\b|_)glpat-[A-Za-z0-9_\-]{20,}",
+        r"\bSG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}",
         r"(?i)\bbearer\s+[A-Za-z0-9._\-]{20,}",
     ])
 });
 
-static NAMED_SECRETS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+const NAMED_VALUE_MIN: usize = 8;
+
+// The end of a name that stands for a password or key, so `POSTGRES_PASSWORD` and `clientSecret` count as well.
+pub const SECRET_NAMES: &str = r"(?:(?:api|access|secret|private|signing|encryption|account|master)[_-]?key|secret|token|passw(?:or)?d|passphrase|bearer|(?:\b|[_-])pass|[_-]pwd)(?:_(?:base|value|b64|prod(?:uction)?|dev(?:elopment)?|staging|live|old|new|main|\d+))?\b";
+
+static NAMED_VALUE: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(&format!(
+        r#"(?i){SECRET_NAMES}["']?\s*(?::=|=>|[:=])\s*(["'`]?)([^\s"'`:=][^\s"'`]*)(.*)"#
+    ))
+    .ok()
+});
+
+static REFERENCES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     patterns(&[
-        r#"(?i)\b(?:api[_-]?key|secret|token|passw(?:or)?d|bearer)\b["']?\s*[:=]\s*["']?[^\s"']{8,}"#,
+        // Read from somewhere else, or no value at all.
+        r"^(?:\$[{(]|\$[A-Za-z_]+$|[{<\[]|%\w+%$|/[\^\[\\(]|!(?:Ref|Sub|GetAtt)|op://|vault:|/run/secrets/)",
+        r"^(?:process\.env|import\.meta\.env|Deno\.env|Bun\.env|os\.(?:getenv|environ)|(?:std::)?env(?:::var|!|\(|\[|\.)|getenv|ENV\[|System\.getenv|secrets\.|vars?[.(]|local\.|module\.|data\.)",
+        r"^[A-Za-z_]+(?:\.[A-Za-z_]+)+[,;]?$",
+        r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$",
+        // Written for people to replace.
+        r"(?i)^(?:your|my|change|replace|insert|enter|example|sample|dummy|fake|mock|test|todo|placeholder|redacted)(?:[-_ ].*|me|this|it|\d{0,4})$",
+        r"(?i)^(?:passwor[dt]|passwd|postgres|undefined|required|optional|disabled|enabled|production|development|staging|default|boolean|secret|admin|root|user)\d{0,4}$",
     ])
 });
+
+// A place to read a value from, or a word for people, where a password or key would stand.
+pub fn is_no_value(value: &str) -> bool {
+    let value = value.trim_end_matches([',', ';', ')', '}']);
+    let first = value.chars().next();
+    value.chars().all(|char| Some(char) == first) || has_any(&REFERENCES, value)
+}
+
+pub struct NamedValue<'a> {
+    pub is_quoted: bool,
+    pub value: &'a str,
+}
+
+// What stands after a name such as `password`, without the references, samples and sentences.
+pub fn named_values(text: &str) -> Vec<NamedValue<'_>> {
+    let Some(pattern) = NAMED_VALUE.as_ref() else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for line in text.lines() {
+        let mut at = 0;
+        while let Some(captures) = pattern.captures_at(line, at) {
+            let (Some(quote), Some(value), Some(rest)) =
+                (captures.get(1), captures.get(2), captures.get(3))
+            else {
+                break;
+            };
+            at = value.end();
+            let words = |text: &str| {
+                text.chars()
+                    .all(|char| char.is_alphabetic() || ",.;:!?()-".contains(char))
+            };
+            let is_sentence = words(value.as_str())
+                && rest
+                    .as_str()
+                    .strip_prefix(' ')
+                    .is_some_and(|rest| rest.starts_with(char::is_alphabetic));
+            if !is_sentence && !is_no_value(value.as_str()) {
+                found.push(NamedValue {
+                    is_quoted: !quote.is_empty(),
+                    value: value.as_str().trim_end_matches([',', ';']),
+                });
+            }
+        }
+    }
+    found
+}
 
 // A long run of mixed-case letters and digits with few separators reads as a key, unlike slugs and paths.
 fn looks_like_key(token: &str) -> bool {
@@ -319,13 +388,13 @@ fn looks_like_key(token: &str) -> bool {
 }
 
 static LONG_HEX: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(r"\b[A-Fa-f0-9]{40,}\b").ok());
+    LazyLock::new(|| Regex::new(r"(?:\b|_)([A-Fa-f0-9]{40,})(?:\b|_)").ok());
 
 // A lowercase 40-character run is a git commit id, which decision notes cite; other long hex runs read as keys.
 fn has_hex_key(text: &str) -> bool {
     LONG_HEX.as_ref().is_some_and(|pattern| {
-        pattern.find_iter(text).any(|found| {
-            let run = found.as_str();
+        pattern.captures_iter(text).any(|found| {
+            let run = &found[1];
             run.len() != 40 || run.chars().any(|c| c.is_ascii_uppercase())
         })
     })
@@ -336,7 +405,10 @@ fn has_any(patterns: &[Regex], text: &str) -> bool {
 }
 
 pub fn contains_secret(text: &str) -> bool {
-    has_any(&NAMED_SECRETS, text) || contains_key(text)
+    named_values(text)
+        .iter()
+        .any(|named| named.value.chars().count() >= NAMED_VALUE_MIN)
+        || contains_key(text)
 }
 
 // By its shape alone, whatever name stands before it.
@@ -353,17 +425,19 @@ fn contains_key(text: &str) -> bool {
 }
 
 static PASSWORD: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r#"[A-Za-z][A-Za-z0-9+.\-]*://[^\s/:@"'<>`]*:([^\s"'<>`]+)@"#).ok()
+    Regex::new(r#"[A-Za-z][A-Za-z0-9+.\-]*://([^\s/:@"'<>`]*):([^\s"'<>`]+)@"#).ok()
 });
 
 // Not `http://localhost:3000/@me`: there the colon starts a port.
 fn has_password(text: &str) -> bool {
     PASSWORD.as_ref().is_some_and(|pattern| {
         pattern.captures_iter(text).any(|found| {
-            let after = &found[1];
-            after.split_once(['/', '?', '#']).is_none_or(|(port, _)| {
-                port.is_empty() || !port.chars().all(|c| c.is_ascii_digit())
-            })
+            let after = &found[2];
+            !is_no_value(after)
+                && after != &found[1]
+                && after.split_once(['/', '?', '#']).is_none_or(|(port, _)| {
+                    port.is_empty() || !port.chars().all(|c| c.is_ascii_digit())
+                })
         })
     })
 }
@@ -1739,6 +1813,17 @@ mod tests {
             "-----BEGIN OPENSSH PRIVATE KEY-----",
             "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N",
             "export X=Qm9vT2xhbGFsYTEyMzQ1Njc4OTBhYmNkZWZnaGlq",
+            "POSTGRES_PASSWORD: plumtree-seven",
+            "CLIENT_SECRET=plumtree-seven",
+            "\"clientSecret\": \"plumtree-seven\"",
+            "DB_PASS='plumtree-seven'",
+            "SECRET_KEY_BASE=plumtree-seven",
+            "password := \"plumtree-seven\"",
+            "token: $ecret-plum-7",
+            "//registry.npmjs.org/:_authToken=plumtree-seven",
+            "x_npm_abcdefghijklmnopqrstuvwxyz0123456789",
+            "MY_ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+            "password: string, secret: \"plumtree-seven\"",
         ] {
             assert!(contains_secret(secret), "{secret}");
         }
@@ -1749,6 +1834,22 @@ mod tests {
             "Token budget for the memory block is about 1,500 tokens.",
             "See mood-code/notes/2026-12-07-use-pnpm-and-never-npm-for-anything-here.",
             "https://github.com/owner/repository-name/pull/1234/files",
+            "password: string",
+            "clientSecret: process.env.CLIENT_SECRET,",
+            "const apiKey = import.meta.env.VITE_API_KEY",
+            "POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}",
+            "POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}",
+            "password = os.getenv(\"DATABASE_PASSWORD\")",
+            "password = var.database_password",
+            "CLIENT_SECRET=your-client-secret",
+            "CLIENT_SECRET=<your client secret>",
+            "\"password\": \"Password is required\"",
+            "- token: describes who may read this",
+            "<Field password={password} />",
+            "let kind = Token::StringLiteral;",
+            "maxTokens: 1000000000",
+            "PASSWORD_MIN_LENGTH=1000000000",
+            "password: /^(?=.*[A-Z]).{8,}$/",
         ] {
             assert!(!contains_secret(fine), "{fine}");
         }

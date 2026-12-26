@@ -48,7 +48,144 @@ pub struct SettingToggle {
     pub value: bool,
 }
 
-// `toggles` lists only the switches the desktop lets a phone change; a client shows the keys it knows.
+// A whole number the desktop lets a phone change, from `min` to `max`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SettingNumber {
+    pub key: String,
+    pub value: u32,
+    pub min: u32,
+    pub max: u32,
+}
+
+// `value` is one of `options`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SettingPick {
+    pub key: String,
+    pub value: String,
+    pub options: Vec<String>,
+}
+
+// `model` null is the account's default model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct FallbackStep {
+    pub provider_id: String,
+    pub model: Option<String>,
+}
+
+// The first account with room is taken. A step whose account is off or gone is skipped. `addable` are the accounts that
+// can still be added.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct FallbackChainView {
+    pub steps: Vec<FallbackStep>,
+    pub addable: Vec<String>,
+    pub max: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum SnoozeDay {
+    Today,
+    Tomorrow,
+    Monday,
+    Tuesday,
+    Wednesday,
+    Thursday,
+    Friday,
+    Saturday,
+    Sunday,
+}
+
+// `time` is "HH:MM" on the desktop's clock.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SnoozePresetView {
+    After { minutes: u32 },
+    At { day: SnoozeDay, time: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SnoozePresetsView {
+    pub presets: Vec<SnoozePresetView>,
+    pub max: u32,
+    pub max_minutes: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum HelperRole {
+    ThreadTitles,
+    CommitMessages,
+    JobReviews,
+}
+
+// Who does a small job for the desktop. `providerId` null: the thread's own account for titles, the default agent for
+// commit messages, the builder for reviews. `model` null: the cheapest one, or the account's usual one for reviews.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct HelperView {
+    pub role: HelperRole,
+    pub provider_id: Option<String>,
+    pub model: Option<String>,
+    pub choices: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSettingsView {
+    pub numbers: Vec<SettingNumber>,
+    pub picks: Vec<SettingPick>,
+    pub fallback: FallbackChainView,
+    pub snooze: SnoozePresetsView,
+    pub helpers: Vec<HelperView>,
+}
+
+// In the order of the model menu before favorites go first, hidden ones included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct AccountModelView {
+    pub id: String,
+    pub name: String,
+    pub favorite: bool,
+    pub hidden: bool,
+    pub custom: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AccountModelChange {
+    Favorite { favorite: bool },
+    Hidden { hidden: bool },
+    MoveUp,
+    MoveDown,
+}
+
+// `toggles` lists only the switches the desktop lets a phone change; a client shows the keys it knows. `agents` comes from
+// a desktop that lists `agentSettings.v1`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -59,6 +196,9 @@ pub struct ServerSettingsView {
     pub default_model: Option<ModelPick>,
     pub accounts: Vec<ProviderAccountView>,
     pub toggles: Vec<SettingToggle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub agents: Option<Box<AgentSettingsView>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +219,36 @@ pub enum SettingChange {
     Toggle {
         key: String,
         value: bool,
+    },
+    // The rest needs `agentSettings.v1`.
+    Number {
+        key: String,
+        value: u32,
+    },
+    Pick {
+        key: String,
+        value: String,
+    },
+    // The whole chain in its new order; empty is no fallback. `seen` is the chain the client changed: the desktop answers
+    // `invalidState` when it has another one by now.
+    FallbackChain {
+        steps: Vec<FallbackStep>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        seen: Option<Vec<FallbackStep>>,
+    },
+    // The whole list, at least one; the desktop sorts it soonest first. `seen` as above.
+    SnoozePresets {
+        presets: Vec<SnoozePresetView>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        seen: Option<Vec<SnoozePresetView>>,
+    },
+    // Another account starts without a model.
+    Helper {
+        role: HelperRole,
+        provider_id: Option<String>,
+        model: Option<String>,
     },
 }
 

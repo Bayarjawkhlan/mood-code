@@ -27,6 +27,9 @@ const isLinkedTo = (thread: Thread, target: ReviewTarget) =>
 
 const byRecent = (a: Thread, b: Thread) => b.updatedAt - a.updatedAt
 
+export const takesReviews = (thread: Thread) =>
+  thread.archivedAt === null && thread.schedule === undefined && thread.helper === undefined && !isOnBotPage(thread)
+
 export const threadChoices = (
   projects: Array<Project>,
   threads: Array<Thread>,
@@ -34,10 +37,7 @@ export const threadChoices = (
   target: ReviewTarget
 ) => {
   const { root } = target
-  const open = threads.filter(
-    (thread) =>
-      thread.archivedAt === null && thread.schedule === undefined && thread.helper === undefined && !isOnBotPage(thread)
-  )
+  const open = threads.filter(takesReviews)
   const inProject = open.filter(
     (thread) => isLinkedTo(thread, target) || (root !== null && threadRootIn(projects, thread) === root)
   )
@@ -60,7 +60,7 @@ export const defaultThread = (
 }
 
 // Files may have changed since the notes were written; outdated notes are still sent, marked as such.
-const reanchorLocal = async (root: string, notes: ReadonlyArray<ReviewNote>) => {
+export const reanchorLocal = async (root: string, notes: ReadonlyArray<ReviewNote>) => {
   const paths = [...new Set(notes.map((note) => note.path))]
   const versions = new Map<string, { original: string | null; modified: string | null }>()
   await Promise.all(

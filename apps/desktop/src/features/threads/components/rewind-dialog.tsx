@@ -19,6 +19,7 @@ type RewindDialogProps = {
   fileSnapshot: FileSnapshot
   isStart: boolean
   canRewindChat: boolean
+  returnsPrompt: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: (restoreFiles: boolean) => void
 }
@@ -28,6 +29,7 @@ export const RewindDialog = ({
   fileSnapshot,
   isStart,
   canRewindChat,
+  returnsPrompt,
   onOpenChange,
   onConfirm
 }: RewindDialogProps) => {
@@ -80,7 +82,12 @@ export const RewindDialog = ({
             {isStart ? <Trans>Roll back to start?</Trans> : <Trans>Rewind to before this prompt?</Trans>}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {isStart ? (
+            {!returnsPrompt ? (
+              <Trans>
+                The chat goes back to before this prompt. Someone else asked for it, so it does not return to the
+                composer.
+              </Trans>
+            ) : isStart ? (
               <Trans>The chat goes back to before your first prompt, which returns to the composer.</Trans>
             ) : (
               <Trans>

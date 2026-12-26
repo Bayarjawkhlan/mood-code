@@ -322,6 +322,10 @@ pub enum SessionEvent {
     Notice {
         message: String,
     },
+    // The CLI had to start again for the thread's new options, and this many background tasks went with it.
+    BackgroundEnded {
+        count: usize,
+    },
     Error {
         message: String,
     },
@@ -423,6 +427,14 @@ impl SinkSlot {
                 memory.thread_id = Some(thread_id.to_string());
             }
         }
+    }
+
+    fn thread_id(&self) -> String {
+        self.memory
+            .lock()
+            .ok()
+            .and_then(|memory| memory.thread_id.clone())
+            .unwrap_or_default()
     }
 
     fn emit(&self, event: SessionEvent) {

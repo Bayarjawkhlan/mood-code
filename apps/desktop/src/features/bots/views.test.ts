@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatItem, Thread, ThreadBot, UserItem } from '@/features/workspace/types'
-import type { Bot, ChannelRequest, Trigger } from '@/lib/ipc'
+import type { Bot, GithubRequest, Trigger } from '@/lib/ipc'
 import { lowerAccess } from './caps'
 import { homeChatOf, workersOf } from './chats'
 import type { TriggerRun } from './types'
@@ -10,13 +10,16 @@ import {
   chatRunState,
   isBlocking,
   isGithubLogin,
+  leftChannels,
   needsYouCount,
+  noteOfWork,
   pickBotProject,
   promptRequestOf,
   repeatText,
   repliesDue,
   repoFromInput,
   runRequestOf,
+  splitReply,
   triggerAfter,
   triggerEntries,
   triggerPrompt,
@@ -86,6 +89,7 @@ const trigger = (patch: Partial<Trigger> = {}): Trigger => ({
   overlap: 'skip',
   retries: 0,
   proposal: null,
+  pullRequestsIn: null,
   anchorAt: 100,
   createdAt: 100,
   ...patch
@@ -113,6 +117,19 @@ const run = (patch: Partial<TriggerRun> = {}): TriggerRun => ({
   costUsd: null,
   tokens: null,
   ...patch
+})
+
+describe('channels the app has left', () => {
+  const inSlack = (names: Array<string>, enabled = true): Pick<Trigger, 'when' | 'enabled'> => ({
+    enabled,
+    when: { type: 'slack', channels: names.map((name) => ({ id: `C-${name}`, name })) }
+  })
+
+  it('are named once and only for triggers that are on', () => {
+    const triggers = [inSlack(['eng', 'ops']), inSlack(['eng']), inSlack(['web'], false)]
+    expect(leftChannels(triggers, ['C-eng', 'C-web'])).toBe('#eng')
+    expect(leftChannels(triggers, undefined)).toBe('')
+  })
 })
 
 describe('trigger entries', () => {
@@ -198,7 +215,10 @@ describe('runs', () => {
       id: 'q',
       text: 'x',
       images: [],
-      request: runRequestOf({ name: 'Weekday triage', access: 'auto' }, { id: 'r1', request: null })
+      request: runRequestOf(
+        { name: 'Weekday triage', access: 'auto', pullRequestsIn: null },
+        { id: 'r1', request: null }
+      )
     }
     expect(chatRunState({ ...idle, items: [], queue: [queued] }, 'r1')).toEqual({ state: 'going' })
     const next = { ...idle, turnStartedAt: 9, items: [prompt('r1', { turn }), prompt('r2')] }
@@ -233,7 +253,7 @@ describe('chat channels', () => {
     fileSnapshot: { kind: 'none' },
     ...patch
   })
-  const request = (patch: Partial<ChannelRequest> = {}): ChannelRequest => ({
+  const request = (patch: Partial<GithubRequest> = {}): GithubRequest => ({
     id: 'r1',
     botId: 'b1',
     triggerId: null,
@@ -304,5 +324,32 @@ describe('chat channels', () => {
     expect(repoFromInput('pallets/itsdangerous/')).toBe('pallets/itsdangerous')
     expect(repoFromInput('cors')).toBeNull()
     expect(repoFromInput('rs/cors/pulls')).toBeNull()
+  })
+
+  it('takes the last words for a pull request out of an answer', () => {
+    const block = (text: string) => `<pull-request>\n${text}\n</pull-request>`
+    expect(splitReply(`Fixed.\n\n${block('fix: login\n\nIt works.\n\n- one')}`)).toEqual({
+      reply: 'Fixed.',
+      words: { title: 'fix: login', text: 'It works.\n\n- one' }
+    })
+    expect(splitReply(`${block('one')} and ${block('two')}`)).toEqual({
+      reply: 'and',
+      words: { title: 'two', text: '' }
+    })
+    expect(splitReply(block(''))).toEqual({ reply: null, words: null })
+    expect(splitReply('No <pull-request> here')).toEqual({ reply: 'No <pull-request> here', words: null })
+    expect(splitReply(null)).toEqual({ reply: null, words: null })
+  })
+
+  it('says why there is no pull request, only when one was wanted and without names', () => {
+    const none = { pullRequest: null, leftOut: ['notes.txt'], hasCommits: false, hold: null, problem: null }
+    const held = { ...none, hold: { kind: 'secret' as const, file: 'plans/.env' } }
+    expect(noteOfWork(none, true)).toBeNull()
+    expect(noteOfWork(held, false)).toBeNull()
+    expect(noteOfWork(held, true)).toMatch(/^My changes have .* looks private/)
+    expect(noteOfWork(held, true)).not.toContain('.env')
+    expect(noteOfWork({ ...none, pullRequest: 'https://github.com/a/b/pull/1' }, true)).toContain('/pull/1')
+    expect(noteOfWork({ ...none, hold: { kind: 'tooMany', limit: 1000 } }, true)).toContain('1000 files')
+    expect(noteOfWork({ ...none, hold: { kind: 'startNotPublished' } }, true)).toContain('not on GitHub yet')
   })
 })

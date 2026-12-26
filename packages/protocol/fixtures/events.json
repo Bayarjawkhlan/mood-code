@@ -127,6 +127,7 @@
     }
   },
   { "type": "inboxChanged", "inbox": { "needsYou": [], "working": [], "unread": [], "count": 0 } },
+  { "type": "inboxChanged", "inbox": { "needsYou": [], "working": [], "unread": [], "count": 1, "jobs": ["job-1"] } },
   {
     "type": "schedulesChanged",
     "schedules": [
@@ -162,5 +163,217 @@
       }
     ]
   },
-  { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] }
+  {
+    "type": "queueChanged",
+    "threadId": "thr-1",
+    "queue": [{ "id": "q-1", "text": "Run the tests", "imageCount": 0 }]
+  },
+  {
+    "type": "threadChoiceChanged",
+    "threadId": "thr-1",
+    "choice": { "providerId": "claude:default", "model": "opus", "effort": null, "access": "supervised" }
+  },
+  { "type": "suggestedPromptsChanged", "threadId": "thr-1", "prompts": ["Run the tests"] },
+  { "type": "filesChanged", "projectId": "p1", "paths": ["src/main.rs", "src/new"] },
+  { "type": "botsChanged", "bots": [
+      {
+        "id": "bot-1",
+        "handle": "moss",
+        "name": "Moss",
+        "face": { "type": "drawn", "character": "curious", "color": "green" },
+        "paused": false,
+        "muted": false,
+        "unread": true,
+        "ring": "needsYou",
+        "activity": "Answering",
+        "activityAt": 1766600000000,
+        "needsYou": 2,
+        "workersRunning": 1,
+        "newSuggestions": 3,
+        "folderGone": false,
+        "agentMissing": false
+      },
+      {
+        "id": "bot-2",
+        "handle": "fern",
+        "name": "Fern",
+        "face": { "type": "picture", "pictureId": "1k2j3h" },
+        "paused": true,
+        "muted": true,
+        "unread": false,
+        "ring": "snoozed",
+        "activity": "Watches the release notes.",
+        "activityAt": null,
+        "needsYou": 0,
+        "workersRunning": 0,
+        "newSuggestions": 0,
+        "folderGone": true,
+        "agentMissing": true
+      }
+    ] },
+  { "type": "botHomeChanged", "botId": "bot-1" },
+  {
+    "type": "jobsChanged",
+    "cards": [
+      {
+        "id": "job-1",
+        "title": "Add CSV export",
+        "projectId": "p1",
+        "column": "done",
+        "group": "toReview",
+        "wave": 1,
+        "sort": [-1766650000000, 3, 1766640000000],
+        "kind": "code",
+        "kindLabel": "Code",
+        "stages": [
+          { "stage": "build", "label": "Build", "state": "done" },
+          { "stage": "check", "label": "Check", "state": "done" },
+          { "stage": "review", "label": "Review", "state": "done" },
+          { "stage": "fix", "label": "Fix", "state": "ahead" }
+        ],
+        "reason": { "kind": "handedIn", "text": "Ready for you to look at", "warn": false },
+        "tags": [
+          { "kind": "check", "text": "Check passed", "warn": false },
+          { "kind": "review", "text": "Reviewed by Codex", "warn": false },
+          { "kind": "overlap", "text": "Also changes export.ts: Rename the exporter", "warn": false }
+        ],
+        "agent": "claude",
+        "model": "Haiku",
+        "workedMs": 184000,
+        "costUsd": 0.42,
+        "added": 120,
+        "removed": 8,
+        "subThreads": 0,
+        "threadId": "thread-9",
+        "open": false,
+        "readOnly": false,
+        "main": { "action": "merge", "label": "Merge…" },
+        "actions": ["merge", "askChanges", "finish", "throwAway", "ship", "delete"],
+        "askedBy": { "name": "ana-k", "access": "supervised", "url": null }
+      },
+      {
+        "id": "job-2",
+        "title": "Fix the login",
+        "projectId": "p1",
+        "column": "implementing",
+        "group": null,
+        "wave": 1,
+        "sort": [1766650100000, 4, 1766640000001],
+        "kind": "small",
+        "kindLabel": "Small change",
+        "stages": [
+          { "stage": "build", "label": "Build", "state": "now" },
+          { "stage": "check", "label": "Check", "state": "skipped" }
+        ],
+        "reason": null,
+        "tags": [{ "kind": "textBy", "text": "Text by ana-k", "warn": false }],
+        "agent": "claude",
+        "model": null,
+        "workedMs": 184000,
+        "costUsd": null,
+        "added": 0,
+        "removed": 0,
+        "subThreads": 0,
+        "threadId": "thread-10",
+        "open": true,
+        "readOnly": false,
+        "main": null,
+        "actions": ["pause", "stop", "handIn", "stopForReview"],
+        "note": "Writing the test"
+      }
+    ],
+    "removed": ["job-9"],
+    "state": {
+      "factory": {
+        "paused": false,
+        "state": "full",
+        "text": "The next job starts when one of 3 ends.",
+        "running": 3,
+        "total": 3,
+        "perProject": 2,
+        "limitMax": 10
+      },
+      "counts": { "pending": 1, "waiting": 0, "implementing": 1, "needsYou": 0, "toReview": 1, "finished": 12 },
+      "projects": [
+        {
+          "projectId": "p1",
+          "mode": "collect",
+          "modeLabel": "Collect on a landing branch",
+          "hasCheck": true,
+          "review": true,
+          "sharesFolder": false,
+          "ready": 2,
+          "canMergeAll": true,
+          "merging": null,
+          "landingBranches": [
+            {
+              "branch": "landing/2026-12-25",
+              "base": "main",
+              "jobs": 2,
+              "merging": false,
+              "problem": "Not merged: the check failed"
+            }
+          ],
+          "lastMerge": {
+            "commit": "b7e23ec2",
+            "target": "main",
+            "at": 1766650000000,
+            "jobs": [{ "jobId": "job-1", "title": "Add CSV export" }],
+            "undoing": false,
+            "problem": null
+          }
+        }
+      ],
+      "away": {
+        "from": 1766600000000,
+        "readyText": "1 job is ready to look at",
+        "needsYouText": "Nothing needs you",
+        "spentText": "$0.42, 3m of agent work",
+        "ready": [{ "jobId": "job-1", "title": "Add CSV export", "text": "Built the export" }],
+        "needsYou": [],
+        "merged": [{ "jobId": "job-1", "title": "Add CSV export", "text": "main" }],
+        "added": 0,
+        "next": { "type": "job", "jobId": "job-1", "title": "Add CSV export" }
+      }
+    }
+  },
+  { "type": "jobsChanged", "cards": [], "removed": ["job-9"], "state": null },
+  { "type": "jobChanged", "jobId": "job-1" },
+  {
+    "type": "schedulesChanged",
+    "schedules": [
+      {
+        "id": "sch-1",
+        "name": "Morning summary",
+        "description": "What changed since yesterday",
+        "enabled": true,
+        "nextRunAt": 1765152000000,
+        "unread": false,
+        "lastRun": null,
+        "runCount": 3,
+        "when": "Mondays and Wednesdays at 08:00",
+        "projectId": "proj-1"
+      }
+    ],
+    "allPaused": true
+  },
+  {
+    "type": "projectsChanged",
+    "projects": [
+      {
+        "id": "proj-1",
+        "name": "Mood Code",
+        "path": "/Users/me/projects/mood-code",
+        "shortName": "MC",
+        "color": "violet",
+        "pinned": true,
+        "archived": false,
+        "pictureId": "k3x9-14"
+      }
+    ]
+  },
+  {"type": "simulatorPicture", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E", "at": 1765155600000, "width": 506, "height": 1100, "picture": "/9j/4AAQ"},
+  {"type": "simulatorUnchanged", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E", "at": 1765155602000},
+  {"type": "simulatorWatchEnded", "deviceId": "DE1344BE-7D1D-48A6-A183-9DD1C9238C4E", "reason": "shutDown"},
+  {"type": "simulatorWatchEnded", "deviceId": "Medium_Phone_API_35", "reason": "failed", "message": "The screen could not be captured."}
 ]

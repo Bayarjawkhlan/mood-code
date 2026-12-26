@@ -6,23 +6,23 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { CAPABILITY_INBOX } from '@mood-code/protocol'
-import { router } from 'expo-router'
+import { Redirect, router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlassCapsule } from '@/components/glass'
+import { GlassCircle } from '@/components/glass'
 import { StateView } from '@/components/state-view'
-import { StatusCapsule } from '@/components/status-capsule'
 import { Txt } from '@/components/text'
-import { Wordmark } from '@/components/wordmark'
 import { reconnectNow } from '@/connection/session'
 import { refreshInbox } from '@/connection/sync'
+import { PageHeader } from '@/features/drawer/page-header'
 import { type InboxItem, type InboxSection, inboxItems } from '@/features/inbox/utils'
+import { JobRow } from '@/features/jobs/job-row'
 import { OfflineBanner } from '@/features/pairing/offline-banner'
 import { ThreadRow } from '@/features/threads/thread-row'
-import { TAB_BAR_HEIGHT } from '@/lib/tab-bar'
 import { useNow } from '@/lib/use-now'
-import { useCapability, useConnection } from '@/stores/connection'
+import { useConnection, useKnownCapability } from '@/stores/connection'
 import { useInbox } from '@/stores/inbox'
+import { isAskedInThread, useJobs } from '@/stores/jobs'
 import { useThreads } from '@/stores/threads'
 import { useTheme } from '@/theme/use-theme'
 
@@ -37,15 +37,19 @@ export default function InboxScreen() {
   const insets = useSafeAreaInsets()
   const { t } = useLingui()
   const now = useNow(30_000)
-  const supported = useCapability(CAPABILITY_INBOX)
+  const supported = useKnownCapability(CAPABILITY_INBOX)
   const statusKind = useConnection((state) => state.status.kind)
   const inbox = useInbox((state) => state.inbox)
   const threads = useThreads((state) => state.threads)
   const projects = useThreads((state) => state.projects)
+  const cards = useJobs((state) => state.cards)
   const [refreshing, setRefreshing] = useState(false)
 
   const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects])
-  const items = useMemo(() => (inbox ? inboxItems(inbox, threads) : []), [inbox, threads])
+  const items = useMemo(
+    () => (inbox ? inboxItems(inbox, threads, cards, isAskedInThread) : []),
+    [inbox, threads, cards]
+  )
 
   const refresh = useCallback(async () => {
     setRefreshing(true)
@@ -54,27 +58,19 @@ export default function InboxScreen() {
     setRefreshing(false)
   }, [statusKind])
 
+  if (!supported) return <Redirect href='/threads' />
+
   const header = (
     <View style={{ paddingTop: insets.top + 8, paddingBottom: 6 }}>
-      <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 16 }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Wordmark />
-          <StatusCapsule onPress={() => router.push('/settings')} />
-        </View>
-        <GlassCapsule buttons={[{ icon: 'settings', label: t`Settings`, onPress: () => router.push('/settings') }]} />
-      </View>
+      <PageHeader
+        title={t`Inbox`}
+        right={<GlassCircle icon='compose' label={t`New thread`} onPress={() => router.push('/new-thread')} />}
+      />
       <OfflineBanner />
     </View>
   )
 
   const empty = () => {
-    if (!supported)
-      return (
-        <StateView
-          title={t`The Inbox needs a newer desktop app`}
-          message={t`Update Mood Code on the computer to see its Inbox here.`}
-        />
-      )
     if (!inbox)
       return (
         <StateView loading message={statusKind === 'offline' ? t`Waiting for the desktop…` : t`Loading the Inbox…`} />
@@ -100,8 +96,9 @@ export default function InboxScreen() {
           {`${t(SECTION_TITLES[item.section])} · ${item.count}`}
         </Txt>
       )
+    if (item.type === 'job') return <JobRow card={item.card} project={projectById.get(item.card.projectId ?? '')} />
     return (
-      <ThreadRow thread={item.thread} project={projectById.get(item.thread.projectId ?? '')} now={now} swipe='read' />
+      <ThreadRow thread={item.thread} project={projectById.get(item.thread.projectId ?? '')} now={now} place='inbox' />
     )
   }
 
@@ -109,15 +106,17 @@ export default function InboxScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <FlatList
         data={items}
-        keyExtractor={(item) => (item.type === 'section' ? `section:${item.section}` : item.thread.id)}
+        keyExtractor={(item) =>
+          item.type === 'section'
+            ? `section:${item.section}`
+            : item.type === 'job'
+              ? `job:${item.card.id}`
+              : item.thread.id
+        }
         ListHeaderComponent={header}
         ListEmptyComponent={<View style={{ height: 420 }}>{empty()}</View>}
-        contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 24 }}
-        refreshControl={
-          supported ? (
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.textSecondary} />
-          ) : undefined
-        }
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.textSecondary} />}
         renderItem={renderItem}
       />
     </View>

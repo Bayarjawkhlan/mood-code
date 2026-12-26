@@ -3,20 +3,25 @@ import { useCallback, useEffect, useState } from 'react'
 import { FlatList, Pressable, RefreshControl, View } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
-import type { ScheduleRunView } from '@mood-code/protocol'
+import { CAPABILITY_AUTOMATIONS, type ScheduleRunView } from '@mood-code/protocol'
+import { RequestError } from '@mood-code/protocol/client'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { GlassCircleFace } from '@/components/glass'
+import { GlassCircle, GlassCircleFace } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
 import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
-import { ScheduleMenu } from '@/features/schedules/schedule-menu'
+import { AutomationAbout } from '@/features/automations/about'
+import { loadAutomation } from '@/features/automations/actions'
+import { SectionTitle } from '@/features/bots/parts'
+import { ScheduleMenu, openEditor } from '@/features/schedules/schedule-menu'
 import { formatDuration, historyKey, runDurationMs, runStatusText } from '@/features/schedules/utils'
+import { openThread } from '@/lib/open-thread'
 import { useNow } from '@/lib/use-now'
-import { useConnection } from '@/stores/connection'
+import { useCapability, useConnection } from '@/stores/connection'
 import { patchSchedule, setScheduleHistory, useSchedule, useSchedules } from '@/stores/schedules'
 import { useTheme } from '@/theme/use-theme'
 
@@ -48,7 +53,7 @@ function RunRow({ run, now }: { run: ScheduleRunView; now: number }) {
     <Pressable
       disabled={threadId === null}
       onPress={() => {
-        if (threadId) router.push({ pathname: '/thread/[threadId]', params: { threadId } })
+        if (threadId) openThread(threadId)
       }}
       accessibilityRole='button'
       accessibilityLabel={duration ? t`${date}, ${status}, ${duration}` : t`${date}, ${status}`}
@@ -88,7 +93,12 @@ export default function ScheduleHistoryScreen() {
   const connected = useConnection((state) => state.status.kind === 'connected')
   const schedule = useSchedule(scheduleId)
   const runs = useSchedules((state) => state.runs[scheduleId])
+  const canEdit = useCapability(CAPABILITY_AUTOMATIONS)
+  const detail = useSchedules((state) => state.details[scheduleId])
+  const allPaused = useSchedules((state) => state.allPaused)
   const [failure, setFailure] = useState<string | null>(null)
+  const [aboutError, setAboutError] = useState<string | null>(null)
+  const [isGone, setGone] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
   const key = schedule ? historyKey(schedule) : null
@@ -101,13 +111,33 @@ export default function ScheduleHistoryScreen() {
           setScheduleHistory(result.schedule, result.runs)
           setFailure(null)
         })
-        .catch((error: unknown) => setFailure(errorMessage(error))),
+        .catch((error: unknown) => {
+          if (error instanceof RequestError && error.code === 'notFound') setGone(true)
+          else setFailure(errorMessage(error))
+        }),
+    [scheduleId]
+  )
+
+  const loadAbout = useCallback(
+    () =>
+      loadAutomation(scheduleId).then(
+        () => setAboutError(null),
+        (error: unknown) => {
+          if (!(error instanceof RequestError && error.code === 'notFound')) setAboutError(errorMessage(error))
+        }
+      ),
     [scheduleId]
   )
 
   useEffect(() => {
     if (connected) void load()
   }, [connected, load, key])
+
+  // The list carries every change of an automation in its row, so a changed row means that the rest is old too.
+  const row = schedule ? JSON.stringify([schedule, allPaused]) : null
+  useEffect(() => {
+    if (connected && canEdit) void loadAbout()
+  }, [canEdit, connected, loadAbout, row])
 
   useEffect(() => {
     if (!connected || !unread) return
@@ -117,9 +147,17 @@ export default function ScheduleHistoryScreen() {
 
   const refresh = async () => {
     setRefreshing(true)
-    await load()
+    await Promise.all([load(), canEdit ? loadAbout() : null])
     setRefreshing(false)
   }
+
+  if (isGone && !schedule)
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <StateView title={t`This automation is gone`} message={t`It was deleted.`} />
+        <ScreenHeader title={t`Automation`} />
+      </View>
+    )
 
   const empty = () => {
     if (failure && !runs)
@@ -139,7 +177,15 @@ export default function ScheduleHistoryScreen() {
       <FlatList
         data={runs ?? []}
         keyExtractor={(run) => run.id}
-        ListEmptyComponent={<View style={{ height: 420 }}>{empty()}</View>}
+        ListHeaderComponent={
+          canEdit ? (
+            <>
+              <AutomationAbout detail={detail} error={aboutError} onRetry={() => void loadAbout()} />
+              <SectionTitle title={t`Runs`} count={runs?.length} />
+            </>
+          ) : undefined
+        }
+        ListEmptyComponent={<View style={{ height: canEdit ? 220 : 420 }}>{empty()}</View>}
         contentContainerStyle={{ paddingTop: headerInset, paddingBottom: insets.bottom + 24 }}
         refreshControl={
           <RefreshControl
@@ -153,14 +199,24 @@ export default function ScheduleHistoryScreen() {
       />
       <ScreenHeader
         title={schedule?.name ?? t`Automation`}
-        subtitle={t`History`}
+        subtitle={canEdit ? t`Automation` : t`History`}
         right={
           schedule ? (
-            <ScheduleMenu schedule={schedule}>
-              <View accessible accessibilityRole='button' accessibilityLabel={t`Automation actions`}>
-                <GlassCircleFace icon='ellipsis' />
-              </View>
-            </ScheduleMenu>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {canEdit ? (
+                <GlassCircle
+                  icon='pencil'
+                  label={t`Edit`}
+                  disabled={!connected}
+                  onPress={() => openEditor(scheduleId)}
+                />
+              ) : null}
+              <ScheduleMenu schedule={schedule} detail={detail} onDeleted={() => router.back()}>
+                <View accessible accessibilityRole='button' accessibilityLabel={t`Automation actions`}>
+                  <GlassCircleFace icon='ellipsis' />
+                </View>
+              </ScheduleMenu>
+            </View>
           ) : undefined
         }
       />

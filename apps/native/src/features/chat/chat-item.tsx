@@ -12,25 +12,38 @@ import { router } from 'expo-router'
 import { Icon, type IconName } from '@/components/icon'
 import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
+import { ProposalCard } from '@/features/automations/proposal-card'
+import { RequestPrompt } from '@/features/bots/request-prompt'
 import { Markdown } from '@/features/chat/markdown'
 import { ThoughtRow, ToolCallRow } from '@/features/chat/tool-run'
+import type { UserItem } from '@/features/chat/utils'
 import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
-type Props = { item: ChatItemView; threadId: string; footer: boolean }
+type Props = {
+  item: ChatItemView
+  threadId: string
+  footer: boolean
+  onHoldPrompt?: (item: UserItem) => void
+}
 
-function UserBubble({ text, imageCount }: { text: string; imageCount: number }) {
+function UserBubble({ item, onHold }: { item: UserItem; onHold?: (item: UserItem) => void }) {
   const theme = useTheme()
+  const { t } = useLingui()
+  const { text, imageCount } = item
   return (
     <View style={{ alignItems: 'flex-end', paddingLeft: 48 }}>
-      <View
-        style={{
-          backgroundColor: theme.userBubble,
+      <Pressable
+        onLongPress={onHold ? () => onHold(item) : undefined}
+        disabled={!onHold}
+        accessibilityHint={onHold ? t`Hold for actions` : undefined}
+        style={({ pressed }) => ({
+          backgroundColor: pressed ? theme.selected : theme.userBubble,
           borderRadius: RADIUS,
           paddingHorizontal: 15,
           paddingVertical: 10,
           gap: 6
-        }}
+        })}
       >
         {imageCount > 0 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -40,10 +53,10 @@ function UserBubble({ text, imageCount }: { text: string; imageCount: number }) 
             </Txt>
           </View>
         ) : null}
-        <Txt variant='chat' selectable>
+        <Txt variant='chat' selectable={!onHold}>
           {text}
         </Txt>
-      </View>
+      </Pressable>
     </View>
   )
 }
@@ -78,7 +91,10 @@ export const SUB_STATUS: Record<SubThreadStatus, MessageDescriptor> = {
 }
 
 export function openSubThread(threadId: string, item: Extract<ChatItemView, { kind: 'subThread' }>) {
-  router.push({ pathname: '/thread/[threadId]', params: { threadId, sub: item.subThreadId, title: item.title } })
+  router.push({
+    pathname: '/thread/[threadId]/sub/[subThreadId]',
+    params: { threadId, subThreadId: item.subThreadId, title: item.title }
+  })
 }
 
 function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 'subThread' }>; threadId: string }) {
@@ -119,12 +135,16 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
   )
 }
 
-export const ChatItem = memo(function ChatItem({ item, threadId, footer }: Props) {
+export const ChatItem = memo(function ChatItem({ item, threadId, footer, onHoldPrompt }: Props) {
   const theme = useTheme()
   const { t } = useLingui()
   switch (item.kind) {
     case 'user':
-      return <UserBubble text={item.text} imageCount={item.imageCount} />
+      return item.request ? (
+        <RequestPrompt item={item} request={item.request} onHold={onHoldPrompt} />
+      ) : (
+        <UserBubble item={item} onHold={onHoldPrompt} />
+      )
     case 'assistant':
       return (
         <View>
@@ -139,6 +159,7 @@ export const ChatItem = memo(function ChatItem({ item, threadId, footer }: Props
     case 'subThread':
       return <SubThreadRow item={item} threadId={threadId} />
     case 'notice':
+      if (item.proposal) return <ProposalCard threadId={threadId} proposal={item.proposal} text={item.text} />
       return (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 2 }}>
           <Icon

@@ -13,6 +13,7 @@ import {
 import Constants from 'expo-constants'
 import * as Device from 'expo-device'
 
+import { keepNotesSaved, openNotes } from '@/connection/notes'
 import { UnreachableError, guardSocket, openFirst } from '@/connection/socket'
 import {
   type AppSettings,
@@ -28,8 +29,13 @@ import {
 } from '@/connection/storage'
 import { attachClient, detachClient } from '@/connection/sync'
 import { keyFingerprint } from '@/lib/fingerprint'
+import { dropHeldActs } from '@/lib/held-act'
 import { type PairLink, isTailscaleHost, socketUrl } from '@/lib/pair-link'
 import { randomBytes, randomFraction } from '@/lib/random'
+import { useAlerts } from '@/stores/alerts'
+import { resetBots } from '@/stores/bots'
+import { resetChanges } from '@/stores/changes'
+import { resetComposer } from '@/stores/composer'
 import {
   type ConnectionStatus,
   type OfflineProblem,
@@ -37,24 +43,32 @@ import {
   activeDesktop,
   useConnection
 } from '@/stores/connection'
+import { resetDrafts } from '@/stores/drafts'
 import { resetGit } from '@/stores/git'
 import { resetInbox } from '@/stores/inbox'
+import { resetIssues } from '@/stores/issues'
+import { resetJobs } from '@/stores/jobs'
+import { resetProjectPictures } from '@/stores/project-pictures'
 import { resetPullRequests } from '@/stores/pull-requests'
 import { resetSchedules } from '@/stores/schedules'
+import { resetSimulators } from '@/stores/simulators'
 import { resetThreads } from '@/stores/threads'
 import { resetTranscripts } from '@/stores/transcripts'
+import { resetWorktrees } from '@/stores/worktrees'
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.1.0'
 const PLATFORM = process.env.EXPO_OS ?? 'ios'
 const MIN_BACKOFF_MS = 1000
 const MAX_BACKOFF_MS = 30_000
 const PAIR_APPROVAL_TIMEOUT_MS = 75_000
+const FORGET_TIMEOUT_MS = 3000
 
 let client: ProtocolClient | null = null
 let generation = 0
 let attempt = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 let connecting = false
+let toldAway = false
 
 function setStatus(status: ConnectionStatus) {
   useConnection.setState({ status })
@@ -67,6 +81,10 @@ function updateDesktop(id: string, patch: Partial<DesktopRecord>) {
   useConnection.setState({ desktops })
   const record = desktops.find((desktop) => desktop.id === id)
   if (record) void saveDesktop(record)
+}
+
+export function rememberPushToken(desktopId: string, pushToken: string | null) {
+  updateDesktop(desktopId, { pushToken })
 }
 
 export function setSettings(patch: Partial<AppSettings>) {
@@ -85,6 +103,11 @@ class OfflineError extends Error {
 export function request<C extends Command>(command: C, timeoutMs?: number): Promise<ResultFor<C['type']>> {
   if (!client) return Promise.reject(new OfflineError())
   return client.request(command, timeoutMs === undefined ? undefined : { timeoutMs })
+}
+
+// The answer got lost, not the command: the desktop may have done it.
+export function isUnanswered(error: unknown) {
+  return error instanceof ConnectionClosedError || (error instanceof RequestError && error.code === 'timeout')
 }
 
 export function errorMessage(error: unknown): string {
@@ -161,6 +184,27 @@ function routeFor(host: string) {
   return isTailscaleHost(host) ? ('tailscale' as const) : ('lan' as const)
 }
 
+function resetDesktopData() {
+  dropHeldActs()
+  // Its Undo belongs to the computer before.
+  useAlerts.setState({ alert: null })
+  resetThreads()
+  resetTranscripts()
+  resetPullRequests()
+  resetInbox()
+  resetBots()
+  resetSchedules()
+  resetProjectPictures()
+  resetWorktrees()
+  resetJobs()
+  resetIssues()
+  resetGit()
+  resetSimulators()
+  resetChanges()
+  resetComposer()
+  resetDrafts()
+}
+
 function clearRetry() {
   if (retryTimer) clearTimeout(retryTimer)
   retryTimer = null
@@ -182,6 +226,7 @@ function scheduleRetry(problem: OfflineProblem, message: string) {
 function dropClient(code = 1000, reason = '') {
   const previous = client
   client = null
+  toldAway = false
   detachClient()
   try {
     previous?.close(code, reason)
@@ -212,6 +257,16 @@ function adopt(desktop: DesktopRecord, next: ProtocolClient, host: string, hello
     scheduleRetry(problem, message)
   })
   attachClient(next, { fault: faultActive, revoked: (reason) => handleDeviceRevoked(desktop.id, reason) })
+  toldAway = false
+  if (AppState.currentState === 'background') tellActive(false)
+}
+
+// iOS keeps a socket answering for some seconds in the background, and the desktop would take the phone for present.
+function tellActive(active: boolean) {
+  if (toldAway === !active) return
+  toldAway = !active
+  // A desktop from before this command answers `unknownCommand`.
+  request({ type: 'setAppActive', active }).catch(() => undefined)
 }
 
 function faultActive() {
@@ -302,8 +357,12 @@ export async function initSession() {
     ? settings.activeDesktopId
     : (desktops[0]?.id ?? null)
   useConnection.setState({ desktops, settings: { ...settings, activeDesktopId }, ready: true })
+  keepNotesSaved()
+  void openNotes(activeDesktopId)
   void connectActive()
   AppState.addEventListener('change', (state) => {
+    if (client && state === 'background') tellActive(false)
+    if (client && state === 'active') tellActive(true)
     if (state === 'active' && !client && useConnection.getState().status.kind === 'offline') reconnectNow()
   })
 }
@@ -329,22 +388,25 @@ export function switchDesktop(id: string) {
   generation++
   connecting = false
   dropClient(1000, 'switching desktop')
-  resetThreads()
-  resetTranscripts()
-  resetPullRequests()
-  resetInbox()
-  resetSchedules()
-  resetGit()
+  resetDesktopData()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: id })
+  void openNotes(id)
   attempt = 0
   void connectActive()
 }
 
-export async function forgetDesktop(id: string) {
+// It still sends to a phone that forgot it, so the last thing it hears is to stop.
+function dropPush() {
+  return request({ type: 'unregisterPush' }, FORGET_TIMEOUT_MS).catch(() => undefined)
+}
+
+export async function forgetDesktop(id: string, { revoked = false }: { revoked?: boolean } = {}) {
   const state = useConnection.getState()
   const wasActive = state.settings.activeDesktopId === id
-  const desktops = state.desktops.filter((desktop) => desktop.id !== id)
+  const forgotten = state.desktops.find((desktop) => desktop.id === id)
+  if (wasActive && client && !revoked && forgotten?.pushToken) await dropPush()
+  const desktops = useConnection.getState().desktops.filter((desktop) => desktop.id !== id)
   useConnection.setState({ desktops })
   await removeDesktop(id)
   // With no desktop left, the next pairing starts from a fresh key instead of one a revoked pairing knew.
@@ -354,14 +416,10 @@ export async function forgetDesktop(id: string) {
   connecting = false
   clearRetry()
   dropClient(1000, 'forgotten')
-  resetThreads()
-  resetTranscripts()
-  resetPullRequests()
-  resetInbox()
-  resetSchedules()
-  resetGit()
+  resetDesktopData()
   useConnection.setState({ hello: null })
   setSettings({ activeDesktopId: desktops[0]?.id ?? null })
+  void openNotes(desktops[0]?.id ?? null)
   attempt = 0
   void connectActive()
 }
@@ -369,7 +427,7 @@ export async function forgetDesktop(id: string) {
 // The only automatic forget: an encrypted deviceRevoked event. Close codes and hsError never get here.
 function handleDeviceRevoked(id: string, reason: string | null) {
   const desktop = useConnection.getState().desktops.find((candidate) => candidate.id === id)
-  void forgetDesktop(id).then(() =>
+  void forgetDesktop(id, { revoked: true }).then(() =>
     useConnection.setState({
       notice: `${desktop?.machineName ?? 'The desktop'} unpaired this phone.${reason ? ` ${reason}` : ''}`
     })
@@ -494,15 +552,11 @@ export async function startPairing(link: PairLink) {
     connecting = false
     clearRetry()
     dropClient(1000, 'switching desktop')
-    resetThreads()
-    resetTranscripts()
-    resetPullRequests()
-    resetInbox()
-    resetSchedules()
-    resetGit()
+    resetDesktopData()
     const desktops = [...useConnection.getState().desktops.filter((desktop) => desktop.id !== record.id), record]
     useConnection.setState({ desktops })
     setSettings({ activeDesktopId: record.id })
+    void openNotes(record.id)
     adopt(record, next, host, hello)
     setPairingPhase({ kind: 'paired' })
   } catch (error) {

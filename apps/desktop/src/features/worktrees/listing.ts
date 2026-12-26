@@ -12,6 +12,9 @@ const UNREADABLE = 0xffffffff
 
 export const isUnreadable = (entry: WorktreeEntry) => entry.unpushed === UNREADABLE
 
+// Null when Git could not count them.
+export const unpushedOf = (entry: WorktreeEntry) => (isUnreadable(entry) ? null : entry.unpushed)
+
 export const isClean = ({ missing, uncommitted, unpushed, ignored }: WorktreeEntry) =>
   !missing && uncommitted === 0 && unpushed === 0 && ignored.count === 0 && ignored.complete
 
@@ -20,14 +23,15 @@ const isMadeFor = (project: Project, entry: WorktreeEntry) => entry.path.include
 
 export const listWorktrees = async (
   projects: ReadonlyArray<Project>,
-  location: string
+  location: string,
+  withSize = false
 ): Promise<Array<ListedWorktree>> => {
   const found = new Map<string, ListedWorktree>()
   const waiting = [...projects]
   const work = async () => {
     for (let project = waiting.shift(); project; project = waiting.shift()) {
       // A project folder that is gone or not a git repository has none.
-      const entries = await ipc.worktreeList(project.path, location, false).catch(() => [])
+      const entries = await ipc.worktreeList(project.path, location, withSize).catch(() => [])
       for (const entry of entries) {
         if (!found.has(entry.path) || isMadeFor(project, entry)) found.set(entry.path, { project, entry })
       }

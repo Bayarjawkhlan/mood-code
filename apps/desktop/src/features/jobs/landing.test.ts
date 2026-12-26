@@ -8,6 +8,7 @@ import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
 import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply } from '@/lib/ipc'
 import { hydrate, saveStateNow } from '@/lib/persist'
+import { jobActions } from './actions'
 import { FakeGit } from './fake-git'
 import { P1, aRequest, queued } from './fixtures'
 import { whyNotAlone } from './land'
@@ -21,16 +22,16 @@ import {
   landingBase,
   leaveMerged,
   letAgentMerge,
-  othersBeforeAll,
+  lookBeforeAll,
   readyToLand,
   undoMerge
 } from './landing'
 import { changeJob } from './now'
-import { pauseJob, refreshNow, reopenJob, takeAsIs, watchJobs } from './runner'
+import { dropBranch, pauseJob, refreshNow, reopenJob, takeAsIs, takeOffQueue, watchJobs } from './runner'
 import { planSeveral, stoppersOf } from './several'
 import { useJobs } from './store'
 import { startJobTools } from './tools'
-import type { Job, JobView, LandMode } from './types'
+import type { Job, JobView, LandMode, LandShown, Night } from './types'
 import { queueSeveral, severalWorld } from './utils'
 
 // Some tests play two days of the app, which takes a busy machine longer than the usual 5 seconds.
@@ -70,6 +71,8 @@ const app = vi.hoisted(() => ({
   // What the pretend agent writes for a prompt; null stays at work.
   write: null as ((threadId: string, text: string, path: string) => boolean) | null,
   // The app goes away at this call: before it is carried out, or after.
+  // Somebody does something at this very moment.
+  before: null as ((call: string) => void) | null,
   dieAt: null as { call: string; when: 'before' | 'during' | 'after'; isDead: boolean } | null
 }))
 
@@ -136,6 +139,7 @@ vi.mock('@/lib/ipc', async (original) => {
       get:
         (_target, name: string) =>
         async (...args: Array<never>) => {
+          app.before?.(name)
           if (dies(name, 'before')) return FOREVER
           if (dies(name, 'during')) {
             // Git had written the files and not yet moved the branch.
@@ -291,6 +295,32 @@ const night = () => {
   return found
 }
 
+const treeOn = (files: Readonly<Record<string, string>>): string => {
+  const at = '/wt/look'
+  app.git.worktrees.set(at, { branch: 'main', files })
+  const { tree } = app.git.commands.jobChanges(at, app.git.tip('main'))
+  app.git.worktrees.delete(at)
+  return tree ?? ''
+}
+
+// What a look at this moment shows.
+const shownOf = (id: string): LandShown => {
+  const path = threadOf(id).worktree?.path
+  const branch = must(id).work?.branch ?? ''
+  const [live, committed] = [treeOn(app.git.worktree(path ?? '').files), treeOn(app.git.filesOn(branch))]
+  return { commit: live === committed ? app.git.tip(branch) : null, tree: live }
+}
+
+const mergeNow = (id: string, { isAsIs }: { isAsIs: boolean }) => askToLand(id, { isAsIs, shown: shownOf(id) })
+
+const mergeAll = (ids: Array<string>) => landAll(ids, new Map(ids.map((id) => [id, shownOf(id)])))
+
+const mergeNight = (landing: Night, { isAsIs }: { isAsIs: boolean }) =>
+  askToLandNight(landing, {
+    isAsIs,
+    shown: { commit: app.git.tip(landing.branch), tree: treeOn(app.git.filesOn(landing.branch)) }
+  })
+
 // Nothing ever lands that a check and a review did not both let through on the very commit.
 const expectOnlyPassed = () => {
   for (const { to } of app.git.moves)
@@ -314,6 +344,7 @@ beforeEach(async () => {
   app.check = () => true
   app.review = () => true
   app.dieAt = null
+  app.before = null
   app.sent.length = 0
   app.told.length = 0
   app.checked.length = 0
@@ -323,6 +354,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   app.dieAt = null
+  app.before = null
   close()
   useJobs.setState({ jobs: [], views: new Map() })
   useWorkspace.setState({ threads: [] })
@@ -337,7 +369,7 @@ describe('merging by a click', () => {
     expect(app.git.moves).toEqual([])
     app.git.commitOn('main', { 'owner.txt': 'mine' })
     const checksBefore = app.checked.length
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(MINUTE / 2)
     expect(must('a').phase.kind).toBe('running')
     expect(app.git.moves).toEqual([])
@@ -356,10 +388,10 @@ describe('merging by a click', () => {
     await start('ask', [job('a')], 60)
     expect(placeOf('a')).toEqual(['needsYou', 'checkFailed'])
     takeAsIs('a')
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     expect(app.git.moves).toEqual([])
-    askToLand('a', { isAsIs: true })
+    mergeNow('a', { isAsIs: true })
     await settle()
     expect(app.git.filesOn('main')).toHaveProperty(['a.ts'])
   })
@@ -368,7 +400,7 @@ describe('merging by a click', () => {
     await start('ask', [job('a')])
     app.git.checkout.isDirty = true
     const before = app.git.tip('main')
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     expect(placeOf('a')).toEqual(['toReview', 'landStopped'])
     expect(toasts.at(-1)).toContain('main is checked out in p1, where 1 file has changes')
@@ -379,7 +411,7 @@ describe('merging by a click', () => {
   it('does not start a blocked merge again by itself after a restart', async () => {
     await start('ask', [job('a')])
     app.git.checkout.isDirty = true
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     app.git.checkout.isDirty = false
     await restart()
@@ -391,7 +423,7 @@ describe('merging by a click', () => {
   it('finishes a job whose branch the owner merged by hand, with nothing to undo', async () => {
     await start('ask', [job('a')])
     app.git.branches.set('main', app.git.tip(must('a').work?.branch ?? ''))
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
     expect(app.git.moves).toEqual([])
@@ -403,7 +435,7 @@ describe('merging by a click', () => {
     const guest = { ...threadOf('a'), id: 'guest', title: 'Guest', items: [], turnStartedAt: Date.now() }
     const { worktree: _none, ...plain } = guest
     useWorkspace.getState().addThread(plain)
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     expect(app.git.moves).toEqual([])
     expect(toasts.at(-1)).toContain('“Guest” works in p1')
@@ -412,7 +444,7 @@ describe('merging by a click', () => {
   it('leaves a conflict to the owner, who can hand it to the agent', async () => {
     await start('ask', [job('a', 1, 'a a.txt')])
     app.git.commitOn('main', { 'a.txt': 'owner' })
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     expect(placeOf('a')).toEqual(['needsYou', 'landStopped'])
     await letAgentMerge('a')
@@ -421,7 +453,7 @@ describe('merging by a click', () => {
     expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
     expect(app.git.moves).toEqual([])
     expect(must('a').baseCommit).toBe(app.git.tip('main'))
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     expect(app.git.filesOn('main')['a.txt']).toBe('owner+a')
     expectOnlyPassed()
@@ -430,7 +462,7 @@ describe('merging by a click', () => {
   it('takes the merge back when its agent is asked for something else meanwhile', async () => {
     await start('ask', [job('a')])
     app.git.commitOn('main', { 'owner.txt': 'mine' })
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(MINUTE / 2)
     pauseJob('a')
     await settle(30 * MINUTE)
@@ -439,6 +471,151 @@ describe('merging by a click', () => {
     await settle(30 * MINUTE)
     expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
     expect(app.git.moves).toEqual([])
+  })
+})
+
+describe('a merge that is under way', () => {
+  const actionsOf = (id: string) => {
+    refreshNow()
+    return jobActions(must(id), useJobs.getState().views.get(id) as JobView, true)
+  }
+
+  it('offers nothing but calling it off, before the lane takes it and while it is at work', async () => {
+    await start('ask', [job('a'), job('b')])
+    mergeAll(['a', 'b'])
+    expect([actionsOf('a'), actionsOf('b')]).toEqual([['cancelMerge'], ['cancelMerge']])
+    const seen: Array<Array<string>> = []
+    app.before = (call) => {
+      if (call === 'jobLandLook' && must('a').landing) seen.push(actionsOf('a'))
+    }
+    await settle()
+    expect(seen.length).toBeGreaterThan(0)
+    expect(new Set(seen.flat())).toEqual(new Set(['cancelMerge']))
+    expect(must('a').phase.kind).toBe('finished')
+  })
+
+  it.each(['jobLandLook', 'saveState'])('moves nothing once the job is stopped at %s', async (at) => {
+    await start('ask', [job('a')])
+    app.before = (call) => {
+      if (call !== at || must('a').landing === null) return
+      if (at === 'saveState' && must('a').landing?.move === null) return
+      app.before = null
+      changeJob('a', (current) => ({ ...current, phase: { kind: 'paused', at: Date.now(), why: 'user' } }))
+    }
+    mergeNow('a', { isAsIs: false })
+    await settle(MINUTE)
+    expect(app.before).toBeNull()
+    expect(app.git.moves).toEqual([])
+    expect(must('a').phase.kind).toBe('paused')
+    expect(must('a').landed).toBeNull()
+  })
+
+  it('moves nothing once it is back in Pending', async () => {
+    await start('ask', [job('a')])
+    app.before = (call) => {
+      if (call !== 'saveState' || !must('a').landing?.move) return
+      app.before = null
+      takeOffQueue('a')
+    }
+    mergeNow('a', { isAsIs: false })
+    await settle(MINUTE)
+    expect(app.git.moves).toEqual([])
+    expect(must('a').phase.kind).toBe('pending')
+  })
+
+  it('keeps its worktree and its branch', async () => {
+    await start('ask', [job('a')])
+    mergeNow('a', { isAsIs: false })
+    const shown = {
+      fingerprint: app.git.commands.jobFingerprint(threadOf('a').worktree?.path ?? '') ?? '',
+      branch: must('a').work?.branch ?? '',
+      uncommitted: 0,
+      ignored: { count: 0, complete: true },
+      commits: 0,
+      only: [],
+      sharers: []
+    }
+    expect(await dropBranch('a', shown)).toBe('It is being merged right now.')
+    await settle()
+    expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
+  })
+})
+
+describe('what the owner said yes to', () => {
+  const moreOn = (branch: string) => app.git.commitOn(branch, { 'more.ts': 'later' })
+
+  it('merges no commit made after the question', async () => {
+    await start('ask', [job('a')])
+    const shown = shownOf('a')
+    app.git.write(threadOf('a').worktree?.path ?? '', { 'more.ts': 'later' })
+    moreOn(must('a').work?.branch ?? '')
+    askToLand('a', { isAsIs: false, shown })
+    await settle(20 * MINUTE)
+    expect(app.git.moves).toEqual([])
+    expect(must('a').landing?.problem).toEqual({ kind: 'changed' })
+    expect(toasts.at(-1)).toContain('changed since you looked')
+    // Not by itself, however long it waits, and also not when it passes its check again.
+    await settle(60 * MINUTE)
+    expect(app.git.moves).toEqual([])
+  })
+
+  it('remembers it through a restart, with the merge of the target it made itself', async () => {
+    await start('ask', [job('a')])
+    const before = shownOf('a')
+    app.git.commitOn('main', { 'owner.txt': 'mine' })
+    mergeNow('a', { isAsIs: false })
+    await settle(MINUTE / 2)
+    await restart()
+    expect(must('a').landing?.shown).toEqual(shownOf('a'))
+    expect(must('a').landing?.shown).not.toEqual(before)
+  })
+
+  it('merges files that were not committed when they are the ones it named', async () => {
+    app.check = () => false
+    await start('ask', [job('a')], 60)
+    takeAsIs('a')
+    app.git.write(threadOf('a').worktree?.path ?? '', { 'late.ts': '1' })
+    expect(shownOf('a').commit).toBeNull()
+    mergeNow('a', { isAsIs: true })
+    await settle(10 * MINUTE)
+    expect(app.git.filesOn('main')).toHaveProperty(['late.ts'])
+  })
+
+  it('stops a landing branch that got more since', async () => {
+    await start('collect', [job('a')], 60)
+    const { branch } = night()
+    const shown = { commit: app.git.tip(branch), tree: treeOn(app.git.filesOn(branch)) }
+    moreOn(branch)
+    const before = app.git.tip('main')
+    expect(askToLandNight(night(), { isAsIs: false, shown })).toBe(true)
+    await settle(20 * MINUTE)
+    expect(app.git.tip('main')).toBe(before)
+    expect(night().finish?.problem).toEqual({ kind: 'changed' })
+    mergeNight(night(), { isAsIs: true })
+    await settle(20 * MINUTE)
+    expect(app.git.filesOn('main')).toHaveProperty(['more.ts'])
+  })
+
+  it('merges only those of several that were shown and are ready', async () => {
+    await start('ask', [job('a'), job('b'), job('c'), job('d')])
+    const shown = new Map(['a', 'b', 'c'].map((id) => [id, shownOf(id)]))
+    changeJob('b', (current) => ({ ...current, phase: { kind: 'paused', at: Date.now(), why: 'user' } }))
+    mergeNow('c', { isAsIs: false })
+    const { landing } = must('c')
+    refreshNow()
+    expect(landAll(['a', 'b', 'c', 'd'], shown)).toBe(true)
+    expect(must('a').landing).toMatchObject({ by: 'owner', shown: shown.get('a') })
+    expect([must('b').landing, must('d').landing]).toEqual([null, null])
+    expect(must('c').landing).toEqual(landing)
+    expect(landAll(['a', 'b', 'c'], shown)).toBe(false)
+  })
+
+  it('does not begin a landing branch twice', async () => {
+    await start('collect', [job('a')], 60)
+    expect(mergeNight(night(), { isAsIs: false })).toBe(true)
+    const { finish } = night()
+    expect(mergeNight(night(), { isAsIs: false })).toBe(false)
+    expect(night().finish).toEqual(finish)
   })
 })
 
@@ -455,7 +632,7 @@ describe('when the remote has commits the local branch lacks', () => {
     await start('ask', [job('a')])
     expect(must('a').baseCommit).toBe(theirs)
     expect(must('a').change?.files).toEqual(['a.ts'])
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(10 * MINUTE)
     expect(must('a').phase.kind).toBe('finished')
     expect(Object.keys(app.git.filesOn('main')).toSorted()).toEqual(['a.ts', 'a.txt', 'theirs.ts'])
@@ -480,7 +657,7 @@ describe('when the remote has commits the local branch lacks', () => {
     expect(must('b').landing).toMatchObject({ by: 'rule', problem: { obstacle: { kind: 'others', count: 1 } } })
     const view = useJobs.getState().views.get('b') as JobView
     expect(view.group).toBe('toReview')
-    askToLand('b', { isAsIs: false })
+    mergeNow('b', { isAsIs: false })
     await settle(10 * MINUTE)
     expect(must('b').landed?.from).toBe(theirs)
   })
@@ -490,13 +667,13 @@ describe('when the remote has commits the local branch lacks', () => {
     await start('ask', [job('a')])
     app.git.commitOn('main', { 'mine.ts': '1' })
     const mine = app.git.tip('main')
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(10 * MINUTE)
     expect(app.git.tip('main')).toBe(mine)
     expect(must('a').landing?.problem).toMatchObject({ obstacle: { kind: 'others', canForward: false } })
     const { files } = app.git.merged(mine, theirs)
     app.git.branches.set('main', app.git.add([mine, theirs], files))
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(20 * MINUTE)
     expect(must('a').phase.kind).toBe('finished')
     expect(must('a').change?.files).toEqual(['a.ts'])
@@ -511,15 +688,13 @@ describe('when the remote has commits the local branch lacks', () => {
       if (who === 'the owner') app.git.commitOn('main', { 'owner.txt': 'mine' })
       const before = app.git.tip('main')
       takeAsIs('a')
+      const shown = shownOf('a')
       app.git.write(threadOf('a').worktree?.path ?? '', { 'late.ts': '1' })
-      askToLand('a', { isAsIs: true })
+      askToLand('a', { isAsIs: true, shown })
       await settle(10 * MINUTE)
       expect(app.git.tip('main')).toBe(before)
-      expect(must('a').landing?.problem).toEqual({
-        kind: 'failed',
-        text: 'Its files changed since you looked. Look again, then merge.'
-      })
-      askToLand('a', { isAsIs: true })
+      expect(must('a').landing?.problem).toEqual({ kind: 'changed' })
+      mergeNow('a', { isAsIs: true })
       await settle(10 * MINUTE)
       expect(app.git.filesOn('main')).toHaveProperty(['late.ts'])
     }
@@ -528,7 +703,7 @@ describe('when the remote has commits the local branch lacks', () => {
   it('says before merging them all what comes with them', async () => {
     aheadOf('main')
     await start('ask', [job('a'), job('b')])
-    expect(await othersBeforeAll(['a', 'b'])).toMatchObject([
+    expect((await lookBeforeAll(['a', 'b'])).firsts).toMatchObject([
       { target: 'main', others: { name: 'origin/main', count: 1, canForward: true } }
     ])
   })
@@ -537,7 +712,7 @@ describe('when the remote has commits the local branch lacks', () => {
     const theirs = aheadOf('main')
     await start('ask', [job('a')])
     app.dieAt = { call: 'jobLandMove', when: 'after', isDead: false }
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(MINUTE)
     expect(app.git.tip('main')).toBe(theirs)
     await restart()
@@ -554,7 +729,7 @@ describe('merging all that is ready', () => {
     await start('ask', [job('a'), job('b'), job('c', 1, 'c a.ts'), job('d')], 60)
     const before = app.git.tip('main')
     expect(readyToLand(P1).map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd'])
-    landAll(['a', 'b', 'c', 'd'])
+    mergeAll(['a', 'b', 'c', 'd'])
     await settle(60 * MINUTE)
     expect(['a', 'b', 'c', 'd'].map((id) => must(id).phase.kind)).toEqual([
       'finished',
@@ -580,14 +755,14 @@ describe('merging all that is ready', () => {
 
   it('keeps a merge that was pushed, or that newer work stands on', async () => {
     await start('ask', [job('a'), job('b')])
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle()
     const merged = app.git.tip('main')
     app.git.remote.set('main', merged)
     await undoMerge(P1)
     expect(app.git.tip('main')).toBe(merged)
     expect(useJobs.getState().merges[P1]).toBeUndefined()
-    askToLand('b', { isAsIs: false })
+    mergeNow('b', { isAsIs: false })
     await settle(20 * MINUTE)
     app.git.commitOn('main', { x: 'x' })
     const newer = app.git.tip('main')
@@ -647,7 +822,7 @@ describe('merging by a rule', () => {
     expect(whyNotAlone(must('b'), landRulesOf(must('b')))).toEqual({ kind: 'bringsOthers' })
     // Its review now shows all of it, so the owner may.
     expect(must('b').change?.files).toEqual(['a.ts', 'b.ts'])
-    askToLand('b', { isAsIs: false })
+    mergeNow('b', { isAsIs: false })
     await settle()
     expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1', 'a.ts': 'a', 'b.ts': 'b' })
     expectOnlyPassed()
@@ -763,7 +938,7 @@ describe('merging by a rule', () => {
   it('leaves a merge the owner asked for alone when the rule changes', async () => {
     app.git.checkout.isDirty = true
     await start('ask', [job('a')])
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(MINUTE)
     const { landing } = must('a')
     useJobs.getState().setLandMode(P1, 'collect')
@@ -831,7 +1006,7 @@ describe('the landing branch', () => {
     app.git.commitOn('main', { 'owner.txt': 'mine' })
     const before = app.git.tip('main')
     const checksBefore = app.checked.length
-    askToLandNight(landing, { isAsIs: false })
+    mergeNight(landing, { isAsIs: false })
     await settle(5 * MINUTE)
     expect(app.checked).toHaveLength(checksBefore + 1)
     expect(Object.keys(app.git.filesOn('main')).toSorted()).toEqual(['a.ts', 'a.txt', 'b.ts', 'owner.txt'])
@@ -850,7 +1025,7 @@ describe('the landing branch', () => {
   it('is not mixed up with the one of another project that has the same name', async () => {
     await start('collect', [job('a')], 60)
     const landing = night()
-    askToLandNight(landing, { isAsIs: false })
+    mergeNight(landing, { isAsIs: false })
     await settle(5 * MINUTE)
     const other = { ...landing, projectId: 'p2' as ProjectId }
     useJobs.setState({ nights: [other] })
@@ -862,7 +1037,7 @@ describe('the landing branch', () => {
     await start('collect', [job('a')], 60)
     changeJob('a', (current) => ({ ...current, check: current.check && { ...current.check, tree: 'an older one' } }))
     const checksBefore = app.checked.length
-    askToLandNight(night(), { isAsIs: false })
+    mergeNight(night(), { isAsIs: false })
     await settle(5 * MINUTE)
     expect(app.checked).toHaveLength(checksBefore + 1)
   })
@@ -871,11 +1046,11 @@ describe('the landing branch', () => {
     await start('collect', [job('a')], 60)
     app.git.commitOn('main', { 'owner.txt': 'mine' })
     app.check = (files) => !('owner.txt' in files && 'a.ts' in files)
-    askToLandNight(night(), { isAsIs: false })
+    mergeNight(night(), { isAsIs: false })
     await settle(5 * MINUTE)
     expect(night().finish?.problem).toMatchObject({ kind: 'checkFailed' })
     expect(app.git.filesOn('main')).not.toHaveProperty(['a.ts'])
-    askToLandNight(night(), { isAsIs: true })
+    mergeNight(night(), { isAsIs: true })
     await settle(5 * MINUTE)
     expect(app.git.filesOn('main')).toHaveProperty(['a.ts'])
   })
@@ -924,8 +1099,8 @@ describe('after the app went away', () => {
     if (isByRule) app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
     await start(mode, [job('a')])
     if (!isByRule) app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
-    if (mode === 'ask') askToLand('a', { isAsIs: false })
-    if (mode === 'collect') askToLandNight(night(), { isAsIs: false })
+    if (mode === 'ask') mergeNow('a', { isAsIs: false })
+    if (mode === 'collect') mergeNight(night(), { isAsIs: false })
     await settle(MINUTE)
     expect(app.git.halfMoved).not.toBeNull()
     app.git.isBusy = isBusy
@@ -963,8 +1138,8 @@ describe('after the app went away', () => {
       expectNotMerged()
       expect(problemOf(mode)).toMatchObject({ kind: 'cutOff' })
       expect(toasts.filter((text) => text.includes('Not merged'))).toEqual([])
-      if (mode === 'ask') askToLand('a', { isAsIs: false })
-      else askToLandNight(night(), { isAsIs: false })
+      if (mode === 'ask') mergeNow('a', { isAsIs: false })
+      else mergeNight(night(), { isAsIs: false })
       await settle(MINUTE)
       expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1', 'a.ts': 'a' })
       expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
@@ -1010,7 +1185,7 @@ describe('after the app went away', () => {
   it.each([false, true])('keeps to a no when a rule could merge it as well, restart: %s', async (isAgain) => {
     await start('ask', [job('a')])
     app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(MINUTE)
     await restart()
     useJobs.setState({ landModes: { [P1]: 'lowRisk' } })
@@ -1040,7 +1215,7 @@ describe('after the app went away', () => {
   it.each(['jobLandLook', 'jobLandMove'])('does not go on with a merge it had not begun yet: %s', async (call) => {
     await start('ask', [job('a')])
     app.dieAt = { call, when: 'before', isDead: false }
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(MINUTE)
     await restart()
     await settle(2 * DAY)
@@ -1051,8 +1226,8 @@ describe('after the app went away', () => {
   it.each(['ask', 'collect'] as const)('says it is merged when its branch had moved already: %s', async (mode) => {
     await start(mode, [job('a')])
     app.dieAt = { call: 'jobLandMove', when: 'after', isDead: false }
-    if (mode === 'ask') askToLand('a', { isAsIs: false })
-    else askToLandNight(night(), { isAsIs: false })
+    if (mode === 'ask') mergeNow('a', { isAsIs: false })
+    else mergeNight(night(), { isAsIs: false })
     await settle(MINUTE)
     await restart()
     await settle(MINUTE)
@@ -1067,7 +1242,7 @@ describe('after the app went away', () => {
   const dieInUndo = async (when: 'before' | 'during' | 'after', { isBusy = false } = {}) => {
     await start('ask', [job('a')])
     const before = app.git.tip('main')
-    askToLand('a', { isAsIs: false })
+    mergeNow('a', { isAsIs: false })
     await settle(MINUTE)
     const merged = app.git.tip('main')
     expect(merged).not.toBe(before)

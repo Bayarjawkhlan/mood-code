@@ -21,19 +21,13 @@ import {
   splitSnoozeMinutes
 } from '@/features/workspace/utils'
 import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
+import { sortPresets } from '../snooze-presets'
 import { useSettings } from '../store'
 
 const AFTER = 'after'
 const NOW_TICK_MS = 30_000
 
 const clampMinutes = (minutes: number) => Math.min(MAX_SNOOZE_MINUTES, Math.max(1, Math.round(minutes)))
-
-// Soonest first, as the menu lists them; options with no wake now (a passed Today) go last.
-const sortPresets = (presets: ReadonlyArray<SnoozePreset>, now: Date) =>
-  presets
-    .map((preset) => ({ preset, until: resolveSnoozePreset(preset, now)?.until ?? Number.POSITIVE_INFINITY }))
-    .sort((a, b) => a.until - b.until)
-    .map((entry) => entry.preset)
 
 type AmountInputProps = { amount: number; unit: SnoozeUnit; label: string; onChange: (amount: number) => void }
 

@@ -95,6 +95,23 @@ export const BotSettings = ({ bot }: { bot: Bot }) => {
         >
           <BotProjects ids={bot.projects.map((project) => project.id)} onChange={handleProjects} />
         </BotField>
+        <BotField
+          label={t`Commits its work`}
+          hint={
+            <Trans>
+              On: a worker commits on its own branch, in the way its soul describes. Off: it leaves the changes in the
+              worktree, and no trigger opens a pull request. It never merges.
+            </Trans>
+          }
+        >
+          <div className='flex h-8 items-center'>
+            <Switch
+              checked={bot.commitsWork}
+              onCheckedChange={(commitsWork) => void save({ commitsWork })}
+              aria-label={t`Commits its work`}
+            />
+          </div>
+        </BotField>
         <BotField label={t`Your access`} hint={<Trans>When you ask in chat.</Trans>}>
           <div className='w-fit rounded-[3px] border border-line'>
             <AccessPicker value={bot.accessOwner} onChange={(accessOwner) => void save({ accessOwner })} />

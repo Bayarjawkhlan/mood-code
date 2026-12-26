@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, State};
 use tokio::sync::oneshot;
 
 use super::acp::{self, AcpLaunch, AcpProcess};
-use super::approval;
+use super::approval::{self, Answerer};
 use super::claude::{self, ClaudeProcess, Guard, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
@@ -730,9 +730,14 @@ impl SessionHost {
                 let guard = if state.bot.as_ref().is_some_and(is_look) {
                     Guard::ReadOnly
                 } else if limited {
+                    let roots = state.roots();
+                    let closed = limits::owner_files(&roots).await?;
+                    let is_near = |path: &PathBuf| roots.iter().any(|root| path.starts_with(root));
                     Guard::Limited {
                         read_dirs: limits::skill_dirs(state.bot.as_ref()),
-                        holds_secrets: limits::holds_secrets(&state.roots()).await,
+                        holds_secrets: closed.iter().any(is_near)
+                            || limits::holds_secrets(&roots).await,
+                        closed,
                     }
                 } else {
                     Guard::Open
@@ -795,6 +800,7 @@ impl SessionHost {
                             codex::own_servers(&server, &state.cwd).await?
                         },
                         hides_keys,
+                        closed: limits::owner_files(&state.roots()).await?,
                     })
                 } else {
                     None
@@ -952,12 +958,13 @@ impl SessionHost {
                 Some(Live::Claude(process)) => {
                     process.launched_dirs() != options.extra_dirs.as_slice()
                         || process.asked_for_suggestions() != options.suggest_prompts
+                        || process.cannot_reach(options.access)
                 }
                 Some(Live::Acp(process)) => process.needs_restart(&options),
                 _ => false,
             };
         if restart {
-            retire(&session, &mut state).await;
+            retire_to_restart(&session, &mut state).await;
         }
         self.ensure_live(&session, &mut state).await?;
         let is_command = text.trim_start().starts_with('/');
@@ -1247,12 +1254,13 @@ impl SessionHost {
 
     pub fn answer_approval(
         &self,
-        session_id: &str,
+        thread_id: &str,
         request_id: &str,
         decision: ApprovalDecision,
         reason: Option<&str>,
+        by: Answerer<'_>,
     ) -> AppResult<()> {
-        let session = self.session(session_id)?;
+        let session = self.session(thread_id)?;
         // "For this thread" would last into the turns of the other people a bot's chat works for.
         let is_bot_chat = session
             .ledger
@@ -1274,6 +1282,7 @@ impl SessionHost {
         if let Some(rule) = remember {
             session.ledger.lock().allowed.push(rule);
         }
+        approval::log_answer(thread_id, request_id, Some(decision), by);
         session.sink.emit(SessionEvent::ApprovalResolved {
             request_id: request_id.to_string(),
             decision: Some(decision),
@@ -1741,6 +1750,7 @@ async fn apply_options(
     if let Some(Live::Claude(process)) = &mut state.live
         && process.is_alive()
         && !running
+        && !process.cannot_reach(options.access)
     {
         let kind = state.account.provider;
         if limited {
@@ -1797,6 +1807,17 @@ async fn push_addresses(cwd: &str) -> no_push::Addresses {
     let dir = PathBuf::from(cwd);
     let read = tokio::task::spawn_blocking(move || no_push::addresses(&dir));
     read.await.unwrap_or_default()
+}
+
+async fn retire_to_restart(session: &Session, state: &mut SessionState) {
+    let count = match &state.live {
+        Some(Live::Claude(process)) => process.background_tasks(),
+        _ => 0,
+    };
+    retire(session, state).await;
+    if count > 0 {
+        session.sink.emit(SessionEvent::BackgroundEnded { count });
+    }
 }
 
 async fn retire(session: &Session, state: &mut SessionState) {
@@ -2102,13 +2123,17 @@ pub async fn session_set_options(
 #[tauri::command]
 pub async fn agent_answer_approval(
     host: State<'_, SessionHost>,
-    session_id: String,
+    thread_id: String,
     request_id: String,
     decision: ApprovalDecision,
     reason: Option<String>,
+    device_id: Option<String>,
 ) -> AppResult<()> {
     let reason = reason.filter(|reason| !reason.trim().is_empty());
-    host.answer_approval(&session_id, &request_id, decision, reason.as_deref())
+    let by = device_id
+        .as_deref()
+        .map_or(Answerer::Window, Answerer::Device);
+    host.answer_approval(&thread_id, &request_id, decision, reason.as_deref(), by)
 }
 
 #[tauri::command]
@@ -2611,8 +2636,14 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("c1", &request_id, ApprovalDecision::Session, None)
-                .unwrap();
+            host.answer_approval(
+                "c1",
+                &request_id,
+                ApprovalDecision::Session,
+                None,
+                Answerer::Window,
+            )
+            .unwrap();
             wait_for(&events, from, is_turn_done).await;
 
             let from = turn(&host, &events, "c1", run).await;
@@ -2797,8 +2828,14 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool}\n{detail}");
-            host.answer_approval("x1", &request_id, ApprovalDecision::Deny, None)
-                .unwrap();
+            host.answer_approval(
+                "x1",
+                &request_id,
+                ApprovalDecision::Deny,
+                None,
+                Answerer::Window,
+            )
+            .unwrap();
             wait_for(&events, from, is_turn_done).await;
             for event in events.lock().unwrap()[from..].iter() {
                 if let SessionEvent::Text { text, .. } = event {
@@ -2908,8 +2945,14 @@ mod tests {
                 unreachable!()
             };
             println!("asked: {kind:?} {tool} {detail}");
-            host.answer_approval("o1", &request_id, ApprovalDecision::Session, None)
-                .unwrap();
+            host.answer_approval(
+                "o1",
+                &request_id,
+                ApprovalDecision::Session,
+                None,
+                Answerer::Window,
+            )
+            .unwrap();
             println!(
                 "first turn: {:?}",
                 wait_for(&events, from, is_turn_done).await
@@ -3163,6 +3206,51 @@ mod tests {
                 path: "/p/teka".into(),
             })
         ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_restart_says_so_only_when_it_ends_background_work() {
+        // The shape in the Agent SDK's reference for Claude Code 2.1.203 and later.
+        let line = |tasks: &str| {
+            format!(
+                r#"{{"type":"system","subtype":"background_tasks_changed","tasks":[{tasks}],"session_id":"s"}}"#
+            )
+        };
+        let agent = r#"{"task_id":"a","task_type":"local_agent","description":"Explore"}"#;
+        let ambient =
+            r#"{"task_id":"b","task_type":"local_bash","description":"x","ambient":true}"#;
+        for (tasks, expected) in [
+            (
+                format!("{agent},{ambient}"),
+                vec![SessionEvent::BackgroundEnded { count: 1 }],
+            ),
+            (ambient.to_string(), Vec::new()),
+            (String::new(), Vec::new()),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let (events, sink) = logging_sink();
+            let mut state = SessionState {
+                account: AccountRef::new(AgentKind::Claude, None),
+                cwd: dir.path().to_string_lossy().into_owned(),
+                options: SessionOptions::default(),
+                live: None,
+                claude_start: None,
+                memory: None,
+                tools: None,
+                memory_due: false,
+                bot: None,
+                bot_sent: None,
+                live_limited: false,
+                no_push: false,
+            };
+            state.live = Some(Live::Claude(
+                claude::tests::fake_process(dir.path(), &line(&tasks)).await,
+            ));
+            let session = Session::new(state, None, sink);
+            retire_to_restart(&session, &mut *session.state.lock().await).await;
+            assert_eq!(*events.lock().unwrap(), expected);
+        }
     }
 
     #[cfg(unix)]

@@ -1,6 +1,8 @@
 import { memo } from 'react'
 
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+
+import { useLingui } from '@lingui/react/macro'
 
 import { Txt } from '@/components/text'
 import { type Line, highlightLines, parserFor } from '@/features/files/highlight'
@@ -18,8 +20,18 @@ export function highlightPatch(lines: readonly PatchLine[], path: string): (Line
   return lines.map((line) => (line.kind === 'hunk' ? null : (tokens[at++] ?? null)))
 }
 
-export const DiffLine = memo(function DiffLine({ line, tokens }: { line: PatchLine; tokens?: Line | null }) {
+type Props = {
+  line: PatchLine
+  tokens?: Line | null
+  index?: number
+  selected?: boolean
+  noted?: boolean
+  onPress?: (index: number) => void
+}
+
+export const DiffLine = memo(function DiffLine({ line, tokens, index = 0, selected, noted, onPress }: Props) {
   const theme = useTheme()
+  const { t } = useLingui()
   if (line.kind === 'hunk')
     return (
       <View style={{ backgroundColor: theme.surfaceGroup, paddingHorizontal: 12, paddingVertical: 6 }}>
@@ -30,9 +42,13 @@ export const DiffLine = memo(function DiffLine({ line, tokens }: { line: PatchLi
     )
   const tone = line.kind === 'add' ? theme.success : line.kind === 'remove' ? theme.danger : null
   const sign = line.kind === 'add' ? '+' : line.kind === 'remove' ? '−' : ' '
-  return (
-    <View style={{ flexDirection: 'row' }}>
+  const content = (
+    <>
       {tone ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tone, opacity: 0.12 }]} /> : null}
+      {selected ? <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.tint, opacity: 0.18 }]} /> : null}
+      {selected || noted ? (
+        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: theme.tint }} />
+      ) : null}
       <Txt
         variant='codeSmall'
         tone='tertiary'
@@ -75,6 +91,18 @@ export const DiffLine = memo(function DiffLine({ line, tokens }: { line: PatchLi
           {line.text || ' '}
         </Txt>
       )}
-    </View>
+    </>
+  )
+  if (!onPress) return <View style={{ flexDirection: 'row' }}>{content}</View>
+  return (
+    <Pressable
+      onPress={() => onPress(index)}
+      accessibilityRole='button'
+      accessibilityState={{ selected }}
+      accessibilityHint={t`Selects the line for a note`}
+      style={{ flexDirection: 'row' }}
+    >
+      {content}
+    </Pressable>
   )
 })

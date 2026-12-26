@@ -31,6 +31,7 @@ import {
   runOnEnvironment,
   stopOnEnvironment
 } from '@/features/environments/compute'
+import { NOT_ON_REMOTE } from '@/features/environments/constants'
 import {
   isRemote,
   isRemoteThread,
@@ -81,6 +82,7 @@ import type {
   Prompt,
   PromptRequest,
   QueuedPrompt,
+  RemovedWorktree,
   SubThread,
   SubThreadStatus,
   Thread,
@@ -102,8 +104,10 @@ import {
   restoreWorktree
 } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
+import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
+  Access,
   AgentKind,
   ApprovalDecision,
   InstanceRef,
@@ -117,6 +121,7 @@ import type {
 } from '@/lib/ipc'
 import { prefersReducedMotion } from '@/lib/motion'
 import { automatePrompt } from './automate'
+import { cliEntries } from './composer-entries'
 import {
   AUTOMATE_COMMAND,
   DELTA_FLUSH_MS,
@@ -126,8 +131,7 @@ import {
   PROMPT_PREVIEW_CHARS,
   PROMPT_RAIL_MIN_MARK_SPACING_PX,
   PROMPT_RAIL_TARGET_OFFSET_PX,
-  SIDE_QUESTION_COMMAND,
-  SIDE_QUESTION_ENTRY
+  SIDE_QUESTION_COMMAND
 } from './constants'
 import {
   accountLabel,
@@ -139,8 +143,9 @@ import {
   recordLimit
 } from './fallback'
 import { answeredQuestions } from './questions'
+import { pruneSnapshots, recordTurnEnd, recordingSettled } from './recordings'
 import { isIdle, mergedVerdict } from './settle'
-import { firstPromptOf, snapshotRefOf, snapshotTurnOf, withoutFileSnapshots } from './snapshots'
+import { firstPromptOf, snapshotRefOf, snapshotTurnOf, withoutFileSnapshot, withoutFileSnapshots } from './snapshots'
 import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import { writeTitleOfAnswer, writeTitleOfPrompt } from './titles'
@@ -297,8 +302,13 @@ export const useSkillNames = (threadId: string) => {
 export const useThreadField = <K extends keyof Thread>(threadId: string, key: K) =>
   useWorkspace((state) => state.threads.find((thread) => thread.id === threadId)?.[key])
 
-export const promptHistory = (items: Array<ChatItem>) =>
-  items.filter((item): item is UserItem => item.kind === 'user').map((item) => item.text)
+// What the composer sends counts as the owner's, so words that came from anyone else must not get into it.
+export const mayReturnToComposer = (bot: Thread['bot'], item: UserItem) => worksForOf(bot, item).request === undefined
+
+export const promptHistory = (bot: Thread['bot'], items: Array<ChatItem>) =>
+  items
+    .filter((item): item is UserItem => item.kind === 'user' && mayReturnToComposer(bot, item))
+    .map((item) => item.text)
 
 export const revertBlockedReason = (snapshot: FileSnapshot) => {
   switch (snapshot.kind) {
@@ -423,8 +433,8 @@ type LiveState = {
   autoResumedFor: number | null
   // New attached folders that the open CLI process has not been told about yet.
   dirsChanged: boolean
-  // The open CLI process runs below the thread's own access, for a bot chat turn someone else asked for.
-  accessCapped: boolean
+  // The most the open CLI process may use, for a turn someone else asked for; null at the thread's own access.
+  accessCap: Access | null
   // Set while the first turn after moving to another account of the same agent runs: if it fails before any reply,
   // the session did not survive the copy and the thread is handed off instead.
   continuation: { interruptedId: string | null } | null
@@ -450,7 +460,7 @@ const liveState = (threadId: string) => {
       limit: null,
       autoResumedFor: null,
       dirsChanged: false,
-      accessCapped: false,
+      accessCap: null,
       continuation: null,
       simulatedLimit: null
     }
@@ -525,8 +535,15 @@ const linkFrom = (threadId: string, itemId: string | null, text: string) => {
 const appendItem = (threadId: string, target: Target, item: ChatItem) =>
   change(threadId, (thread) => changeItems(thread, target, (items) => [...items, item]))
 
-const appendNotice = (threadId: string, text: string, tone: 'info' | 'error', action?: NoticeAction) =>
+export const appendNotice = (threadId: string, text: string, tone: 'info' | 'error', action?: NoticeAction) =>
   appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone, ...(action && { action }) })
+
+const backgroundEndedNote = (count: number) =>
+  plural(count, {
+    one: 'The agent had to start again to use the new settings. That ended # background task that was still running.',
+    other:
+      'The agent had to start again to use the new settings. That ended # background tasks that were still running.'
+  })
 
 const resolveQuestion = (threadId: string, requestId: string, answers: Array<string> | null) => {
   const pending = useQuestions.getState().byThread[threadId]?.find((question) => question.requestId === requestId)
@@ -665,6 +682,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
     case 'notice':
       appendNotice(threadId, event.message, 'info')
       return
+    case 'backgroundEnded':
+      appendNotice(threadId, backgroundEndedNote(event.count), 'info')
+      return
     case 'error':
       liveState(threadId).lastError = event.message
       appendNotice(threadId, event.message, 'error')
@@ -704,6 +724,12 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
   }
 }
 
+export const bringBackWorktree = async (threadId: string, project: Project, removed: RemovedWorktree) => {
+  const restored = await restoreWorktree(threadId, project, removed)
+  if (restored.notice !== null) appendNotice(threadId, restored.notice, 'info')
+  return restored
+}
+
 const resolveCwd = async (asked: Thread) => {
   await removalOf(asked)
   const thread = findThread(asked.id) ?? asked
@@ -714,9 +740,7 @@ const resolveCwd = async (asked: Thread) => {
     if (!project) throw new Error(t`This thread’s project was removed.`)
     if (thread.worktree) return createThreadWorktree(thread, project)
     if (!thread.removedWorktree) return project.path
-    const { path, notice } = await restoreWorktree(thread.id, project, thread.removedWorktree)
-    if (notice !== null) appendNotice(thread.id, notice, 'info')
-    return path
+    return (await bringBackWorktree(thread.id, project, thread.removedWorktree)).path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
   const scratchPath = await ipc.scratchDir(scratchOwnerId(thread))
@@ -813,7 +837,8 @@ const openedIn = new Map<string, { folder: string; noPush: boolean; isReadOnly: 
 
 const isPushOff = ({ id, bot, items }: Thread) => {
   const last = items.findLast((item): item is UserItem => item.kind === 'user')
-  return isKeptFromPushing(id, worksForOf(bot, last).by === 'owner')
+  const turn = worksForOf(bot, last)
+  return turn.request?.noPush === true || isKeptFromPushing(id, turn.by === 'owner')
 }
 
 const isOpenOtherwise = (threadId: string) => {
@@ -895,7 +920,24 @@ const skippedNote = (skipped: TakenSnapshot['skipped']) => {
   })
 }
 
+const recordChanges = (threadId: string) => {
+  const thread = findThread(threadId)
+  const prompt = thread?.items.findLast((item): item is UserItem => item.kind === 'user')
+  const root = thread ? threadRoot(thread) : null
+  if (prompt?.fileSnapshot.kind !== 'turn' || root === null) return
+  recordTurnEnd(root, threadId, prompt.fileSnapshot.turn, (changes) =>
+    change(threadId, (current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.id === prompt.id && item.kind === 'user' && item.fileSnapshot.kind === 'turn' ? { ...item, changes } : item
+      )
+    }))
+  )
+}
+
 const takeFileSnapshot = async (cwd: string, threadId: string, userItemId: string): Promise<FileSnapshot> => {
+  // A queued prompt starts at once, and its turn must not write into what the last one is measured by.
+  await recordingSettled(threadId)
   // It changes nothing, so going back to before its turn could only undo what the user did meanwhile.
   if (isReadOnlyJob(threadId)) return { kind: 'none' }
   const turn = snapshotTurnOf(findThread(threadId)?.items ?? [], userItemId)
@@ -931,6 +973,9 @@ export const onPromptGate = (gate: PromptGate) => {
 
 // Goes on with what a limit cut off, for whoever that turn worked.
 const resumePrompt = (thread: Thread): Prompt => ({ text: LIMIT_RESUME_PROMPT, images: [], ...worksFor(thread) })
+
+const underCap = (choice: ModelChoice, cap: Access | null): ModelChoice =>
+  cap === null ? choice : { ...choice, access: lowerAccess(choice.access, cap) }
 
 const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'user') => {
   const before = findThread(threadId)
@@ -1021,13 +1066,18 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     const cwd = await resolveCwd(thread)
     await ensureOpen(threadId)
     const cap = prompt.request?.access ?? null
-    if (live.dirsChanged || cap !== null || live.accessCapped) {
+    if (live.dirsChanged || cap !== null || live.accessCap !== null) {
       const current = findThread(threadId) ?? thread
-      const choice = threadChoice(current)
-      const access = cap === null ? choice.access : lowerAccess(choice.access, cap)
-      await ipc.sessionSetOptions(threadId, optionsOf({ ...choice, access }, current))
+      const previousCap = live.accessCap
+      // Set before the call: a choice made while it runs has to keep to the cap too.
+      live.accessCap = cap
+      try {
+        await ipc.sessionSetOptions(threadId, optionsOf(underCap(threadChoice(current), cap), current))
+      } catch (error) {
+        live.accessCap = previousCap
+        throw error
+      }
       live.dirsChanged = false
-      live.accessCapped = access !== choice.access
     }
     const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.id)
     change(threadId, (current) => ({
@@ -1151,6 +1201,8 @@ const recordTurn = (items: Array<ChatItem>, turn: TurnRecord): Array<ChatItem> =
 const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, quiet = false) => {
   const thread = findThread(threadId)
   if (!thread) return
+  // Claude Code ends a turn once more when a background subagent finishes.
+  const wasRunning = isRunning(thread)
   const live = liveState(threadId)
   live.streaming.clear()
   const endedAt = Date.now()
@@ -1177,6 +1229,7 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
       )
     }
   })
+  if (wasRunning) recordChanges(threadId)
   writeTitleOfAnswer(threadId, status)
   const limit = live.limit
   const continuation = live.continuation
@@ -1370,12 +1423,13 @@ export const answerApproval = async (
   threadId: string,
   requestId: string,
   decision: ApprovalDecision,
-  denyReason: string | null = null
+  denyReason: string | null = null,
+  deviceId: string | null = null
 ) => {
   if (isRemoteThread(threadId)) return remoteAnswerApproval(threadId, requestId, decision)
   if (await answerApprovalOnEnvironment(threadId, requestId, decision)) return
   try {
-    await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
+    await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason, deviceId)
   } catch (error) {
     useApprovals.getState().remove(threadId, requestId)
     const coordinator = coordinatorAnswer(threadId, requestId)
@@ -1543,74 +1597,101 @@ const restoreSnapshot = async (thread: Thread, item: UserItem) => {
   if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
   const cwd = await resolveCwd(thread)
   if (thread.worktree && !findThread(thread.id)?.worktree) throw new Error(t`The thread’s worktree was removed.`)
+  await recordingSettled(thread.id)
   await ipc.snapshotRestore(cwd, thread.id, snapshot)
   const { threads } = useWorkspace.getState()
   const target = targetOf(threads, findThread(thread.id) ?? thread)
   if (target !== null) void checkUsage(target)
 }
 
+// Why something was not done. The window shows it as a toast; a phone gets it as its answer.
+export type Refused = { ok: false; title: string; detail?: string }
+
+const refused = (title: string, detail?: string): Refused => ({ ok: false, title, ...(detail && { detail }) })
+
+const toastRefused = ({ title, detail }: Refused) => {
+  toast.error(title, detail === undefined ? undefined : { description: detail })
+}
+
 const promptToChange = (threadId: string, itemId: string) => {
   const thread = findThread(threadId)
   const index = thread?.items.findIndex((item) => item.id === itemId) ?? -1
   const item = thread?.items[index]
-  if (!thread || item?.kind !== 'user') return null
-  if (isRemote(thread)) {
-    refuseOnRemote()
-    return null
-  }
-  if (isRunning(thread)) {
-    toast.error(t`Stop the current turn first`)
-    return null
-  }
-  if (refusesSharedRewind(threadId)) return null
-  return { thread, item, index }
+  if (!thread || item?.kind !== 'user') return refused(t`That prompt is no longer in the chat`)
+  if (isRemote(thread)) return refused(translate(NOT_ON_REMOTE))
+  if (isRunning(thread)) return refused(t`Stop the current turn first`)
+  const shared = sharedRewindBlock(thread)
+  if (shared !== null) return refused(t`Could not rewind`, shared)
+  return { ok: true as const, thread, item, index }
 }
 
-// Returns the rewound prompt so it can go back into the composer.
-export const rewindToPrompt = async (threadId: string, itemId: string, restoreFiles: boolean) => {
+// `prompt` is null when someone else asked for it.
+type Rewound = { ok: true; prompt: Pick<UserItem, 'text' | 'images'> | null; filesProblem: string | null }
+
+export const rewindThread = async (
+  threadId: string,
+  itemId: string,
+  restoreFiles: boolean
+): Promise<Rewound | Refused> => {
   const target = promptToChange(threadId, itemId)
-  if (!target) return null
+  if (!target.ok) return target
   const messageId = target.item.messageId
-  if (messageId === null) {
-    toast.error(t`This prompt was sent before rewinding was supported`)
-    return null
-  }
+  if (messageId === null) return refused(t`This prompt was sent before rewinding was supported`)
   const { thread, item, index } = target
   try {
     await ensureOpen(threadId)
     applyInfo(threadId, await ipc.sessionRewind(threadId, messageId))
   } catch (error) {
     const reason = String(error)
-    toast.error(t`Could not rewind: ${reason}`)
-    return null
+    return refused(t`Could not rewind: ${reason}`)
   }
   forgetGuess(threadId)
   change(threadId, (current) => {
     const items = current.items.slice(0, index)
     return { ...current, items, subThreads: subThreadsShownIn(items, current.subThreads) }
   })
+  let filesProblem: string | null = null
   if (restoreFiles) {
     try {
       await restoreSnapshot(thread, item)
     } catch (error) {
-      toast.error(t`The chat was rewound, but the files could not be restored`, { description: String(error) })
+      filesProblem = String(error)
     }
   }
-  return { text: item.text, images: item.images }
+  const prompt = mayReturnToComposer(thread.bot, item) ? { text: item.text, images: item.images } : null
+  return { ok: true, prompt, filesProblem }
+}
+
+// Returns the rewound prompt so it can go back into the composer.
+export const rewindToPrompt = async (threadId: string, itemId: string, restoreFiles: boolean) => {
+  const rewound = await rewindThread(threadId, itemId, restoreFiles)
+  if (!rewound.ok) {
+    toastRefused(rewound)
+    return null
+  }
+  if (rewound.filesProblem !== null) {
+    toast.error(t`The chat was rewound, but the files could not be restored`, { description: rewound.filesProblem })
+  }
+  return rewound.prompt
 }
 
 // For CLIs that cannot rewind their conversation: the chat stays as it is.
-export const restoreFilesToPrompt = async (threadId: string, itemId: string) => {
+export const restoreThreadFiles = async (threadId: string, itemId: string): Promise<{ ok: true } | Refused> => {
   const target = promptToChange(threadId, itemId)
-  if (!target) return false
+  if (!target.ok) return target
   try {
     await restoreSnapshot(target.thread, target.item)
+    return { ok: true }
   } catch (error) {
-    toast.error(t`Could not restore the files`, { description: String(error) })
-    return false
+    return refused(t`Could not restore the files`, String(error))
   }
-  toast.success(t`Files restored`)
-  return true
+}
+
+export const restoreFilesToPrompt = async (threadId: string, itemId: string) => {
+  const restored = await restoreThreadFiles(threadId, itemId)
+  if (restored.ok) toast.success(t`Files restored`)
+  else toastRefused(restored)
+  return restored.ok
 }
 
 // Undefined when there is nothing to roll back: a remote thread, one that runs elsewhere, or one with no prompt yet.
@@ -1641,24 +1722,29 @@ export const useForkThread = (threadId: string) => {
 }
 
 export const forkThread = async (threadId: string, fromItemId: string | null) => {
-  const source = findThread(threadId)
-  if (!source) return null
-  if (isRemote(source)) {
+  if (isRemoteThread(threadId)) {
     refuseOnRemote()
     return null
   }
-  if (!source.externalId) {
-    toast.error(t`Send a prompt before forking this thread`)
-    return null
-  }
+  const fork = await makeFork(threadId, fromItemId)
+  if (fork.ok) return fork.forkId
+  toastRefused(fork)
+  return null
+}
+
+export const makeFork = async (
+  threadId: string,
+  fromItemId: string | null
+): Promise<{ ok: true; forkId: string } | Refused> => {
+  const source = findThread(threadId)
+  if (!source) return refused(t`The thread no longer exists.`)
+  if (isRemote(source)) return refused(translate(NOT_ON_REMOTE))
+  if (!source.externalId) return refused(t`Send a prompt before forking this thread`)
   let items = source.items
   let upToMessageId: string | null = null
   if (fromItemId !== null) {
     const turn = turnPromptOf(source.items, fromItemId)
-    if (!turn?.prompt.messageId) {
-      toast.error(t`This message was sent before forking was supported`)
-      return null
-    }
+    if (!turn?.prompt.messageId) return refused(t`This message was sent before forking was supported`)
     upToMessageId = turn.prompt.messageId
     items = source.items.slice(0, turn.end)
   }
@@ -1697,55 +1783,59 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
       ...(source.parent && { parent: { ...source.parent, requestId: undefined } }),
       unread: false,
       // Checkpoints are stored under the source thread's id, so the fork cannot restore them.
-      items: items.map((item) => (item.kind === 'user' ? { ...item, fileSnapshot: { kind: 'none' } } : item)),
+      items: items.map((item) => (item.kind === 'user' ? withoutFileSnapshot(item) : item)),
       subThreads: subThreadsShownIn(items, source.subThreads)
     })
     ensureOpen(forkId).catch((error: unknown) => console.error('Could not open the fork', error))
-    return forkId
+    return { ok: true, forkId }
   } catch (error) {
     const reason = String(error)
-    toast.error(t`Could not fork: ${reason}`)
-    return null
+    return refused(t`Could not fork: ${reason}`)
   }
 }
 
 export const changeChoice = async (threadId: string, next: ModelChoice) => {
+  if (isRemoteThread(threadId)) return remoteSetChoice(threadId, next)
+  const problem = await applyChoice(threadId, next)
+  if (problem !== null) toast.error(problem)
+}
+
+// Null once the thread has the choice, else why it keeps the one it had.
+export const applyChoice = async (threadId: string, next: ModelChoice): Promise<string | null> => {
   const thread = findThread(threadId)
-  if (!thread) return
-  if (isRemote(thread)) return remoteSetChoice(threadId, next)
+  if (!thread) return null
   const current = threadChoice(thread)
   useProviders.getState().setLastChoice(next)
   if (next.instanceId !== current.instanceId) {
     const instance = findInstance(next.instanceId)
     if (!instance || instance.kind !== thread.agent) {
-      toast.error(t`That instance belongs to another agent; start a new thread to use it`)
-      return
+      return t`That instance belongs to another agent; start a new thread to use it`
     }
     if (opened.has(threadId) || thread.externalId !== null) {
       if (capabilitiesOf(instance.kind)?.moveSession !== true) {
         const instanceName = instance.displayName
-        toast.error(t`${instanceName} cannot take over a running thread; start a new thread to use it`)
-        return
+        return t`${instanceName} cannot take over a running thread; start a new thread to use it`
       }
       try {
         await ensureOpen(threadId)
         applyInfo(threadId, await ipc.sessionMoveAccount(threadId, refOf(instance)))
       } catch (error) {
         const reason = String(error)
-        toast.error(t`Could not switch instances: ${reason}`)
-        return
+        return t`Could not switch instances: ${reason}`
       }
     }
   }
   const isHome = thread.fallback?.home.instanceId === next.instanceId
   useWorkspace.getState().updateThread(threadId, { choice: next, ...(isHome && { fallback: undefined }) })
-  if (!opened.has(threadId)) return
-  // A capped turn keeps its cap; the next turn sends the new options.
-  if (liveState(threadId).accessCapped && isRunning(thread)) return
-  ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId))).catch((error: unknown) => {
+  if (!opened.has(threadId)) return null
+  const latest = findThread(threadId)
+  // A turn someone else asked for keeps its cap; the next turn sends the options without it.
+  const cap = latest && isRunning(latest) ? liveState(threadId).accessCap : null
+  ipc.sessionSetOptions(threadId, optionsOf(underCap(next, cap), latest)).catch((error: unknown) => {
     const reason = String(error)
     toast.error(t`Could not apply the model options: ${reason}`)
   })
+  return null
 }
 
 useWorkspace.subscribe((state, previous) => {
@@ -1763,7 +1853,7 @@ useWorkspace.subscribe((state, previous) => {
     useApprovals.getState().clear(thread.id)
     clearQuestions(thread.id)
     const root = project?.path ?? thread.scratchPath
-    if (root) void ipc.snapshotsPrune(root, thread.id).catch(() => undefined)
+    if (root) void pruneSnapshots(root, thread.id)
   }
 })
 
@@ -1834,7 +1924,8 @@ const notifyLimitResumed = (threadId: string) => {
     title: notice.title,
     body: t`Usage limit reset, continuing`,
     target: threadTarget(threadId),
-    isTargetShown: isThreadShown(threadId)
+    isTargetShown: isThreadShown(threadId),
+    isDesktopOnly: true
   })
 }
 
@@ -1849,9 +1940,7 @@ export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
     if (hasInstance && !catalog && !isCatalogLoading) void loadCatalog(instanceId)
   }, [hasInstance, catalog, isCatalogLoading, loadCatalog, instanceId])
 
-  return (isLocal ? (catalog?.commands ?? []) : []).filter(
-    (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
-  )
+  return isLocal ? cliEntries(catalog) : []
 }
 
 // How often a job planned for later is looked at again; no store changes when its time comes near.

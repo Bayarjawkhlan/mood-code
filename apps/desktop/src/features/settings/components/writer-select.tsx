@@ -4,17 +4,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useProviders } from '@/features/models/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance } from '@/lib/ipc'
-import { CHEAPEST_MODEL } from '../constants'
-import { commitInstanceOf, hasSmallModel } from '../utils'
+import { writerAccounts } from '../helper-accounts'
+import type { WriterKind } from '../helper-accounts'
+import { commitInstanceOf } from '../utils'
 
 const DEFAULT = 'default'
 const CHEAPEST = 'cheapest'
-
-type WriterKind = keyof typeof CHEAPEST_MODEL
-
-const WRITER_KINDS = Object.keys(CHEAPEST_MODEL).filter((kind): kind is WriterKind => kind in CHEAPEST_MODEL)
-
-type WriterPick = { agent: WriterKind; instanceId: string } | { agent: typeof DEFAULT; instanceId: '' }
 
 type WriterAgentSelectProps = {
   id: string
@@ -22,7 +17,7 @@ type WriterAgentSelectProps = {
   agent: WriterKind | typeof DEFAULT
   instanceId: string
   defaultLabel: ReactNode
-  onPick: (pick: WriterPick) => void
+  onPick: (instance: ProviderInstance | undefined) => void
 }
 
 export const WriterAgentSelect = ({
@@ -35,11 +30,7 @@ export const WriterAgentSelect = ({
 }: WriterAgentSelectProps) => {
   const instances = useProviders((state) => state.instances)
 
-  const handleChange = (value: string) => {
-    const instance = instances.find((candidate) => candidate.id === value)
-    if (!instance || !hasSmallModel(instance.kind)) onPick({ agent: DEFAULT, instanceId: '' })
-    else onPick({ agent: instance.kind, instanceId: instance.id })
-  }
+  const handleChange = (value: string) => onPick(instances.find((candidate) => candidate.id === value))
 
   const shown = agent === DEFAULT ? DEFAULT : (commitInstanceOf(agent, instanceId, instances)?.id ?? DEFAULT)
   return (
@@ -52,16 +43,12 @@ export const WriterAgentSelect = ({
           <SelectItem value={DEFAULT} className='text-[13px]'>
             {defaultLabel}
           </SelectItem>
-          {WRITER_KINDS.flatMap((kind) =>
-            instances
-              .filter((instance) => instance.kind === kind && instance.enabled)
-              .map((instance) => (
-                <SelectItem key={instance.id} value={instance.id} className='text-[13px]'>
-                  <AgentLogo agent={instance.kind} icon={instance.icon} />
-                  {instance.displayName}
-                </SelectItem>
-              ))
-          )}
+          {writerAccounts(instances).map((instance) => (
+            <SelectItem key={instance.id} value={instance.id} className='text-[13px]'>
+              <AgentLogo agent={instance.kind} icon={instance.icon} />
+              {instance.displayName}
+            </SelectItem>
+          ))}
         </SelectGroup>
       </SelectContent>
     </Select>

@@ -112,20 +112,22 @@ const look = async (bot: Bot, isByHand: boolean) => {
   }
 }
 
-export const lookNow = (botId: string) => {
-  const bot = findBot(botId)
-  if (!bot) return
+// Gives why the bot cannot look now; null when it does.
+export const startLook = (bot: Bot) => {
   const other = findBot(running[0]?.botId ?? [...starting][0] ?? '')
   if (other) {
     const name = other.name
-    toast.info(t`${name} is looking around now. One bot looks at a time.`)
-    return
+    return t`${name} is looking around now. One bot looks at a time.`
   }
-  if (isUsageHighFor(bot)) {
-    toast.info(t`Not now: over 85% of the usage window is used`)
-    return
-  }
+  if (isUsageHighFor(bot)) return t`Not now: over 85% of the usage window is used`
   void look(bot, true)
+  return null
+}
+
+export const lookNow = (botId: string) => {
+  const bot = findBot(botId)
+  const problem = bot ? startLook(bot) : null
+  if (problem !== null) toast.info(problem)
 }
 
 type Running = { botId: string; look: Look }

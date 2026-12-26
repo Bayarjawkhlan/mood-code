@@ -1,3 +1,4 @@
+import type { Thread } from '@/features/workspace/types'
 import type { Job, JobReason, JobView } from './types'
 
 // What the owner hears about: a job that newly needs them or is ready to look at. A question or an approval is told by
@@ -9,6 +10,20 @@ export const noticeFor = (before: JobView | undefined, after: JobView | undefine
   if (after.group === 'needsYou') return before.reason?.kind === reason.kind ? null : reason
   if (reason.kind === 'landStopped') return before.reason?.kind === reason.kind ? null : reason
   return reason.kind === 'handedIn' && before.column !== 'done' ? reason : null
+}
+
+// A job that needs the user is in the inbox with its thread; these have none that could stand for them.
+export const jobsWithoutThread = (
+  jobs: ReadonlyArray<Job>,
+  views: ReadonlyMap<string, JobView>,
+  threads: ReadonlyArray<Pick<Thread, 'id'>>
+) => {
+  const known = new Set(threads.map((thread) => thread.id))
+  return jobs.flatMap((job) => {
+    const { group, reason = null } = views.get(job.id) ?? {}
+    const hasThread = job.threadId !== null && known.has(job.threadId)
+    return group === 'needsYou' && reason && !hasThread ? [{ job, reason }] : []
+  })
 }
 
 // How the inbox treats the main thread of a job that is not in Done; the thread's own rules do for the others.

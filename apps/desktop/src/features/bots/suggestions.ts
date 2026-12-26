@@ -1,3 +1,4 @@
+import { withoutHidden } from '@mood-code/protocol/hidden'
 import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
 import type { Json } from '@/lib/parse'
 import { safeLink } from './board'
@@ -9,7 +10,6 @@ import {
   SUGGESTIONS_REMEMBERED,
   WHY_MAX_CHARS
 } from './constants'
-import { withoutHidden } from './hidden'
 import type { Suggestion } from './types'
 
 type Refusal = { refusal: string }
@@ -74,6 +74,7 @@ export const parseSuggestion = (raw: unknown): Suggestion | null => {
     link: safeLink(stringOr(raw.link, null)),
     at: numberOr(raw.at, 0),
     lookId: stringOr(raw.lookId, ''),
-    state: oneOf(raw.state, ['open', 'started', 'dismissed'], 'open')
+    state: oneOf(raw.state, ['open', 'started', 'dismissed'], 'open'),
+    ...(typeof raw.chatId === 'string' && { chatId: raw.chatId })
   }
 }

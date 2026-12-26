@@ -5,6 +5,7 @@ use tauri::State;
 
 use super::repo::{self, Hooked, branch_commit, line, run, tree_of};
 use crate::error::{AppError, AppResult, blocking};
+use crate::git::fingerprint::fingerprint;
 use crate::git::snapshots::{start_commit, whole_tree};
 use crate::git::source_control::GitProbe;
 use crate::git::worktrees::upstream_ref;
@@ -207,6 +208,15 @@ pub async fn job_holds(
     .await
 }
 
+#[tauri::command]
+pub async fn job_fingerprint(
+    worktree: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<Option<String>> {
+    probe.require().await?;
+    blocking(move || fingerprint(Path::new(&worktree))).await
+}
+
 pub fn no_folder(folder: &Path) -> AppError {
     AppError::msg(format!("The folder {} is not there", folder.display()))
 }
@@ -272,6 +282,37 @@ mod tests {
             commit(&job, "job/x", "x").unwrap(),
             Committed::OtherBranch { branch: None }
         );
+    }
+
+    #[test]
+    fn a_fingerprint_tells_two_states_with_as_many_files_apart() {
+        let repo = Repo::new(&[("a.txt", "1\n")]);
+        let job = repo.job("x", "main");
+        write(&job, &[("b.txt", "one\n")]);
+        let shown = fingerprint(&job).unwrap();
+        assert_eq!(fingerprint(&job).unwrap(), shown);
+        write(&job, &[("b.txt", "two\n")]);
+        assert_ne!(fingerprint(&job).unwrap(), shown);
+        write(&job, &[("b.txt", "one\n")]);
+        assert_eq!(fingerprint(&job).unwrap(), shown);
+        commit(&job, "job/x", "x").unwrap();
+        assert_ne!(fingerprint(&job).unwrap(), shown);
+        std::fs::remove_file(job.join(".git")).unwrap();
+        assert!(fingerprint(&job).is_err());
+    }
+
+    #[test]
+    fn a_fingerprint_covers_new_files_too_large_for_the_tree() {
+        let repo = Repo::new(&[("a.txt", "1\n")]);
+        let job = repo.job("x", "main");
+        let large = std::fs::File::create(job.join("large.bin")).unwrap();
+        large.set_len(200 * 1024 * 1024).unwrap();
+        let shown = fingerprint(&job).unwrap().unwrap();
+        assert!(shown.contains("large.bin"));
+        large.set_len(200 * 1024 * 1024 + 1).unwrap();
+        assert_ne!(fingerprint(&job).unwrap().unwrap(), shown);
+        std::fs::remove_dir_all(&job).unwrap();
+        assert_eq!(fingerprint(&job).unwrap(), None);
     }
 
     #[test]

@@ -297,8 +297,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   chat, Rename, Pause, Mark as read, Mute, Settings, Export and Delete. **New bot** opens
   **Bot templates**: 24 templates in six categories with a search and a category filter, and for each one a sample of
   its chat, what it does first, its skills, its triggers (they start off) and its connectors. **Needs setup** marks a
-  template whose connector is missing: GitHub needs a signed-in `gh`, Slack, Linear and Google an MCP server of the
-  chosen agent. A template, **Blank bot** or **From a link or file** leads to the form: face, name (its handle,
+  template whose connector is missing: GitHub needs a signed-in `gh`, Slack and Linear a connection under Services or an
+  MCP server of the chosen agent, Google an MCP server. With only the connection people can start the bot there, and
+  the template says that reading older messages or issues takes an MCP server. A template, **Blank bot** or **From a link or file** leads to the form: face, name (its handle,
   `@moss`, comes from it, in Latin letters for a Cyrillic name, and can be edited there), who it is, what it watches, does and reports (these write `SOUL.md`), a switch per skill and
   trigger, the agent and model, its projects, Your access (default Auto), Others' access (default Supervised; the most
   anyone else's request runs with) and Look around. Nothing is saved before **Create bot**. A bot from a template
@@ -310,7 +311,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   projects and the default access, its triggers start off, and its chat waits for the first message.
   Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
   count), **Chat**, **Triggers** (count), **Access** (how many other people can ask), **Soul, memory and skills**, **Settings**, its **Workers**, the home folder, "Works while this Mac is awake" and
-  **Pause**, and its **Chats**. **Settings** has the face, name, agent and model, projects, both access levels, Look around (what to look
+  **Pause**, and its **Chats**. **Settings** has the face, name, agent and model, projects, **Commits its work** (on; off leaves a worker's changes uncommitted in its worktree), both access levels, Look around (what to look
   for, how often, between which hours, weekdays only), notifications (everything, only when it needs you, nothing),
   home folder, **Export bot…** (a bot file with the soul and the skills and triggers you pick, each shown in full
   with repository names, paths and likely keys marked; triggers you have not approved are left out; memory only when you turn it on, after seeing it) and Delete: the chat is deleted, the soul, memory and skills go to the Trash, the
@@ -347,10 +348,17 @@ Chromium runtimes. One Tauri app cuts that memory.
   every save keeps the replaced text in `.backups/` (the last 10 per file). When the folder is gone, every page of the
   bot says so, and this one says where it was and offers to find it, make a new empty one or delete the bot. **Triggers** lists each trigger (clock
   icon, name, when, last run and next run, an on/off switch) with **New trigger**; a trigger opens in an editor
-  beside the list: name, **When** (Schedule or GitHub; Slack and Linear are shown but wait for their channels, Webhook
-  waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
+  beside the list: name, **When** (Schedule, GitHub, Slack or Linear; Webhook waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
   zone), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
-  projects, or a project's main folder), **Access** (the lower of it and the bot's, also for runs in its chat),
+  projects, or a project's main folder), **Open a draft pull request** (off; needs a new worktree and a bot that commits
+  its work: after a run that changed files Mood Code itself puts them into one commit on a new branch `bot/<bot>/<name>`
+  in the GitHub repository that is shown beside the switch before you save it, and opens a draft with the title and text the bot wrote;
+  the switch says that GitHub can run the changed code as soon as the draft is open, that a bot can put local work you have
+  not pushed into its changes, and how far the agent is kept from pushing itself; in a public repository nothing names the
+  request, its link or the people; the agent's own commits stay in the worktree; the work stays there too, and the thread and the
+  answer say why, when the run started from commits that are not on GitHub, changed a file GitHub or another build service acts on by itself, such
+  as a workflow, a file that looks like a password or key, or one with something from your ignored files in it, or more than 1,000 files, 10 MB in one or 50 MB in all;
+  the pull request starts no bot and no automation), **Access** (the lower of it and the bot's, also for runs in its chat),
   what to do **if the last run is still going** (skip, wait, or side by side in worktrees), **tries again** after a
   failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Discard, Delete
   and its last runs (a click opens the chat or the worker). Waiting events queue, up to 20, and survive a restart; turning
@@ -369,13 +377,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   @<handle> mentioned and more), its **Repositories** (`owner/name`) and conditions, the same as in Automations; its
   instructions get `{run.url}`, `{run.log}` (the `gh run view --log-failed` command), `{commit.sha}`, `{pr.url}`,
   `{issue.url}`, `{author}` and the like filled in, and titles and text from GitHub follow, wrapped as untrusted
-  outside content. **Access** shows **Channels** (Chat, always on; **GitHub** with an on/off switch, the repositories
+  outside content. A **Slack** trigger picks channels the app was invited to and starts when somebody begins a message
+  there, also in a thread, with `@Mood Code moss …`; the message gets an 👀 reaction at once, and the answer says how to
+  write back; an edited message starts nothing and shows in Activity; the bot's name can be left out when it is the only one that listens in the channel, and
+  otherwise the reply lists the bots. A channel the app has left shows on the trigger and on the Slack row, and the trigger says when nobody of the service is on Who can ask. A **Linear** trigger picks teams and starts when a label is added or `@moss` is
+  written in a comment. Both start only for people on Who can ask, for a label the person who added it; when Linear does
+  not say who that was, nothing starts and Activity says so. A run gets the lowest of the person's level, the trigger's
+  and the bot's level for others. The answer goes into the message's thread or a comment on the issue, once, also when
+  the run failed. An issue does not start the same trigger again while its run is open. After a break Mood Code reads
+  back up to 24 hours, and at most five runs start a minute from what it missed. **Access** shows **Channels** (Chat, always on; **GitHub** with an on/off switch, the repositories
   it listens on, the `gh` account, its state: listening and when it last checked, slowed down by GitHub until a time,
   signed out, or an error; Check now; and the How to ask line, "write `@moss` in an issue, a pull request or a
-  comment", and **Requests at the same time**, 2 unless you change it; Slack, Linear and Webhooks shown as not yet), **Who can ask** (the warning that anyone listed can make the
+  comment", and **Requests at the same time**, 2 unless you change it; **Slack** and **Linear** with where the bot listens, the state of the connection and how to
+  ask; Webhooks shown as not yet), **Who can ask** (the warning that anyone listed can make the
   bot run commands with your access and that Mood Code checks the list before the agent sees a request; a table of
   Who, Where, Most access (up to the bot's Others' access) and Can ask for (shown to the bot), with you in Mood Code first at your
-  access, your GitHub account at Supervised, and **Anyone else: ignored, not answered** last; Add person by GitHub username), **Always allowed** (what you
+  access, your GitHub account at Supervised, and **Anyone else: ignored, not answered** last; Add person by GitHub username, or picked from the people in Slack or Linear), **Always allowed** (what you
   let this bot do without asking, from **Always allow for this bot** on an approval of your own request in its chat;
   never for others' requests or triggers, and cleared when its agent, home folder, projects or your access change) and
   **Activity** (requests,
@@ -551,7 +568,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   rules: blocks of plain text, phrases the reply asks for ("reply “go ahead”") and the options of its last question. Code,
   commands, data and output are left out. Tab or ↩ puts one into the composer and never sends it, Escape closes the menu,
   and with nothing to offer Tab moves the focus. Nothing on the screen tells of them before Tab. Jobs, bot chats,
-  automations, sub-threads, threads on another computer and the phone have none. Settings → Threads → Suggest prompts with
+  automations, sub-threads and threads on another computer have none; the phone app shows them as chips. Settings → Threads → Suggest prompts with
   Tab (on) turns it off, and then nothing is asked for.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
@@ -990,13 +1007,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   macOS blocks Mood Code, says so with a button to System Settings. Clicking a notification brings the window back
   and opens its thread or terminal. The Dock icon counts threads waiting for approval or an answer (switchable), and
   the in-app toast still covers the focused window. Settings from the old single mode carry over.
-- **Services** (spec `_root/0095`, part E): Settings → Services shows GitHub and Linear: who is signed in, the last
+- **Services** (spec `_root/0095`, part E): Settings → Services shows GitHub, Linear and Slack: who is signed in, the last
   contact, what uses the connection and Test. GitHub signs in through `gh`, and its row links to Source control. Linear
   takes a personal API key, which is tested before it is kept in the macOS keychain, or on Windows and Linux in a file
   only the user can read. The key never comes back to the window and goes to no agent, and no command that opens, copies or
   searches files touches a key file. Replace key and Disconnect are on
   the row, and Disconnect names what stops. A key Linear no longer accepts shows there and once in the Inbox, and nothing
-  is asked until it is replaced. When Linear asks Mood Code to wait, it waits that long. Slack and bot triggers come next.
+  is asked until it is replaced. When Linear asks Mood Code to wait, it waits that long. Slack takes an app of your own: the row opens Slack's page with the manifest filled in, says where to
+  install it and where its two tokens are, and checks both, that they are from the same app, and the app's permissions. The names of the triggers that use Linear or Slack show
+  on their rows.
 - **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider
@@ -1037,48 +1056,161 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent's questions, snooze, settle, mark read or unread) with live updates, opens project terminals that also show as desktop tabs, and reads project files, all
   while the window is hidden. `packages/protocol/bin/mood-remote.ts` does the same from a terminal. The phone's thread
   list filters by environment (remembered across launches) and project in native menus, turns its header into the
-  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`). Opening a thread on
+  search field, and swipes a row to Settle or Snooze; a full swipe settles (spec `native/0040`), until Settings says
+  otherwise. Opening a thread on
   the phone marks it read on the desktop too, and a long press marks it unread or read (`unread.v1`). A new thread starts
   in one bottom sheet: **Choose project** (or **No project**) with a search field, then the same sheet turns into the
   new thread view with the project's environment and branch and a composer that attaches photos, picks the model and
   effort, dictates and sends; the thread opens with the prompt already shown (spec `native/0041`). A thread's composer
   is one floating row (**+**, the prompt, mic, send) until the prompt wraps, then the prompt takes its own row above
-  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). While a turn's
+  the buttons; **+** attaches images from the photo library, the camera or Files (spec `native/0042`). In a thread and
+  in the new thread sheet, `/` at the start lists the desktop's commands and skills and `@` its files and folders in a
+  list above the composer that filters while typing (`composer.v1`). An idle thread with an empty composer shows the
+  **suggested prompts** as chips; a tap puts one into the composer and never sends it. **Queued** messages are listed
+  above the composer, folded when there are more than two: each can be edited, sent now, moved or removed, and the list
+  follows the desktop live. A row above the composer has **model and effort**, **access** and where the thread runs, each
+  in a native menu (`threadChoice.v1`); a change during a turn applies from the next one and says so.
+  A finished turn that changed files has a **changes card** under its reply (`turnChanges.v1`). It opens **Review
+  changes**, which switches between **This turn** (or **Last turn**), **Thread** and **Uncommitted**; only Uncommitted
+  shows staged and unstaged files and can commit and discard. A list or diff that is cut short says so. The file tree marks the thread's changed files
+  and the folders that hold them.
+  **Notes to the agent** (`reviewNotes.v1`): in any of these diffs a tap on a line, and a second tap for a range, opens a
+  sheet to write a note. Notes show under their lines, can be edited or deleted, are collected across the files of the
+  thread and stay on the phone until they are sent, also after a restart (at most 50 per thread). A bar with their
+  number sends them all as one prompt and returns to the thread; discarding them asks first.
+  A thread can be **renamed, pinned and forked** from its header menu or a long press on its row (`threadActions.v1`). A
+  long press on a prompt copies it, **rewinds** the chat to it, with or without **restoring the files**, or forks from
+  there, as far as the agent allows. A rewound prompt goes back into the composer with its images. While a turn's
   subagents run, a pill above the composer shows how many still run out of how many the turn started (`1/4`, a people
   icon); tapping it scrolls to the turn's first subagent, and the thread's row shows the same count (spec
   `_root/0070`; later the count takes in the sub-threads a turn starts too). Subagents started together fold into one
   card, as on the desktop: up to three agent avatars with a status dot each (then "+N"), "5 subagents", "2 working · 3
   done" and the elapsed time. It stays closed until tapped, even while they run; open, it lists each subagent with its
   status and time, and an entry opens its sub-thread. A lone subagent and side threads keep their own row (spec
-  `native/0072`). The gear opens
-  Settings as a sheet that pushes its own screens (spec `native/0043`): **Environments** (paired desktops with a status
-  dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
-  connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;
+  `native/0072`). Settings opens from the drawer as a sheet that pushes its own screens (spec `native/0043`), in two
+  parts (spec `_root/0096`): **This phone**, kept on the phone, and one named after the paired desktop, which changes that
+  desktop. A search field finds a setting on any screen by its label and opens that screen, and a row shows its current
+  value. **This phone** has **Environments** (paired desktops with a status
+  dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (a switch each for a thread or
+  job that needs you, a finished turn, a failed one and a usage limit; they count for in-app alerts and for push), **Security** (when to ask for Face ID, a
+  fingerprint or the passcode: every time, after 5 minutes, which is the default, or never, which itself needs the check;
+  it says when the phone has no lock), **Appearance** (System, Light or Dark;
   the desktop's themes as light and dark pairs shared through `packages/themes`; text size; terminal font size),
   **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language; Phone language falls back to a recognizer locale of the same language, US
   English for English, when the phone's own region has none), **Language**,
   **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
-  hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
-  (search, unarchive) and **About**. All of it is stored on the phone.
-  Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
+  hidden), **Thread rows** (which parts a row shows, titles on one or two lines, with a preview), **Swipes** (what the two
+  buttons and a full swipe do), **Thread behavior** (confirm before settling, open the last thread on launch) and **About**.
+  The desktop's part reads and changes its own settings (spec `_root/0044`): **Archived threads** (search, unarchive),
+  **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
-  workspace: the main folder, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
-  level, Full access after a warning), **Source control** (the desktop's commit, worktree and pull request switches,
-  and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
+  workspace: the main folder, while a project's own default is on its page; default model per account with its CLI default; default access
+  level, Full access after a warning), **Source control** (the desktop's commit and pull request switches, how a pull
+  request is merged, and keep local main up to date), **Worktree rules** (when a settled thread's worktree is removed),
+  **Agent behavior** (titles and the other small helpers, suggested prompts, the fallback chain, usage limits, auto-settle,
+  snooze options, simulators), **Sub-threads** (levels, how many at once, other providers, coordinators) and
+  **Maintenance** (check for updates, continue after usage limits, keep the computer awake), and **Worktrees** lists them
+  all. An account's **Models** can be favourites or hidden. Removing worktrees, and removing them sooner, asks first;
+  letting coordinators approve is explained and asks for Face ID. A list that changed on the desktop meanwhile is shown
+  again instead of written over. Paths, commands and tokens stay on the computer. The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
-  **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
+  **Usage**, also in the drawer, shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
   left, pace and time to reset).
-  The phone app has a native tab bar with **Threads**, **Inbox**, **Automations** and **Pulls**, and a separate
-  **New thread** button at its end (a round Liquid Glass button on iOS 26, a fifth item on Android) that opens the new
-  thread sheet; it always opens on Threads (spec `native/0044`). **Inbox** (`inbox.v1`) lists the desktop Inbox's
-  Needs you, Working and Unread groups live, with the Inbox count as the tab's badge; a swipe or a long press marks a
-  row read or unread. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
+  The phone app has a **drawer** like the desktop's rail (spec `_root/0096`). It opens with a right swipe or the button at
+  the left of the header, which carries the Inbox count as a badge, on every page and on an open thread, which has the
+  whole screen. It holds a search (bots and projects by name, threads by title, hidden projects included; one more row looks for the
+  words in all messages), **New thread**, a **+** for a project, an automation or a session, the
+  pages **Inbox** with its count, **Threads**, **Jobs** with how many need you, **Automations**, **Pull requests** and
+  **Issues**, a foldable **Bots** group in the
+  desktop's order (face with a status ring, name, what it does or did last, age, how many answers it needs, a mark for
+  new suggestions; bold when unread, dimmed when paused), a **Pinned** group with the pinned
+  threads, which are then left out of their project, the projects with their threads
+  (status ring, title, age), threads without a project and a folded **Settled** group. A project folds with a tap, which
+  is remembered; folded, it shows its thread count and most urgent ring. Its menu starts a thread, opens the project's
+  page, its files and the search in them, and pins or hides it; hidden projects stand folded at the end. The footer has the paired desktop with its
+  connection status (opens Environments), Usage and Settings. Files, changes, a diff, a sub-thread, a pull request, a
+  terminal, a project, a search and an automation's page open over the drawer with a Back button and the back swipe. The app opens on
+  Inbox, or on Threads when the desktop has no Inbox, or in the last thread with that setting on.
+  **Bots** (`bots.v1`): a bot has a page beside the others, with its face, name and state in the header and a native menu
+  (Message, New chat, Look around now, Pause or Resume, Mute, Mark as unread or read). It shows, each part only when it has
+  something: **Waiting for your answer**, where approvals and questions are answered right there and triggers that
+  someone proposed are read and answered; **Suggestions** (Start puts the text into a new chat's composer without sending
+  it, Dismiss); **Chats and workers** with the home chat first and settled ones folded; the **Board** by column, where an
+  item opens in a sheet with its note, comments, who asked and link, and can be marked done or handed to the bot;
+  **Triggers** with when they run, the next and last run and a switch; **Channels and last look**; and what the bot does,
+  its agent, access and projects. A **Message** button always opens the home chat, and a new bot says what to do first.
+  A bot's chat is the thread screen with the bot's face and name, going back to its page. Every request says who asked
+  for it and with which access it runs, and a prompt that came from GitHub, Slack, Linear or a trigger is shown apart
+  from the person's own, with who, where and a link. Turning a trigger on first says when it runs, where it works and with
+  which access. A proposed trigger is approved below its whole text, and only for the version that was read: if it changed
+  meanwhile, the new one is shown first. Bots are created and edited on the desktop only.
+  **Jobs** (`jobs.v1`) runs the desktop's job board: its four columns side by side with a swipe or a tab, a project
+  filter, search and the finished jobs page by page. Above them stand what happened while you were away, the factory
+  (start queued jobs or not, how many at once) and, on Done, what is ready to merge, landing branches and the last merge
+  with **Undo** and **Keep it**. A job is added by hand with images, settings and done-when points, from a pasted list
+  that is shown before anything is added, from a thread or from issues, and is queued as soon as there is room, in a wave,
+  after certain jobs or at a time. A job's screen starts with what it needs: a plan to answer, a check to allow, a
+  question, a conflict. Then come its report, proof, points, suggested follow-ups, files with diffs and notes to its
+  agent, text, settings and timeline. Its buttons and menu hold only what the desktop allows then. Merging, stopping,
+  taking it as it is, finishing with work left, throwing away and deleting first show what will happen, in the desktop's
+  words; if the job changed since, nothing is done and the new state is shown. Queueing, starting and finishing can be
+  undone from the banner for 15 minutes, and a merge stops when the branch changed after the yes. A thread that belongs to a job has a line that opens it, and who asked for a job, or wrote its
+  text, is always named with the access it runs with. Cards are put in order on the desktop only.
+  **Issues** (`issues.v1`) lists the GitHub issues of the desktop's projects and the Linear issues of its teams, by
+  state, whose, label and order, with search and more on scroll; several can be picked and added as jobs. An issue opens
+  with its text and comments, and makes a job, opens the job it has, or starts a thread whose first message is prepared
+  and marked as written by the issue's author.
+  **Simulators** (`simulators.v1`): a paired phone lists, boots and shuts down the computer's simulators and emulators,
+  from the drawer or a thread's menu. It watches one, and taps, swipes, types, presses keys and opens links in it. The
+  list says which thread uses a device. A tap shows at once where it landed and that it is on its way, as it can take
+  some seconds; when the last picture is older than 5 seconds, the phone says so. Watching stops when the app or the page
+  is left. Shutting down asks first.
+  **Notifications while the app is closed** (`push.v1`): a phone that is not connected can get one when a thread needs
+  you, finishes, fails or stops at a usage limit. They are off by default, go through Expo and Apple or Google, and never
+  say which thread ([ADR 0032](adr/0032-a-notification-names-nothing.md)). A tap opens the app, connects and goes to the
+  thread or job, or to the Inbox when it is gone. A build without an EAS project id has none of this.
+  **Risky actions** first ask for Face ID, a fingerprint or the phone's passcode: opening a terminal, letting coordinators approve, giving new threads,
+  one thread, a project, an automation or a bot's trigger Full access, adding a folder as a project, deleting a worktree
+  whose work would be lost, merging a pull request, jobs, a worktree or a sub-thread into its parent, undoing a merge of jobs, deleting an automation, removing a project with its threads, running a job's check that waits for a yes, taking a job as it is, starting somebody else's job as one's own, deleting a job's work, discarding a file and restoring files. One check counts for five minutes, also while the app is in
+  the background, and a phone without a lock is let through.
+  **Inbox** (`inbox.v1`) lists the desktop Inbox's
+  Needs you, Working and Unread groups live; a swipe or a long press marks a
+  row read or unread. A job that needs you shows there in place of its thread, also when it has no thread, counts in the Inbox number, and raises an in-app alert. A bot's chat shows there, and in in-app alerts, with the bot's face and name; a muted bot's chats
+  raise no alert. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
   for an unseen run; an automation opens its History (date, status, duration), a run opens in the thread chat with its
-  composer, and a native menu runs it now, pauses or resumes it. Automations are created and edited on the desktop only,
-  and automation runs stay out of the phone's Threads tab. A tab whose capability the desktop doesn't list is hidden.
-  **Pulls** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
+  composer, and a native menu runs it now, pauses or resumes it. Automation runs stay out of the phone's Threads page.
+  With `automations.v1` the phone also makes and changes them. The **editor** starts with what the agent should do, a name
+  that may stay empty, when it runs (a schedule, GitHub, after another one, a web call, more than one of them) and where,
+  on which computer, with which agent and access; the rest is folded under **More options**. It says in one sentence what
+  it will do and when it runs next. What was typed stays when the sheet closes, and when the automation changed on the
+  desktop meanwhile both changes are kept and shown before the next save. A **test run** tries it at once. **Templates**
+  show their command that runs first whole, before anything is made. An automation's page says what it is and has its
+  runs, **Edit**, Test run, Duplicate, Delete and the switch for suggested improvements, which are read beside the old
+  instructions and taken or refused. One switch pauses all automations. The desktop keeps the command that runs first,
+  the rules for what is always allowed and the token of a web call: the phone only says that they are there. When an agent
+  proposes an automation, a card in its thread opens the whole proposal, with commands letter by letter and the risky
+  parts marked; it is approved only as it was read.
+  **Projects** (`projects.v1`): a project has a page with its threads' count, **Files**, **Search in files**,
+  **Worktrees**, its name, short name, colour and icon, pinned, hidden, and what new threads start with (agent, access, a
+  new worktree). Removing it from the list first shows what goes and leaves the folder alone. **Add a project** browses the
+  folders of the computer, or of an environment, with a filter, marks Git repositories and says which ones are added. A
+  project of an environment can only be shown or hidden. Its file list marks changed files when a thread of the project
+  works in that folder.
+  **Worktrees** (`worktrees.v1`): a list per project and one in Settings with branch, size, threads and what is not merged
+  or committed; the ones removed lately can be brought back. A worktree, also from its thread's menu, is merged into its
+  base (as one commit or not, with or without deleting worktree and branch), merged into the parent thread, kept from being
+  cleaned up, or deleted. Deleting and merging show the desktop's own look at it first, name the commits on no branch, and
+  when anything changed since, nothing is done and the new look is shown.
+  **Search** (`search.v1`): words in all messages of all threads, archived ones and environments too. A match opens its
+  thread at that message, marked, with older and newer ones on scroll and a way to the newest. **Search in files** looks
+  through a project's text with match case, whole word and regular expression, says when it stopped early or left files
+  out, and a match opens the file at its line.
+  **Import a session** (`sessions.v1`) lists the sessions made in a terminal, by agent and with a search, shows one to
+  read, and imports it as a thread into its project, a new or another project, or none, to go on in the same session when
+  the agent can. A page whose capability the desktop doesn't list is hidden.
+  **Pull requests** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
   environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
   updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),
   state (Open, Closed, Merged, All), scope (All PRs, Created by me, Review requested), **Labels** and **Author**. A
@@ -1096,7 +1228,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   a message or **Generate**s one with the desktop's commit message generator (an empty message is generated on
   commit), warns on the default branch, and commits, commits and pushes, or also opens a pull request. Push and Switch
   branch ask first; a push is never forced and sets the upstream when missing, and switching is refused on a worktree
-  thread. Results and errors show as banners; a new pull request's banner opens it in Pulls. While an agent works in
+  thread. Results and errors show as banners; a new pull request's banner opens it. While an agent works in
   the folder the commit, push, discard and branch actions are off with a note, and the desktop refuses them too. All of
   it runs through the desktop Git tab's own code.
 - **Environments** (spec `_root/0033`): another computer running Mood Code becomes an environment of this window. On it,
@@ -1143,7 +1275,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   optional setup command; a project whose last thread ran on an environment and a folder that is not a git repository
   keep Main folder. On the first send Mood Code runs `git worktree add` under
   `<app data>/worktrees/<project id>/<slug>` on a new branch `mood/<slug>`, copies the git-ignored files that match the
-  project's `.worktreeinclude` (gitignore syntax, default `.env*`), and runs the setup command in a terminal tab. The
+  project's `.worktreeinclude` (gitignore syntax, default `.env*`; none of them when somebody else asked a bot for the work), and runs the setup command in a terminal tab. The
   thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and
   header show the branch with a worktree icon. The thread menus offer **Merge into <base>** (squash or merge commit;
   refused with the conflicting files, nothing touched, when the branches conflict or the worktree has uncommitted

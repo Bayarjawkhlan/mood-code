@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { PendingApproval } from '@/features/threads/types'
 import type { SubThread } from '@/features/workspace/types'
-import { turnSubThreads } from './thread-views'
+import { APPROVAL_DETAIL_MAX_BYTES } from './constants'
+import { toApprovalView, turnSubThreads } from './thread-views'
 
 const TURN = 1_800_000_000_000
 
@@ -57,5 +59,16 @@ describe('turnSubThreads', () => {
   it('is null without a turn or when the turn started nothing', () => {
     expect(turnSubThreads({ turnStartedAt: null, subThreads: [sub({ status: 'done' })] })).toBeNull()
     expect(turnSubThreads({ turnStartedAt: TURN, subThreads: [sub({ createdAt: TURN - 5 })] })).toBeNull()
+  })
+})
+
+describe('toApprovalView', () => {
+  const approval = { requestId: 'r', kind: 'command', tool: 'Bash', detail: 'ls' } as PendingApproval
+
+  it('says when the detail is cut short, and nothing otherwise', () => {
+    expect(toApprovalView(approval)).toEqual(approval)
+    const long = toApprovalView({ ...approval, detail: 'x'.repeat(APPROVAL_DETAIL_MAX_BYTES + 1) })
+    expect(long.truncated).toBe(true)
+    expect(long.detail).toHaveLength(APPROVAL_DETAIL_MAX_BYTES)
   })
 })

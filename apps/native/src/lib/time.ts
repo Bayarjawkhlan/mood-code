@@ -49,6 +49,15 @@ export function duration(t: Translate, ms: number): string {
   return t(msg`${hours}h ${rest}m`)
 }
 
+// For work that is over or goes on for long, where seconds say nothing.
+export function roundDuration(t: Translate, ms: number): string {
+  if (ms < MINUTE) return duration(t, ms)
+  const total = Math.floor(ms / MINUTE)
+  const whole = Math.floor(total / 60)
+  if (whole === 0) return minutes(t, total)
+  return total % 60 === 0 ? hours(t, whole) : duration(t, ms)
+}
+
 function minutes(t: Translate, count: number) {
   return t(msg`${count}m`)
 }

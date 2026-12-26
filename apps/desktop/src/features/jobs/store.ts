@@ -164,7 +164,12 @@ export const useJobs = create<JobsStore>()((set) => ({
     })),
   setPaused: (isPaused) => set({ isPaused }),
   setUsageStopAt: (usageStopAt) => set({ usageStopAt }),
-  setLimits: (limits) => set((state) => ({ limits: { ...state.limits, ...limits } })),
+  // One project never gets more places than there are.
+  setLimits: (limits) =>
+    set((state) => {
+      const next = { ...state.limits, ...limits }
+      return { limits: { ...next, perProject: Math.min(next.perProject, next.total) } }
+    }),
   setChecksAtOnce: (checksAtOnce) => set({ checksAtOnce }),
   setReview: (projectId, wantsReview) => set((state) => ({ reviews: { ...state.reviews, [projectId]: wantsReview } })),
   setTeamProject: (teamId, projectId) =>
@@ -321,7 +326,9 @@ export const movedParts = ({
 const withoutOpenQuestion = (jobs: ReadonlyArray<Job>) => {
   const { ask } = useJobDialogs.getState()
   if (ask?.kind !== 'queue' || ask.before.phase.kind === 'queued') return jobs
-  return jobs.map((job) => (job.id === ask.jobId ? { ...job, ...movedParts(ask.before) } : job))
+  return jobs.map((job) =>
+    job.id === ask.jobId && job.phase === ask.phase ? { ...job, ...movedParts(ask.before) } : job
+  )
 }
 
 export const jobsSnapshot = () => {

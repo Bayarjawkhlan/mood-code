@@ -1,7 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { useConnections } from '@/features/connections/store'
 import { useSourceControl } from '@/features/source-control/store'
 import { sendPrompt } from '@/features/threads/utils'
 import { i18n } from '@/lib/i18n'
@@ -13,7 +14,7 @@ import { faceOf } from './faces'
 import { botHandle } from './handles'
 import { kickoffText } from './soul'
 import { useBots } from './store'
-import { createBot, saveBot } from './utils'
+import { applyBotSettings, createBot } from './utils'
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -24,7 +25,12 @@ export const createAndGreet = async (settings: BotSettings, contents: BotContent
   const bot = await createBot(settings, contents)
   if (bot && kickoff !== null) {
     sendPrompt(ensureBotChat(bot), {
-      text: kickoffText(kickoff, contents.triggers, answerLanguage()),
+      text: kickoffText(
+        kickoff,
+        contents.triggers,
+        answerLanguage(),
+        (useConnections.getState().statuses ?? []).map(({ service }) => service)
+      ),
       images: [],
       by: 'owner'
     })
@@ -43,27 +49,36 @@ const settingsOf = (bot: Bot): Omit<BotSettings, 'handle'> => ({
   // Written out, so a bot whose face came from its name keeps it when the name changes.
   face: faceOf(bot),
   lookAround: bot.lookAround,
-  notify: bot.notify
+  notify: bot.notify,
+  commitsWork: bot.commitsWork
 })
 
 let saving: Promise<unknown> = Promise.resolve()
 
 // Rust takes all settings at once, so two quick changes go one after the other or the first would be lost.
-export const changeBot = (botId: string, patch: Partial<Omit<BotSettings, 'handle'>>) => {
+export const applyBotChange = (botId: string, patch: Partial<Omit<BotSettings, 'handle'>>) => {
   const next = saving.then(() => {
     const bot = useBots.getState().bots.find((item) => item.id === botId)
     if (!bot) return null
     const settings = { ...settingsOf(bot), ...patch }
     // Rust takes the handle only together with a new name.
-    return saveBot(botId, { ...settings, handle: botHandle(settings.name) })
+    return applyBotSettings(botId, { ...settings, handle: botHandle(settings.name) })
   })
-  saving = next
+  saving = next.catch(() => null)
   return next
 }
+
+export const changeBot = (botId: string, patch: Partial<Omit<BotSettings, 'handle'>>) =>
+  applyBotChange(botId, patch).catch((error: unknown) => {
+    toast.error(t`Could not save the bot`, { description: errorText(error) })
+    return null
+  })
 
 export const useConnectorFacts = (agent: AgentKind | null) => {
   const github = useSourceControl((state) => state.providers.github ?? null)
   const setProvider = useSourceControl((state) => state.setProvider)
+
+  const statuses = useConnections((state) => state.statuses)
 
   const [servers, setServers] = useState<Array<McpRow> | null>(null)
 
@@ -84,7 +99,12 @@ export const useConnectorFacts = (agent: AgentKind | null) => {
     }
   }, [setProvider])
 
-  return { github, servers, agent }
+  return {
+    github,
+    servers,
+    agent,
+    connected: useMemo(() => statuses?.map(({ service }) => service) ?? null, [statuses])
+  }
 }
 
 export const pictureFrom = async (file: Blob) => {

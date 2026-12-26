@@ -22,6 +22,10 @@ pub enum ActivityKind {
     Answered,
     NotAnswered,
     ReplyFailed,
+    // Only in `bot-services.json`, so an older version never meets these.
+    NobodyNamed,
+    AlreadyWorking,
+    Edited,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

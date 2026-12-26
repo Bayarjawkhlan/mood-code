@@ -8,7 +8,7 @@ const bot = (id: string, isOn: boolean, when?: unknown) =>
 
 const automation = (id: string, when: unknown) => ({ id, name: id, triggers: [{ when }] }) as unknown as Schedule
 
-it('names the bots and automations that stop without GitHub, and none of them for Linear', () => {
+it('names the bots and automations that stop without GitHub', () => {
   const world = {
     bots: [
       bot('listens', true),
@@ -24,5 +24,20 @@ it('names the bots and automations that stop without GitHub, and none of them fo
     'bot:triggered',
     'automation:on-push'
   ])
-  expect(usesOf('linear', world)).toEqual([{ id: 'jobs', kind: 'jobs' }])
+})
+
+it('names each trigger that stops without Linear or Slack, with its bot', () => {
+  const trigger = (id: string, type: string) => ({ id, name: id, when: { type } })
+  const world = {
+    bots: [
+      { ...bot('Moss', false), triggers: [trigger('labels', 'linear'), trigger('asked', 'slack')] } as unknown as Bot,
+      bot('daily', false, { type: 'schedule' })
+    ],
+    schedules: []
+  }
+  expect(usesOf('linear', world)).toEqual([
+    { id: 'jobs', kind: 'jobs' },
+    { id: 'trigger:labels', kind: 'trigger', name: 'labels', bot: 'Moss' }
+  ])
+  expect(usesOf('slack', world)).toEqual([{ id: 'trigger:asked', kind: 'trigger', name: 'asked', bot: 'Moss' }])
 })

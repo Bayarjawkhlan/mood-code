@@ -13,8 +13,11 @@ import { useBots } from '../store'
 import { isNewKey, triggerKey } from '../trigger-form'
 import type { TriggerRun } from '../types'
 import { setTriggerEnabled, triggerWhenLabel, useNextRuns } from '../utils'
+import { leftChannels } from '../views'
 import { TriggerEditor } from './trigger-editor'
 import { Unsaved } from './unsaved'
+
+const WATCHED = { schedule: '', github: 'GitHub', linear: 'Linear', slack: 'Slack' }
 
 type BotTriggersProps = { bot: Bot; now: number }
 
@@ -149,6 +152,10 @@ const TriggerRow = ({ bot, trigger, lastRun, nextAt, now, isOpen, isUnsaved, onO
   const { t } = useLingui()
   useDateFormat()
 
+  const left = useBots((state) => state.services.slack?.leftChannels)
+
+  const missing = leftChannels([trigger], left)
+  const watched = WATCHED[trigger.when.type]
   const Icon = trigger.when.type === 'schedule' ? ClockIcon : ActivityIcon
   const name = trigger.name
   const when = triggerWhenLabel(trigger, bot.handle)
@@ -191,13 +198,18 @@ const TriggerRow = ({ bot, trigger, lastRun, nextAt, now, isOpen, isUnsaved, onO
               </span>
             ) : bot.paused ? (
               <Trans>Paused with the bot</Trans>
-            ) : trigger.enabled && trigger.when.type === 'github' ? (
-              <Trans>Watching GitHub</Trans>
+            ) : trigger.enabled && trigger.when.type !== 'schedule' ? (
+              <Trans>Watching {watched}</Trans>
             ) : (
               <Trans>Off</Trans>
             )
           ) : null}
         </span>
+        {missing === '' ? null : (
+          <span className='text-[12px] text-warn'>
+            <Trans>The app is no longer in {missing}. Invite it there with /invite.</Trans>
+          </span>
+        )}
       </div>
       {trigger.proposal ? null : (
         <Switch

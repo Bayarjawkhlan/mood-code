@@ -76,6 +76,17 @@ impl RemoteConfig {
     pub fn device(&self, id: &str) -> Option<&PairedDevice> {
         self.devices.iter().find(|device| device.id == id)
     }
+
+    // One key is one device: an older entry left behind would go on letting it in after a revoke.
+    pub fn add_device(&mut self, device: PairedDevice) -> Vec<String> {
+        let replaced = self
+            .devices
+            .extract_if(.., |known| known.public_key == device.public_key)
+            .map(|known| known.id)
+            .collect();
+        self.devices.push(device);
+        replaced
+    }
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
@@ -183,6 +194,26 @@ mod tests {
         assert_eq!(config.device("d1").unwrap().kind, DeviceKind::Phone);
         let again = parse(&serde_json::to_vec(&config).unwrap()).unwrap();
         assert_eq!(again, config);
+    }
+
+    #[test]
+    fn pairing_again_replaces_the_entry_with_the_same_key() {
+        let device = |id: &str, key: &str| PairedDevice {
+            id: id.into(),
+            name: "Pixel".into(),
+            platform: "android".into(),
+            public_key: key.into(),
+            paired_at: 5,
+            last_seen_at: None,
+            kind: DeviceKind::Phone,
+        };
+        let mut config = RemoteConfig::default();
+        assert!(config.add_device(device("d1", "AAAA")).is_empty());
+        assert!(config.add_device(device("d2", "BBBB")).is_empty());
+        assert_eq!(config.add_device(device("d3", "AAAA")), vec!["d1"]);
+        assert!(config.device("d1").is_none());
+        assert!(config.device("d2").is_some());
+        assert!(config.device("d3").is_some());
     }
 
     #[test]

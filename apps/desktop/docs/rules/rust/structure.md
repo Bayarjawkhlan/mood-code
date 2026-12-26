@@ -103,6 +103,8 @@ src/
     and every action.
   - `snapshots.rs`: turn snapshots (ADR 0020) under `refs/mood/<thread>/turn-<N>` through a temporary index, restore
     and prune; also restores and prunes the older `refs/mood-code/checkpoints` refs.
+  - `turn_changes.rs`: the end snapshot of a turn (`turn-<N>-end`), and the changed files and patches between two
+    snapshots, HEAD or the folder now, for the prompt cards and the phone.
   - `worktrees.rs`: a git worktree per thread (spec `desktop/0053`) under `<data dir>/worktrees/` or the Worktrees
     page's location: start from the fetched remote tip, fast-forward the local default branch (spec `desktop/0059`),
     create with the `.worktreeinclude` copy, state, merge (squash or merge commit, refused on conflicts), remove, list
@@ -129,7 +131,7 @@ src/
   - `files.rs`: automation folders under `user_dir`, their instructions and proposals, the Claude desktop task import.
   - `github/`: the one GitHub poller, for automations and bots: `api.rs` (`gh api -i` calls, rate limit verdicts),
     `events.rs` (payloads into happenings), `filters.rs` (conditions), `cursor.rs` (what was seen), `describe.rs`,
-    `poll.rs` (the loop).
+    `own.rs` (what bots' pull requests cause, which starts nothing), `poll.rs` (the loop).
   - `web_call.rs`: the loopback listener for web calls (token, `Host` and `Origin` checks, body and rate limits), bound
     only while an automation uses it.
   - `events.rs` (`Automations`: the watch list, stored events, status), `store.rs` (its file), `check.rs` (the check
@@ -183,7 +185,15 @@ src/
   shared poller in `automation/github/`: `routes.rs` (mentions, matching triggers, routing through the gate),
   `cursor.rs` (`bot-channels.json`: activity, the request queue), `prompt.rs` (the agent's prompt with outside text
   wrapped, the reply body), `mod.rs` (`GithubChannels` state, the `bots_github_*` (`bots_github_queued` tells an asker they wait), `bots_activity` and
-  `bots_requests_take` commands). Fixtures are in
+  `bots_requests_take` commands). `services/`: triggers from Linear and Slack: `linear.rs` (the poller), `slack.rs` (the
+  connection, catching up, who is meant), `inbox.rs` (`bot-services.json`: cursors, handled ids, open requests),
+  `prompt.rs` (prompts and answers), `mod.rs` (`Desk`, the access a run gets, the one answer, the `bots_service_*`
+  commands). `work/`: the draft pull request of a finished run ([ADR 0033](../../../../../docs/adr/0033-slack-and-linear-are-live-connections.md)): `folder.rs` (reading a
+  folder the agent writes to, without following a link), `object.rs` (Git's names for files), `record.rs` (the note made
+  before the run, `bot-runs/`), `ignored.rs` (`.gitignore` without Git), `changes.rs` (what is different now), `rules.rs`
+  (what has to stay here), `owners.rs` (the owner's ignored files by hashes), `words.rs` (texts that call nobody and close
+  nothing), `git.rs` (the private repository, `bot-pulls/`, the only place Git runs), `publish.rs` (the
+  start from GitHub, the one commit, the push), `mod.rs` (the draft and `bots_work_end`). Fixtures are in
   `tests/fixtures/bots/`.
 - `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and
   `Entry`, prompt cleaning, which sources resume), one reader per CLI (`claude.rs`, `codex.rs`, `opencode.rs`,
@@ -196,10 +206,12 @@ src/
   `code_suggestion*` commands; no command hands a key back), `address.rs` (which addresses may be used), `providers.rs`
   (each provider's request, answer, errors and model list), `clean.rs` (takes Markdown and repeated code off an answer).
 - `connections/`: outside services with a key (spec `_root/0095`, part E). `mod.rs` (`Connections` state, each service's
-  key slots, `ask_linear`, the gate every request passes: a refused key or a running limit stops it there, and the
+  key slots, `ask`, the gate every request passes: a refused key or a running limit stops it there, and the
   `connection*` commands; no command hands a key back), `record.rs` (`connections.json`: the account and its state, never
-  a key), `linear/`: `api.rs` (one GraphQL request, its errors and limits, the key taken out of every message) and
-  `mod.rs` (teams, issue lists and texts, the check of links and keys, the `linear_*` commands).
+  a key), `http.rs` (one request, the key taken out of every message), `linear/`: `api.rs` (GraphQL errors and limits),
+  `events.rs` (labels and comments for bots) and `mod.rs` (teams, issue lists and texts, the check of links and keys,
+  the `linear_*` commands), `slack/`: `api.rs` (one method, its errors and limits), `socket.rs` (Socket Mode) and
+  `mod.rs` (the app, channels, people, messages).
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`

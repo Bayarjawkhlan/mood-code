@@ -64,6 +64,10 @@ export const useUseLabels = (uses: ReadonlyArray<ConnectionUse>) => {
         const { name } = use
         return t`the bot ${name}`
       }
+      case 'trigger': {
+        const { name, bot } = use
+        return t`the trigger “${name}” of ${bot}`
+      }
       case 'automation': {
         const { name } = use
         return t`the automation “${name}”`

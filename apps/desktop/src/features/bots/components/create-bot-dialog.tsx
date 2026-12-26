@@ -35,7 +35,6 @@ import { CONNECTORS } from '../templates/constants'
 import { skillDescription, skillLabel, templateSkill } from '../templates/skills'
 import type { BotTemplate, CreateSource } from '../types'
 import { openBot } from '../utils'
-import { defaultHomeFolder } from '../views'
 import { BotField, BotProjects } from './bot-fields'
 import { DialogActions, DialogBody, DialogFrame } from './dialog-frame'
 import { FacePicker } from './face-picker'
@@ -136,7 +135,7 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
         handle,
         instanceId: choice.instanceId,
         model: choice.model,
-        homeFolder: defaultHomeFolder(handle),
+        homeFolder: '',
         projects: localProjects(projects)
           .filter((project) => projectIds.includes(project.id))
           .map((project) => ({ id: project.id, name: project.name, path: project.path })),
@@ -144,7 +143,8 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
         accessOthersMax: accessOthers,
         face: shownFace,
         lookAround: { ...NEW_LOOK_AROUND, enabled: isLooking },
-        notify: 'all'
+        notify: 'all',
+        commitsWork: true
       },
       {
         soul: isPackage

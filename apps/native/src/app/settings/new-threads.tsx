@@ -1,12 +1,10 @@
-import { Alert } from 'react-native'
-
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import type { AccessLevel } from '@mood-code/protocol'
+import { type AccessLevel, CAPABILITY_PROJECTS } from '@mood-code/protocol'
 import { router } from 'expo-router'
 
 import { GroupCard, GroupRow, SectionHeader } from '@/components/grouped'
+import { confirmFullAccess } from '@/features/security/confirm-full-access'
+import { ACCESS_LEVELS } from '@/features/settings/access-levels'
 import { ChoiceRow, Footnote } from '@/features/settings/rows'
 import {
   ServerNotice,
@@ -15,22 +13,8 @@ import {
   useServerSettingsScreen
 } from '@/features/settings/server-settings'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { useCapability } from '@/stores/connection'
 import { setServerSettings, useServerSettings } from '@/stores/server-settings'
-
-const ACCESS_LEVELS: readonly { value: AccessLevel; label: MessageDescriptor; description: MessageDescriptor }[] = [
-  { value: 'supervised', label: msg`Supervised`, description: msg`Ask before commands and file changes.` },
-  {
-    value: 'autoEdits',
-    label: msg`Auto-accept edits`,
-    description: msg`Auto-approve edits, ask before other actions.`
-  },
-  {
-    value: 'auto',
-    label: msg`Auto`,
-    description: msg`Supported providers approve routine actions; others still ask.`
-  },
-  { value: 'full', label: msg`Full access`, description: msg`Allow commands and edits without prompts.` }
-]
 
 function setAccess(access: AccessLevel) {
   const current = useServerSettings.getState().settings
@@ -42,20 +26,16 @@ export default function NewThreadsScreen() {
   const { t } = useLingui()
   const { connected, supported, settings } = useServerSettingsScreen()
   const providers = useModelOptions()
+  const canProjects = useCapability(CAPABILITY_PROJECTS)
 
-  const chooseAccess = (access: AccessLevel) => {
-    if (access !== 'full') {
-      setAccess(access)
-      return
-    }
-    Alert.alert(
-      t`Give new threads full access?`,
-      t`Agents in new threads will run commands and change files without asking. Use it only in projects you trust.`,
-      [
-        { text: t`Cancel`, style: 'cancel' },
-        { text: t`Full access`, style: 'destructive', onPress: () => setAccess('full') }
-      ]
-    )
+  const chooseAccess = async (access: AccessLevel) => {
+    const isAllowed =
+      access !== 'full' ||
+      (await confirmFullAccess(
+        t`Give new threads full access?`,
+        t`Agents in new threads will run commands and change files without asking. Use it only in projects you trust.`
+      ))
+    if (isAllowed) setAccess(access)
   }
 
   const pick = settings?.defaultModel ?? null
@@ -86,7 +66,9 @@ export default function NewThreadsScreen() {
             />
           </GroupCard>
           <Footnote>
-            {t`A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it.`}
+            {canProjects
+              ? t`A project can start its threads in a new worktree instead, and with its own agent and access: open the menu of the project in the drawer, choose “Open project” and look under “New threads start with”.`
+              : t`A project can start its threads in a new worktree instead: turn that on for it on the computer, in Settings → Projects → Worktrees. The new thread sheet follows it.`}
           </Footnote>
 
           <SectionHeader title={t`Default model`} />
@@ -109,11 +91,11 @@ export default function NewThreadsScreen() {
                 description={t(level.description)}
                 selected={settings.access === level.value}
                 separator={index < ACCESS_LEVELS.length - 1}
-                onSelect={() => chooseAccess(level.value)}
+                onSelect={() => void chooseAccess(level.value)}
               />
             ))}
           </GroupCard>
-          <Footnote>{t`The composer on the desktop can still change a thread’s access.`}</Footnote>
+          <Footnote>{t`A thread’s own access is changed above its message box.`}</Footnote>
         </>
       ) : null}
     </SettingsPage>

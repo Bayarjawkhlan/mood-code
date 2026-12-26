@@ -6,7 +6,7 @@ import { keepFileDraft, makeBotFolder, saveFileDraft } from './file-drafts'
 import { hydrateBots } from './hydrate'
 import { addItem, deleteItem } from './items'
 import { botsSnapshot, useBots } from './store'
-import { draftOfForm, isNewKey, isSameForm, triggerForm, triggerKey } from './trigger-form'
+import { draftOfForm, isNewKey, isSameForm, pinnedRepository, triggerForm, triggerKey } from './trigger-form'
 
 const disk = vi.hoisted(() => ({
   files: {} as Record<string, string>,
@@ -111,13 +111,33 @@ describe('an unsaved edit of a trigger', () => {
     overlap: 'skip',
     retries: 0,
     proposal: null,
+    pullRequestsIn: null,
     anchorAt: 0,
     createdAt: 0
   }
 
   it('starts as the trigger is saved', () => {
-    const { id: _id, proposal: _proposal, anchorAt: _anchor, createdAt: _created, ...draft } = trigger
-    expect(draftOfForm(triggerForm(bot, trigger, null))).toEqual(draft)
+    const { id: _id, proposal: _proposal, pullRequestsIn: _in, anchorAt: _at, createdAt: _made, ...draft } = trigger
+    expect(draftOfForm(triggerForm(bot, trigger, null), 'rs/cors')).toEqual({
+      ...draft,
+      opensPullRequests: false,
+      pullRequestsIn: null
+    })
+    const inSlack = { type: 'slack' as const, channels: [{ id: 'C1ENG', name: 'eng' }] }
+    const opens = {
+      ...trigger,
+      when: inSlack,
+      workIn: { type: 'worktree' as const, projectId: 'p1' },
+      pullRequestsIn: 'rs/cors'
+    }
+    const opened = triggerForm(bot, opens, null)
+    expect(draftOfForm(opened, 'rs/cors')).toMatchObject({
+      when: inSlack,
+      opensPullRequests: true,
+      pullRequestsIn: 'rs/cors'
+    })
+    expect(pinnedRepository(opens, opened)).toBe('rs/cors')
+    expect(pinnedRepository(opens, { workIn: { type: 'worktree', projectId: 'another' } })).toBeNull()
     const form = triggerForm(bot, trigger, null)
     expect(isSameForm({ ...form, ...{ name: 'Triage' } }, form)).toBe(true)
     expect(isSameForm({ ...form, prompt: 'Stop.' }, form)).toBe(false)

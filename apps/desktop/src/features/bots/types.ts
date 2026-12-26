@@ -1,7 +1,15 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { RunStatus } from '@/features/schedules/types'
 import type { PromptRequest } from '@/features/workspace/types'
-import type { ChannelRequest, FoundPackage, Repeat, StarterTrigger, TriggerDraft, TriggerWhen } from '@/lib/ipc'
+import type {
+  ChannelRequest,
+  ConnectionService,
+  FoundPackage,
+  Repeat,
+  StarterTrigger,
+  TriggerDraft,
+  TriggerWhen
+} from '@/lib/ipc'
 import type { BOARD_COLUMNS, BOT_SECTIONS, BOT_SOURCES, CHAT_FILTERS, TRIGGER_KINDS, WORK_IN_KINDS } from './constants'
 import type { DrawnFace } from './faces'
 import type { CONNECTORS, TEMPLATE_CATEGORIES } from './templates/constants'
@@ -69,7 +77,7 @@ export type TriggerRun = {
   botId: string
   triggerId: string
   threadId: string | null
-  kind: 'schedule' | 'github' | 'test'
+  kind: 'schedule' | 'github' | ConnectionService | 'test'
   dueAt: number
   startedAt: number
   endedAt: number | null
@@ -94,11 +102,13 @@ export type TriggerSelection =
   | { kind: 'new'; starter?: StarterTrigger; draftKey?: string }
   | null
 
-// `when` as the form holds it: both kinds, so switching between them loses neither.
-export type TriggerForm = Omit<TriggerDraft, 'when'> & {
+// `when` as the form holds it: every kind, so switching between them loses none.
+export type TriggerForm = Omit<TriggerDraft, 'when' | 'pullRequestsIn'> & {
   whenKind: TriggerWhen['type']
   repeat: Repeat
   github: Extract<TriggerWhen, { type: 'github' }>
+  linear: Extract<TriggerWhen, { type: 'linear' }>
+  slack: Extract<TriggerWhen, { type: 'slack' }>
 }
 
 // What was typed into one of a bot's files and not saved. `base` is the file as it was then.
@@ -134,6 +144,8 @@ export type Suggestion = {
   at: number
   lookId: string
   state: 'open' | 'started' | 'dismissed'
+  // The chat a phone was given for it.
+  chatId?: string
 }
 
 type LookStatus = 'running' | 'done' | 'skipped' | 'failed' | 'stopped'

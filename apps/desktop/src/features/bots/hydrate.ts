@@ -1,5 +1,5 @@
 import type { RunStatus } from '@/features/schedules/types'
-import type { ChannelRequest } from '@/lib/ipc'
+import type { ChannelRequest, GithubRequest, ServiceRequest } from '@/lib/ipc'
 import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import { parseItem } from './board'
 import { parseLook } from './look'
@@ -8,27 +8,39 @@ import type { ByBot } from './store'
 import { parseSuggestion } from './suggestions'
 import { parseTriggerForm } from './trigger-form'
 import type { FileDraft, TriggerRun } from './types'
+import { isEventRun } from './views'
 
 const RUN_STATUSES: ReadonlyArray<RunStatus> = ['queued', 'running', 'done', 'failed', 'timedOut', 'stopped', 'skipped']
 
-const isRequest = (raw: unknown): raw is ChannelRequest =>
-  isRecord(raw) &&
+const hasBasics = (raw: Record<string, unknown>) =>
   typeof raw.id === 'string' &&
   typeof raw.botId === 'string' &&
-  typeof raw.repo === 'string' &&
   typeof raw.url === 'string' &&
   typeof raw.prompt === 'string' &&
   typeof raw.access === 'string' &&
   typeof raw.reply === 'boolean'
+
+const isGithubRequest = (raw: unknown): raw is GithubRequest =>
+  isRecord(raw) && hasBasics(raw) && raw.source === undefined && typeof raw.repo === 'string'
+
+const isServiceRequest = (raw: unknown): raw is ServiceRequest =>
+  isRecord(raw) &&
+  hasBasics(raw) &&
+  (raw.source === 'linear' || raw.source === 'slack') &&
+  typeof raw.personId === 'string' &&
+  typeof raw.about === 'string' &&
+  typeof raw.reference === 'string'
+
+const isRequest = (raw: unknown): raw is ChannelRequest => isGithubRequest(raw) || isServiceRequest(raw)
 
 const parseRun = (raw: unknown, triggerId: string): TriggerRun | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.botId !== 'string') return null
   const startedAt = numberOr(raw.startedAt, Date.now())
   const saved = RUN_STATUSES.find((status) => status === raw.status) ?? 'failed'
   const request = isRequest(raw.request) ? raw.request : null
-  const kind = oneOf(raw.kind, ['schedule', 'github', 'test'], 'schedule')
+  const kind = oneOf(raw.kind, ['schedule', 'github', 'linear', 'slack', 'test'], 'schedule')
   // The event of a run that never ended is gone, so nothing can send it again.
-  const isLost = kind === 'github' && request === null && (saved === 'queued' || saved === 'running')
+  const isLost = isEventRun({ kind }) && request === null && (saved === 'queued' || saved === 'running')
   const status = isLost ? 'stopped' : saved
   return {
     id: raw.id,
@@ -80,7 +92,7 @@ export const hydrateBots = (data: unknown) => {
   const seen = isRecord(data.suggestionsSeenAt) ? data.suggestionsSeenAt : {}
   useBots.setState({
     runs: parseByKey(data.runs, parseRun),
-    waiting: parseList(data.waiting, (raw) => (isRequest(raw) ? raw : null)),
+    waiting: parseList(data.waiting, (raw) => (isGithubRequest(raw) ? raw : null)),
     items: parseList(data.items, parseItem),
     suggestions: parseByKey(data.suggestions, parseSuggestion),
     looks: parseByKey(data.looks, parseLook),

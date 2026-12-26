@@ -22,7 +22,7 @@ import { whenLabel } from '../labels'
 import { isSameScope } from '../rule-scope'
 import { useSchedules } from '../store'
 import type { ScheduleEditor } from '../store'
-import { draftProblem, fillRepos, isEditorDirty, saveEditor, testEditor, useCronError } from '../utils'
+import { canTestDraft, draftProblem, fillRepos, isEditorDirty, saveEditor, testEditor, useCronError } from '../utils'
 import { EditorField, EditorRow, EditorSection } from './editor-layout'
 import { EditorSide } from './editor-side'
 import { InstructionsField } from './instructions-field'
@@ -83,7 +83,7 @@ export const EditorPage = ({ editor }: EditorPageProps) => {
   }
 
   const problem = draftProblem(draft, scheduleId) ?? cronError
-  const canTest = !isBusy && draft.name.trim() !== '' && draft.instructions.trim() !== ''
+  const canTest = !isBusy && canTestDraft(draft)
   const events = draft.triggers.filter(({ when }) => when.type === 'github' && when.repos.length > 0)
   const testButton = (
     <Button

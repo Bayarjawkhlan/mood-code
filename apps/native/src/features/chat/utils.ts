@@ -1,10 +1,12 @@
 import { msg, plural } from '@lingui/core/macro'
-import type { ChatItemView, SubThreadStatus, SubThreadView } from '@mood-code/protocol'
+import type { ChatItemView, SubThreadStatus, SubThreadView, TurnChanges } from '@mood-code/protocol'
 import { isLargeMessage, splitWork } from '@mood-code/protocol/tools'
 
 import type { Translate } from '@/locales/i18n'
 
 import { type RunItem, isRunItem } from './tool-runs'
+
+export type UserItem = Extract<ChatItemView, { kind: 'user' }>
 
 export type SubagentItem = Extract<ChatItemView, { kind: 'subThread' }>
 
@@ -13,6 +15,7 @@ export type ChatRow =
   | { kind: 'subagents'; id: string; members: SubagentItem[] }
   | { kind: 'run'; id: string; items: RunItem[] }
   | { kind: 'work'; id: string; durationMs: number | null; rows: ChatRow[] }
+  | { kind: 'changes'; id: string; changes: TurnChanges }
 
 function isSubagent(item: ChatItemView): item is SubagentItem {
   return item.kind === 'subThread' && item.subKind === 'subagent'
@@ -68,6 +71,12 @@ function turnRows(prompt: ChatItemView | null, items: readonly ChatItemView[]): 
   return [...head, ...work, ...segmentRows(items.slice(reply))]
 }
 
+// The desktop also reports a turn that changed nothing, which needs no card.
+function changesRow(prompt: ChatItemView | null): ChatRow[] {
+  const changes = prompt?.kind === 'user' ? prompt.turnChanges : undefined
+  return prompt && changes && changes.files > 0 ? [{ kind: 'changes', id: `changes-${prompt.id}`, changes }] : []
+}
+
 // Takes and returns the inverted list's order, newest first; rows inside a run, group or fold are oldest first.
 export function chatRows(newestFirst: readonly ChatItemView[]): ChatRow[] {
   const rows: ChatRow[] = []
@@ -78,11 +87,11 @@ export function chatRows(newestFirst: readonly ChatItemView[]): ChatRow[] {
       items.push(item)
       continue
     }
-    rows.push(...turnRows(prompt, items))
+    rows.push(...turnRows(prompt, items), ...changesRow(prompt))
     prompt = item
     items = []
   }
-  rows.push(...turnRows(prompt, items))
+  rows.push(...turnRows(prompt, items), ...changesRow(prompt))
   return rows.reverse()
 }
 

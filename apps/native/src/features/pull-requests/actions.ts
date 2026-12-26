@@ -5,6 +5,7 @@ import type { MergeMethod, PullRequestAction } from '@mood-code/protocol'
 import * as Haptics from 'expo-haptics'
 
 import { errorMessage, request } from '@/connection/session'
+import { confirmIdentity } from '@/features/security/confirm-identity'
 import { showActions } from '@/lib/action-sheet'
 import { i18n } from '@/locales/i18n'
 import { setPullRequestDetail, usePullRequests } from '@/stores/pull-requests'
@@ -41,9 +42,13 @@ export async function actOnPullRequest(repo: string, number: number, action: Pul
 
 export function confirmMerge(repo: string, number: number, method: MergeMethod, deleteBranch: boolean) {
   const label = i18n._(MERGE_LABELS[method])
+  const merge = async () => {
+    if (!(await confirmIdentity(i18n._(msg`Merge #${number}`)))) return
+    await actOnPullRequest(repo, number, { type: 'merge', method, deleteBranch })
+  }
   showActions(
     i18n._(msg`Merge #${number}?`),
-    [{ label, onPress: () => void actOnPullRequest(repo, number, { type: 'merge', method, deleteBranch }) }],
+    [{ label, onPress: () => void merge() }],
     deleteBranch ? i18n._(msg`The branch is deleted after the merge.`) : undefined
   )
 }

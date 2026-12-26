@@ -52,10 +52,25 @@ const shape = (rows: ChatRow[]): unknown[] =>
         return `(${row.items.map((item) => item.id).join(' ')})`
       case 'work':
         return { work: row.durationMs, rows: shape(row.rows) }
+      case 'changes':
+        return { changed: row.changes.files }
     }
   })
 
 describe('chatRows', () => {
+  it('puts a card under the turn that changed files, and none for a turn that changed nothing', () => {
+    const changed = (id: string, files: number): ChatItemView => ({
+      kind: 'user',
+      id,
+      text: '',
+      imageCount: 0,
+      turnChanges: { turn: 1, files, added: 1, removed: 0 }
+    })
+    const rows = chatRows([reply('c'), user('u3'), reply('b'), changed('u2', 0), reply('a'), changed('u1', 5)])
+    expect(shape(rows)).toEqual(['c', 'u3', 'b', 'u2', { changed: 5 }, 'a', 'u1'])
+    expect(rows[4]?.id).toBe('changes-u1')
+  })
+
   it('folds consecutive subagents into one group keyed by the oldest, members oldest first', () => {
     const rows = chatRows([reply('a'), sub('s3'), sub('s2'), sub('s1'), user('u')])
     expect(shape(rows)).toEqual(['a', '[s1 s2 s3]', 'u'])

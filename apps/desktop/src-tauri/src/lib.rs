@@ -79,11 +79,13 @@ pub fn run() {
         .manage(automation::scheduler::Scheduler::default())
         .manage(automation::files::ScheduleFolders::default())
         .manage(automation::github::GithubPoller::default())
+        .manage(automation::github::OwnPulls::default())
         .manage(automation::events::Automations::default())
         .manage(automation::agent::Proposals::default())
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
         .manage(bots::GithubChannels::default())
+        .manage(bots::BotServices::default())
         .manage(skills::Skills::default())
         .manage(hub::Hub::default())
         .manage(appearance::fonts::Fonts::default())
@@ -127,6 +129,7 @@ pub fn run() {
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             connections.init(app.handle(), app::store::data_dir(app.handle())?);
             code_suggestions.init(app::store::data_dir(app.handle())?);
+            bots::services::start(app.handle(), &app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
             workspace::edits::init(app.handle());
@@ -260,6 +263,9 @@ pub fn run() {
             connections::connection_connect,
             connections::connection_test,
             connections::connection_disconnect,
+            connections::linear::events::linear_people,
+            connections::slack::slack_channels,
+            connections::slack::slack_people,
             connections::linear::linear_teams,
             connections::linear::linear_issues,
             connections::linear::linear_issues_read,
@@ -277,6 +283,7 @@ pub fn run() {
             simulators::simulator_tools,
             simulators::simulator_devices,
             simulators::simulator_open,
+            simulators::simulator_wait_booted,
             simulators::simulator_shutdown,
             simulators::simulator_erase,
             simulators::engine::simulator_engine,
@@ -364,6 +371,9 @@ pub fn run() {
             git::snapshots::snapshot_take,
             git::snapshots::snapshot_restore,
             git::snapshots::snapshots_prune,
+            git::turn_changes::snapshot_take_end,
+            git::turn_changes::snapshot_diff,
+            git::turn_changes::snapshot_patch,
             git::worktrees::worktree_create,
             git::worktrees::worktree_from_parent,
             git::worktrees::worktree_merge_into_parent,
@@ -443,6 +453,7 @@ pub fn run() {
             jobs::work::job_commit,
             jobs::work::job_start,
             jobs::work::job_holds,
+            jobs::work::job_fingerprint,
             jobs::risk::job_risk,
             jobs::reports::job_report_save,
             jobs::reports::job_report_read,
@@ -529,6 +540,7 @@ pub fn run() {
             bots::bots_package_read,
             bots::bots_package_fetch,
             bots::bots_trigger_create,
+            bots::bots_pull_request_repo,
             bots::bots_trigger_update,
             bots::bots_trigger_approve,
             bots::bots_starter_drop,
@@ -545,6 +557,12 @@ pub fn run() {
             bots::github::bots_trigger_test,
             bots::github::bots_github_queued,
             bots::github::bots_github_reply,
+            bots::services::bots_service_status,
+            bots::services::bots_service_requests,
+            bots::services::bots_service_requests_done,
+            bots::services::bots_service_requests_known,
+            bots::services::bots_service_reply,
+            bots::work::bots_work_end,
             remote::remote_status,
             remote::remote_configure,
             remote::remote_pair_start,
@@ -562,6 +580,7 @@ pub fn run() {
             orchestration::threads_check,
             remote::remote_reply,
             remote::remote_publish,
+            remote::remote_push,
             remote::remote_file_list,
             remote::remote_file_read,
             remote::remote_file_write,
@@ -572,6 +591,7 @@ pub fn run() {
             remote::remote_files_watch,
             remote::remote_files_unwatch,
             remote::remote_project_folder,
+            remote::remote_project_choices,
             remote::remote_mirror_folder,
             remote::remote_terminal_relay,
             environments::environments_list,

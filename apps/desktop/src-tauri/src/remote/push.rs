@@ -663,7 +663,15 @@ mod tests {
         }
 
         async fn wait(&self) {
-            tokio::time::sleep(Duration::from_millis(400)).await;
+            // Each delivery holds its own `Arc` until it is over.
+            let is_over = async {
+                while Arc::strong_count(&self.push) > 1 {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            };
+            tokio::time::timeout(Duration::from_secs(20), is_over)
+                .await
+                .expect("every delivery ends");
         }
 
         fn sent(&self) -> Vec<Value> {

@@ -230,6 +230,8 @@ mod tests {
         let (main, tree) = (home.join("main"), home.join("tree"));
         std::fs::create_dir(&main).unwrap();
         repo_line(&main, &["init", "-q"]);
+        repo_line(&main, &["config", "user.name", "T"]);
+        repo_line(&main, &["config", "user.email", "t@example.com"]);
         let kept = "secret/\nkeys.json\n.env*\n";
         let files = [
             (".gitignore", kept),

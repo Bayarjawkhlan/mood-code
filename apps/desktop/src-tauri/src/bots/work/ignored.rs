@@ -125,7 +125,7 @@ mod tests {
         let mut rules = Rules::new(&[]).unwrap();
         let half = "# a note\n".repeat(RULES_MAX_BYTES / 15);
         rules.add("a", &half).unwrap();
-        let too_many = "a/b/*.tmp\n".repeat(RULES_MAX_BYTES / 15);
+        let too_many = "*a*b*c*d\n".repeat(RULES_MAX_BYTES / 15);
         for (folder, text, left) in [
             ("b", half.as_str(), rules),
             ("c", too_many.as_str(), Rules::new(&[]).unwrap()),

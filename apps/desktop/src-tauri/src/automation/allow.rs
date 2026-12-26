@@ -30,26 +30,26 @@ pub async fn automation_allow_always(
     app: AppHandle,
     host: State<'_, SessionHost>,
     automations: State<'_, Automations>,
-    session_id: String,
+    thread_id: String,
     request_id: String,
     rule: RuleKind,
 ) -> AppResult<()> {
     let automation = host
-        .automation_of(&session_id)?
+        .automation_of(&thread_id)?
         .ok_or_else(|| AppError::msg("This thread is not a run of an automation"))?;
-    if !host.is_own_turn(&session_id)? {
+    if !host.is_own_turn(&thread_id)? {
         return Err(AppError::msg(
             "The bot works for someone else here, so this cannot always be allowed",
         ));
     }
     let is_offered = host
-        .approval_facts(&session_id, &request_id)?
+        .approval_facts(&thread_id, &request_id)?
         .is_some_and(|facts| offered(&facts).contains(&rule));
     if !is_offered {
         return Err(AppError::msg("This request cannot always be allowed"));
     }
     host.answer_approval(
-        &session_id,
+        &thread_id,
         &request_id,
         ApprovalDecision::Once,
         None,

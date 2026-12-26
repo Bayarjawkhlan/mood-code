@@ -3373,8 +3373,8 @@ export const ipc = {
     invoke<Array<StandingRule>>('automation_rule_remove', { scheduleId, ruleId }),
   automationRuleOffers: (sessionId: string, requestId: string) =>
     invoke<Array<RuleKind>>('automation_rule_offers', { sessionId, requestId }),
-  automationAllowAlways: (sessionId: string, requestId: string, rule: RuleKind) =>
-    invoke<void>('automation_allow_always', { sessionId, requestId, rule }),
+  automationAllowAlways: (threadId: string, requestId: string, rule: RuleKind) =>
+    invoke<void>('automation_allow_always', { threadId, requestId, rule }),
   automationPropose: (tool: string, args: Record<string, unknown>, own: string | null) =>
     invoke<{ id: string; change: AutomationChange }>('automation_propose', { tool, args, own }),
   automationProposalAnswer: (proposalId: string, allow: boolean) =>

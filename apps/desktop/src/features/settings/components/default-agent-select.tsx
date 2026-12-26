@@ -59,15 +59,24 @@ export const DefaultAgentSelect = ({ id, describedBy }: DefaultSelectProps) => {
   )
 }
 
-export const DefaultModelSelect = ({ id, describedBy }: DefaultSelectProps) => {
+type DefaultModelSelectProps = DefaultSelectProps & {
+  // Reading the models starts the agent's program, so a page that nobody asked for them waits for the list to open.
+  loadsOnOpen?: boolean
+}
+
+export const DefaultModelSelect = ({ id, describedBy, loadsOnOpen = false }: DefaultModelSelectProps) => {
   const defaultModel = useSettings((state) => state.defaultModel)
   const instance = useDefaultInstance()
   const catalog = useProviders((state) => (instance ? state.catalogs[instance.id] : undefined))
   const loadCatalog = useProviders((state) => state.loadCatalog)
 
   useEffect(() => {
-    if (instance) void loadCatalog(instance.id)
-  }, [instance, loadCatalog])
+    if (instance && !loadsOnOpen) void loadCatalog(instance.id)
+  }, [instance, loadCatalog, loadsOnOpen])
+
+  const handleOpenChange = (isOpen: boolean) => {
+    if (isOpen && instance) void loadCatalog(instance.id)
+  }
 
   const models = instance ? pickerModels(instance, catalog) : []
   const isListed = defaultModel === '' || models.some((model) => model.id === defaultModel)
@@ -78,7 +87,12 @@ export const DefaultModelSelect = ({ id, describedBy }: DefaultSelectProps) => {
   }
 
   return (
-    <Select disabled={!instance} value={defaultModel === '' ? CLI_DEFAULT : defaultModel} onValueChange={handleChange}>
+    <Select
+      disabled={!instance}
+      value={defaultModel === '' ? CLI_DEFAULT : defaultModel}
+      onOpenChange={handleOpenChange}
+      onValueChange={handleChange}
+    >
       <SelectTrigger id={id} aria-describedby={describedBy} className='w-52 text-[13px]'>
         <SelectValue />
       </SelectTrigger>

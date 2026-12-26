@@ -6,9 +6,10 @@ import { refreshAll } from '@/features/git/utils'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { leaveFullPage } from '@/features/shell/utils'
+import { openCommandOnce } from '@/features/terminal/command-once'
 import { useTerminals } from '@/features/terminal/store'
+import type { PaneActivity } from '@/features/terminal/types'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
-import type { PaneActivity } from '@/features/terminal/utils'
 import { ipc } from '@/lib/ipc'
 import type { ScmProvider, ScmProviderStatus } from '@/lib/ipc'
 import { GIT_INSTALL_LIMIT_MS, PROVIDER_INFO, PROVIDER_INSTALL_LIMIT_MS, RECHECK_MS, SCM_PROVIDERS } from './constants'
@@ -85,7 +86,7 @@ export const showInstallTerminal = (target: InstallTarget) => {
 }
 
 // Install, then switch on: the provider turns on only once its CLI is found.
-export const installProvider = (provider: ScmProvider) => {
+export const installProvider = (provider: ScmProvider): string | null => {
   const { name } = PROVIDER_INFO[provider]
   const status = useSourceControl.getState().providers[provider]
   if (!status?.install) {
@@ -93,7 +94,7 @@ export const installProvider = (provider: ScmProvider) => {
     toast(t`Install ${name}’s command-line tool, then switch it on`, {
       description: t`Homebrew was not found, so its download page opened.`
     })
-    return
+    return null
   }
   const check = async (commandEnded: boolean) => {
     const next = await loadProvider(provider)
@@ -115,6 +116,7 @@ export const installProvider = (provider: ScmProvider) => {
   const onActivity = watchInstall(provider, PROVIDER_INSTALL_LIMIT_MS, check)
   const tabId = runInTerminal(t`Install ${name}`, status.install, onActivity)
   useSourceControl.getState().setInstalling(provider, tabId)
+  return tabId
 }
 
 export const setProviderEnabled = (provider: ScmProvider, enabled: boolean) => {
@@ -130,16 +132,21 @@ export const setProviderEnabled = (provider: ScmProvider, enabled: boolean) => {
   setEnabled(provider, true)
 }
 
-export const signInProvider = (provider: ScmProvider) => {
+export const signInProvider = (provider: ScmProvider): string | null => {
   const status = useSourceControl.getState().providers[provider]
-  if (!status) return
+  if (!status) return null
   let sawRunning = false
   const { name } = PROVIDER_INFO[provider]
-  runInTerminal(t`Sign in to ${name}`, status.signIn, (activity) => {
-    if (activity === 'running') sawRunning = true
-    if (activity === 'exited' || (activity === 'idle' && sawRunning)) void loadProvider(provider)
-  })
+  const tabId = openCommandOnce(`${provider} ${status.signIn}`, (onActivity) =>
+    runInTerminal(t`Sign in to ${name}`, status.signIn, (activity) => {
+      onActivity(activity)
+      if (activity === 'running') sawRunning = true
+      if (activity === 'exited' || (activity === 'idle' && sawRunning)) void loadProvider(provider)
+    })
+  )
+  useLayout.getState().setTerminalOpen(true)
   leaveFullPage()
+  return tabId
 }
 
 export const checkGitAgain = async () => {

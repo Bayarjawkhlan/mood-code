@@ -102,6 +102,10 @@ export const isNeedMissing = (tool: PluginToolInfo, status: PluginStatus | undef
 const foundOf = (status: PluginStatus | undefined, toolId: string) =>
   status?.tools.find((tool) => tool.id === toolId)?.found.type ?? 'missing'
 
+// Everything that can be had on this computer; a tool without a size has no build for it.
+export const chosenByDefault = (plugin: PluginInfo) =>
+  plugin.tools.filter((tool) => tool.kind !== 'planned' && tool.size !== null).map((tool) => tool.id)
+
 // Downloads the picker would start: chosen, fetched by Mood Code, and not already on this Mac.
 export const toolsToDownload = (plugin: PluginInfo, chosen: ReadonlyArray<string>, status: PluginStatus | undefined) =>
   plugin.tools.filter(

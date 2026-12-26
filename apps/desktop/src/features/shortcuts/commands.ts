@@ -9,6 +9,7 @@ import { useRemote } from '@/features/remote/store'
 import { showGitForFocusedThread } from '@/features/right-sidebar/utils'
 import { openNewSchedule } from '@/features/schedules/utils'
 import { useSettingsPage } from '@/features/settings/store'
+import { openSetup } from '@/features/setup/open'
 import { GO_PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
@@ -149,6 +150,14 @@ registerCommands([
     defaultKeys: null,
     when: 'always',
     run: () => useSettingsPage.getState().open('keybindings')
+  },
+  {
+    id: 'general.openSetup',
+    title: msg`Open setup`,
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: ({ navigate }) => openSetup(navigate)
   },
   {
     id: 'general.checkForUpdates',

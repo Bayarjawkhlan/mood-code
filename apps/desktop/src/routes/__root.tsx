@@ -44,6 +44,7 @@ import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startAutomationTools } from '@/features/schedules/tools'
 import { startScheduler } from '@/features/schedules/utils'
+import { isSetupPath } from '@/features/setup/open'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
@@ -91,6 +92,7 @@ function Page() {
   const navigate = useNavigate()
   const href = useRouterState({ select: (state) => state.location.href })
   const fullPage = useRouterState({ select: (state) => fullPageOfPath(state.location.pathname) })
+  const isSetup = isSetupPath(useRouterState({ select: (state) => state.location.pathname }))
 
   const location = useActiveLocation()
   const shownRoot = location?.root ?? null
@@ -193,12 +195,13 @@ function Page() {
   }, [zoom])
 
   useEffect(() => {
+    if (isSetup) return
     if (fullPage === null) rememberWorkspaceHref(href)
     else if (fullPage === 'bot') {
       const botId = botPath(new URL(href, window.location.origin).pathname)
       if (botId !== null) useTabs.getState().openBot(botId)
     } else if (fullPage !== 'inbox') useTabs.getState().openPage(fullPage)
-  }, [fullPage, href])
+  }, [fullPage, href, isSetup])
 
   useEffect(() => {
     resetFiles()
@@ -248,88 +251,92 @@ function Page() {
       : fullPageMinWidth(fullPage)
   return (
     <>
-      <div className='flex h-full flex-col'>
-        <TitleRow />
-        <div className='flex min-h-0 flex-1'>
-          <Rail pageMin={pageMin} />
-          {fullPage !== null ? (
-            <main className='h-full min-w-0 flex-1'>
-              <Outlet />
-            </main>
-          ) : (
-            <ResizablePanelGroup
-              orientation='horizontal'
-              className='h-full min-w-0 flex-1'
-              onLayoutChanged={handleOuterLayoutChanged}
-            >
-              <ResizablePanel id='workbench' minSize={PAGE_MIN.workbench}>
-                <div className='flex h-full min-w-0 flex-col'>
-                  <ResizablePanelGroup
-                    orientation='horizontal'
-                    className='min-h-0 flex-1'
-                    onLayoutChanged={handleInnerLayoutChanged}
-                  >
-                    {hasThreadArea ? (
-                      <ResizablePanel id='threads' minSize={PAGE_MIN.threads}>
-                        <main data-thread-area className='h-full min-w-0 overflow-hidden bg-background'>
-                          <Outlet />
-                        </main>
-                      </ResizablePanel>
-                    ) : null}
-                    {hasThreadArea && hasEditorArea ? <ResizableHandle /> : null}
-                    {hasEditorArea ? (
-                      <RememberedPanel
-                        id='editor-area'
-                        sizeKey='editorWidth'
-                        panelRef={editorAreaRef}
-                        minSize={PAGE_MIN.editor}
-                      >
-                        {/* The bottom panel lives only in here, so it never spans the thread area or the right sidebar. */}
-                        <ResizablePanelGroup
-                          orientation='vertical'
-                          className='h-full'
-                          onLayoutChanged={handleEditorAreaLayoutChanged}
+      {isSetup ? (
+        <Outlet />
+      ) : (
+        <div className='flex h-full flex-col'>
+          <TitleRow />
+          <div className='flex min-h-0 flex-1'>
+            <Rail pageMin={pageMin} />
+            {fullPage !== null ? (
+              <main className='h-full min-w-0 flex-1'>
+                <Outlet />
+              </main>
+            ) : (
+              <ResizablePanelGroup
+                orientation='horizontal'
+                className='h-full min-w-0 flex-1'
+                onLayoutChanged={handleOuterLayoutChanged}
+              >
+                <ResizablePanel id='workbench' minSize={PAGE_MIN.workbench}>
+                  <div className='flex h-full min-w-0 flex-col'>
+                    <ResizablePanelGroup
+                      orientation='horizontal'
+                      className='min-h-0 flex-1'
+                      onLayoutChanged={handleInnerLayoutChanged}
+                    >
+                      {hasThreadArea ? (
+                        <ResizablePanel id='threads' minSize={PAGE_MIN.threads}>
+                          <main data-thread-area className='h-full min-w-0 overflow-hidden bg-background'>
+                            <Outlet />
+                          </main>
+                        </ResizablePanel>
+                      ) : null}
+                      {hasThreadArea && hasEditorArea ? <ResizableHandle /> : null}
+                      {hasEditorArea ? (
+                        <RememberedPanel
+                          id='editor-area'
+                          sizeKey='editorWidth'
+                          panelRef={editorAreaRef}
+                          minSize={PAGE_MIN.editor}
                         >
-                          {hasEditor ? (
-                            <ResizablePanel id='editor' minSize={120}>
-                              <EditorPanel />
-                            </ResizablePanel>
-                          ) : null}
-                          {hasEditor && terminalOpen ? <ResizableHandle /> : null}
-                          {terminalOpen ? (
-                            <RememberedPanel
-                              id='bottom-panel'
-                              sizeKey='terminalHeight'
-                              panelRef={terminalRef}
-                              minSize={100}
-                            >
-                              <TerminalPanel />
-                            </RememberedPanel>
-                          ) : null}
-                        </ResizablePanelGroup>
-                      </RememberedPanel>
-                    ) : null}
-                  </ResizablePanelGroup>
-                </div>
-              </ResizablePanel>
-              {rightSidebarOpen ? (
-                <>
-                  <ResizableHandle />
-                  <RememberedPanel
-                    id='right-sidebar'
-                    sizeKey='rightSidebarWidth'
-                    panelRef={rightSidebarRef}
-                    minSize={PAGE_MIN.rightSidebar}
-                    maxSize={560}
-                  >
-                    <RightSidebar />
-                  </RememberedPanel>
-                </>
-              ) : null}
-            </ResizablePanelGroup>
-          )}
+                          {/* The bottom panel lives only in here, so it never spans the thread area or the right sidebar. */}
+                          <ResizablePanelGroup
+                            orientation='vertical'
+                            className='h-full'
+                            onLayoutChanged={handleEditorAreaLayoutChanged}
+                          >
+                            {hasEditor ? (
+                              <ResizablePanel id='editor' minSize={120}>
+                                <EditorPanel />
+                              </ResizablePanel>
+                            ) : null}
+                            {hasEditor && terminalOpen ? <ResizableHandle /> : null}
+                            {terminalOpen ? (
+                              <RememberedPanel
+                                id='bottom-panel'
+                                sizeKey='terminalHeight'
+                                panelRef={terminalRef}
+                                minSize={100}
+                              >
+                                <TerminalPanel />
+                              </RememberedPanel>
+                            ) : null}
+                          </ResizablePanelGroup>
+                        </RememberedPanel>
+                      ) : null}
+                    </ResizablePanelGroup>
+                  </div>
+                </ResizablePanel>
+                {rightSidebarOpen ? (
+                  <>
+                    <ResizableHandle />
+                    <RememberedPanel
+                      id='right-sidebar'
+                      sizeKey='rightSidebarWidth'
+                      panelRef={rightSidebarRef}
+                      minSize={PAGE_MIN.rightSidebar}
+                      maxSize={560}
+                    >
+                      <RightSidebar />
+                    </RememberedPanel>
+                  </>
+                ) : null}
+              </ResizablePanelGroup>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <ShortcutHandler />
       <QuickOpen />
       <BookmarkList />

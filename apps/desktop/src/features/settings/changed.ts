@@ -11,6 +11,7 @@ export const NOT_SETTINGS: ReadonlyArray<SettingsField> = [
   'titleInstance',
   'userThemes',
   'pluginThemes',
+  'themeOther',
   'customFormatters',
   'snippets',
   'skippedUpdateVersion',

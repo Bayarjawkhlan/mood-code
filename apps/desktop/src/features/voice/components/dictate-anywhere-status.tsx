@@ -14,12 +14,11 @@ import { retryDictateAnywhere, useAnywhere } from '../anywhere'
 import { downloadOf } from '../download'
 import { useVoice } from '../store'
 import { shortcutsWith, triggerKeyText } from '../trigger-key'
-import { downloadLine, startVoiceDownload } from '../utils'
+import { downloadLine, startVoiceDownload, useOfferedVoiceModel } from '../utils'
 
 const EXAMPLES = 2
 
 export const DictateAnywhereStatus = () => {
-  const { t } = useLingui()
   const isOn = useSettings((state) => state.voiceAnywhere)
   const info = useAnywhere((state) => state.info)
   const isModelMissing = useIsModelMissing()
@@ -28,13 +27,7 @@ export const DictateAnywhereStatus = () => {
     <>
       {isOn && info ? (
         <>
-          <SettingsRowFrame
-            id='dictate-anywhere-status'
-            title={t`Status`}
-            description={<StatusText info={info} isModelMissing={isModelMissing} />}
-          >
-            <StatusButtons info={info} />
-          </SettingsRowFrame>
+          <DictateAnywhereStatusRow info={info} />
           {isModelMissing ? <ModelRow /> : null}
           <KeyNotes info={info} />
         </>
@@ -46,7 +39,26 @@ export const DictateAnywhereStatus = () => {
   )
 }
 
-const useIsModelMissing = () => {
+export const DictateAnywhereStatusRow = ({ info }: { info: AnywhereInfo }) => {
+  const { t } = useLingui()
+  const isModelMissing = useIsModelMissing()
+
+  return (
+    <SettingsRowFrame
+      id='dictate-anywhere-status'
+      title={t`Status`}
+      description={
+        <span role='status'>
+          <StatusText info={info} isModelMissing={isModelMissing} />
+        </span>
+      }
+    >
+      <StatusButtons info={info} />
+    </SettingsRowFrame>
+  )
+}
+
+export const useIsModelMissing = () => {
   const selected = useSettings((state) => state.voiceModel)
   const models = useVoice((state) => state.models)
   return models !== null && !models.some((model) => model.id === selected && model.installed)
@@ -139,10 +151,10 @@ const StatusButtons = ({ info }: { info: AnywhereInfo }) => {
 
 const ModelRow = () => {
   const { t } = useLingui()
-  const selected = useSettings((state) => state.voiceModel)
+  const offered = useOfferedVoiceModel()
   const download = useVoice((state) => state.download)
 
-  const own = downloadOf(download, selected)
+  const own = downloadOf(download, offered)
   return (
     <SettingsRowFrame
       id='dictate-anywhere-model'
@@ -155,7 +167,7 @@ const ModelRow = () => {
           variant='outline'
           size='sm'
           disabled={download.type === 'running'}
-          onClick={() => void startVoiceDownload(selected)}
+          onClick={() => void startVoiceDownload(offered)}
         >
           <Trans>Download</Trans>
         </Button>

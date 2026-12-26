@@ -1674,6 +1674,8 @@ export type AdoptedTool = { plugin: string; tool: string }
 // `memory` is resident bytes of the server and every process under it, summed over windows.
 export type ServerMemory = { tool: string; root: string; memory: number; processes: number }
 export type LanguageCount = { plugin: string; files: number }
+// `complete` is false when a limit in depth, count or time ended the reading.
+export type FolderLanguages = { languages: Array<LanguageCount>; readable: boolean; complete: boolean }
 export type IconThemeMap = {
   file: string | null
   folder: string | null
@@ -2769,6 +2771,7 @@ export const ipc = {
   homeDir: () => homeDir(),
   loadState: () => invoke<unknown>('load_state'),
   saveState: (state: unknown) => invoke<void>('save_state', { state }),
+  stateWasKept: () => invoke<boolean>('state_was_kept'),
   keepOldState: () => invoke<void>('keep_old_state'),
   backupState: () => invoke<string | null>('backup_state'),
   agentCancel: (runId: string) => invoke<void>('agent_cancel', { runId }),
@@ -2996,6 +2999,7 @@ export const ipc = {
   pluginRemove: (plugin: string) => invoke<void>('plugin_remove', { plugin }),
   pluginsAdopt: () => invoke<Array<AdoptedTool>>('plugins_adopt'),
   pluginsLanguages: (roots: Array<string>) => invoke<Array<LanguageCount>>('plugins_languages', { roots }),
+  pluginsFolderLanguages: (folder: string) => invoke<FolderLanguages>('plugins_folder_languages', { folder }),
   iconThemeLoad: (theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
   userPluginsList: () => invoke<Array<UserPlugin>>('user_plugins_list'),

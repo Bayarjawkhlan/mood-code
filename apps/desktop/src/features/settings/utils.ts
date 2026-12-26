@@ -79,11 +79,14 @@ import {
 import { parseFallbackChain } from './fallback-chain'
 import { optionOr, parseThreadTree } from './options'
 import { DEFAULT_SETTINGS } from './store'
-import type { CommitAgent, Settings, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
+import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
 type SectionEntry = (typeof SETTINGS_SECTIONS)[number]
 
 export const rowsOf = (section: SectionEntry): ReadonlyArray<SettingsRowDef> => section.rows
+
+export const settingsRow = (field: SettingsField) =>
+  SETTINGS_SECTIONS.flatMap(rowsOf).find((row) => row.field === field)
 
 export const componentOf = (section: SettingsSectionDef) => section.component ?? null
 

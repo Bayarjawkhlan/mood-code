@@ -1,5 +1,6 @@
 pub mod catalog;
 pub mod download;
+pub mod folder;
 pub mod icons;
 pub mod migrate;
 pub mod npm;
@@ -361,6 +362,15 @@ pub struct LanguageCount {
     files: usize,
 }
 
+fn sorted_counts(counts: HashMap<&'static str, usize>) -> Vec<LanguageCount> {
+    let mut counts: Vec<LanguageCount> = counts
+        .into_iter()
+        .map(|(plugin, files)| LanguageCount { plugin, files })
+        .collect();
+    counts.sort_by(|a, b| b.files.cmp(&a.files).then(a.plugin.cmp(b.plugin)));
+    counts
+}
+
 fn count_languages(roots: &[PathBuf]) -> Vec<LanguageCount> {
     let mut counts: HashMap<&'static str, usize> = HashMap::new();
     for root in roots {
@@ -379,12 +389,7 @@ fn count_languages(roots: &[PathBuf]) -> Vec<LanguageCount> {
             }
         }
     }
-    let mut counts: Vec<LanguageCount> = counts
-        .into_iter()
-        .map(|(plugin, files)| LanguageCount { plugin, files })
-        .collect();
-    counts.sort_by(|a, b| b.files.cmp(&a.files).then(a.plugin.cmp(b.plugin)));
-    counts
+    sorted_counts(counts)
 }
 
 #[tauri::command]

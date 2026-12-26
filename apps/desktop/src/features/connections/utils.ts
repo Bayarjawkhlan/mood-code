@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { useSettingsPage } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
-import type { ConnectionService } from '@/lib/ipc'
+import type { ConnectionService, ScmProviderStatus } from '@/lib/ipc'
 import { SERVICES } from './constants'
 import { useConnections } from './store'
 
@@ -47,5 +47,25 @@ export const disconnect = async (service: ConnectionService) => {
     toast(t`${name} is disconnected`, { description: t`Its key was deleted from this computer.` })
   } catch (error) {
     toast.error(t`Could not disconnect ${name}`, { description: String(error) })
+  }
+}
+
+export const githubSignIn = (status: ScmProviderStatus | undefined) => {
+  if (!status) return t`Checking…`
+  switch (status.state.type) {
+    case 'signedIn': {
+      const { account } = status.state
+      return account ? t`Signed in as ${account}` : t`Signed in`
+    }
+    case 'signedOut':
+      return t`The GitHub CLI is not signed in.`
+    case 'missing':
+      return t`The GitHub CLI is not installed.`
+    case 'needsSetup':
+      return status.state.detail
+    case 'unknown': {
+      const { detail } = status.state
+      return t`Could not check the sign-in: ${detail}`
+    }
   }
 }

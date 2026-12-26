@@ -1,5 +1,4 @@
 import { Trans } from '@lingui/react/macro'
-import { useNavigate } from '@tanstack/react-router'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,14 +12,17 @@ import {
 import type { PluginInfo } from '@/lib/ipc'
 import { runToolchain } from '../utils'
 
-type ToolchainDialogProps = { plugin: PluginInfo; toolIds: Array<string>; onClose: () => void }
+type ToolchainDialogProps = {
+  plugin: PluginInfo
+  toolIds: Array<string>
+  onTab?: (tabId: string) => void
+  onClose: () => void
+}
 
-export const ToolchainDialog = ({ plugin, toolIds, onClose }: ToolchainDialogProps) => {
-  const navigate = useNavigate()
-
+export const ToolchainDialog = ({ plugin, toolIds, onTab, onClose }: ToolchainDialogProps) => {
   const handleRun = () => {
     onClose()
-    runToolchain(plugin, toolIds, navigate)
+    runToolchain(plugin, toolIds, onTab)
   }
 
   const tools = plugin.tools.filter((tool) => toolIds.includes(tool.id))

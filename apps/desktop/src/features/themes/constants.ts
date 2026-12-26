@@ -7,6 +7,15 @@ export const DRAFT_STYLE_ID = 'theme-draft'
 
 export const DRAFT_THEME_ID = 'theme-draft'
 
+// Where a theme without another side goes when the scheme changes.
+export const DEFAULT_THEMES = { dark: 'theme', light: 'mood-light' } as const
+
+export const SCHEME_OPTIONS = [
+  { id: 'light', label: msg`Light` },
+  { id: 'dark', label: msg`Dark` },
+  { id: 'system', label: msg`System` }
+] as const
+
 export const POPULAR_THEME_SEARCHES = ['Dracula', 'Catppuccin', 'Nord', 'Tokyo Night'] as const
 
 export const THEME_SORTS = [

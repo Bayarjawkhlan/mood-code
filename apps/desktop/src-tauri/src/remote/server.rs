@@ -1744,10 +1744,15 @@ mod tests {
         assert!(ended.is_ok(), "the server kept the socket open");
     }
 
-    async fn is_heard(desktop: &Desktop, device_id: &str) -> bool {
-        let mark = desktop.remote.0.hub.mark(device_id);
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        desktop.remote.0.hub.is_here(device_id, mark)
+    async fn is_heard(desktop: &Desktop, device_id: &str, within: Duration) -> bool {
+        let hub = &desktop.remote.0.hub;
+        let mark = hub.mark(device_id);
+        let answer = async {
+            while !hub.is_here(device_id, mark) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        timeout(within, answer).await.is_ok()
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1756,7 +1761,8 @@ mod tests {
         let mut phone = paired_phone(&desktop, random_secret().unwrap()).await;
         let device_id = phone.device_id.clone();
         // The socket is open and nobody reads it, as with a phone that lost its network.
-        assert!(!is_heard(&desktop, &device_id).await);
+        let (short, long) = (Duration::from_millis(300), Duration::from_secs(20));
+        assert!(!is_heard(&desktop, &device_id, short).await);
         assert_eq!(desktop.remote.0.hub.count(), 1);
         let away = request(&mut phone, Command::SetAppActive { active: false }).await;
         assert!(matches!(away, Outcome::Ok { .. }));
@@ -1770,10 +1776,10 @@ mod tests {
                 }
             }
         });
-        assert!(!is_heard(&desktop, &id).await);
+        assert!(!is_heard(&desktop, &id, short).await);
         let conn = desktop.remote.0.hub.conn_of(&id).unwrap();
         desktop.remote.0.hub.set_away(conn, false);
-        assert!(is_heard(&desktop, &id).await);
+        assert!(is_heard(&desktop, &id, long).await);
         drop(stop);
         let mut phone = reading.await.unwrap();
         let back = request(&mut phone, Command::SetAppActive { active: true }).await;

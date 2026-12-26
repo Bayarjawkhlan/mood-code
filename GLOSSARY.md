@@ -21,6 +21,9 @@ agent's changes stay apart from the project folder and from other threads. Sever
 a thread, against **Main folder** (the project folder itself, on the branch it is on or one
 you pick, which the folder then switches to).
 
+**Unfinished merge**: a merge, rebase, cherry-pick or revert that Git has stopped and that is neither finished nor cancelled,
+with or without conflicts left. A bar in the Git tab shows it. Avoid: broken merge, conflict mode.
+
 **Unused worktree**: a worktree Mood Code made for a thread in which no file was changed and nothing was committed. Lists
 leave it out, and it is removed with its branch once the thread is quiet. The next prompt brings it back.
 

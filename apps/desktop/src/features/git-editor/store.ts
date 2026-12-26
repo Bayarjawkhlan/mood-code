@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { GitConflicts } from '@/lib/ipc'
+import type { GitConflicts, GitUnfinished } from '@/lib/ipc'
 import type { Seen } from './conflicts'
 import type { FileBase, HistoryList } from './types'
 
@@ -10,6 +10,7 @@ type GitEditorStore = {
   historyFocus: number
   comparing: string | null
   conflicts: (GitConflicts & { root: string }) | null
+  unfinished: (GitUnfinished & { root: string }) | null
   // Conflicts left in the text on screen, by file, which may not be saved yet.
   onScreen: Record<string, Seen | undefined>
   setBase: (path: string, base: FileBase | undefined) => void
@@ -25,6 +26,7 @@ export const useGitEditor = create<GitEditorStore>()((set) => ({
   historyFocus: 0,
   comparing: null,
   conflicts: null,
+  unfinished: null,
   onScreen: {},
   setBase: (path, base) =>
     set((state) => {

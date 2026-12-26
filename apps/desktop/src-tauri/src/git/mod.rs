@@ -8,6 +8,7 @@ pub mod lines;
 pub mod pull_requests;
 pub mod snapshots;
 pub mod source_control;
+pub mod unfinished;
 mod unused;
 pub mod worktrees;
 

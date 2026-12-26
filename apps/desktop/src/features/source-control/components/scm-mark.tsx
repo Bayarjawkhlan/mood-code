@@ -29,7 +29,7 @@ const ICONS: Record<ScmRow | 'git', { path: string; color: string | null }> = {
   }
 }
 
-type ScmMarkProps = { icon: ScmRow | 'git'; tone: MarkTone; className?: string }
+type ScmMarkProps = { icon: ScmRow | 'git'; tone: MarkTone | null; className?: string }
 
 export const ScmMark = ({ icon, tone, className }: ScmMarkProps) => {
   const { path, color } = ICONS[icon]
@@ -38,15 +38,17 @@ export const ScmMark = ({ icon, tone, className }: ScmMarkProps) => {
       <svg viewBox='0 0 24 24' aria-hidden className='size-4 fill-current text-foreground/85'>
         <path d={path} style={color ? { fill: color } : undefined} />
       </svg>
-      <span
-        aria-hidden
-        className={cn(
-          'pointer-events-none absolute -top-0.5 -left-0.5 size-2 rounded-full ring-2 ring-card',
-          tone === 'ready' && 'bg-git-added',
-          tone === 'attention' && 'bg-git-modified',
-          tone === 'off' && 'bg-muted-foreground/40'
-        )}
-      />
+      {tone === null ? null : (
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute -top-0.5 -left-0.5 size-2 rounded-full ring-2 ring-card',
+            tone === 'ready' && 'bg-git-added',
+            tone === 'attention' && 'bg-git-modified',
+            tone === 'off' && 'bg-muted-foreground/40'
+          )}
+        />
+      )}
     </span>
   )
 }

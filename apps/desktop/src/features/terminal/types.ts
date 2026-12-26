@@ -15,3 +15,5 @@ export type ProjectTerminalTab = TerminalTab & { cwdKey: string | null }
 export type CloseTarget = { kind: 'tab' | 'pane'; id: string }
 
 export type TerminalRun = { command: string; title?: string }
+
+export type PaneActivity = 'running' | 'idle' | 'exited'

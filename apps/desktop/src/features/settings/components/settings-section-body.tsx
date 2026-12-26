@@ -7,6 +7,7 @@ import { MemorySection } from '@/features/memory/components/memory-section'
 import { TestNotificationRow } from '@/features/notifications/components/test-notification-row'
 import { OrchestrationSection } from '@/features/orchestration/components/orchestration-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
+import { OpenSetupRow } from '@/features/setup/components/open-setup-row'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
 import { SnippetsSection } from '@/features/snippets/components/snippets-section'
@@ -100,6 +101,7 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
     case 'general':
       return (
         <SettingsCard rows={section.rows}>
+          <OpenSetupRow />
           <SettingsFileRow />
         </SettingsCard>
       )
@@ -119,8 +121,11 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
     case 'appearance':
       return (
         <div className='flex flex-col gap-8'>
+          <SettingsCard rows={section.rows.filter((row) => row.field === 'themeFollowsSystem')} />
           <ThemePicker id='setting-theme' describedBy='setting-theme-label' />
-          <SettingsCard rows={section.rows.filter((row) => row.field !== 'theme')} />
+          <SettingsCard
+            rows={section.rows.filter((row) => row.field !== 'theme' && row.field !== 'themeFollowsSystem')}
+          />
         </div>
       )
     case 'usage':

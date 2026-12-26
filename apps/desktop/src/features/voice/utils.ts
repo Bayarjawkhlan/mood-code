@@ -1,12 +1,13 @@
 import { t } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react'
 import { toast } from 'sonner'
 import { VOICE_MODELS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { formatMegabytes, voiceLanguageCode } from '@/features/settings/utils'
-import { translate } from '@/lib/i18n'
+import { i18n, translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { VoiceDownload, VoiceDownloadFailure } from '@/lib/ipc'
-import { downloadResult, usableModel } from './download'
+import { downloadResult, offeredModel, usableModel } from './download'
 import { useVoice } from './store'
 
 const GONE_STATUSES = [401, 403, 404, 410]
@@ -70,11 +71,27 @@ export const startVoiceDownload = async (id: string) => {
   }
 }
 
-// Null while no installed model fits; the download of the selected one is then on the way.
+// The one place that says which model a computer without one gets, for the setup, Settings and every microphone button.
+const offeredVoiceModel = () => {
+  const { voiceModel, voiceLanguage } = useSettings.getState()
+  const { models } = useVoice.getState()
+  return offeredModel({ models, selected: voiceModel, locale: i18n.locale, code: voiceLanguageCode(voiceLanguage) })
+}
+
+export const useOfferedVoiceModel = () => {
+  const { i18n: active } = useLingui()
+  const selected = useSettings((state) => state.voiceModel)
+  const voiceLanguage = useSettings((state) => state.voiceLanguage)
+  const models = useVoice((state) => state.models)
+
+  return offeredModel({ models, selected, locale: active.locale, code: voiceLanguageCode(voiceLanguage) })
+}
+
+// Null while no installed model fits; the download of the offered one is then on the way.
 export const readyVoiceModel = async () => {
   const { voiceModel, voiceLanguage, update } = useSettings.getState()
   const model = usableModel(await loadVoiceModels(), voiceModel, voiceLanguageCode(voiceLanguage))
-  if (model === null) await startVoiceDownload(voiceModel)
+  if (model === null) await startVoiceDownload(offeredVoiceModel())
   else if (model.id !== voiceModel) update({ voiceModel: model.id })
   return model
 }

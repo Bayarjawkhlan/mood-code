@@ -1,11 +1,10 @@
 import { t } from '@lingui/core/macro'
-import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { forgetIconTheme } from '@/features/files/icon-themes'
 import { forgetMissingFormatters } from '@/features/formatter/utils'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { openPage } from '@/features/shell/utils'
+import { leaveFullPage } from '@/features/shell/utils'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { localProjects } from '@/features/workspace/utils'
@@ -16,8 +15,6 @@ import { saveStateNow } from '@/lib/persist'
 import { MATERIAL_ICON_THEME } from './constants'
 import { isComingSoon, isOutdated, outdatedTools, splitUpdate, toolsToDownload, toolsToRun } from './filter'
 import { usePlugins, withAdopted } from './store'
-
-type Navigate = ReturnType<typeof useNavigate>
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -99,7 +96,7 @@ export const installTool = async (plugin: PluginInfo, toolId: string) => {
   }
 }
 
-export const installPlugin = async (plugin: PluginInfo, chosen: Array<string>) => {
+export const installPlugin = async (plugin: PluginInfo, chosen: Array<string>, onTab?: (tabId: string) => void) => {
   const { setInstalled, openToolchain } = usePlugins.getState()
   setInstalled(plugin.id, { tools: chosen })
   const status = usePlugins.getState().statuses[plugin.id]
@@ -108,7 +105,7 @@ export const installPlugin = async (plugin: PluginInfo, chosen: Array<string>) =
   const results = []
   for (const tool of downloads) results.push(await installTool(plugin, tool.id))
   await refreshStatuses([plugin.id])
-  if (commands.length > 0) openToolchain({ pluginId: plugin.id, toolIds: commands.map((tool) => tool.id) })
+  if (commands.length > 0) openToolchain({ pluginId: plugin.id, toolIds: commands.map((tool) => tool.id), onTab })
   const { name } = plugin
   if (results.every(Boolean) && commands.length === 0) toast.success(t`${name} plugin is installed`)
 }
@@ -160,26 +157,27 @@ export const updatePlugin = async (plugin: PluginInfo) => {
   if (downloads.length > 0) await refreshStatuses([plugin.id])
 }
 
-const runInTerminal = (title: string, commands: Array<string>, navigate: Navigate, onDone: () => void) => {
+const runInTerminal = (title: string, commands: Array<string>, onDone: () => void, onTab?: (tabId: string) => void) => {
   let hasRun = false
   void ipc.homeDir().then((home) => {
-    openCommandTab(title, home, commandTabKey(), `${commands.join('\r')}\r`, (activity) => {
+    const { tabId } = openCommandTab(title, home, commandTabKey(), `${commands.join('\r')}\r`, (activity) => {
       if (activity === 'running') hasRun = true
       if ((activity === 'idle' && hasRun) || activity === 'exited') {
         forgetMissingFormatters()
         onDone()
       }
     })
-    openPage('workspace', navigate)
+    onTab?.(tabId)
+    leaveFullPage()
     useLayout.getState().setTerminalOpen(true)
   })
 }
 
 // The tab is re-checked when its shell is back at the prompt; the probe, not the exit code, says what got installed.
-export const runToolchain = (plugin: PluginInfo, toolIds: Array<string>, navigate: Navigate) => {
+export const runToolchain = (plugin: PluginInfo, toolIds: Array<string>, onTab?: (tabId: string) => void) => {
   const commands = plugin.tools.filter((tool) => toolIds.includes(tool.id)).flatMap((tool) => tool.commands)
   const { name } = plugin
-  runInTerminal(t`Install ${name} plugin`, commands, navigate, () => {
+  const handleDone = () =>
     void refreshStatuses([plugin.id]).then(() => {
       const status = usePlugins.getState().statuses[plugin.id]
       const ran = plugin.tools.filter((tool) => toolIds.includes(tool.id))
@@ -192,11 +190,11 @@ export const runToolchain = (plugin: PluginInfo, toolIds: Array<string>, navigat
       else if (old.length > 0) toast.error(t`Still an older version after the install commands: ${oldNames}`)
       else toast.success(t`${name} plugin is installed`)
     })
-  })
+  runInTerminal(t`Install ${name} plugin`, commands, handleDone, onTab)
 }
 
-export const runCommand = (title: string, command: string, navigate: Navigate, pluginId: string) =>
-  runInTerminal(title, [command], navigate, () => void refreshStatuses([pluginId]))
+export const runCommand = (title: string, command: string, pluginId: string) =>
+  runInTerminal(title, [command], () => void refreshStatuses([pluginId]))
 
 const isFindKey = (event: KeyboardEvent) =>
   event.code === 'KeyF' && event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey

@@ -47,6 +47,8 @@ export const DEFAULT_SETTINGS: Settings = {
   timeFormat: 'system',
   language: 'system',
   theme: 'theme',
+  themeFollowsSystem: false,
+  themeOther: '',
   userThemes: [],
   pluginThemes: [],
   hiddenTabs: [],

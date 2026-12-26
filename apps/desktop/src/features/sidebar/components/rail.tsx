@@ -5,6 +5,7 @@ import type { RingState } from '@/components/status-ring'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useInbox } from '@/features/inbox/utils'
 import { useNewThread } from '@/features/new-thread/store'
+import { ContinueSetup } from '@/features/setup/components/continue-setup'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { useLayout } from '@/features/shell/store'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
@@ -80,6 +81,7 @@ const ExpandedRail = ({ now }: { now: number }) => {
         <HiddenProjects now={now} />
       </div>
       <div className='flex shrink-0 flex-col gap-1 border-t border-line px-2 pt-2 pb-1.5'>
+        <ContinueSetup isCollapsed={false} />
         <Computers now={now} />
         <UsageMeter />
         <FooterButtons isCollapsed={false} />
@@ -176,6 +178,7 @@ const CollapsedRail = ({ now }: { now: number }) => {
         </div>
       </ScrollArea>
       <div className='flex shrink-0 flex-col items-center border-t border-line py-1.5'>
+        <ContinueSetup isCollapsed />
         <FooterButtons isCollapsed />
       </div>
     </aside>

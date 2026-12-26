@@ -18,6 +18,7 @@ import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as PullRequestsRouteImport } from './routes/pull-requests'
 import { Route as SchedulesRouteImport } from './routes/schedules'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as ThreadsRouteRouteImport } from './routes/threads/route'
 import { Route as UsageRouteImport } from './routes/usage'
@@ -70,6 +71,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SkillsRoute = SkillsRouteImport.update({
   id: '/skills',
   path: '/skills',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/pull-requests': typeof PullRequestsRoute
   '/schedules': typeof SchedulesRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
   '/bots/$botId': typeof BotsBotIdRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/pull-requests': typeof PullRequestsRoute
   '/schedules': typeof SchedulesRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
   '/bots/$botId': typeof BotsBotIdRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/pull-requests': typeof PullRequestsRoute
   '/schedules': typeof SchedulesRoute
   '/settings': typeof SettingsRoute
+  '/setup': typeof SetupRoute
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
   '/bots/$botId': typeof BotsBotIdRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/pull-requests'
     | '/schedules'
     | '/settings'
+    | '/setup'
     | '/skills'
     | '/usage'
     | '/bots/$botId'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/pull-requests'
     | '/schedules'
     | '/settings'
+    | '/setup'
     | '/skills'
     | '/usage'
     | '/bots/$botId'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/pull-requests'
     | '/schedules'
     | '/settings'
+    | '/setup'
     | '/skills'
     | '/usage'
     | '/bots/$botId'
@@ -219,6 +231,7 @@ export interface RootRouteChildren {
   PullRequestsRoute: typeof PullRequestsRoute
   SchedulesRoute: typeof SchedulesRoute
   SettingsRoute: typeof SettingsRoute
+  SetupRoute: typeof SetupRoute
   SkillsRoute: typeof SkillsRoute
   UsageRoute: typeof UsageRoute
   BotsBotIdRoute: typeof BotsBotIdRoute
@@ -287,6 +300,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/skills': {
@@ -359,6 +379,7 @@ const rootRouteChildren: RootRouteChildren = {
   PullRequestsRoute: PullRequestsRoute,
   SchedulesRoute: SchedulesRoute,
   SettingsRoute: SettingsRoute,
+  SetupRoute: SetupRoute,
   SkillsRoute: SkillsRoute,
   UsageRoute: UsageRoute,
   BotsBotIdRoute: BotsBotIdRoute,

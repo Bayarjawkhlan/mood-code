@@ -1,6 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import type { PluginNeeds } from '@/lib/ipc'
@@ -13,7 +12,6 @@ import { CommandRow } from './command-row'
 type NeedNoticeProps = { needs: PluginNeeds; pluginId: string; toolNames: string }
 
 export const NeedNotice = ({ needs, pluginId, toolNames }: NeedNoticeProps) => {
-  const navigate = useNavigate()
   const { t } = useLingui()
   const openPicker = usePlugins((state) => state.openPicker)
   const openDetail = usePlugins((state) => state.openDetail)
@@ -26,7 +24,7 @@ export const NeedNotice = ({ needs, pluginId, toolNames }: NeedNoticeProps) => {
   const handleRun = (command: string) => {
     openPicker(null)
     openDetail(null)
-    runCommand(t`Install ${name}`, command, navigate, pluginId)
+    runCommand(t`Install ${name}`, command, pluginId)
   }
 
   const info = NEEDS[needs]

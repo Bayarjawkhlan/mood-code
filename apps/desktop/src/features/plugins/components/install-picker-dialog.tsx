@@ -14,7 +14,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useTranslate } from '@/lib/i18n'
 import type { PluginInfo, PluginStatus, PluginToolInfo } from '@/lib/ipc'
 import { DESCRIPTIONS, NEEDS, ROLE_LABELS } from '../constants'
-import { downloadSize, isNeedMissing, needOf, toolsToDownload } from '../filter'
+import { chosenByDefault, downloadSize, isNeedMissing, needOf, toolsToDownload } from '../filter'
 import { usePlugins } from '../store'
 import { formatSize, installPlugin, refreshStatuses } from '../utils'
 import { NeedNotice } from './need-notice'
@@ -44,9 +44,7 @@ export const InstallPickerDialog = ({ plugin, onClose }: InstallPickerDialogProp
   const translate = useTranslate()
   const status = usePlugins((state) => state.statuses[plugin.id])
 
-  const [chosen, setChosen] = useState(() =>
-    plugin.tools.filter((tool) => tool.kind !== 'planned' && tool.size !== null).map((tool) => tool.id)
-  )
+  const [chosen, setChosen] = useState(() => chosenByDefault(plugin))
 
   useEffect(() => {
     void refreshStatuses([plugin.id])

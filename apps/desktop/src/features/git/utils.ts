@@ -82,6 +82,11 @@ export const refreshAll = (root: string) => {
   void useGit.getState().loadOverview(root)
 }
 
+// An action can end after the person went to another project, whose status must not give way to this one.
+const refreshIfShown = (root: string) => {
+  if (useGit.getState().root === root) refreshAll(root)
+}
+
 // The status changes after every file system event, and the ahead count and diff summary move with it.
 export const useGitOverview = (root: string | null) => {
   const status = useGit((state) => (root !== null && state.root === root ? state.status : null))
@@ -90,13 +95,32 @@ export const useGitOverview = (root: string | null) => {
   }, [root, status])
 }
 
+// `git add` or a commit in a terminal changes no file of the project. In a worktree Git keeps its own files elsewhere,
+// where nothing watches them, so coming back to the window asks again.
+export const useFollowGit = (root: string | null) => {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ask = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void useGit.getState().refresh(root), 300)
+    }
+    const unlisten = ipc.onGitChanged(ask)
+    window.addEventListener('focus', ask)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', ask)
+      void unlisten.then((stop) => stop())
+    }
+  }, [root])
+}
+
 const runFileAction = async (root: string, failure: string, action: () => Promise<void>) => {
   try {
     await action()
   } catch (error) {
     toast.error(failure, { description: errorText(error) })
   }
-  refreshAll(root)
+  refreshIfShown(root)
 }
 
 type CheckoutInfo = { branch: string | null; summary: GitDiffSummary | null }
@@ -173,7 +197,7 @@ export const discardPaths = (root: string, paths: Array<string>) =>
 type Step = (text: string) => void
 
 // One action at a time; its step text shows on its button, failures go to a toast.
-const runAction = async (root: string, action: GitAction, work: (step: Step) => Promise<void>) => {
+export const runAction = async (root: string, action: GitAction, work: (step: Step) => Promise<void>) => {
   const git = useGit.getState()
   if (git.busy) return
   git.setBusy({ action, step: null })
@@ -183,7 +207,7 @@ const runAction = async (root: string, action: GitAction, work: (step: Step) => 
     toast.error(firstLine(errorText(error)), { description: errorText(error) })
   } finally {
     useGit.getState().setBusy(null)
-    refreshAll(root)
+    refreshIfShown(root)
   }
 }
 

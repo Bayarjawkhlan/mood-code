@@ -13,6 +13,7 @@ import { useFiles } from '@/features/files/store'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
+import { useFollowGit } from '@/features/git/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { useSettings } from '@/features/settings/store'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
@@ -81,6 +82,8 @@ export const IdeWorkbench = () => {
       void unlisten.then((stop) => stop())
     }
   }, [rootPath, refreshFiles, refreshGit])
+
+  useFollowGit(rootPath)
 
   const handleOuterLayoutChanged = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
     const width = rightSidebarRef.current?.getSize().inPixels

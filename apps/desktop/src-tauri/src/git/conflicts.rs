@@ -12,7 +12,7 @@ use crate::git::source_control::GitProbe;
 
 // Where Git looks for a NUL to tell that a file is no text.
 const BINARY_PROBE: usize = 8000;
-const MARKER_SIZE: usize = 7;
+pub(super) const MARKER_SIZE: usize = 7;
 const SIZE_ATTRIBUTE: &str = "conflict-marker-size";
 // So that the names of many files fit on one command line.
 const ASKED_AT_ONCE: usize = 500;
@@ -30,7 +30,7 @@ pub enum ConflictKind {
 #[serde(rename_all = "camelCase")]
 pub struct Left {
     count: Option<usize>,
-    has_markers: bool,
+    pub(super) has_markers: bool,
     is_binary: bool,
     is_on_disk: bool,
 }
@@ -48,8 +48,8 @@ pub struct ConflictFile {
 // The names of the two sides. In a rebase Git calls the branch that is built on `ours`, and the own commits `theirs`.
 #[derive(Serialize, Debug, Default, PartialEq, Eq)]
 pub struct Sides {
-    ours: Option<String>,
-    theirs: Option<String>,
+    pub(super) ours: Option<String>,
+    pub(super) theirs: Option<String>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -59,7 +59,7 @@ pub struct Conflicts {
 }
 
 // The same rule as `scanConflicts` in the editor, on bytes, so it works in any encoding Git can merge.
-fn scan(mut text: impl BufRead, marker_size: usize) -> std::io::Result<Left> {
+pub(super) fn scan(mut text: impl BufRead, marker_size: usize) -> std::io::Result<Left> {
     let [first, middle, last] = b"<=>".map(|sign| vec![sign; marker_size]);
     let is_marker = |line: &[u8], marker: &[u8]| {
         line.strip_prefix(marker)
@@ -148,7 +148,7 @@ async fn name_of(root: &str, commit: &str) -> Option<String> {
     }
 }
 
-async fn sides(root: &str) -> Sides {
+pub(super) async fn sides(root: &str) -> Sides {
     let Some(dir) = line_of(root, &["rev-parse", "--absolute-git-dir"]).await else {
         return Sides::default();
     };
@@ -178,7 +178,7 @@ async fn sides(root: &str) -> Sides {
 }
 
 // Git writes markers of another size where `.gitattributes` asks for it, and seven signs for a size it cannot read.
-async fn marker_sizes(root: &str, paths: &[&str]) -> AppResult<HashMap<String, usize>> {
+pub(super) async fn marker_sizes(root: &str, paths: &[&str]) -> AppResult<HashMap<String, usize>> {
     let mut sizes = HashMap::new();
     for some in paths.chunks(ASKED_AT_ONCE) {
         let args = [&["check-attr", "-z", SIZE_ATTRIBUTE, "--"], some].concat();

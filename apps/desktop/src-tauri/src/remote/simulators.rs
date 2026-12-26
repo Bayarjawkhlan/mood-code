@@ -243,7 +243,7 @@ impl SimulatorWatches {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub fn count(&self) -> usize {
         self.lock().map_or(0, |watching| watching.watches.len())
     }

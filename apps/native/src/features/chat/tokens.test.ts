@@ -6,7 +6,7 @@ import { matchCommands, replaceToken, tokenAt } from './tokens'
 // The bar marks the cursor.
 const at = (marked: string) => {
   const cursor = marked.indexOf('|')
-  return { text: marked.replace('|', ''), cursor }
+  return { text: marked.slice(0, cursor) + marked.slice(cursor + 1), cursor }
 }
 
 const token = (marked: string) => {

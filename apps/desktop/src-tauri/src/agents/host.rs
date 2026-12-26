@@ -1254,13 +1254,13 @@ impl SessionHost {
 
     pub fn answer_approval(
         &self,
-        session_id: &str,
+        thread_id: &str,
         request_id: &str,
         decision: ApprovalDecision,
         reason: Option<&str>,
         by: Answerer<'_>,
     ) -> AppResult<()> {
-        let session = self.session(session_id)?;
+        let session = self.session(thread_id)?;
         // "For this thread" would last into the turns of the other people a bot's chat works for.
         let is_bot_chat = session
             .ledger
@@ -1282,7 +1282,7 @@ impl SessionHost {
         if let Some(rule) = remember {
             session.ledger.lock().allowed.push(rule);
         }
-        approval::log_answer(session_id, request_id, Some(decision), by);
+        approval::log_answer(thread_id, request_id, Some(decision), by);
         session.sink.emit(SessionEvent::ApprovalResolved {
             request_id: request_id.to_string(),
             decision: Some(decision),
@@ -2123,7 +2123,7 @@ pub async fn session_set_options(
 #[tauri::command]
 pub async fn agent_answer_approval(
     host: State<'_, SessionHost>,
-    session_id: String,
+    thread_id: String,
     request_id: String,
     decision: ApprovalDecision,
     reason: Option<String>,
@@ -2133,7 +2133,7 @@ pub async fn agent_answer_approval(
     let by = device_id
         .as_deref()
         .map_or(Answerer::Window, Answerer::Device);
-    host.answer_approval(&session_id, &request_id, decision, reason.as_deref(), by)
+    host.answer_approval(&thread_id, &request_id, decision, reason.as_deref(), by)
 }
 
 #[tauri::command]

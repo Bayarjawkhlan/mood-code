@@ -2963,12 +2963,12 @@ export const ipc = {
     invoke<void>('session_set_options', { sessionId, options }),
   // `deviceId`: the paired device that answered, or null for this window.
   agentAnswerApproval: (
-    sessionId: string,
+    threadId: string,
     requestId: string,
     decision: ApprovalDecision,
     reason: string | null,
     deviceId: string | null
-  ) => invoke<void>('agent_answer_approval', { sessionId, requestId, decision, reason, deviceId }),
+  ) => invoke<void>('agent_answer_approval', { threadId, requestId, decision, reason, deviceId }),
   agentAnswerQuestion: (sessionId: string, requestId: string, answers: Array<string> | null) =>
     invoke<void>('agent_answer_question', { sessionId, requestId, answers }),
   agentInspectPaths: (paths: Array<string>) => invoke<Array<AttachedPath>>('agent_inspect_paths', { paths }),

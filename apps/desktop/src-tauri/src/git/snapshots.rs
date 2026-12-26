@@ -1242,6 +1242,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     fn added_with_git(root: &Path) -> String {
         let dir = tempfile::tempdir().unwrap();
         let index = dir.path().join("index");

@@ -1283,6 +1283,7 @@ esac"#,
             Tools::in_dir(self.dir.path())
         }
 
+        #[cfg(target_os = "macos")]
         pub(crate) fn shut_down(&self) {
             let json = self.dir.path().join("simctl.json");
             let list = std::fs::read_to_string(&json).unwrap();
@@ -1290,6 +1291,7 @@ esac"#,
             std::fs::write(&json, list).unwrap();
         }
 
+        #[cfg(target_os = "macos")]
         pub(crate) fn boot(&self) {
             std::fs::write(self.dir.path().join("simctl.json"), SIMCTL).unwrap();
         }

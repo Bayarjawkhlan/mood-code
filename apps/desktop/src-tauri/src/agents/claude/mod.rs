@@ -714,6 +714,7 @@ for line in sys.stdin:
         }
     }
 
+    #[cfg(unix)]
     const FAKE_WITH_TASKS: &str = r#"
 import json, os, sys
 for line in sys.stdin:
@@ -723,6 +724,7 @@ for line in sys.stdin:
         "request_id": message["request_id"], "response": {}}}), flush=True)
 "#;
 
+    #[cfg(unix)]
     pub async fn fake_process(dir: &Path, stream_line: &str) -> ClaudeProcess {
         let script = dir.join("fake_with_tasks.py");
         std::fs::write(&script, FAKE_WITH_TASKS).unwrap();

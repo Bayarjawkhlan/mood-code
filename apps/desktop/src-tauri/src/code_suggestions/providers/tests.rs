@@ -79,14 +79,9 @@ fn no_request_has_a_field_that_newer_models_refuse() {
 
 #[test]
 fn a_model_that_fills_gaps_gets_the_text_around_the_cursor_apart() {
-    for (provider, model) in [
-        (Provider::Mistral, "codestral-latest"),
-        (Provider::Ollama, "qwen2.5-coder"),
-    ] {
-        let body = body_of(&setup(provider, model, None));
-        assert_eq!(body["prompt"], "return ");
-        assert_eq!(body["suffix"], "\n}");
-    }
+    let fill = body_of(&setup(Provider::Ollama, "qwen2.5-coder", None));
+    assert_eq!(fill["prompt"], "return ");
+    assert_eq!(fill["suffix"], "\n}");
     let chat = body_of(&setup(Provider::Mistral, "mistral-small-latest", None));
     assert!(
         chat["messages"][1]["content"]
@@ -169,14 +164,15 @@ fn a_refusal_keeps_the_reason_and_never_the_key() {
 }
 
 #[test]
-fn models_are_listed_once_and_those_that_fill_gaps_come_first() {
+fn models_are_listed_once_and_without_codestral() {
     let mistral = json!({ "data": [
         { "id": "chat", "capabilities": { "completion_chat": true, "completion_fim": false } },
         { "id": "embed", "capabilities": { "completion_chat": false } },
-        { "id": "code", "capabilities": { "completion_chat": true, "completion_fim": true } },
-        { "id": "code", "capabilities": { "completion_fim": true } },
+        { "id": "chat", "capabilities": { "completion_chat": true } },
+        { "id": "codestral-latest", "capabilities": { "completion_chat": true, "completion_fim": true } },
+        { "id": "code", "capabilities": { "completion_chat": true } },
     ] });
-    assert_eq!(model_names(Provider::Mistral, &mistral), ["code", "chat"]);
+    assert_eq!(model_names(Provider::Mistral, &mistral), ["chat", "code"]);
     let ollama = json!({ "models": [{ "name": "qwen2.5-coder:7b" }] });
     assert_eq!(model_names(Provider::Ollama, &ollama), ["qwen2.5-coder:7b"]);
     assert!(model_names(Provider::Openai, &json!({ "data": null })).is_empty());

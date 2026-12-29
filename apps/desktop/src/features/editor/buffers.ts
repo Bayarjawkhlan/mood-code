@@ -24,6 +24,7 @@ import {
   saveDocument
 } from '@/features/language-server/utils'
 import { stickyScroll } from '@/features/navigation/sticky-scroll'
+import { showCode } from '@/features/previews/view-mode'
 import { useSettings } from '@/features/settings/store'
 import { projectRootOf } from '@/features/workspace/project-root'
 import { useWorkspace } from '@/features/workspace/store'
@@ -159,7 +160,12 @@ type ChangeListener = (docId: string, changes: ChangeSet, after: Text, before: T
 const changeListeners = new Set<ChangeListener>()
 
 // Once per change of a file, however many views show it.
-export const onDocChange = (listener: ChangeListener) => void changeListeners.add(listener)
+export const onDocChange = (listener: ChangeListener) => {
+  changeListeners.add(listener)
+  return () => {
+    changeListeners.delete(listener)
+  }
+}
 
 const docChanged = (docId: string, changes: ChangeSet, after: Text, before: Text) => {
   changeDocument(docId, changes, after)
@@ -834,8 +840,10 @@ const stopComparing = (docId: string) => setComparing(docId, false)
 
 export const toggleComparing = (docId: string) => {
   const mine = currentDoc(docId)
-  const theirs = fileOf(docId)?.theirs
+  const file = fileOf(docId)
+  const theirs = file?.theirs
   const isComparing = diskChangeOf(docId)?.isComparing !== true
+  if (file) showCode(file.path)
   setComparing(docId, isComparing)
   const view = buffers.get(docId)?.slots.get(useEditor.getState().focusedGroupId)?.view
   const first = isComparing && mine && theirs ? lineChanges(mine, theirs.doc)[0] : undefined
@@ -1147,6 +1155,8 @@ export const goToLine = (path: string, groupId: string, line: number, column: nu
 }
 
 export const revealInFile = (path: string, reveal: EditorReveal, options?: { isPreview?: boolean }) => {
+  // A line only means something in the text.
+  showCode(path)
   useEditor.getState().openFile(path, options)
   const view = buffers.get(path)?.slots.get(useEditor.getState().focusedGroupId)?.view
   if (view) applyReveal(view, reveal)

@@ -2,14 +2,15 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { ExcerptsEditor } from '@/features/excerpts/components/excerpts-editor'
+import { ViewSwitch } from '@/features/previews/components/view-switch'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { CodeIcon } from 'lucide-react'
 import { useEditor } from '../store'
-import { CodeEditor } from './code-editor'
 import { DiffEditor } from './diff-editor'
 import { DiskChangeBar } from './disk-change-bar'
 import { EditorTab } from './editor-tab'
+import { FileTabView } from './file-tab-view'
 
 type EditorGroupProps = { groupId: string }
 
@@ -63,6 +64,7 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
             ))}
             <div className='min-w-4 flex-1 border-b' />
           </div>
+          {activeTab?.kind === 'file' ? <ViewSwitch path={activeTab.path} /> : null}
         </div>
       ) : null}
       {activeTab ? <DiskChangeBar key={`disk ${activeTab.id}`} groupId={groupId} tabId={activeTab.id} /> : null}
@@ -71,7 +73,7 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
       ) : activeTab?.kind === 'excerpts' ? (
         <ExcerptsEditor key={activeTab.id} groupId={groupId} tabId={activeTab.id} />
       ) : activeTab ? (
-        <CodeEditor groupId={groupId} path={activeTab.path} />
+        <FileTabView groupId={groupId} path={activeTab.path} />
       ) : (
         <Empty className='flex-1'>
           <EmptyHeader>

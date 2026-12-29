@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ChatItem, ToolItem } from '@/features/workspace/types'
 import { HTML_SANDBOX, MAX_PREVIEW_CARDS, PREVIEW_KINDS } from './constants'
 import {
+  fileViewOf,
+  hasBothViews,
   isThreadPage,
   markdownTitle,
   mentionedPaths,
@@ -163,4 +165,29 @@ describe('HTML_SANDBOX', () => {
 
 it('shows only HTML as a page of the thread', () => {
   expect(PREVIEW_KINDS.filter(isThreadPage)).toEqual(['html'])
+})
+
+describe('fileViewOf', () => {
+  it('opens a file rendered until the user picks something else for its kind', () => {
+    expect(fileViewOf('/a/README.md', undefined, {})).toBe('rendered')
+    expect(fileViewOf('/a/README.md', undefined, { markdown: 'code' })).toBe('code')
+    expect(fileViewOf('/a/index.html', undefined, { markdown: 'code' })).toBe('rendered')
+  })
+
+  it('lets the choice for one file win', () => {
+    expect(fileViewOf('/a/README.md', 'code', { markdown: 'rendered' })).toBe('code')
+  })
+
+  it('never leaves a picture without its picture, or source code without its code', () => {
+    expect(fileViewOf('/a/logo.png', 'code', { image: 'code' })).toBe('rendered')
+    expect(fileViewOf('/a/main.ts', 'rendered', {})).toBe('code')
+  })
+})
+
+describe('hasBothViews', () => {
+  it('is true for files that are text and can be drawn', () => {
+    const paths = ['a.md', 'a.html', 'a.svg', 'a.csv', 'a.ipynb', 'a.mmd', 'a.gltf', 'a.obj']
+    expect(paths.filter((path) => !hasBothViews(path))).toEqual([])
+    expect(['a.glb', 'a.stl', 'a.png', 'a.db', 'a.ts', 'csv', '.md'].filter(hasBothViews)).toEqual([])
+  })
 })

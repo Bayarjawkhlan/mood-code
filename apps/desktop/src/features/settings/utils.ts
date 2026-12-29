@@ -5,6 +5,8 @@ import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter
 import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
+import { FILE_VIEWS, PREVIEW_KINDS } from '@/features/previews/constants'
+import type { FileView, PreviewKind } from '@/features/previews/types'
 import { parseSidebarItems } from '@/features/sidebar/nav'
 import { parseCardLines, parseRowLayout } from '@/features/sidebar/row-layout'
 import { parseUserSnippets } from '@/features/snippets/library'
@@ -255,6 +257,16 @@ const parseProjectChecks = (raw: unknown): Record<string, boolean> =>
       )
     : {}
 
+const parseFileViews = (raw: unknown): Partial<Record<PreviewKind, FileView>> =>
+  isRecord(raw)
+    ? Object.fromEntries(
+        PREVIEW_KINDS.flatMap((kind) => {
+          const view = FILE_VIEWS.find((known) => known === raw[kind])
+          return view ? [[kind, view]] : []
+        })
+      )
+    : {}
+
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls, htmlPages } =
     DEFAULT_SETTINGS
@@ -333,6 +345,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     codeSuggestionProvider: parseSuggestionProvider(stored.codeSuggestionProvider),
     codeSuggestionSetups: parseSuggestionSetups(stored.codeSuggestionSetups),
     projectChecks: parseProjectChecks(stored.projectChecks),
+    fileViews: parseFileViews(stored.fileViews),
     scmProviders: parseScmProviders(stored.scmProviders),
     sidebarItems: parseSidebarItems(stored.sidebarItems),
     rowLayout: parseRowLayout(stored.rowLayout),

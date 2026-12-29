@@ -90,7 +90,24 @@ export type FileWrite = { type: 'written'; version: string } | { type: 'changed'
 export type ResolvedPath = { path: string; isDir: boolean }
 
 // `title` is an HTML page's `<title>`; `text` is sent for Markdown files only.
-export type PreviewInfo = { size: number; modifiedMs: number; title: string | null; text: string | null }
+export type PreviewInfo = {
+  size: number
+  isTooLarge: boolean
+  modifiedMs: number
+  title: string | null
+  text: string | null
+}
+export type DatabaseTable = { name: string; columns: Array<string> }
+export type DatabaseRowsQuery = {
+  table: string
+  offset: number
+  limit: number
+  search: string
+  sortColumn: string | null
+  isDescending: boolean
+}
+// `total` is null when counting takes too long.
+export type DatabaseRows = { rows: Array<Array<string | null>>; hasMore: boolean; total: number | null }
 // `to` equals `from` when a move had nothing to do: the item was already in that folder.
 export type MovedPath = { from: string; to: string }
 // `path` is relative to the project folder, with `/` separators.
@@ -2923,6 +2940,11 @@ export const ipc = {
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   // `root` is the thread's folder: only files inside it are read, served to previews or opened.
   previewRead: (root: string, path: string) => invoke<PreviewInfo>('preview_read', { root, path }),
+  previewFile: (path: string) => invoke<PreviewInfo>('preview_file', { path }),
+  previewDraft: (path: string, text: string | null) => invoke<void>('preview_draft', { path, text }),
+  previewAllowNetwork: (path: string) => invoke<string>('preview_allow_network', { path }),
+  previewTables: (path: string) => invoke<Array<DatabaseTable>>('preview_tables', { path }),
+  previewRows: (path: string, query: DatabaseRowsQuery) => invoke<DatabaseRows>('preview_rows', { path, query }),
   previewOpen: (root: string, path: string) => invoke<void>('preview_open', { root, path }),
   previewExport: (root: string, path: string, destination: string) =>
     invoke<void>('preview_export', { root, path, destination }),

@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { useEditor } from '@/features/editor/store'
 import { baseName } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
+import { showCode } from '@/features/previews/view-mode'
 import { openPage } from '@/features/shell/utils'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -43,6 +44,7 @@ export const HubEditor = ({ meta, actions, menu, body }: HubEditorProps) => {
   const handleOpenInEditor = (path: string) =>
     guardLeave(() => {
       openPage('workspace', navigate)
+      showCode(path)
       useEditor.getState().openFile(path)
     })
 

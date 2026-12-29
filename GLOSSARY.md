@@ -305,6 +305,13 @@ splits hold threads, editor groups hold files.
 **Preview tab**: an editor tab in italics for a file opened with one click; the next file opened that way takes its
 place. Each editor group has at most one, and it is never unsaved.
 
+**Rendered view**: a file shown as what it is in its editor tab: the page, the table, the picture, the 3D model. The
+switch in the tab row calls it **Preview**. Avoid: preview tab, which is the tab in italics.
+
+**Code view**: the same file as text in the editor. The switch calls it **Code**. Avoid: source view, raw view.
+
+**Preview card**: a file a turn made, shown small at the end of that turn. Its Open button opens the editor tab.
+
 **Pinned tab**: an editor tab kept left of the others that only its own Unpin or Close removes.
 
 **Problem**: an error or a warning in a file, from a language server, a linter or **Check the project**. Listed in the

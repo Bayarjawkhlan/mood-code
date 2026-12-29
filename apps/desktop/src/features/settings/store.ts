@@ -191,7 +191,8 @@ export const DEFAULT_SETTINGS: Settings = {
   agentsUseSimulators: true,
   autoCheckUpdates: true,
   skippedUpdateVersion: '',
-  projectChecks: {}
+  projectChecks: {},
+  fileViews: {}
 }
 
 type SettingsStore = Settings & {

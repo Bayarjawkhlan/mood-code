@@ -251,6 +251,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'hiddenTabs':
     case 'skippedUpdateVersion':
     case 'projectChecks':
+    case 'fileViews':
     case 'lastMergeMethod':
       return null
     case 'autoSettleDays':

@@ -16,6 +16,7 @@ export const NOT_SETTINGS: ReadonlyArray<SettingsField> = [
   'snippets',
   'skippedUpdateVersion',
   'projectChecks',
+  'fileViews',
   'lastMergeMethod'
 ]
 

@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { SavedSetups } from '@/features/code-suggestions/types'
 import type { NotificationSound } from '@/features/notifications/types'
+import type { FileView, PreviewKind } from '@/features/previews/types'
 import type { CardLinePref, RowLayout } from '@/features/sidebar/row-layout'
 import type { SidebarItemPref } from '@/features/sidebar/types'
 import type { UserSnippet } from '@/features/snippets/types'
@@ -337,6 +338,8 @@ export type Settings = {
   skippedUpdateVersion: string
   // By project folder: whether the user lets its own compilers and build scripts run.
   projectChecks: Record<string, boolean>
+  // By kind of file: how the user last looked at one in the editor.
+  fileViews: Partial<Record<PreviewKind, FileView>>
 }
 
 export type SettingsField = keyof Settings

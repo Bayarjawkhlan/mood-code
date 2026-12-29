@@ -415,9 +415,9 @@ msgstr "{0, plural, one {Could not remove the worktree} other {Could not remove 
 #. placeholder {0}: settings.autoSettleDays
 #. placeholder {0}: settings.worktreeInactiveDays
 #. placeholder {0}: settings.worktreeSettledDays
-#: src/features/settings/components/setting-control.tsx:275
-#: src/features/settings/components/setting-control.tsx:296
-#: src/features/settings/components/setting-control.tsx:317
+#: src/features/settings/components/setting-control.tsx:276
+#: src/features/settings/components/setting-control.tsx:297
+#: src/features/settings/components/setting-control.tsx:318
 msgid "{0, plural, one {day} other {days}}"
 msgstr "{0, plural, one {day} other {days}}"
 
@@ -442,7 +442,7 @@ msgid "{0, plural, one {Imported # paused automation} other {Imported # paused a
 msgstr "{0, plural, one {Imported # paused automation} other {Imported # paused automations}}"
 
 #. placeholder {0}: settings.subThreadDepth
-#: src/features/settings/components/setting-control.tsx:356
+#: src/features/settings/components/setting-control.tsx:357
 msgid "{0, plural, one {level} other {levels}}"
 msgstr "{0, plural, one {level} other {levels}}"
 
@@ -533,7 +533,7 @@ msgid "{0, plural, other {Wave {wave} also waits for # open jobs that need you.}
 msgstr "{0, plural, other {Wave {wave} also waits for # open jobs that need you.}}"
 
 #. placeholder {0}: translate(option.label)
-#: src/features/settings/components/setting-control.tsx:660
+#: src/features/settings/components/setting-control.tsx:661
 msgid "{0} (default)"
 msgstr "{0} (default)"
 
@@ -971,6 +971,10 @@ msgstr "{count, plural, one {# plugin} other {# plugins}}"
 msgid "{count, plural, one {# report waits for {name}. Your own messages leave it out.} other {# reports wait for {name}. Your own messages leave them out.}}"
 msgstr "{count, plural, one {# report waits for {name}. Your own messages leave it out.} other {# reports wait for {name}. Your own messages leave them out.}}"
 
+#: src/features/previews/labels.ts:13
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr "{count, plural, one {# row} other {# rows}}"
+
 #: src/features/usage/components/spend-view.tsx:53
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, one {# session} other {# sessions}}"
@@ -1006,6 +1010,10 @@ msgstr "{count, plural, one {# thread needs you or is unread} other {# threads n
 #: src/features/sidebar/components/branch-row.tsx:112
 msgid "{count, plural, one {# thread} other {# threads}}"
 msgstr "{count, plural, one {# thread} other {# threads}}"
+
+#: src/features/previews/labels.ts:26
+msgid "{count, plural, one {# triangle} other {# triangles}}"
+msgstr "{count, plural, one {# triangle} other {# triangles}}"
 
 #: src/features/schedules/labels.ts:227
 msgid "{count, plural, one {# try} other {# tries}}"
@@ -1056,6 +1064,10 @@ msgstr "{count, plural, one {Approve # change} other {Approve # changes}}"
 msgid "{count, plural, one {At least # ignored file would be lost} other {At least # ignored files would be lost}}"
 msgstr "{count, plural, one {At least # ignored file would be lost} other {At least # ignored files would be lost}}"
 
+#: src/features/previews/labels.ts:14
+msgid "{count, plural, one {At least # row} other {At least # rows}}"
+msgstr "{count, plural, one {At least # row} other {At least # rows}}"
+
 #: src/features/threads/tool-runs.ts:239
 msgid "{count, plural, one {changed # file} other {changed # files}}"
 msgstr "{count, plural, one {changed # file} other {changed # files}}"
@@ -1079,6 +1091,10 @@ msgstr "{count, plural, one {fetched # page} other {fetched # pages}}"
 #: src/features/threads/tool-runs.ts:273
 msgid "{count, plural, one {fetching # page} other {fetching # pages}}"
 msgstr "{count, plural, one {fetching # page} other {fetching # pages}}"
+
+#: src/features/previews/labels.ts:16
+msgid "{count, plural, one {First # row of a longer file} other {First # rows of a longer file}}"
+msgstr "{count, plural, one {First # row of a longer file} other {First # rows of a longer file}}"
 
 #: src/features/skills/components/install-dialog.tsx:175
 msgid "{count, plural, one {Install # skill} other {Install # skills}}"
@@ -1730,7 +1746,7 @@ msgstr "{MAX_QUEUED_EVENTS, plural, one {# run was already waiting} other {# run
 msgid "{MAX_SCHEDULES, plural, one {There can be # automation} other {There can be # automations}}"
 msgstr "{MAX_SCHEDULES, plural, one {There can be # automation} other {There can be # automations}}"
 
-#: src/features/settings/utils.ts:198
+#: src/features/settings/utils.ts:200
 msgid "{megabytes} MB"
 msgstr "{megabytes} MB"
 
@@ -1795,7 +1811,7 @@ msgstr "{moreProblems, plural, one {# more problem} other {# more problems}}"
 msgid "{name} — IDE"
 msgstr "{name} — IDE"
 
-#: src/features/editor/utils.ts:59
+#: src/features/editor/utils.ts:60
 msgid "{name} ({other})"
 msgstr "{name} ({other})"
 
@@ -1807,7 +1823,7 @@ msgstr "{name} ({reason})"
 msgid "{name} (copy)"
 msgstr "{name} (copy)"
 
-#: src/features/editor/utils.ts:59
+#: src/features/editor/utils.ts:60
 msgid "{name} (diff)"
 msgstr "{name} (diff)"
 
@@ -1924,7 +1940,7 @@ msgstr "{name} has changed"
 msgid "{name} has no fast mode."
 msgstr "{name} has no fast mode."
 
-#: src/features/git-editor/solving.ts:130
+#: src/features/git-editor/solving.ts:132
 #: src/features/git-editor/unfinished.ts:33
 msgid "{name} has unsaved text. Save it first."
 msgstr "{name} has unsaved text. Save it first."
@@ -2010,7 +2026,7 @@ msgstr "{name} is open"
 msgid "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 msgstr "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 
-#: src/features/editor/buffers.ts:474
+#: src/features/editor/buffers.ts:480
 msgid "{name} is read only"
 msgstr "{name} is read only"
 
@@ -2048,7 +2064,7 @@ msgstr "{name} plugin is installed"
 msgid "{name} refused the request."
 msgstr "{name} refused the request."
 
-#: src/features/git-editor/solving.ts:104
+#: src/features/git-editor/solving.ts:106
 msgid "{name} still has conflict lines, such as <<<<<<< or >>>>>>>."
 msgstr "{name} still has conflict lines, such as <<<<<<< or >>>>>>>."
 
@@ -2227,15 +2243,15 @@ msgstr "{partial} already downloaded"
 msgid "{passed} of {total} passed"
 msgstr "{passed} of {total} passed"
 
-#: src/features/editor/utils.ts:68
+#: src/features/editor/utils.ts:69
 msgid "{path} (changes in {label})"
 msgstr "{path} (changes in {label})"
 
-#: src/features/editor/utils.ts:71
+#: src/features/editor/utils.ts:72
 msgid "{path} (changes since HEAD)"
 msgstr "{path} (changes since HEAD)"
 
-#: src/features/editor/utils.ts:71
+#: src/features/editor/utils.ts:72
 msgid "{path} (compared with {other})"
 msgstr "{path} (compared with {other})"
 
@@ -3319,7 +3335,7 @@ msgstr "↑↓ to pick"
 msgid "+{extra} more"
 msgstr "+{extra} more"
 
-#: src/features/editor/components/editor-group.tsx:86
+#: src/features/editor/components/editor-group.tsx:88
 msgid "<0/> to open a file"
 msgstr "<0/> to open a file"
 
@@ -3422,6 +3438,10 @@ msgstr "30 seconds"
 #: src/features/bots/templates/personal.ts:102
 msgid "31 new mails, 2 need you. Maria signs if the start moves to 1 July, and needs a yes by Friday."
 msgstr "31 new mails, 2 need you. Maria signs if the start moves to 1 July, and needs a yes by Friday."
+
+#: src/features/previews/utils.ts:55
+msgid "3D model"
+msgstr "3D model"
 
 #: src/features/bots/templates/support.ts:35
 msgid "4 questions are open. Maria has been blocked for 3 days: “disk full” during the update."
@@ -3673,7 +3693,7 @@ msgstr "A Markdown vault your agents keep"
 msgid "A merge, a rebase or something like it is half done in {folder}"
 msgstr "A merge, a rebase or something like it is half done in {folder}"
 
-#: src/features/files/utils.ts:225
+#: src/features/files/utils.ts:226
 msgid "A name cannot contain a slash."
 msgstr "A name cannot contain a slash."
 
@@ -4241,7 +4261,7 @@ msgstr "Add jobs from Linear issues, and let bots start from a label or a mentio
 msgid "Add MCP server"
 msgstr "Add MCP server"
 
-#: src/features/editor/utils.ts:488
+#: src/features/editor/utils.ts:492
 msgid "Add next occurrence"
 msgstr "Add next occurrence"
 
@@ -4811,6 +4831,7 @@ msgstr "All triggers"
 msgid "All worktrees"
 msgstr "All worktrees"
 
+#: src/features/previews/components/html-view.tsx:67
 #: src/features/remote/components/pair-dialog.tsx:168
 msgid "Allow"
 msgstr "Allow"
@@ -5505,6 +5526,10 @@ msgstr "Attach folders"
 #: src/features/composer/components/image-thumbnails.tsx:20
 msgid "Attached images"
 msgstr "Attached images"
+
+#: src/features/previews/utils.ts:53
+msgid "Audio"
+msgstr "Audio"
 
 #: src/features/models/utils.ts:210
 msgid "Authenticated"
@@ -6264,11 +6289,11 @@ msgstr "Cancel the revert?"
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: src/features/files/utils.ts:293
+#: src/features/files/utils.ts:297
 msgid "Cannot copy {name} into itself."
 msgstr "Cannot copy {name} into itself."
 
-#: src/features/files/utils.ts:293
+#: src/features/files/utils.ts:297
 msgid "Cannot move {name} into itself."
 msgstr "Cannot move {name} into itself."
 
@@ -6312,7 +6337,7 @@ msgstr "Change {number} of {count}"
 msgid "Change after this turn"
 msgstr "Change after this turn"
 
-#: src/features/editor/utils.ts:480
+#: src/features/editor/utils.ts:484
 msgid "Change encoding"
 msgstr "Change encoding"
 
@@ -6325,7 +6350,7 @@ msgstr "Change files in the run’s folder"
 msgid "Change image…"
 msgstr "Change image…"
 
-#: src/features/editor/utils.ts:478
+#: src/features/editor/utils.ts:482
 msgid "Change indentation"
 msgstr "Change indentation"
 
@@ -6341,11 +6366,11 @@ msgstr "Change its other settings in Mood Code on {computer}."
 msgid "Change its other settings in Mood Code on that computer."
 msgstr "Change its other settings in Mood Code on that computer."
 
-#: src/features/editor/utils.ts:481
+#: src/features/editor/utils.ts:485
 msgid "Change language"
 msgstr "Change language"
 
-#: src/features/editor/utils.ts:479
+#: src/features/editor/utils.ts:483
 msgid "Change line endings"
 msgstr "Change line endings"
 
@@ -6926,7 +6951,7 @@ msgstr "Choose a thread"
 msgid "Choose another folder…"
 msgstr "Choose another folder…"
 
-#: src/features/files/utils.ts:226
+#: src/features/files/utils.ts:227
 msgid "Choose another name."
 msgstr "Choose another name."
 
@@ -7158,7 +7183,7 @@ msgstr "Close a split, the right panel or the right sidebar to add another."
 msgid "Close All"
 msgstr "Close All"
 
-#: src/features/editor/utils.ts:413
+#: src/features/editor/utils.ts:414
 msgid "Close all tabs"
 msgstr "Close all tabs"
 
@@ -7175,7 +7200,7 @@ msgstr "Close issue"
 msgid "Close it, keeps its work"
 msgstr "Close it, keeps its work"
 
-#: src/features/editor/utils.ts:410
+#: src/features/editor/utils.ts:411
 msgid "Close other tabs"
 msgstr "Close other tabs"
 
@@ -7193,7 +7218,7 @@ msgstr "Close pull request"
 msgid "Close Saved"
 msgstr "Close Saved"
 
-#: src/features/editor/utils.ts:412
+#: src/features/editor/utils.ts:413
 msgid "Close saved tabs"
 msgstr "Close saved tabs"
 
@@ -7214,7 +7239,7 @@ msgid "Close Split"
 msgstr "Close Split"
 
 #: src/features/editor/components/editor-tab.tsx:78
-#: src/features/editor/utils.ts:402
+#: src/features/editor/utils.ts:403
 msgid "Close tab"
 msgstr "Close tab"
 
@@ -7307,6 +7332,7 @@ msgstr "CMD"
 msgid "co-authored-by coauthor attribution trailer generated with claude codex copilot cursor"
 msgstr "co-authored-by coauthor attribution trailer generated with claude codex copilot cursor"
 
+#: src/features/previews/components/view-switch.tsx:31
 #: src/features/pull-requests/components/pr-detail.tsx:169
 #: src/features/workspace/constants.ts:89
 msgid "Code"
@@ -7418,6 +7444,10 @@ msgstr "Colours for the app, the editor and the terminal."
 #: src/features/settings/constants.ts:1327
 msgid "Colours for the whole app: panels, editor, chat code and terminal."
 msgstr "Colours for the whole app: panels, editor, chat code and terminal."
+
+#: src/features/previews/labels.ts:18
+msgid "Column {number}"
+msgstr "Column {number}"
 
 #: src/features/bots/components/plugin-bot-detail.tsx:42
 #: src/features/bots/components/template-detail.tsx:81
@@ -7875,7 +7905,7 @@ msgctxt "key"
 msgid "Control"
 msgstr "Control"
 
-#: src/features/settings/components/setting-control.tsx:493
+#: src/features/settings/components/setting-control.tsx:494
 msgid "Conventional commits, e.g. feat(ui): …"
 msgstr "Conventional commits, e.g. feat(ui): …"
 
@@ -8001,7 +8031,7 @@ msgstr "Copy command"
 msgid "Copy error"
 msgstr "Copy error"
 
-#: src/features/files/utils.ts:435
+#: src/features/files/utils.ts:439
 msgid "Copy file"
 msgstr "Copy file"
 
@@ -8013,7 +8043,7 @@ msgstr "Copy from Agent Hub"
 msgid "Copy from Agent Hub…"
 msgstr "Copy from Agent Hub…"
 
-#: src/features/editor/utils.ts:485
+#: src/features/editor/utils.ts:489
 msgid "Copy line down"
 msgstr "Copy line down"
 
@@ -8021,7 +8051,7 @@ msgstr "Copy line down"
 msgid "Copy Line Down"
 msgstr "Copy Line Down"
 
-#: src/features/editor/utils.ts:484
+#: src/features/editor/utils.ts:488
 msgid "Copy line up"
 msgstr "Copy line up"
 
@@ -8043,10 +8073,10 @@ msgstr "Copy my text"
 msgid "Copy on select"
 msgstr "Copy on select"
 
-#: src/features/agent-hub/components/hub-editor.tsx:77
-#: src/features/agent-hub/components/hub-editor.tsx:81
-#: src/features/editor/utils.ts:418
-#: src/features/files/utils.ts:437
+#: src/features/agent-hub/components/hub-editor.tsx:79
+#: src/features/agent-hub/components/hub-editor.tsx:83
+#: src/features/editor/utils.ts:422
+#: src/features/files/utils.ts:441
 #: src/features/sidebar/components/thread-context-menu.tsx:138
 #: src/features/threads/components/thread-actions-menu.tsx:125
 #: src/features/threads/components/thread-actions-menu.tsx:128
@@ -8064,8 +8094,8 @@ msgstr "Copy Path"
 msgid "Copy prompt"
 msgstr "Copy prompt"
 
-#: src/features/editor/utils.ts:419
-#: src/features/files/utils.ts:438
+#: src/features/editor/utils.ts:423
+#: src/features/files/utils.ts:442
 msgid "Copy relative path"
 msgstr "Copy relative path"
 
@@ -8164,6 +8194,10 @@ msgstr "Could not add the provider"
 #: src/features/bots/setup.ts:155
 msgid "Could not add the skill"
 msgstr "Could not add the skill"
+
+#: src/features/previews/components/html-view.tsx:49
+msgid "Could not allow web content: {reason}"
+msgstr "Could not allow web content: {reason}"
 
 #: src/features/remote/utils.ts:1482
 msgid "Could not answer the phone"
@@ -8291,7 +8325,7 @@ msgid "Could not copy: {0}"
 msgstr "Could not copy: {0}"
 
 #: src/features/activity/utils.ts:93
-#: src/features/editor/utils.ts:92
+#: src/features/editor/utils.ts:93
 #: src/features/language-server/components/hover-card.tsx:85
 msgid "Could not copy: {reason}"
 msgstr "Could not copy: {reason}"
@@ -8362,6 +8396,10 @@ msgstr "Could not download {name}"
 msgid "Could not download the speech model"
 msgstr "Could not download the speech model"
 
+#: src/features/previews/labels.ts:31
+msgid "Could not draw the diagram: {reason}"
+msgstr "Could not draw the diagram: {reason}"
+
 #: src/features/schedules/utils.ts:570
 msgid "Could not duplicate the automation: {detail}"
 msgstr "Could not duplicate the automation: {detail}"
@@ -8374,7 +8412,7 @@ msgstr "Could not erase {name}"
 msgid "Could not export {name}"
 msgstr "Could not export {name}"
 
-#: src/features/previews/utils.ts:74
+#: src/features/previews/utils.ts:97
 msgid "Could not export {name}: {message}"
 msgstr "Could not export {name}: {message}"
 
@@ -8469,7 +8507,7 @@ msgstr "Could not move the folder back"
 msgid "Could not move the note: {reason}"
 msgstr "Could not move the note: {reason}"
 
-#: src/features/files/utils.ts:360
+#: src/features/files/utils.ts:364
 msgid "Could not move to the Trash: {reason}"
 msgstr "Could not move to the Trash: {reason}"
 
@@ -8478,7 +8516,7 @@ msgstr "Could not move to the Trash: {reason}"
 msgid "Could not open {name}"
 msgstr "Could not open {name}"
 
-#: src/features/previews/utils.ts:55
+#: src/features/previews/utils.ts:78
 msgid "Could not open {name}: {message}"
 msgstr "Could not open {name}: {message}"
 
@@ -8545,8 +8583,8 @@ msgstr "Could not open the project's notes: {reason}"
 msgid "Could not open the system settings"
 msgstr "Could not open the system settings"
 
-#: src/features/editor/utils.ts:104
-#: src/features/files/utils.ts:312
+#: src/features/editor/utils.ts:105
+#: src/features/files/utils.ts:316
 #: src/features/terminal/utils.ts:398
 msgid "Could not paste: {reason}"
 msgstr "Could not paste: {reason}"
@@ -8579,6 +8617,10 @@ msgstr "Could not quit: {reason}"
 #: src/features/user-plugins/utils.ts:248
 msgid "Could not read {name}"
 msgstr "Could not read {name}"
+
+#: src/features/previews/labels.ts:38
+msgid "Could not read it: {reason}"
+msgstr "Could not read it: {reason}"
 
 #: src/features/settings/components/custom-agent-icon-picker.tsx:24
 msgid "Could not read that image"
@@ -8672,7 +8714,7 @@ msgstr "Could not restore the files"
 msgid "Could not resume the bot"
 msgstr "Could not resume the bot"
 
-#: src/features/files/utils.ts:251
+#: src/features/files/utils.ts:255
 msgid "Could not reveal {name}: {reason}"
 msgstr "Could not reveal {name}: {reason}"
 
@@ -8707,8 +8749,8 @@ msgid "Could not save"
 msgstr "Could not save"
 
 #: src/features/agent-hub/utils.ts:153
-#: src/features/editor/buffers.ts:708
-#: src/features/editor/buffers.ts:796
+#: src/features/editor/buffers.ts:714
+#: src/features/editor/buffers.ts:802
 msgid "Could not save {name}: {reason}"
 msgstr "Could not save {name}: {reason}"
 
@@ -8764,6 +8806,10 @@ msgstr "Could not search the sessions"
 msgid "Could not set up dictate anywhere"
 msgstr "Could not set up dictate anywhere"
 
+#: src/features/previews/labels.ts:28
+msgid "Could not show the model: {reason}"
+msgstr "Could not show the model: {reason}"
+
 #: src/features/simulators/utils.ts:148
 msgid "Could not shut down {name}"
 msgstr "Could not shut down {name}"
@@ -8773,7 +8819,7 @@ msgid "Could not snapshot the files before this prompt"
 msgstr "Could not snapshot the files before this prompt"
 
 #: src/features/git-editor/actions.ts:105
-#: src/features/git-editor/solving.ts:108
+#: src/features/git-editor/solving.ts:110
 #: src/features/git/utils.ts:165
 msgid "Could not stage"
 msgstr "Could not stage"
@@ -9175,7 +9221,7 @@ msgstr "Cut"
 msgid "Cut a big branch into parts that people can review one at a time."
 msgstr "Cut a big branch into parts that people can review one at a time."
 
-#: src/features/files/utils.ts:434
+#: src/features/files/utils.ts:438
 msgid "Cut file"
 msgstr "Cut file"
 
@@ -9239,6 +9285,7 @@ msgstr "Dark mode for the settings page"
 msgid "dart format and the Dart analysis server, both from your Dart or Flutter SDK."
 msgstr "dart format and the Dart analysis server, both from your Dart or Flutter SDK."
 
+#: src/features/previews/utils.ts:61
 #: src/features/workspace/constants.ts:93
 msgid "Database"
 msgstr "Database"
@@ -9682,7 +9729,7 @@ msgstr "Details"
 msgid "Details of {title}"
 msgstr "Details of {title}"
 
-#: src/features/settings/utils.ts:154
+#: src/features/settings/utils.ts:156
 msgid "Detect automatically"
 msgstr "Detect automatically"
 
@@ -9711,6 +9758,10 @@ msgstr "Devices"
 #: src/features/settings/constants.ts:1676
 msgid "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset desktop"
 msgstr "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset desktop"
+
+#: src/features/previews/utils.ts:63
+msgid "Diagram"
+msgstr "Diagram"
 
 #: src/features/composer/components/dictation-button.tsx:27
 msgid "Dictate"
@@ -9964,7 +10015,7 @@ msgstr "Docs"
 msgid "Docs checker"
 msgstr "Docs checker"
 
-#: src/features/previews/utils.ts:40
+#: src/features/previews/utils.ts:49
 msgid "Document"
 msgstr "Document"
 
@@ -10341,7 +10392,7 @@ msgstr "Edit theme"
 msgid "Edit…"
 msgstr "Edit…"
 
-#: src/features/agent-hub/components/hub-editor.tsx:66
+#: src/features/agent-hub/components/hub-editor.tsx:68
 #: src/features/bots/components/bot-soul.tsx:310
 msgid "Edited"
 msgstr "Edited"
@@ -10364,7 +10415,7 @@ msgstr "Editing <0>{target}</0>"
 msgid "Editor"
 msgstr "Editor"
 
-#: src/features/editor/components/editor-group.tsx:43
+#: src/features/editor/components/editor-group.tsx:44
 msgid "Editor group"
 msgstr "Editor group"
 
@@ -10685,7 +10736,7 @@ msgstr "Exit code {code}"
 msgid "Expand"
 msgstr "Expand"
 
-#: src/features/editor/utils.ts:483
+#: src/features/editor/utils.ts:487
 msgid "Expand selection"
 msgstr "Expand selection"
 
@@ -10712,14 +10763,14 @@ msgid "Explain a failed check"
 msgstr "Explain a failed check"
 
 #: src/features/bots/components/bot-settings.tsx:236
-#: src/features/previews/components/preview-card.tsx:95
+#: src/features/previews/components/preview-card.tsx:118
 #: src/features/previews/components/thread-page.tsx:100
 msgid "Export"
 msgstr "Export"
 
 #: src/features/bots/components/export-bot-dialog.tsx:90
 #: src/features/bots/setup.ts:139
-#: src/features/previews/utils.ts:63
+#: src/features/previews/utils.ts:86
 msgid "Export {name}"
 msgstr "Export {name}"
 
@@ -10755,7 +10806,7 @@ msgid "Export…"
 msgstr "Export…"
 
 #: src/features/bots/setup.ts:142
-#: src/features/previews/utils.ts:71
+#: src/features/previews/utils.ts:94
 msgid "Exported {name}"
 msgstr "Exported {name}"
 
@@ -11132,7 +11183,7 @@ msgstr "Find in {name}"
 
 #: src/features/editor/components/find-bar.tsx:122
 #: src/features/editor/components/find-bar.tsx:147
-#: src/features/editor/utils.ts:433
+#: src/features/editor/utils.ts:437
 msgid "Find in file"
 msgstr "Find in file"
 
@@ -11140,7 +11191,7 @@ msgstr "Find in file"
 msgid "Find in Files"
 msgstr "Find in Files"
 
-#: src/features/files/utils.ts:433
+#: src/features/files/utils.ts:437
 msgid "Find in folder"
 msgstr "Find in folder"
 
@@ -11161,7 +11212,7 @@ msgid "Find it…"
 msgstr "Find it…"
 
 #: src/features/editor/components/find-bar.tsx:177
-#: src/features/editor/utils.ts:447
+#: src/features/editor/utils.ts:451
 msgid "Find next"
 msgstr "Find next"
 
@@ -11174,7 +11225,7 @@ msgid "Find open-source VS Code themes on Open VSX."
 msgstr "Find open-source VS Code themes on Open VSX."
 
 #: src/features/editor/components/find-bar.tsx:168
-#: src/features/editor/utils.ts:448
+#: src/features/editor/utils.ts:452
 msgid "Find previous"
 msgstr "Find previous"
 
@@ -11380,6 +11431,10 @@ msgstr "Fixed {done} of {problems}. Do it again for the rest."
 msgid "Flaky test hunt"
 msgstr "Flaky test hunt"
 
+#: src/features/previews/labels.ts:24
+msgid "Floor grid"
+msgstr "Floor grid"
+
 #. Short tag for a formatter
 #: src/features/plugins/constants.ts:25
 msgid "Fmt"
@@ -11470,6 +11525,10 @@ msgstr "Follows the kind of the job. Research ends in a report, a small change i
 msgid "Follows the last model you picked."
 msgstr "Follows the last model you picked."
 
+#: src/features/previews/utils.ts:65
+msgid "Font"
+msgstr "Font"
+
 #: src/features/settings/constants.ts:902
 #: src/features/settings/constants.ts:1156
 msgid "Font size"
@@ -11525,7 +11584,7 @@ msgstr "Form"
 msgid "Format a file each time you save it. Each language plugin on the Plugins page picks its formatter."
 msgstr "Format a file each time you save it. Each language plugin on the Plugins page picks its formatter."
 
-#: src/features/editor/utils.ts:399
+#: src/features/editor/utils.ts:400
 msgid "Format document"
 msgstr "Format document"
 
@@ -11904,7 +11963,7 @@ msgstr "Git could not read the project folder: {problem}"
 msgid "Git could not read this file."
 msgstr "Git could not read this file."
 
-#: src/features/git-editor/solving.ts:141
+#: src/features/git-editor/solving.ts:143
 #: src/features/git/components/git-tab.tsx:76
 msgid "Git could not read this folder"
 msgstr "Git could not read this folder"
@@ -12131,7 +12190,7 @@ msgid "Go to Definition"
 msgstr "Go to Definition"
 
 #: src/features/editor/components/quick-open.tsx:325
-#: src/features/editor/utils.ts:376
+#: src/features/editor/utils.ts:377
 msgid "Go to file"
 msgstr "Go to file"
 
@@ -12152,7 +12211,7 @@ msgid "Go to Jobs"
 msgstr "Go to Jobs"
 
 #: src/features/editor/components/editor-status-bar.tsx:118
-#: src/features/editor/utils.ts:477
+#: src/features/editor/utils.ts:481
 msgid "Go to line"
 msgstr "Go to line"
 
@@ -12204,7 +12263,7 @@ msgstr "Go to previous prompt"
 msgid "Go to Pull requests"
 msgstr "Go to Pull requests"
 
-#: src/features/editor/utils.ts:385
+#: src/features/editor/utils.ts:386
 msgid "Go to symbol in file"
 msgstr "Go to symbol in file"
 
@@ -12212,7 +12271,7 @@ msgstr "Go to symbol in file"
 msgid "Go to Symbol in File…"
 msgstr "Go to Symbol in File…"
 
-#: src/features/editor/utils.ts:386
+#: src/features/editor/utils.ts:387
 msgid "Go to symbol in project"
 msgstr "Go to symbol in project"
 
@@ -12220,7 +12279,7 @@ msgstr "Go to symbol in project"
 msgid "Go to Symbol in Project…"
 msgstr "Go to Symbol in Project…"
 
-#: src/features/editor/utils.ts:467
+#: src/features/editor/utils.ts:471
 msgid "Go to the breadcrumbs"
 msgstr "Go to the breadcrumbs"
 
@@ -12893,6 +12952,10 @@ msgstr "How to compare"
 msgid "How to merge"
 msgstr "How to merge"
 
+#: src/features/previews/components/view-switch.tsx:25
+msgid "How to show the file"
+msgstr "How to show the file"
+
 #: src/features/orchestration/components/orchestration-section.tsx:45
 #: src/features/orchestration/components/orchestration-section.tsx:47
 msgid "How to use it"
@@ -13016,7 +13079,7 @@ msgid "Ignored files too"
 msgstr "Ignored files too"
 
 #: src/features/issues/components/issue-markdown.tsx:16
-#: src/features/previews/utils.ts:36
+#: src/features/previews/utils.ts:45
 msgid "Image"
 msgstr "Image"
 
@@ -14518,8 +14581,8 @@ msgstr "Keep it at the top of the project pickers."
 msgid "Keep local main up to date"
 msgstr "Keep local main up to date"
 
-#: src/features/agent-hub/components/hub-editor.tsx:153
-#: src/features/editor/buffers.ts:805
+#: src/features/agent-hub/components/hub-editor.tsx:155
+#: src/features/editor/buffers.ts:811
 #: src/features/editor/components/disk-change-bar.tsx:97
 msgid "Keep mine"
 msgstr "Keep mine"
@@ -14566,7 +14629,7 @@ msgstr "Keep the lines from {theirs}"
 msgid "Keep the old settings file, and do the tests first."
 msgstr "Keep the old settings file, and do the tests first."
 
-#: src/features/editor/utils.ts:415
+#: src/features/editor/utils.ts:416
 msgid "Keep the preview tab open"
 msgstr "Keep the preview tab open"
 
@@ -15221,7 +15284,7 @@ msgstr "Listens in {places}."
 msgid "Lists what went out, points at the risky parts, and explains a failed deploy"
 msgstr "Lists what went out, points at the risky parts, and explains a failed deploy"
 
-#: src/features/previews/utils.ts:32
+#: src/features/previews/utils.ts:41
 msgid "Live page"
 msgstr "Live page"
 
@@ -15270,6 +15333,8 @@ msgstr "Loading the models…"
 #: src/features/excerpts/headings.tsx:16
 #: src/features/files/components/file-tree.tsx:640
 #: src/features/navigation/components/crumb-menu.tsx:57
+#: src/features/previews/components/stills.tsx:107
+#: src/features/previews/labels.ts:10
 #: src/features/pull-requests/components/pick-popover.tsx:53
 #: src/features/remote/components/devices-section.tsx:186
 #: src/features/schedules/components/schedule-detail.tsx:226
@@ -15298,7 +15363,7 @@ msgstr "Location: {projectName}. Change project or worktree"
 msgid "Lock file, so it starts unticked"
 msgstr "Lock file, so it starts unticked"
 
-#: src/features/settings/components/setting-control.tsx:518
+#: src/features/settings/components/setting-control.tsx:519
 msgid "Login shell"
 msgstr "Login shell"
 
@@ -16308,7 +16373,7 @@ msgstr "More"
 msgid "More {label}"
 msgstr "More {label}"
 
-#: src/features/agent-hub/components/hub-editor.tsx:122
+#: src/features/agent-hub/components/hub-editor.tsx:124
 msgid "More actions"
 msgstr "More actions"
 
@@ -16444,7 +16509,7 @@ msgstr "Move IDE Sidebar to Other Side"
 msgid "Move IDE sidebar to the other side"
 msgstr "Move IDE sidebar to the other side"
 
-#: src/features/editor/utils.ts:487
+#: src/features/editor/utils.ts:491
 msgid "Move line down"
 msgstr "Move line down"
 
@@ -16452,7 +16517,7 @@ msgstr "Move line down"
 msgid "Move Line Down"
 msgstr "Move Line Down"
 
-#: src/features/editor/utils.ts:486
+#: src/features/editor/utils.ts:490
 msgid "Move line up"
 msgstr "Move line up"
 
@@ -16490,7 +16555,7 @@ msgid "Move to {label}"
 msgstr "Move to {label}"
 
 #: src/features/files/components/trash-dialog.tsx:49
-#: src/features/files/utils.ts:440
+#: src/features/files/utils.ts:444
 #: src/features/skills/components/delete-skill-dialog.tsx:53
 msgid "Move to Trash"
 msgstr "Move to Trash"
@@ -16779,7 +16844,7 @@ msgstr "New chat"
 msgid "New default shortcuts share keys with some of yours"
 msgstr "New default shortcuts share keys with some of yours"
 
-#: src/features/files/utils.ts:428
+#: src/features/files/utils.ts:432
 msgid "New file"
 msgstr "New file"
 
@@ -16799,7 +16864,7 @@ msgstr "New file name"
 msgid "New File…"
 msgstr "New File…"
 
-#: src/features/files/utils.ts:429
+#: src/features/files/utils.ts:433
 msgid "New folder"
 msgstr "New folder"
 
@@ -17047,7 +17112,7 @@ msgstr "next run {when}"
 msgid "Next runs"
 msgstr "Next runs"
 
-#: src/features/editor/utils.ts:459
+#: src/features/editor/utils.ts:463
 msgid "Next tab"
 msgstr "Next tab"
 
@@ -17291,7 +17356,7 @@ msgstr "No file changed."
 msgid "No file changed. The agent says why: {noChange}"
 msgstr "No file changed. The agent says why: {noChange}"
 
-#: src/features/editor/components/editor-group.tsx:82
+#: src/features/editor/components/editor-group.tsx:84
 #: src/features/symbols/components/outline-tab.tsx:25
 msgid "No file open"
 msgstr "No file open"
@@ -17533,7 +17598,7 @@ msgstr "No plugins match"
 msgid "No ports from Mood Code"
 msgstr "No ports from Mood Code"
 
-#: src/features/settings/components/setting-control.tsx:368
+#: src/features/settings/components/setting-control.tsx:369
 msgid "No prefix"
 msgstr "No prefix"
 
@@ -17638,6 +17703,10 @@ msgstr "No review came through: {text}"
 msgid "No reviewers"
 msgstr "No reviewers"
 
+#: src/features/previews/labels.ts:12
+msgid "No rows"
+msgstr "No rows"
+
 #: src/features/schedules/components/history-page.tsx:104
 msgid "No runs match."
 msgstr "No runs match."
@@ -17727,6 +17796,10 @@ msgstr "No symbols found."
 #: src/features/settings/constants.ts:1549
 msgid "No system notification while the Mood Code window is focused."
 msgstr "No system notification while the Mood Code window is focused."
+
+#: src/features/previews/components/stills.tsx:213
+msgid "No tables to show"
+msgstr "No tables to show"
 
 #: src/features/schedules/components/import-dialog.tsx:88
 msgid "No tasks in ~/.claude/scheduled-tasks."
@@ -17998,7 +18071,7 @@ msgstr "Not connected"
 msgid "Not connected · using System default"
 msgstr "Not connected · using System default"
 
-#: src/features/agent-hub/components/hub-editor.tsx:73
+#: src/features/agent-hub/components/hub-editor.tsx:75
 msgid "Not created yet"
 msgstr "Not created yet"
 
@@ -18158,11 +18231,11 @@ msgstr "Not saved yet: this file changed on disk while you were editing it."
 msgid "Not saved, because it changed on disk: {names}"
 msgstr "Not saved, because it changed on disk: {names}"
 
-#: src/features/agent-hub/components/hub-editor.tsx:170
+#: src/features/agent-hub/components/hub-editor.tsx:172
 msgid "Not saved, line {line}: {reason}"
 msgstr "Not saved, line {line}: {reason}"
 
-#: src/features/agent-hub/components/hub-editor.tsx:168
+#: src/features/agent-hub/components/hub-editor.tsx:170
 msgid "Not saved: {reason}"
 msgstr "Not saved: {reason}"
 
@@ -18224,6 +18297,10 @@ msgstr "Note graph"
 #: src/features/memory/components/note-editor.tsx:219
 msgid "Note text"
 msgstr "Note text"
+
+#: src/features/previews/utils.ts:59
+msgid "Notebook"
+msgstr "Notebook"
 
 #: src/features/memory/components/memory-header.tsx:50
 #: src/features/memory/components/memory-section.tsx:112
@@ -18881,8 +18958,8 @@ msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
 #: src/features/orchestration/components/thread-result-card.tsx:41
-#: src/features/previews/components/preview-card.tsx:98
-#: src/features/previews/components/thread-page.tsx:108
+#: src/features/previews/components/preview-card.tsx:121
+#: src/features/previews/components/thread-page.tsx:103
 #: src/features/schedules/components/automation-proposal-card.tsx:53
 #: src/features/schedules/components/run-record.tsx:60
 #: src/features/schedules/runs.ts:539
@@ -18911,7 +18988,7 @@ msgid "Open {host}?"
 msgstr "Open {host}?"
 
 #: src/features/composer/components/image-thumbnails.tsx:31
-#: src/features/previews/components/preview-card.tsx:78
+#: src/features/previews/components/preview-card.tsx:92
 #: src/features/simulators/components/simulator-tool-card.tsx:39
 msgid "Open {name}"
 msgstr "Open {name}"
@@ -18942,7 +19019,7 @@ msgstr "Open a draft pull request"
 msgid "Open a file first"
 msgstr "Open a file first"
 
-#: src/features/editor/components/editor-group.tsx:90
+#: src/features/editor/components/editor-group.tsx:92
 msgid "Open a file from the file tree"
 msgstr "Open a file from the file tree"
 
@@ -19009,21 +19086,26 @@ msgstr "Open IDE Window"
 msgid "Open in a new tab"
 msgstr "Open in a new tab"
 
-#: src/features/agent-hub/components/hub-editor.tsx:98
-#: src/features/agent-hub/components/hub-editor.tsx:102
+#: src/features/agent-hub/components/hub-editor.tsx:100
+#: src/features/agent-hub/components/hub-editor.tsx:104
 msgid "Open in an editor tab"
 msgstr "Open in an editor tab"
 
 #: src/features/activity/components/ports-list.tsx:78
 #: src/features/activity/components/ports-list.tsx:79
+#: src/features/previews/components/html-view.tsx:75
 msgid "Open in browser"
 msgstr "Open in browser"
+
+#: src/features/previews/components/file-view.tsx:45
+msgid "Open in default app"
+msgstr "Open in default app"
 
 #: src/features/pull-requests/components/pr-code-tab.tsx:143
 msgid "Open in editor"
 msgstr "Open in editor"
 
-#: src/features/files/utils.ts:432
+#: src/features/files/utils.ts:436
 msgid "Open in integrated terminal"
 msgstr "Open in integrated terminal"
 
@@ -19234,7 +19316,7 @@ msgstr "Open thread in new split"
 msgid "Open thread in split"
 msgstr "Open thread in split"
 
-#: src/features/files/utils.ts:430
+#: src/features/files/utils.ts:434
 msgid "Open to the side"
 msgstr "Open to the side"
 
@@ -19493,6 +19575,7 @@ msgid "Outline"
 msgstr "Outline"
 
 #: src/features/jobs/components/run-output.tsx:25
+#: src/features/previews/labels.ts:34
 #: src/features/usage/components/spend-view.tsx:105
 #: src/features/usage/constants.ts:27
 msgid "Output"
@@ -19667,7 +19750,7 @@ msgstr "Past 24h"
 msgid "Paste"
 msgstr "Paste"
 
-#: src/features/files/utils.ts:436
+#: src/features/files/utils.ts:440
 msgid "Paste file"
 msgstr "Paste file"
 
@@ -19683,9 +19766,9 @@ msgstr "Paste the clipboard with a right click. ⌃-click still opens the menu."
 msgid "pasted image"
 msgstr "pasted image"
 
-#: src/features/agent-hub/components/hub-editor.tsx:82
-#: src/features/editor/utils.ts:225
-#: src/features/files/utils.ts:392
+#: src/features/agent-hub/components/hub-editor.tsx:84
+#: src/features/editor/utils.ts:226
+#: src/features/files/utils.ts:396
 #: src/features/sidebar/components/thread-context-menu.tsx:136
 #: src/features/threads/components/thread-actions-menu.tsx:129
 msgid "Path"
@@ -19714,6 +19797,10 @@ msgstr "Pause"
 #: src/features/schedules/components/schedules-header.tsx:78
 msgid "Pause all"
 msgstr "Pause all"
+
+#: src/features/previews/labels.ts:22
+msgid "Pause animation"
+msgstr "Pause animation"
 
 #: src/features/jobs/actions.ts:230
 msgid "Pause it, keep its work"
@@ -19762,7 +19849,7 @@ msgstr "Paused; nothing runs until you resume it."
 msgid "Pausing stops triggers and channels; running workers keep going."
 msgstr "Pausing stops triggers and channels; running workers keep going."
 
-#: src/features/previews/utils.ts:38
+#: src/features/previews/utils.ts:47
 msgid "PDF"
 msgstr "PDF"
 
@@ -19993,7 +20080,7 @@ msgstr "Pin {label}"
 msgid "Pin {label} to the sidebar"
 msgstr "Pin {label} to the sidebar"
 
-#: src/features/editor/utils.ts:414
+#: src/features/editor/utils.ts:415
 msgid "Pin or unpin tab"
 msgstr "Pin or unpin tab"
 
@@ -20091,6 +20178,14 @@ msgstr "Planning & docs"
 #: src/features/scripts/constants.ts:5
 msgid "Play"
 msgstr "Play"
+
+#: src/features/previews/components/preview-card.tsx:92
+msgid "Play {name} here"
+msgstr "Play {name} here"
+
+#: src/features/previews/labels.ts:21
+msgid "Play animation"
+msgstr "Play animation"
 
 #: src/features/settings/constants.ts:1573
 msgid "Plays with each system notification."
@@ -20215,6 +20310,14 @@ msgstr "Prettier, and the JSON language server with schemas for common config fi
 msgid "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 msgstr "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 
+#: src/features/previews/components/view-switch.tsx:28
+msgid "Preview"
+msgstr "Preview"
+
+#: src/features/previews/components/file-view.tsx:68
+msgid "Preview of {name}"
+msgstr "Preview of {name}"
+
 #: src/features/settings/constants.ts:1030
 msgid "Preview tabs"
 msgstr "Preview tabs"
@@ -20248,7 +20351,7 @@ msgstr "Previous file"
 msgid "Previous image"
 msgstr "Previous image"
 
-#: src/features/editor/utils.ts:451
+#: src/features/editor/utils.ts:455
 msgid "Previous tab"
 msgstr "Previous tab"
 
@@ -21178,8 +21281,8 @@ msgstr "Related notes"
 msgid "Relative"
 msgstr "Relative"
 
-#: src/features/editor/utils.ts:227
-#: src/features/files/utils.ts:395
+#: src/features/editor/utils.ts:228
+#: src/features/files/utils.ts:399
 msgid "Relative path"
 msgstr "Relative path"
 
@@ -21216,15 +21319,15 @@ msgstr "Releases & CI"
 msgid "Relevance"
 msgstr "Relevance"
 
-#: src/features/agent-hub/components/hub-editor.tsx:156
+#: src/features/agent-hub/components/hub-editor.tsx:158
 #: src/features/user-plugins/components/tool-frame.tsx:153
 #: src/features/user-plugins/components/user-plugin-card.tsx:103
 #: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:138
 msgid "Reload"
 msgstr "Reload"
 
-#: src/features/agent-hub/components/hub-editor.tsx:109
-#: src/features/agent-hub/components/hub-editor.tsx:113
+#: src/features/agent-hub/components/hub-editor.tsx:111
+#: src/features/agent-hub/components/hub-editor.tsx:115
 #: src/features/bots/components/bot-soul.tsx:318
 #: src/features/bots/components/bot-soul.tsx:322
 msgid "Reload from disk"
@@ -21523,7 +21626,7 @@ msgstr "Rename {name}"
 msgid "Rename chat"
 msgstr "Rename chat"
 
-#: src/features/files/utils.ts:439
+#: src/features/files/utils.ts:443
 msgid "Rename file"
 msgstr "Rename file"
 
@@ -21569,7 +21672,7 @@ msgstr "Reopen"
 msgid "Reopen as…"
 msgstr "Reopen as…"
 
-#: src/features/editor/utils.ts:425
+#: src/features/editor/utils.ts:429
 msgid "Reopen closed tab"
 msgstr "Reopen closed tab"
 
@@ -21619,7 +21722,7 @@ msgstr "Replace all"
 msgid "Replace all…"
 msgstr "Replace all…"
 
-#: src/features/editor/utils.ts:441
+#: src/features/editor/utils.ts:445
 msgid "Replace in file"
 msgstr "Replace in file"
 
@@ -21840,6 +21943,10 @@ msgstr "Reset to default"
 msgid "Reset to no shortcut"
 msgstr "Reset to no shortcut"
 
+#: src/features/previews/labels.ts:25
+msgid "Reset view"
+msgstr "Reset view"
+
 #: src/features/shortcuts/commands.ts:310
 msgid "Reset zoom"
 msgstr "Reset zoom"
@@ -21989,10 +22096,10 @@ msgid "Reveal"
 msgstr "Reveal"
 
 #: src/features/editor/components/tab-context-menu.tsx:87
-#: src/features/editor/utils.ts:420
+#: src/features/editor/utils.ts:424
 #: src/features/files/components/file-tree.tsx:317
 #: src/features/files/components/file-tree.tsx:356
-#: src/features/files/utils.ts:431
+#: src/features/files/utils.ts:435
 #: src/features/memory/components/note-menu.tsx:68
 #: src/features/memory/components/note-menu.tsx:110
 #: src/features/menu-bar/constants.ts:65
@@ -22590,7 +22697,7 @@ msgstr "Same time as an option above"
 msgid "Sample threads as the sidebar shows them"
 msgstr "Sample threads as the sidebar shows them"
 
-#: src/features/agent-hub/components/hub-editor.tsx:135
+#: src/features/agent-hub/components/hub-editor.tsx:137
 #: src/features/agent-hub/components/leave-dialog.tsx:53
 #: src/features/bots/components/board-row.tsx:396
 #: src/features/bots/components/bot-soul.tsx:358
@@ -22598,7 +22705,7 @@ msgstr "Sample threads as the sidebar shows them"
 #: src/features/code-suggestions/components/key-field.tsx:107
 #: src/features/editor/components/save-changes-dialog.tsx:83
 #: src/features/editor/components/unkept-dialog.tsx:62
-#: src/features/editor/utils.ts:389
+#: src/features/editor/utils.ts:390
 #: src/features/environments/components/environments-section.tsx:72
 #: src/features/formatter/components/custom-formatter-dialog.tsx:140
 #: src/features/jobs/components/job-editor.tsx:285
@@ -22673,7 +22780,7 @@ msgstr "Save your changes first"
 msgid "Save your changes to {name}?"
 msgstr "Save your changes to {name}?"
 
-#: src/features/agent-hub/components/hub-editor.tsx:71
+#: src/features/agent-hub/components/hub-editor.tsx:73
 #: src/features/bots/components/bot-soul.tsx:315
 #: src/features/code-suggestions/components/key-field.tsx:67
 msgid "Saved"
@@ -23010,6 +23117,10 @@ msgstr "Search pull requests, or label:bug"
 msgid "Search results"
 msgstr "Search results"
 
+#: src/features/previews/labels.ts:11
+msgid "Search rows"
+msgstr "Search rows"
+
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:212
 msgid "Search sessions"
 msgstr "Search sessions"
@@ -23094,7 +23205,7 @@ msgstr "Select all"
 msgid "Select All"
 msgstr "Select All"
 
-#: src/features/editor/utils.ts:491
+#: src/features/editor/utils.ts:495
 msgid "Select all occurrences"
 msgstr "Select all occurrences"
 
@@ -23603,7 +23714,7 @@ msgstr "Show a toast when a thread you are not looking at finishes or needs you.
 msgid "Show again"
 msgstr "Show again"
 
-#: src/features/previews/components/thread-page.tsx:165
+#: src/features/previews/components/thread-page.tsx:160
 #: src/features/settings/constants.ts:237
 msgid "Show all"
 msgstr "Show all"
@@ -23664,7 +23775,7 @@ msgstr "Show changed only"
 msgid "Show changes"
 msgstr "Show changes"
 
-#: src/features/editor/utils.ts:482
+#: src/features/editor/utils.ts:486
 msgid "Show completions"
 msgstr "Show completions"
 
@@ -23696,8 +23807,8 @@ msgstr "Show Git tab"
 msgid "Show hover"
 msgstr "Show hover"
 
-#: src/features/agent-hub/components/hub-editor.tsx:87
-#: src/features/agent-hub/components/hub-editor.tsx:91
+#: src/features/agent-hub/components/hub-editor.tsx:89
+#: src/features/agent-hub/components/hub-editor.tsx:93
 #: src/features/bots/components/bot-soul.tsx:329
 #: src/features/bots/components/bot-soul.tsx:333
 #: src/features/user-plugins/components/user-plugin-card.tsx:120
@@ -23728,7 +23839,7 @@ msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
 
 #: src/features/composer/components/prompt-view.tsx:103
-#: src/features/previews/components/thread-page.tsx:165
+#: src/features/previews/components/thread-page.tsx:160
 msgid "Show less"
 msgstr "Show less"
 
@@ -23883,11 +23994,11 @@ msgstr "Shown wherever this agent appears."
 msgid "Shows a notification with the plugin’s name, at most 6 a minute."
 msgstr "Shows a notification with the plugin’s name, at most 6 a minute."
 
-#: src/features/previews/components/thread-page.tsx:139
+#: src/features/previews/components/thread-page.tsx:134
 msgid "Shows nothing: it needs files or a network it cannot reach here."
 msgstr "Shows nothing: it needs files or a network it cannot reach here."
 
-#: src/features/previews/components/thread-page.tsx:141
+#: src/features/previews/components/thread-page.tsx:136
 msgid "Shows nothing: the page is empty."
 msgstr "Shows nothing: the page is empty."
 
@@ -24056,6 +24167,10 @@ msgstr "simulators simulator emulators emulator mobile ios iphone ipad android a
 #: src/features/remote/components/pair-dialog.tsx:201
 msgid "Single use. Expires in {0}"
 msgstr "Single use. Expires in {0}"
+
+#: src/features/previews/labels.ts:27
+msgid "Size {size}"
+msgstr "Size {size}"
 
 #: src/features/user-plugins/reference.ts:363
 msgid "Size and time of the last change."
@@ -24329,6 +24444,10 @@ msgstr "Sort and group"
 msgid "Sort by"
 msgstr "Sort by"
 
+#: src/features/previews/labels.ts:17
+msgid "Sort by {column}"
+msgstr "Sort by {column}"
+
 #: src/features/editor/comfort-commands.ts:64
 msgid "Sort lines from A to Z"
 msgstr "Sort lines from A to Z"
@@ -24478,7 +24597,7 @@ msgstr "split"
 msgid "Split a large change into smaller pull requests"
 msgstr "Split a large change into smaller pull requests"
 
-#: src/features/editor/utils.ts:421
+#: src/features/editor/utils.ts:425
 msgid "Split editor left"
 msgstr "Split editor left"
 
@@ -24486,7 +24605,7 @@ msgstr "Split editor left"
 msgid "Split Editor Left"
 msgstr "Split Editor Left"
 
-#: src/features/editor/utils.ts:422
+#: src/features/editor/utils.ts:426
 msgid "Split editor right"
 msgstr "Split editor right"
 
@@ -25307,7 +25426,7 @@ msgstr "Support & triage"
 msgid "Supported providers approve routine actions; others still ask."
 msgstr "Supported providers approve routine actions; others still ask."
 
-#: src/features/previews/utils.ts:34
+#: src/features/previews/utils.ts:43
 msgid "SVG image"
 msgstr "SVG image"
 
@@ -25330,6 +25449,10 @@ msgstr "Switch apps"
 #: src/features/threads/components/switch-notice.tsx:29
 msgid "Switch back"
 msgstr "Switch back"
+
+#: src/features/editor/utils.ts:419
+msgid "Switch between preview and code"
+msgstr "Switch between preview and code"
 
 #: src/features/composer/components/branch-switcher.tsx:98
 msgid "Switch branches when the threads running in this folder finish"
@@ -25412,6 +25535,11 @@ msgstr "Tab"
 #: src/features/settings/constants.ts:540
 msgid "Tab in an empty message box offers what to send next: the agent’s guess and texts from its last reply. Claude and Codex use a little of your usage limit for the guess."
 msgstr "Tab in an empty message box offers what to send next: the agent’s guess and texts from its last reply. Claude and Codex use a little of your usage limit for the guess."
+
+#: src/features/previews/labels.ts:19
+#: src/features/previews/utils.ts:57
+msgid "Table"
+msgstr "Table"
 
 #: src/features/tabs/components/tab-strip.tsx:62
 msgid "Tabs"
@@ -25496,7 +25624,7 @@ msgstr "Take out of the selection"
 msgid "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 msgstr "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 
-#: src/features/editor/buffers.ts:805
+#: src/features/editor/buffers.ts:811
 #: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Take theirs"
 msgstr "Take theirs"
@@ -27219,8 +27347,8 @@ msgstr "Then working threads, then the rest"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 
-#: src/features/git-editor/solving.ts:88
-#: src/features/git-editor/solving.ts:137
+#: src/features/git-editor/solving.ts:90
+#: src/features/git-editor/solving.ts:139
 msgid "There are no conflicts left."
 msgstr "There are no conflicts left."
 
@@ -27366,6 +27494,10 @@ msgstr "This change is too large to show here."
 msgid "This command"
 msgstr "This command"
 
+#: src/features/previews/labels.ts:30
+msgid "This computer cannot draw 3D here."
+msgstr "This computer cannot draw 3D here."
+
 #: src/features/remote/constants.ts:102
 msgid "This computer only (SSH)"
 msgstr "This computer only (SSH)"
@@ -27380,6 +27512,10 @@ msgstr "This computer’s key: <0>{0}</0>"
 msgid "This conflict has more than one ======= line, so solve it by hand."
 msgstr "This conflict has more than one ======= line, so solve it by hand."
 
+#: src/features/previews/labels.ts:20
+msgid "This database has no tables."
+msgstr "This database has no tables."
+
 #: src/features/workspace/utils.ts:117
 msgid "This evening"
 msgstr "This evening"
@@ -27388,7 +27524,11 @@ msgstr "This evening"
 msgid "This file can no longer be read"
 msgstr "This file can no longer be read"
 
-#: src/features/agent-hub/components/hub-editor.tsx:150
+#: src/features/previews/components/file-view.tsx:175
+msgid "This file cannot be shown here."
+msgstr "This file cannot be shown here."
+
+#: src/features/agent-hub/components/hub-editor.tsx:152
 #: src/features/editor/components/disk-change-bar.tsx:31
 msgid "This file changed on disk while you were editing it."
 msgstr "This file changed on disk while you were editing it."
@@ -27409,6 +27549,10 @@ msgstr "This file is a link. Git keeps where it points, not these lines."
 msgid "This file is deleted, so it can only come back as a whole."
 msgstr "This file is deleted, so it can only come back as a whole."
 
+#: src/features/previews/components/file-view.tsx:115
+msgid "This file is empty."
+msgstr "This file is empty."
+
 #: src/features/settings/components/settings-file-row.tsx:55
 msgid "This file is from a newer version of Mood Code. Update Mood Code, then import it."
 msgstr "This file is from a newer version of Mood Code. Update Mood Code, then import it."
@@ -27424,6 +27568,10 @@ msgstr "This file is large, so it opens without colours, language help and wrapp
 #: src/features/git/components/changes-list.tsx:96
 msgid "This file is new, so discarding deletes it. Undo brings it back until this window closes, not later."
 msgstr "This file is new, so discarding deletes it. Undo brings it back until this window closes, not later."
+
+#: src/features/previews/labels.ts:32
+msgid "This file is not a notebook that can be read. The code view shows its text."
+msgstr "This file is not a notebook that can be read. The code view shows its text."
 
 #: src/features/git-editor/commands.ts:138
 #: src/features/git-editor/history.ts:63
@@ -27442,7 +27590,7 @@ msgstr "This file is not UTF-8 or UTF-16 text"
 msgid "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 msgstr "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 
-#: src/features/editor/buffers.ts:700
+#: src/features/editor/buffers.ts:706
 #: src/features/excerpts/state.ts:98
 #: src/features/git-editor/actions.ts:162
 #: src/features/git-editor/conflict-marks.ts:29
@@ -27456,6 +27604,10 @@ msgstr "This file is open for reading only."
 #: src/features/git-editor/actions.ts:45
 msgid "This file is too large to compare with the last commit."
 msgstr "This file is too large to compare with the last commit."
+
+#: src/features/previews/components/file-view.tsx:147
+msgid "This file is too large to preview ({size})."
+msgstr "This file is too large to preview ({size})."
 
 #: src/features/files/text.ts:20
 msgid "This file no longer exists"
@@ -27481,6 +27633,10 @@ msgstr "This folder is not a git repository"
 #: src/features/git/utils.ts:435
 msgid "This folder is on no branch. Switch it in the Git tab first."
 msgstr "This folder is on no branch. Switch it in the Git tab first."
+
+#: src/features/previews/labels.ts:35
+msgid "This font cannot be read."
+msgstr "This font cannot be read."
 
 #: src/features/agent-hub/components/hooks-section.tsx:105
 msgid "This hook is a manifest with a handler; edit it as text."
@@ -27563,6 +27719,10 @@ msgstr "This message was sent before forking was supported"
 msgid "This model has no reasoning levels."
 msgstr "This model has no reasoning levels."
 
+#: src/features/previews/labels.ts:29
+msgid "This model is compressed with Draco, Meshopt or KTX2, which has no preview yet."
+msgstr "This model is compressed with Draco, Meshopt or KTX2, which has no preview yet."
+
 #: src/features/workspace/utils.ts:117
 msgid "This morning"
 msgstr "This morning"
@@ -27576,6 +27736,10 @@ msgstr "This needs a language server for the file. None is running."
 #: src/features/jobs/components/breakdown-dialog.tsx:134
 msgid "This needs Claude Code, Codex or Ollama, set up and signed in. No other agent can be kept from writing."
 msgstr "This needs Claude Code, Codex or Ollama, set up and signed in. No other agent can be kept from writing."
+
+#: src/features/previews/labels.ts:33
+msgid "This notebook has no cells."
+msgstr "This notebook has no cells."
 
 #: src/features/user-plugins/utils.ts:177
 msgid "This plugin cannot be added"
@@ -28042,6 +28206,10 @@ msgstr "tomorrow at {clock}"
 #: src/features/excerpts/views.ts:335
 msgid "too large"
 msgstr "too large"
+
+#: src/features/previews/components/preview-card.tsx:101
+msgid "Too large to preview ({size})"
+msgstr "Too large to preview ({size})"
 
 #: src/features/schedules/components/history-row.tsx:33
 msgid "Took"
@@ -28989,6 +29157,10 @@ msgstr "Version {version}"
 msgid "Version control"
 msgstr "Version control"
 
+#: src/features/previews/utils.ts:51
+msgid "Video"
+msgstr "Video"
+
 #: src/features/menu-bar/constants.ts:107
 #: src/features/shortcuts/constants.ts:17
 msgid "View"
@@ -29196,6 +29368,14 @@ msgstr "WEB"
 #: src/features/schedules/labels.ts:208
 msgid "Web call"
 msgstr "Web call"
+
+#: src/features/previews/components/html-view.tsx:62
+msgid "Web content is allowed until the app closes"
+msgstr "Web content is allowed until the app closes"
+
+#: src/features/previews/components/html-view.tsx:60
+msgid "Web content is blocked"
+msgstr "Web content is blocked"
 
 #: src/features/bots/constants.ts:41
 msgid "Webhook"
@@ -29877,6 +30057,10 @@ msgstr "Window"
 msgid "Winking"
 msgstr "Winking"
 
+#: src/features/previews/labels.ts:23
+msgid "Wireframe"
+msgstr "Wireframe"
+
 #: src/features/pull-requests/components/pr-toolbar.tsx:261
 msgid "with a GitHub remote"
 msgstr "with a GitHub remote"
@@ -30504,6 +30688,7 @@ msgstr "zig fmt from your Zig install, and ZLS for errors and hovers."
 msgid "Zoom"
 msgstr "Zoom"
 
+#: src/features/previews/labels.ts:36
 #: src/features/shortcuts/commands.ts:285
 msgid "Zoom in"
 msgstr "Zoom in"
@@ -30516,6 +30701,7 @@ msgstr "Zoom In"
 msgid "Zoom in (⌘+)"
 msgstr "Zoom in (⌘+)"
 
+#: src/features/previews/labels.ts:37
 #: src/features/shortcuts/commands.ts:302
 msgid "Zoom out"
 msgstr "Zoom out"

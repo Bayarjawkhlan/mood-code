@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
+import type { FileView, PreviewKind } from '@mood-code/viewers/kinds'
 import type { SavedSetups } from '@/features/code-suggestions/types'
 import type { NotificationSound } from '@/features/notifications/types'
-import type { FileView, PreviewKind } from '@/features/previews/types'
 import type { CardLinePref, RowLayout } from '@/features/sidebar/row-layout'
 import type { SidebarItemPref } from '@/features/sidebar/types'
 import type { UserSnippet } from '@/features/snippets/types'

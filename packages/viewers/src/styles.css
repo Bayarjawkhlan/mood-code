@@ -46,6 +46,7 @@
   white-space: pre-wrap;
 }
 .mv-bar {
+  white-space: nowrap;
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;

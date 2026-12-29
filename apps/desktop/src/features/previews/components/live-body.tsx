@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
+import type { PreviewKind } from '@mood-code/viewers/kinds'
 import { useViewerLabels } from '../labels'
-import type { PreviewKind } from '../types'
 import { modelFormatOf } from '../utils'
 import { ModelViewer } from './lazy-model'
 

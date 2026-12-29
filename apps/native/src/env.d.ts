@@ -4,3 +4,5 @@ declare module '*.po' {
 
   export const messages: Messages
 }
+
+declare module '*.css'

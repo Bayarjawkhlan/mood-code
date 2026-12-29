@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localLink, withFrontMatterShown } from './document-markdown'
+import { localLink, withFrontMatterShown } from './documents'
 
 describe('withFrontMatterShown', () => {
   it('shows the fields at the top as code', () => {

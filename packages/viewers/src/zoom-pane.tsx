@@ -18,11 +18,25 @@ export const zoomedAt = (place: Place, factor: number, x: number, y: number): Pl
   return { scale, x: x - (x - place.x) * by, y: y - (y - place.y) * by }
 }
 
+type Point = { x: number; y: number }
+
+// Two fingers zoom and move at once: what was between them stays between them.
+export const pinchedTo = (place: Place, [a, b]: [Point, Point], [c, d]: [Point, Point]): Place => {
+  const spread = Math.hypot(a.x - b.x, a.y - b.y)
+  if (spread === 0) return place
+  const [from, to] = [
+    { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 }
+  ]
+  const zoomed = zoomedAt(place, Math.hypot(c.x - d.x, c.y - d.y) / spread, from.x, from.y)
+  return { ...zoomed, x: zoomed.x + to.x - from.x, y: zoomed.y + to.y - from.y }
+}
+
 type ZoomPaneProps = { children: ReactNode; note?: ReactNode; labels?: ViewerLabels }
 
 export const ZoomPane = ({ children, note, labels = DEFAULT_LABELS }: ZoomPaneProps) => {
   const paneRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<{ x: number; y: number } | null>(null)
+  const pointersRef = useRef(new Map<number, Point>())
   const [place, setPlace] = useState(FIT)
 
   useEffect(() => {
@@ -41,22 +55,31 @@ export const ZoomPane = ({ children, note, labels = DEFAULT_LABELS }: ZoomPanePr
     return () => pane.removeEventListener('wheel', handleWheel)
   }, [])
 
+  const pointOf = (event: PointerEvent): Point => {
+    const box = paneRef.current?.getBoundingClientRect()
+    if (!box) return { x: 0, y: 0 }
+    return { x: event.clientX - box.left - box.width / 2, y: event.clientY - box.top - box.height / 2 }
+  }
+
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || pointersRef.current.size === 2) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { x: event.clientX, y: event.clientY }
+    pointersRef.current.set(event.pointerId, pointOf(event))
   }
 
   const handlePointerMove = (event: PointerEvent) => {
-    const from = dragRef.current
+    const pointers = pointersRef.current
+    const from = pointers.get(event.pointerId)
     if (!from) return
-    const [x, y] = [event.clientX - from.x, event.clientY - from.y]
-    dragRef.current = { x: event.clientX, y: event.clientY }
-    setPlace((before) => ({ ...before, x: before.x + x, y: before.y + y }))
+    const to = pointOf(event)
+    pointers.set(event.pointerId, to)
+    const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1]
+    if (other) setPlace((before) => pinchedTo(before, [from, other], [to, other]))
+    else setPlace((before) => ({ ...before, x: before.x + to.x - from.x, y: before.y + to.y - from.y }))
   }
 
-  const handlePointerEnd = () => {
-    dragRef.current = null
+  const handlePointerEnd = (event: PointerEvent) => {
+    pointersRef.current.delete(event.pointerId)
   }
 
   return (

@@ -1220,6 +1220,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   folders of the computer, or of an environment, with a filter, marks Git repositories and says which ones are added. A
   project of an environment can only be shown or hidden. Its file list marks changed files when a thread of the project
   works in that folder.
+  **Files** (`filePieces.v1`, `docs/file-previews-design.md`): a file opens as what it is, with the same types as on the
+  desktop: pictures with pinch and double tap, video, audio, PDF, HTML, Markdown, 3D models, tables, databases,
+  notebooks, diagrams and fonts. The file's menu switches between preview and code, keeps the last choice per type, and
+  lets one HTML page load web content. A file over 10 MB shows its size and **Load**, then progress and **Cancel**. What
+  the phone cannot show opens in another app. A desktop without the capability keeps the "Binary file" message.
   **Worktrees** (`worktrees.v1`): a list per project and one in Settings with branch, size, threads and what is not merged
   or committed; the ones removed lately can be brought back. A worktree, also from its thread's menu, is merged into its
   base (as one commit or not, with or without deleting worktree and branch), merged into the parent thread, kept from being

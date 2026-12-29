@@ -1,7 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { FILE_VIEWS, hasBothViews } from '@mood-code/viewers/kinds'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { FILE_VIEWS } from '../constants'
-import { hasBothViews } from '../detect'
 import { chooseView, useFileView } from '../view-mode'
 
 export const ViewSwitch = ({ path }: { path: string }) => {

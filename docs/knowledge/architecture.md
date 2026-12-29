@@ -8,6 +8,7 @@ How the apps fit together. Each app's own architecture doc covers its inside.
 | `apps/native`        | The phone app, a remote control for a paired desktop      | [native architecture](../../apps/native/docs/knowledge/architecture.md)   |
 | `apps/web`           | The static website; it reads releases from GitHub         | [web architecture](../../apps/web/docs/knowledge/architecture.md)         |
 | `packages/protocol`  | The phone ↔ desktop protocol, in Rust and TypeScript      | [README](../../packages/protocol/README.md)                              |
+| `packages/viewers`   | File viewers and file kinds the desktop and the phone share | [design](../file-previews-design.md)                                     |
 
 ## The protocol package
 

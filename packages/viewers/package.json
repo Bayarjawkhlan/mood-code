@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./documents": "./src/documents.ts",
+    "./kinds": "./src/kinds.ts",
+    "./labels": "./src/labels.ts",
     "./model": "./src/model.ts",
     "./styles.css": "./src/styles.css"
   },

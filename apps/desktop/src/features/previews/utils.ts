@@ -3,15 +3,16 @@ import { convertFileSrc } from '@tauri-apps/api/core'
 import { save } from '@tauri-apps/plugin-dialog'
 import { toast } from 'sonner'
 import type { ModelFormat } from '@mood-code/viewers'
+import { extensionOf } from '@mood-code/viewers/kinds'
+import type { PreviewKind } from '@mood-code/viewers/kinds'
 import { baseName } from '@/features/files/paths'
 import type { PathScope } from '@/features/response-links/types'
 import { openResolvedPath } from '@/features/response-links/utils'
 import { frameTheme } from '@/features/user-plugins/host'
 import { ipc } from '@/lib/ipc'
 import { PREVIEW_SCHEME, THREAD_PAGE_QUERY } from './constants'
-import { extensionOf, previewUrl } from './detect'
+import { previewUrl } from './detect'
 import { servedPath } from './remote'
-import type { PreviewKind } from './types'
 
 export const previewSrc = (path: string, version: number) =>
   previewUrl(convertFileSrc('', PREVIEW_SCHEME), servedPath(path), version)

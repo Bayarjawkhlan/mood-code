@@ -1,37 +1,15 @@
 import { toolCallInfo } from '@mood-code/protocol/tools'
+import { previewKind } from '@mood-code/viewers/kinds'
+import type { PreviewKind } from '@mood-code/viewers/kinds'
 import type { ChatItem, ToolItem } from '@/features/workspace/types'
-import { FIRST_VIEW, MAX_PREVIEW_CARDS, PREVIEW_EXTENSIONS, TEXT_KINDS, TEXT_MODELS } from './constants'
-import type { FileView, PreviewKind, PreviewRef } from './types'
+import { MAX_PREVIEW_CARDS } from './constants'
+import type { PreviewRef } from './types'
 
 const SCHEME = /^[a-z][a-z\d+.-]*:/i
 const LINE_SUFFIX = /(?::\d+){1,2}$|#L\d+.*$/
 const LINK_TARGET = /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g
 const INLINE_CODE = /`([^`\n]+)`/g
 const FENCED_CODE = /^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm
-
-export const extensionOf = (path: string) => {
-  const name = path.split(/[\\/]/).pop() ?? ''
-  const dot = name.lastIndexOf('.')
-  return dot <= 0 ? '' : name.slice(dot + 1).toLowerCase()
-}
-
-export const previewKind = (path: string): PreviewKind | null => PREVIEW_EXTENSIONS[extensionOf(path)] ?? null
-
-export const hasBothViews = (path: string) => {
-  const kind = previewKind(path)
-  return kind !== null && (TEXT_KINDS.includes(kind) || TEXT_MODELS.includes(extensionOf(path)))
-}
-
-export const fileViewOf = (
-  path: string,
-  picked: FileView | undefined,
-  byKind: Partial<Record<PreviewKind, FileView>>
-): FileView => {
-  const kind = previewKind(path)
-  if (kind === null) return 'code'
-  if (!hasBothViews(path)) return 'rendered'
-  return picked ?? byKind[kind] ?? FIRST_VIEW
-}
 
 // The other kinds are pictures of a file, and keep their card.
 export const isThreadPage = (kind: PreviewKind) => kind === 'html'

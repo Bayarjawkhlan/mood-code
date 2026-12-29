@@ -10,6 +10,7 @@ import {
   ZoomPane,
   delimitedSource
 } from '@mood-code/viewers'
+import { extensionOf, previewKind } from '@mood-code/viewers/kinds'
 import { Button } from '@/components/ui/button'
 import { useDocumentText } from '@/features/editor/document-text'
 import { useEditor } from '@/features/editor/store'
@@ -21,7 +22,6 @@ import { projectRootOf } from '@/features/workspace/project-root'
 import { formatSize } from '@/features/worktrees/names'
 import type { PreviewInfo } from '@/lib/ipc'
 import { databaseSource } from '../database'
-import { extensionOf, previewKind } from '../detect'
 import { useFileInfo } from '../file-info'
 import { useViewerLabels } from '../labels'
 import { useLoads } from '../remote'

@@ -1,14 +1,13 @@
 # File previews in Mood Code
 
 Date: 2026-12-29
-Status: Being built
+Status: Built
 
 Mood Code will preview video, audio, 3D models, tables, notebooks, SQLite databases, Mermaid diagrams, fonts and more
 image formats, next to the HTML, SVG, image, PDF and Markdown previews it has today. A file will show as a card in the
 thread and at full size in an editor tab. HTML and Markdown will open rendered in the editor, with a switch to the code.
-The work covers the desktop app, projects on another computer and the phone app. It is built in several pull requests
-and announced when all of them are in. The editor tab, the cards, the new viewers and files from another computer
-are built. The phone comes next.
+The work covers the desktop app, projects on another computer and the phone app. All of it is
+built: the editor tab, the cards, the new viewers, files from another computer and the phone.
 
 ## File types
 
@@ -251,8 +250,6 @@ No question was deferred. These ideas were left out and can come back:
 ## Open threads
 
 - The 100 MB limit for 3D models needs a test with real files.
-- How the phone draws PDFs, SVGs and SQLite databases.
-- Whether SQLite is read in Rust or in the web view. The phone needs the shared viewer to work either way.
 
 ## Settled while building
 
@@ -271,4 +268,10 @@ No question was deferred. These ideas were left out and can come back:
   download never blocks other requests.
 - The pieces become a copy under `environment-files` in the data folder. The preview scheme serves it from
   `/@environments/<computer>/<project>/…` and fetches what a page or a model needs beside it, up to 10 MB a file.
+- The phone draws a PDF in the system's web view on iPhone. On Android that view draws none, so the file opens in another
+  app. SVG files and databases use the shared viewers; a database stays on its computer and sends rows by page.
+- A page or a `gltf` model on the phone gets the files beside it (up to 40, 10 MB each) put into it as data, because a web
+  view there has no folder to read from. A page is blocked by a content policy written into it, and **Allow web content**
+  is in the file's menu.
+- The phone keeps its copies in the cache folder, up to 1 GB, and clears them on the next start.
 - A thread in a worktree on another computer has no cards: files are asked for by project, and its worktree is in none.

@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { PREVIEW_KINDS, fileViewOf, hasBothViews, previewKind } from '@mood-code/viewers/kinds'
 import type { ChatItem, ToolItem } from '@/features/workspace/types'
-import { HTML_SANDBOX, MAX_PREVIEW_CARDS, PREVIEW_KINDS } from './constants'
-import {
-  fileViewOf,
-  hasBothViews,
-  isThreadPage,
-  markdownTitle,
-  mentionedPaths,
-  previewKind,
-  previewUrl,
-  resolvePreviewPath,
-  turnPreviews
-} from './detect'
+import { HTML_SANDBOX, MAX_PREVIEW_CARDS } from './constants'
+import { isThreadPage, markdownTitle, mentionedPaths, previewUrl, resolvePreviewPath, turnPreviews } from './detect'
 
 const ROOT = '/work/site'
 

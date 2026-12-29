@@ -1,7 +1,7 @@
 import { create } from 'zustand'
+import { fileViewOf, hasBothViews, previewKind } from '@mood-code/viewers/kinds'
+import type { FileView } from '@mood-code/viewers/kinds'
 import { useSettings } from '@/features/settings/store'
-import { fileViewOf, hasBothViews, previewKind } from './detect'
-import type { FileView } from './types'
 
 type FileViews = { views: Readonly<Record<string, FileView>> }
 

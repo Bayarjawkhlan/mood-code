@@ -66,7 +66,7 @@ const dataUrl = (path: string, base64: string) =>
 
 // Only what a page shows or runs, and nothing hidden: a page that is allowed online can read what is put into it, so an
 // `<img src=".env">` must not get it that file.
-export const isAsset = (path: string, others: readonly string[] = []) =>
+const isAsset = (path: string, others: readonly string[] = []) =>
   (extensionOf(path) in MIME || others.includes(extensionOf(path))) &&
   !path.split('/').some((part) => part.startsWith('.'))
 

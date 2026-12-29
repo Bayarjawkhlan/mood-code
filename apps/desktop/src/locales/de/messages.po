@@ -15468,7 +15468,7 @@ msgstr "Modelle werden geladen…"
 #: src/features/excerpts/headings.tsx:16
 #: src/features/files/components/file-tree.tsx:640
 #: src/features/navigation/components/crumb-menu.tsx:57
-#: src/features/previews/components/file-view.tsx:91
+#: src/features/previews/components/file-view.tsx:101
 #: src/features/previews/components/stills.tsx:107
 #: src/features/previews/labels.ts:10
 #: src/features/pull-requests/components/pick-popover.tsx:53
@@ -19248,7 +19248,7 @@ msgstr "In einem Editor-Tab öffnen"
 msgid "Open in browser"
 msgstr "Im Browser öffnen"
 
-#: src/features/previews/components/file-view.tsx:48
+#: src/features/previews/components/file-view.tsx:49
 msgid "Open in default app"
 msgstr "In Standard-App öffnen"
 
@@ -20491,7 +20491,7 @@ msgstr "Prettier und yaml-language-server mit Schemas für GitHub-Workflows, Com
 msgid "Preview"
 msgstr "Vorschau"
 
-#: src/features/previews/components/file-view.tsx:71
+#: src/features/previews/components/file-view.tsx:81
 msgid "Preview of {name}"
 msgstr "Vorschau von {name}"
 
@@ -27790,7 +27790,7 @@ msgstr "Heute Abend"
 msgid "This file can no longer be read"
 msgstr "Diese Datei kann nicht mehr gelesen werden"
 
-#: src/features/previews/components/file-view.tsx:197
+#: src/features/previews/components/file-view.tsx:203
 msgid "This file cannot be shown here."
 msgstr "Diese Datei kann hier nicht angezeigt werden."
 
@@ -27815,7 +27815,7 @@ msgstr "Diese Datei ist ein Link. Git speichert, wohin er zeigt, nicht diese Zei
 msgid "This file is deleted, so it can only come back as a whole."
 msgstr "Diese Datei ist gelöscht und kann nur als Ganzes zurückkommen."
 
-#: src/features/previews/components/file-view.tsx:137
+#: src/features/previews/components/file-view.tsx:150
 msgid "This file is empty."
 msgstr "Diese Datei ist leer."
 
@@ -27875,7 +27875,7 @@ msgstr "Diese Datei ist nur zum Lesen geöffnet."
 msgid "This file is too large to compare with the last commit."
 msgstr "Diese Datei ist zu groß, um sie mit dem letzten Commit zu vergleichen."
 
-#: src/features/previews/components/file-view.tsx:169
+#: src/features/previews/components/file-view.tsx:58
 msgid "This file is too large to preview ({size})."
 msgstr "Diese Datei ist zu groß für die Vorschau ({size})."
 

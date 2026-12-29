@@ -707,7 +707,10 @@ const relayCommand = async (command: Command, deviceId: string): Promise<Outcome
       return key ? relayToEnvironment(key.environmentId, { ...command, threadId: key.id }) : null
     }
     case 'fileList':
-    case 'fileRead': {
+    case 'fileRead':
+    case 'filePiece':
+    case 'databaseTables':
+    case 'databaseRows': {
       const key = remoteProjectKey(command.projectId)
       return key ? relayToEnvironment(key.environmentId, { ...command, projectId: key.id }) : null
     }
@@ -1150,6 +1153,21 @@ const handleCommand = async (received: Command, deviceId: string): Promise<Outco
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
       return ipc.remoteFileRead(project.path, command.path, command.maxBytes ?? null)
+    }
+    case 'filePiece': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteFilePiece(project.path, command.path, command.offset, command.maxBytes ?? null)
+    }
+    case 'databaseTables': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteDatabaseTables(project.path, command.path)
+    }
+    case 'databaseRows': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ipc.remoteDatabaseRows(project.path, command.path, command.query)
     }
     case 'fileCreate': {
       const project = projectOf(command.projectId)

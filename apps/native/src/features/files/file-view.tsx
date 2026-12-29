@@ -4,7 +4,8 @@ import { FlatList, ScrollView, StyleSheet, Text, View, useWindowDimensions } fro
 
 import { MenuView } from '@expo/ui/community/menu'
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { ProjectView, ResultFor } from '@mood-code/protocol'
+import { CAPABILITY_FILE_PIECES, type ProjectView, type ResultFor } from '@mood-code/protocol'
+import { type FileView as ShownAs, fileViewOf, hasBothViews, previewKind } from '@mood-code/viewers/kinds'
 import * as Clipboard from 'expo-clipboard'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -12,10 +13,12 @@ import { GlassCircleFace } from '@/components/glass'
 import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
 import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
-import { errorMessage, request } from '@/connection/session'
+import { errorMessage, request, setSettings } from '@/connection/session'
 import { CodeLine } from '@/features/chat/code-block'
 import { type Line, highlightLines, parserFor } from '@/features/files/highlight'
+import { FilePreview } from '@/features/previews/file-preview'
 import { formatSize } from '@/lib/size'
+import { useCapability, useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
 import { useTheme } from '@/theme/use-theme'
 
@@ -46,11 +49,18 @@ export function FileView({ project, path, mark }: Props) {
   const projectId = project?.id
   const [file, setFile] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
-
   const [attempt, setAttempt] = useState(0)
+  // A line to show is in the code.
+  const [picked, setPicked] = useState<ShownAs | undefined>(mark ? 'code' : undefined)
+  const [isOnline, setOnline] = useState(false)
+
+  const canPreview = useCapability(CAPABILITY_FILE_PIECES)
+  const fileViews = useConnection((state) => state.settings.fileViews)
+  const kind = canPreview ? previewKind(path) : null
+  const shownAs = kind === null ? 'code' : fileViewOf(path, picked, fileViews)
 
   useEffect(() => {
-    if (!projectId) return
+    if (!projectId || shownAs !== 'code') return
     let isCurrent = true
     request({ type: 'fileRead', projectId, path, maxBytes: MAX_BYTES }).then(
       (loaded) => {
@@ -65,7 +75,7 @@ export function FileView({ project, path, mark }: Props) {
     return () => {
       isCurrent = false
     }
-  }, [projectId, path, attempt])
+  }, [projectId, path, attempt, shownAs])
 
   const lines = useMemo<Line[]>(
     () => (file?.text == null ? [] : highlightLines(file.text, parserFor(path))),
@@ -82,11 +92,36 @@ export function FileView({ project, path, mark }: Props) {
 
   const fileText = file?.text
   const actions = [
+    ...(kind !== null && hasBothViews(path)
+      ? [
+          shownAs === 'code'
+            ? { id: 'rendered', title: t`Show preview`, image: 'eye' as const }
+            : { id: 'code', title: t`Show code`, image: 'chevron.left.forwardslash.chevron.right' as const }
+        ]
+      : []),
+    ...(kind === 'html' && shownAs === 'rendered'
+      ? [
+          {
+            id: 'online',
+            title: isOnline ? t`Block web content` : t`Allow web content`,
+            image: 'network' as const
+          }
+        ]
+      : []),
     { id: 'path', title: t`Copy path`, image: 'doc.on.doc' as const },
-    ...(fileText != null ? [{ id: 'contents', title: t`Copy contents`, image: 'doc.on.clipboard' as const }] : [])
+    ...(shownAs === 'code' && fileText != null
+      ? [{ id: 'contents', title: t`Copy contents`, image: 'doc.on.clipboard' as const }]
+      : [])
   ]
 
+  const show = (view: ShownAs) => {
+    setPicked(view)
+    if (kind !== null) setSettings({ fileViews: { ...fileViews, [kind]: view } })
+  }
+
   const runAction = (id: string) => {
+    if (id === 'rendered' || id === 'code') show(id)
+    if (id === 'online') setOnline(!isOnline)
     if (id === 'path') void Clipboard.setStringAsync(path)
     if (id === 'contents' && fileText != null) void Clipboard.setStringAsync(fileText)
   }
@@ -114,6 +149,8 @@ export function FileView({ project, path, mark }: Props) {
 
   let body
   if (!projectId) body = <StateView title={t`No project`} message={t`There is no project to read it from.`} />
+  else if (kind !== null && shownAs === 'rendered')
+    body = <FilePreview key={path} projectId={projectId} path={path} kind={kind} isOnline={isOnline} />
   else if (error)
     body = (
       <StateView
@@ -169,7 +206,7 @@ export function FileView({ project, path, mark }: Props) {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.surfaceCode }}>
+    <View style={{ flex: 1, backgroundColor: shownAs === 'code' ? theme.surfaceCode : theme.background }}>
       {body}
       <ScreenHeader
         title={name}

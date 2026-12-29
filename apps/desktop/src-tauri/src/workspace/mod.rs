@@ -6,6 +6,7 @@ pub mod fs;
 pub mod pattern;
 pub mod places;
 pub mod preview;
+pub mod preview_database;
 pub mod projects;
 pub mod replace;
 pub mod search;

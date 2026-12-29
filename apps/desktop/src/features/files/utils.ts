@@ -14,6 +14,7 @@ import { openDocuments, tabsUnder } from '@/features/editor/tabs'
 import { isRemotePath } from '@/features/environments/mirror'
 import { createAt, refuseOnRemote, renameAt, targetsAt, transferAt, trashAt } from '@/features/environments/utils'
 import { gitChange } from '@/features/git/utils'
+import { showCode } from '@/features/previews/view-mode'
 import { useSearch } from '@/features/search/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
@@ -238,7 +239,10 @@ export const createDraft = async (draft: FileDraft, name: string): Promise<strin
   const files = useFiles.getState()
   files.setDraft(null)
   await files.loadDir(draft.parent)
-  if (draft.kind === 'file') useEditor.getState().openFile(path)
+  if (draft.kind === 'file') {
+    showCode(path)
+    useEditor.getState().openFile(path)
+  }
   files.setSelection({ path, activePath: useEditor.getState().activePath })
   return null
 }

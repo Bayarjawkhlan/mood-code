@@ -24,9 +24,23 @@ Chromium runtimes. One Tauri app cuts that memory.
   itself; a quit on a screen goes on there at the next start. Leaving it any other way, or a thread or another project,
   ends that: **Continue setup** then waits at the foot of the sidebar until it is finished or skipped. Languages still to
   install go on at the next start. Nothing downloads, signs in or asks for a permission before its
-  button is pressed. It ends in the New thread dialog for the project, or in the Inbox. **Settings → General → Open
+  button is pressed. It ends with **Take the tour** or **Start working**, and then in the New thread dialog for the project,
+  or in the Inbox. **Settings → General → Open
   setup**, Help → Open Setup and the command palette open it at the same place, or at the first screen once it is done, and
   change nothing by doing so.
+- **Tour** (`docs/pomodoro-design.md`): the app dims, one real part of it stays bright, and a card beside it explains it, with Back,
+  Next and Skip. Six stops: projects and threads, new thread, the panel buttons, Inbox, the pomodoro and the command
+  palette. A stop whose part is not on screen is left out. The setup offers it on its last screen, and New thread opens
+  after it; Help → Take the Tour and the command palette open it again. Nobody who updates is asked.
+- **Pomodoro** (`docs/pomodoro-design.md`): a timer button in the title row starts a **focus** and then counts it down; a click opens Pause, Start
+  break now, Stop and Pomodoro settings. The last minute has another colour. At the end a blurred **break layer** covers
+  every Mood Code window as soon as no key was pressed for 2 seconds, after 30 seconds at the latest. It shows the time
+  left, a short tip and how many threads wait for the user; agents keep working and their notifications on this computer
+  wait for the end of the break. Holding its button (3, 5 or 10 seconds) ends a break early. When a break is over the
+  layer waits for **Start focus** or **Stop for now**. A sleep as long as the break that is due counts as that break.
+  Quitting, and closing a window with unsaved files, stops the pomodoro. Settings → Pomodoro: start by hand (the
+  default), when Mood Code opens, or hidden; focus 25, break 5 and long break 15 minutes after every 4 focuses; the hold;
+  a sound when a break ends. The running timer is not saved.
 - **Layout** (spec `desktop/0077` AC-5 and AC-6, replacing the activity bar and thread list of `desktop/ui/0009`):
   a 38px **title row** across the window, then the rail | thread splits | right panel (editor groups with the bottom
   panel under them) | full-height right sidebar. The title row holds the traffic lights, the sidebar toggle (⌥⌘B), the
@@ -121,6 +135,26 @@ Chromium runtimes. One Tauri app cuts that memory.
   double-click on the file or its tab, or ⌘R ↩ keeps it. A **pinned tab** (⌘R P) stays left, and ⌘W, Close Others, Close
   Saved and Close All leave it open. A reopened tab comes back at its place and cursor. The breadcrumbs, the lines that stay
   and preview tabs can each be turned off in Settings → Editor.
+- **Files in an editor tab** (`docs/file-previews-design.md`): a file that is more than text opens as what it is.
+  - HTML, Markdown, SVG, `csv` and `tsv` tables, Mermaid diagrams (`mmd`, `mermaid`), notebooks (`ipynb`), `gltf` and `obj`
+    open in the **rendered view**, with a **Preview / Code** switch at the right of the tab row (⇧⌘V). The app remembers
+    the last choice for each kind of file. A link to a line, a search hit and a new file open the code. The rendered
+    view shows unsaved text, and a file that changes on disk is drawn again.
+  - Images (also `heic`, `tiff`, `bmp`, `ico`), PDFs, video, sound, 3D models (`glb`, `stl`), SQLite databases and fonts have
+    only the rendered view. A file over its limit shows its size and Open in default app: 100 MB for 3D models, 20 MB for
+    the others, none for video, sound and databases.
+  - Tables and databases are read only: scroll, sort, search and copy. A long file shows its first 200,000 rows. A
+    database shows its tables, 200 rows at a time.
+  - A 3D model can be turned, zoomed and moved, with Play animation, Wireframe, Floor grid, Reset view, its size and its
+    triangle count. The view stays when the file changes. Models packed with Draco, Meshopt or KTX2 say that they have
+    no preview yet.
+  - An HTML page runs its scripts in a sandboxed frame without the internet until **Allow**, which counts for that file
+    until the app closes. It never reads other files of the project by script. A notebook's saved HTML output runs no
+    scripts, and its code never runs.
+  - A file on another computer opens the same way, and a thread there has cards too, except one in a worktree of its own.
+    Up to 10 MB it comes by itself. A larger one shows its size and **Load**, then the progress and Cancel. It arrives in
+    pieces that wait behind live messages, and a video plays once it is here. Of a database only the rows on the screen
+    are sent. The copies stay on this computer until the app starts again, 4 GB at most.
 - **Git where the code is** (spec `desktop/0091`): bars beside the line numbers show what differs from the last
   commit, also in unsaved text. A click, or ⌥F5 and ⇧⌥F5, goes through the changes and shows the lines from before
   with Revert and Stage. In a diff and in the editor, ⌘R S stages or unstages and ⌘R D puts back the change under the
@@ -447,9 +481,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   `desktop/0079`): 15px Plex Sans, headings sized for chat, bold lead-ins ("Done:", "Blocked:") opening tight lists,
   tables with hairlines and mono numbers, code on the raised surface, quotes as a left rule, links in the signal
   colour.
-- **Preview cards** (spec `desktop/0079`): every HTML page, SVG, image, PDF or Markdown file a turn writes or edits, or
-  its reply links or names in inline code, shows at the end of the turn (at most six, inside the thread's folder only,
-  once the write has finished).
+- **Preview cards** (spec `desktop/0079`, `docs/file-previews-design.md`): every file with a file view that a turn writes
+  or edits, or its reply links or names in inline code, shows at the end of the turn (at most six, inside the thread's
+  folder only, once the write has finished).
   - An HTML page shows as the page itself, at its real size and the width of the reply: hover, click, type and select
     text work, and the wheel scrolls the thread. Above it one line says "Page by the agent" with the title, the path,
     Fold, Export and Open ↗. Up to 70 % of the thread's height it shows whole; a taller one is cut there with Show all.
@@ -459,9 +493,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   - A page runs its scripts in a sandboxed frame with no access to the app or the network. It gets the keyboard only
     after a click or Tab into it, and Escape gives it back to the thread. An https link in it is asked about first.
     Files beside the page load, CDN assets only after Open. Pages load near the visible part and unload far from it.
-  - SVGs, images, PDFs and Markdown get a card: a window strip with the file name, a live 260px preview (the image, the
-    PDF's first page, the rendered Markdown), the title (first heading or file name), the kind and path, and Export
-    (save a copy) and Open ↗ (PDF in the default app, images in the image viewer, Markdown in the editor).
+  - Every other kind of file with a file view (see Files in an editor tab) gets a card: a window strip with the file
+    name, a 260px still (the picture, the PDF's first page, the model, the video's first frame, the first rows, the
+    rendered text), the title (first heading or file name), the kind and path, and Export (save a copy) and Open ↗, which
+    opens the file in an editor tab. A click on a video, sound or 3D model starts it inside the card, and a click on a
+    picture opens the image viewer. Cards read their file only when they come near the visible part.
 - **Pull requests** (spec `desktop/0031`, page in `desktop/0077`): a page tab (⌥⌘7), opened from the rail (under
   More), Go → Pull requests, the palette, the Git tab, the thread ⋯ menu and a thread's `#n` badge or pull request
   card (those open that pull request). The list shows whether `gh` is signed in and the GitHub pull requests of every
@@ -1198,6 +1234,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   folders of the computer, or of an environment, with a filter, marks Git repositories and says which ones are added. A
   project of an environment can only be shown or hidden. Its file list marks changed files when a thread of the project
   works in that folder.
+  **Files** (`filePieces.v1`, `docs/file-previews-design.md`): a file opens as what it is, with the same types as on the
+  desktop: pictures with pinch and double tap, video, audio, PDF, HTML, Markdown, 3D models, tables, databases,
+  notebooks, diagrams and fonts. The file's menu switches between preview and code, keeps the last choice per type, and
+  lets one HTML page load web content. A file over 10 MB shows its size and **Load**, then progress and **Cancel**. What
+  the phone cannot show opens in another app. A desktop without the capability keeps the "Binary file" message.
   **Worktrees** (`worktrees.v1`): a list per project and one in Settings with branch, size, threads and what is not merged
   or committed; the ones removed lately can be brought back. A worktree, also from its thread's menu, is merged into its
   base (as one commit or not, with or without deleting worktree and branch), merged into the parent thread, kept from being

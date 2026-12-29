@@ -18,7 +18,7 @@ import { collapse, cutHeight, expand, pageBox, startSize, waitBefore, withReport
 import type { PageSize } from '../page-size'
 import { usePages } from '../store'
 import type { PreviewRef } from '../types'
-import { exportPreviewFile, openPreviewFile } from '../utils'
+import { exportPreviewFile, openInDefaultApp } from '../utils'
 import { PageFrame } from './page-frame'
 
 const LOAD_WITHIN = '100% 0px'
@@ -99,12 +99,7 @@ export const ThreadPage = ({ root, preview, holderRef }: ThreadPageProps) => {
           <Button type='button' variant='ghost' size='xs' onClick={() => void exportPreviewFile(root, path)}>
             <Trans>Export</Trans>
           </Button>
-          <Button
-            type='button'
-            variant='ghost'
-            size='xs'
-            onClick={() => void openPreviewFile(root, path, 'html', null)}
-          >
+          <Button type='button' variant='ghost' size='xs' onClick={() => void openInDefaultApp(root, path)}>
             <Trans>Open</Trans>
             <ArrowUpRightIcon data-icon='inline-end' />
           </Button>

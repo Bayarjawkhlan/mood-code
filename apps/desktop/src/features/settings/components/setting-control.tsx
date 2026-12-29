@@ -44,6 +44,11 @@ import {
   MOTION_OPTIONS,
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
+  POMODORO_BREAK_MINUTES,
+  POMODORO_FOCUS_MINUTES,
+  POMODORO_HOLD_OPTIONS,
+  POMODORO_LONG_BREAK_EVERY,
+  POMODORO_START_OPTIONS,
   PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
@@ -85,6 +90,7 @@ import { FontPicker } from './font-picker'
 import { JobReviewerModelSelect, JobReviewerSelect } from './job-reviewer-select'
 import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
+import { PomodoroNumber } from './pomodoro-number'
 import { SidebarDialogButton } from './sidebar-dialog-button'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
 import { TitleAgentSelect } from './title-agent-select'
@@ -122,6 +128,17 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <SoundVolumeSlider id={id} describedBy={describedBy} />
     case 'quitMode':
       return <OptionSelect field={field} options={QUIT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'pomodoroStart':
+      return <OptionSelect field={field} options={POMODORO_START_OPTIONS} id={id} describedBy={describedBy} />
+    case 'pomodoroHoldSeconds':
+      return <OptionSelect field={field} options={POMODORO_HOLD_OPTIONS} id={id} describedBy={describedBy} />
+    case 'pomodoroFocusMinutes':
+      return <PomodoroNumber field={field} range={POMODORO_FOCUS_MINUTES} id={id} describedBy={describedBy} />
+    case 'pomodoroBreakMinutes':
+    case 'pomodoroLongBreakMinutes':
+      return <PomodoroNumber field={field} range={POMODORO_BREAK_MINUTES} id={id} describedBy={describedBy} />
+    case 'pomodoroLongBreakEvery':
+      return <PomodoroNumber field={field} range={POMODORO_LONG_BREAK_EVERY} id={id} describedBy={describedBy} />
     case 'threadTimes':
       return <OptionSelect field={field} options={THREAD_TIME_OPTIONS} id={id} describedBy={describedBy} />
     case 'projectOrder':
@@ -251,6 +268,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'hiddenTabs':
     case 'skippedUpdateVersion':
     case 'projectChecks':
+    case 'fileViews':
     case 'lastMergeMethod':
       return null
     case 'autoSettleDays':
@@ -390,6 +408,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'autoSettleKeepOpenPr':
     case 'settleMerged':
     case 'usageModelWindows':
+    case 'pomodoroLongBreak':
+    case 'pomodoroSound':
     case 'simulatorsInTopBar':
     case 'simulatorColdBoot':
     case 'autoSettle':
@@ -531,6 +551,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
 }
 
 type OptionFieldName =
+  | 'pomodoroStart'
+  | 'pomodoroHoldSeconds'
   | 'quitMode'
   | 'threadTimes'
   | 'threadGrouping'

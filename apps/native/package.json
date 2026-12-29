@@ -36,6 +36,7 @@
     "@mood-code/numbers": "workspace:*",
     "@mood-code/protocol": "workspace:*",
     "@mood-code/themes": "workspace:*",
+    "@mood-code/viewers": "workspace:*",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "expo": "~58.1.5",
@@ -48,6 +49,7 @@
     "expo-dev-client": "~58.0.23",
     "expo-device": "~58.0.5",
     "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.6",
     "expo-haptics": "~58.0.8",
@@ -64,16 +66,20 @@
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-video": "~58.0.14",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-markdown": "^10.1.0",
     "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
     "react-native-webview": "14.0.1",
     "react-native-worklets": "0.13.3",
+    "remark-gfm": "^4.0.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -82,7 +88,7 @@
     "@lingui/conf": "^6.12.0",
     "@lingui/metro-transformer": "^6.12.0",
     "@types/react": "~19.3.0",
-    "babel-preset-expo": "~58.0.28",
+    "babel-preset-expo": "~58.0.32",
     "typescript": "~6.0.3"
   }
 }

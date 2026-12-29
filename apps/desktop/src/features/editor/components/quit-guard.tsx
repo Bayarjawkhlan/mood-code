@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { leaveCovers } from '@/features/shell/covers'
 import { ipc } from '@/lib/ipc'
 import { dropDrafts, flushEditor, unkeptTabs } from '../session'
 import type { DocumentTab } from '../types'
@@ -11,7 +12,10 @@ export const QuitGuard = () => {
   const [tabs, setTabs] = useState<Array<DocumentTab>>([])
 
   useEffect(() => {
-    const stop = ipc.onEditorUnkept(() => setTabs(unkeptTabs()))
+    const stop = ipc.onEditorUnkept(() => {
+      leaveCovers()
+      setTabs(unkeptTabs())
+    })
     return () => void stop.then((unlisten) => unlisten())
   }, [])
 

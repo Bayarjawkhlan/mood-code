@@ -32,6 +32,7 @@ import {
   SlidersHorizontalIcon,
   SmartphoneIcon,
   SquareTerminalIcon,
+  TimerIcon,
   WorkflowIcon
 } from 'lucide-react'
 import type { SettingsField, SettingsRowDef, SettingsSectionDef } from './types'
@@ -117,6 +118,24 @@ export const FONT_FALLBACKS = {
   code: "ui-monospace, 'SF Mono', Menlo, monospace",
   interface: "'IBM Plex Sans', system-ui, sans-serif"
 } as const
+
+export const POMODORO_START_OPTIONS = [
+  { id: 'manual', label: msg`By hand` },
+  { id: 'open', label: msg`When Mood Code opens` },
+  { id: 'hidden', label: msg`Hidden` }
+] as const
+
+export const POMODORO_HOLD_OPTIONS = [
+  { id: '3', label: msg`3 seconds` },
+  { id: '5', label: msg`5 seconds` },
+  { id: '10', label: msg`10 seconds` }
+] as const
+
+export const POMODORO_FOCUS_MINUTES = { min: 5, max: 180 } as const
+
+export const POMODORO_BREAK_MINUTES = { min: 1, max: 60 } as const
+
+export const POMODORO_LONG_BREAK_EVERY = { min: 2, max: 10 } as const
 
 export const QUIT_OPTIONS = [
   { id: 'immediately', label: msg`Immediately` },
@@ -1470,6 +1489,66 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     keywords: msg`sidebar rail threads list rows layout`
+  },
+  {
+    id: 'pomodoro',
+    label: msg`Pomodoro`,
+    description: msg`A timer in the title bar for focused work, with a break after each focus.`,
+    group: msg`App`,
+    icon: TimerIcon,
+    rows: [
+      {
+        field: 'pomodoroStart',
+        title: msg`Start the timer`,
+        description: msg`Hidden also takes the timer out of the title bar.`,
+        group: msg`Timer`
+      },
+      {
+        field: 'pomodoroFocusMinutes',
+        title: msg`Focus`,
+        description: msg`How long you work before a break. A change counts from the next focus.`,
+        group: msg`Timer`
+      },
+      {
+        field: 'pomodoroBreakMinutes',
+        title: msg`Break`,
+        description: msg`How long a blurred layer covers Mood Code. Agents keep working behind it.`,
+        group: msg`Breaks`
+      },
+      {
+        field: 'pomodoroLongBreak',
+        title: msg`Long break`,
+        description: msg`A longer rest after several focuses.`,
+        group: msg`Breaks`
+      },
+      {
+        field: 'pomodoroLongBreakMinutes',
+        title: msg`Long break length`,
+        description: msg`How long the long break lasts.`,
+        group: msg`Breaks`,
+        dependsOn: 'pomodoroLongBreak'
+      },
+      {
+        field: 'pomodoroLongBreakEvery',
+        title: msg`Focuses before a long break`,
+        description: msg`The breaks between them are normal ones.`,
+        group: msg`Breaks`,
+        dependsOn: 'pomodoroLongBreak'
+      },
+      {
+        field: 'pomodoroHoldSeconds',
+        title: msg`Hold to end a break early`,
+        description: msg`How long you hold the button before the break ends.`,
+        group: msg`Breaks`
+      },
+      {
+        field: 'pomodoroSound',
+        title: msg`Sound when a break ends`,
+        description: msg`A soft sound, as loud as your notification sounds.`,
+        group: msg`Breaks`
+      }
+    ],
+    keywords: msg`pomodoro timer focus break rest pause countdown work relax minutes`
   },
   {
     id: 'chat',

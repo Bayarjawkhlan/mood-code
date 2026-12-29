@@ -83,6 +83,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       'expo-router',
       ['expo-localization', { supportedLocales: { ios: ['en', 'de'], android: ['en', 'de'] } }],
       'expo-status-bar',
+      'expo-video',
       ['expo-secure-store', { faceIDPermission: FACE_ID_PERMISSION }],
       ['expo-local-authentication', { faceIDPermission: FACE_ID_PERMISSION }],
       'expo-font',

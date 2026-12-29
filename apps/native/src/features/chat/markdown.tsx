@@ -1,4 +1,4 @@
-import { type ReactNode, memo } from 'react'
+import { type ReactNode, createContext, memo, useContext } from 'react'
 
 import { Linking, ScrollView, View } from 'react-native'
 
@@ -126,8 +126,11 @@ function openLink(href: string) {
   if (/^https?:\/\//i.test(href)) void Linking.openURL(href)
 }
 
+export const LinkContext = createContext(openLink)
+
 function Inline({ text }: { text: string }) {
   const theme = useTheme()
+  const onLink = useContext(LinkContext)
   return parseInline(text).map((span, index) => {
     const style = {
       fontFamily: span.code ? FONTS.mono : span.bold ? FONTS.semibold : FONTS.regular,
@@ -141,7 +144,7 @@ function Inline({ text }: { text: string }) {
         key={index}
         variant='chat'
         style={style}
-        onPress={span.href ? () => openLink(span.href ?? '') : undefined}
+        onPress={span.href ? () => onLink(span.href ?? '') : undefined}
         suppressHighlighting
       >
         {span.text}

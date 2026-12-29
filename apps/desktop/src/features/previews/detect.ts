@@ -1,20 +1,15 @@
 import { toolCallInfo } from '@mood-code/protocol/tools'
+import { previewKind } from '@mood-code/viewers/kinds'
+import type { PreviewKind } from '@mood-code/viewers/kinds'
 import type { ChatItem, ToolItem } from '@/features/workspace/types'
-import { MAX_PREVIEW_CARDS, PREVIEW_EXTENSIONS } from './constants'
-import type { PreviewKind, PreviewRef } from './types'
+import { MAX_PREVIEW_CARDS } from './constants'
+import type { PreviewRef } from './types'
 
 const SCHEME = /^[a-z][a-z\d+.-]*:/i
 const LINE_SUFFIX = /(?::\d+){1,2}$|#L\d+.*$/
 const LINK_TARGET = /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g
 const INLINE_CODE = /`([^`\n]+)`/g
 const FENCED_CODE = /^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm
-
-export const previewKind = (path: string): PreviewKind | null => {
-  const name = path.split(/[\\/]/).pop() ?? ''
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0) return null
-  return PREVIEW_EXTENSIONS[name.slice(dot + 1).toLowerCase()] ?? null
-}
 
 // The other kinds are pictures of a file, and keep their card.
 export const isThreadPage = (kind: PreviewKind) => kind === 'html'
@@ -39,7 +34,7 @@ const underRoot = (root: string, path: string) => {
   return null
 }
 
-export const resolvePreviewPath = (raw: string, root: string) => {
+export const resolvePreviewPath = (raw: string, root: string, there = root) => {
   let value = raw.trim()
   if (value.startsWith('file://')) value = value.slice('file://'.length)
   else if (SCHEME.test(value) || value.startsWith('#') || value.startsWith('~')) return null
@@ -50,8 +45,9 @@ export const resolvePreviewPath = (raw: string, root: string) => {
   }
   value = value.replace(LINE_SUFFIX, '')
   if (value === '' || previewKind(value) === null) return null
-  const absolute = normalized(value.startsWith('/') ? value : `${root.replace(/\/$/, '')}/${value}`)
-  return underRoot(root, absolute)
+  const base = there.replace(/\/$/, '')
+  const found = underRoot(there, normalized(value.startsWith('/') ? value : `${base}/${value}`))
+  return found === null || there === root ? found : root + found.slice(base.length)
 }
 
 const writtenPaths = (tool: ToolItem) => {
@@ -79,7 +75,7 @@ const foundIn = (item: ChatItem): Found | null => {
 }
 
 // Cards per prompt id, in order of first appearance. What came before the first prompt gets none.
-export const turnPreviews = (items: ReadonlyArray<ChatItem>, root: string | null) => {
+export const turnPreviews = (items: ReadonlyArray<ChatItem>, root: string | null, there?: string) => {
   const byPrompt = new Map<string, Array<PreviewRef>>()
   if (root === null) return byPrompt
   let refs: Array<PreviewRef> | null = null
@@ -92,7 +88,7 @@ export const turnPreviews = (items: ReadonlyArray<ChatItem>, root: string | null
     const found = refs === null ? null : foundIn(item)
     if (refs === null || found === null) continue
     for (const raw of found.paths) {
-      const path = resolvePreviewPath(raw, root)
+      const path = resolvePreviewPath(raw, root, there)
       const kind = path === null ? null : previewKind(path)
       if (path === null || kind === null) continue
       const known = refs.find((ref) => ref.path === path)

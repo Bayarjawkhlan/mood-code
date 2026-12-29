@@ -1,8 +1,12 @@
 use std::fs::{File, OpenOptions};
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use mood_protocol::commands::{MAX_FILE_READ_BYTES, MAX_FILE_WRITE_BYTES};
+use mood_protocol::previews::{DatabaseQuery, MAX_FILE_PIECE_BYTES};
 use mood_protocol::projects::FolderView;
 use mood_protocol::views::{FileEntry, FileKind};
 use mood_protocol::{
@@ -12,6 +16,7 @@ use mood_protocol::{
 use crate::error::AppError;
 use crate::system::guarded;
 use crate::workspace::fs::{self as local, Transfer};
+use crate::workspace::preview_database;
 #[cfg(unix)]
 use crate::workspace::text::Place;
 use crate::workspace::text::{self, Encoding, Expected, Format, LineEnding, WriteOutcome};
@@ -255,6 +260,58 @@ pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
         size,
         truncated,
     })
+}
+
+pub fn piece(root: &Path, path: &str, offset: u64, max_bytes: Option<u32>) -> FileResult {
+    let Resolved {
+        root,
+        target,
+        shown,
+    } = resolve(root, path)?;
+    let mut file = open_inside(&root, &target)?;
+    let metadata = file.metadata().map_err(|error| io_error(&error))?;
+    let limit = max_bytes
+        .unwrap_or(MAX_FILE_PIECE_BYTES)
+        .min(MAX_FILE_PIECE_BYTES);
+    let mut bytes = Vec::new();
+    file.seek(SeekFrom::Start(offset))
+        .and_then(|_| file.take(limit.into()).read_to_end(&mut bytes))
+        .map_err(|error| io_error(&error))?;
+    let modified_ms = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |since| since.as_millis() as u64);
+    Ok(CommandResult::FilePiece {
+        path: shown,
+        offset,
+        size: metadata.len(),
+        modified_ms,
+        data: STANDARD.encode(&bytes),
+    })
+}
+
+// SQLite opens the file by its path, so the same checks as for a read come first.
+fn database(root: &Path, path: &str) -> Result<PathBuf, ProtocolError> {
+    let Resolved { root, target, .. } = resolve(root, path)?;
+    open_inside(&root, &target)?;
+    Ok(target)
+}
+
+fn database_error(error: &AppError) -> ProtocolError {
+    ProtocolError::new(ErrorCode::BadRequest, error.to_string())
+}
+
+pub fn database_tables(root: &Path, path: &str) -> FileResult {
+    preview_database::tables(&database(root, path)?)
+        .map(|tables| CommandResult::DatabaseTables { tables })
+        .map_err(|error| database_error(&error))
+}
+
+pub fn database_rows(root: &Path, path: &str, query: &DatabaseQuery) -> FileResult {
+    preview_database::rows(&database(root, path)?, query)
+        .map(|page| CommandResult::DatabaseRows { page })
+        .map_err(|error| database_error(&error))
 }
 
 // The folder must exist inside the root and the file, when it exists, must be a regular file: the rename that makes
@@ -1214,5 +1271,52 @@ mod tests {
             code(project_folder(home.path(), ".config/app")),
             ErrorCode::ForbiddenPath
         );
+    }
+
+    #[test]
+    fn a_piece_says_which_version_it_is_from() {
+        let (root, _outside) = project();
+        std::fs::write(root.path().join("a.bin"), [0u8, 1, 2, 3, 4]).unwrap();
+        let read = |offset, max| {
+            let CommandResult::FilePiece {
+                size,
+                modified_ms,
+                data,
+                ..
+            } = piece(root.path(), "a.bin", offset, Some(max)).unwrap()
+            else {
+                panic!("not a piece");
+            };
+            assert_eq!(size, 5);
+            assert!(modified_ms > 0);
+            STANDARD.decode(data).unwrap()
+        };
+        assert_eq!(read(0, 0), Vec::<u8>::new());
+        assert_eq!(read(1, 2), [1, 2]);
+        assert_eq!(read(4, 100), [4]);
+        assert_eq!(read(9, 100), Vec::<u8>::new());
+
+        let big = vec![9u8; MAX_FILE_PIECE_BYTES as usize + 1];
+        std::fs::write(root.path().join("a.bin"), &big).unwrap();
+        let CommandResult::FilePiece { data, .. } =
+            piece(root.path(), "a.bin", 0, Some(u32::MAX)).unwrap()
+        else {
+            panic!("not a piece");
+        };
+        let bytes = STANDARD.decode(data).unwrap();
+        assert_eq!(bytes.len(), MAX_FILE_PIECE_BYTES as usize);
+    }
+
+    #[test]
+    fn pieces_and_databases_stay_inside_the_project() {
+        let (root, _outside) = project();
+        for path in ["../x.db", "/etc/passwd", "leak.txt", "leak-dir/secret.txt"] {
+            let refused = ErrorCode::ForbiddenPath;
+            assert_eq!(code(piece(root.path(), path, 0, None)), refused, "{path}");
+            assert_eq!(code(database_tables(root.path(), path)), refused, "{path}");
+            let query = DatabaseQuery::default();
+            let rows = database_rows(root.path(), path, &query);
+            assert_eq!(code(rows), refused, "{path}");
+        }
     }
 }

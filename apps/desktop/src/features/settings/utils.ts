@@ -1,5 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
+import { FILE_VIEWS, PREVIEW_KINDS } from '@mood-code/viewers/kinds'
+import type { FileView, PreviewKind } from '@mood-code/viewers/kinds'
 import { parseSuggestionProvider, parseSuggestionSetups } from '@/features/code-suggestions/setup'
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/utils'
 import type { ModelChoice } from '@/features/models/types'
@@ -53,6 +55,11 @@ import {
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   PAGE_LINKS,
+  POMODORO_BREAK_MINUTES,
+  POMODORO_FOCUS_MINUTES,
+  POMODORO_HOLD_OPTIONS,
+  POMODORO_LONG_BREAK_EVERY,
+  POMODORO_START_OPTIONS,
   PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
@@ -255,6 +262,16 @@ const parseProjectChecks = (raw: unknown): Record<string, boolean> =>
       )
     : {}
 
+const parseFileViews = (raw: unknown): Partial<Record<PreviewKind, FileView>> =>
+  isRecord(raw)
+    ? Object.fromEntries(
+        PREVIEW_KINDS.flatMap((kind) => {
+          const view = FILE_VIEWS.find((known) => known === raw[kind])
+          return view ? [[kind, view]] : []
+        })
+      )
+    : {}
+
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls, htmlPages } =
     DEFAULT_SETTINGS
@@ -333,6 +350,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     codeSuggestionProvider: parseSuggestionProvider(stored.codeSuggestionProvider),
     codeSuggestionSetups: parseSuggestionSetups(stored.codeSuggestionSetups),
     projectChecks: parseProjectChecks(stored.projectChecks),
+    fileViews: parseFileViews(stored.fileViews),
     scmProviders: parseScmProviders(stored.scmProviders),
     sidebarItems: parseSidebarItems(stored.sidebarItems),
     rowLayout: parseRowLayout(stored.rowLayout),
@@ -356,6 +374,32 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     diffFilesStart: optionOr(stored.diffFilesStart, DIFF_FILES_OPTIONS, DEFAULT_SETTINGS.diffFilesStart),
     mergeWith: optionOr(stored.mergeWith, MERGE_WITH_OPTIONS, DEFAULT_SETTINGS.mergeWith),
     agentCredits: optionOr(stored.agentCredits, AGENT_CREDITS_OPTIONS, DEFAULT_SETTINGS.agentCredits),
+    pomodoroStart: optionOr(stored.pomodoroStart, POMODORO_START_OPTIONS, DEFAULT_SETTINGS.pomodoroStart),
+    pomodoroHoldSeconds: optionOr(
+      stored.pomodoroHoldSeconds,
+      POMODORO_HOLD_OPTIONS,
+      DEFAULT_SETTINGS.pomodoroHoldSeconds
+    ),
+    pomodoroFocusMinutes: clampTo(
+      stored.pomodoroFocusMinutes,
+      POMODORO_FOCUS_MINUTES,
+      DEFAULT_SETTINGS.pomodoroFocusMinutes
+    ),
+    pomodoroBreakMinutes: clampTo(
+      stored.pomodoroBreakMinutes,
+      POMODORO_BREAK_MINUTES,
+      DEFAULT_SETTINGS.pomodoroBreakMinutes
+    ),
+    pomodoroLongBreakMinutes: clampTo(
+      stored.pomodoroLongBreakMinutes,
+      POMODORO_BREAK_MINUTES,
+      DEFAULT_SETTINGS.pomodoroLongBreakMinutes
+    ),
+    pomodoroLongBreakEvery: clampTo(
+      stored.pomodoroLongBreakEvery,
+      POMODORO_LONG_BREAK_EVERY,
+      DEFAULT_SETTINGS.pomodoroLongBreakEvery
+    ),
     projectOrder: optionOr(stored.projectOrder, PROJECT_ORDER_OPTIONS, DEFAULT_SETTINGS.projectOrder),
     threadOrder: optionOr(stored.threadOrder, THREAD_ORDER_OPTIONS, DEFAULT_SETTINGS.threadOrder)
   } satisfies Partial<Settings>

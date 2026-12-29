@@ -1,4 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
+import type { FileView, PreviewKind } from '@mood-code/viewers/kinds'
 import type { SavedSetups } from '@/features/code-suggestions/types'
 import type { NotificationSound } from '@/features/notifications/types'
 import type { CardLinePref, RowLayout } from '@/features/sidebar/row-layout'
@@ -39,6 +40,8 @@ import type {
   MOTION_OPTIONS,
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
+  POMODORO_HOLD_OPTIONS,
+  POMODORO_START_OPTIONS,
   PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
@@ -60,6 +63,10 @@ import type {
   USAGE_DISPLAY_OPTIONS,
   WORKTREE_SETTLED_OPTIONS
 } from './constants'
+
+type PomodoroStart = (typeof POMODORO_START_OPTIONS)[number]['id']
+
+type PomodoroHold = (typeof POMODORO_HOLD_OPTIONS)[number]['id']
 
 type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
 
@@ -329,6 +336,14 @@ export type Settings = {
   terminalBoldBright: boolean
   usageDisplay: UsageDisplay
   usageModelWindows: boolean
+  pomodoroStart: PomodoroStart
+  pomodoroFocusMinutes: number
+  pomodoroBreakMinutes: number
+  pomodoroLongBreak: boolean
+  pomodoroLongBreakMinutes: number
+  pomodoroLongBreakEvery: number
+  pomodoroHoldSeconds: PomodoroHold
+  pomodoroSound: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
   agentsUseSimulators: boolean
@@ -337,6 +352,8 @@ export type Settings = {
   skippedUpdateVersion: string
   // By project folder: whether the user lets its own compilers and build scripts run.
   projectChecks: Record<string, boolean>
+  // By kind of file: how the user last looked at one in the editor.
+  fileViews: Partial<Record<PreviewKind, FileView>>
 }
 
 export type SettingsField = keyof Settings

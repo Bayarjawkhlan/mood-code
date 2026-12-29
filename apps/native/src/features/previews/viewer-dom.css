@@ -1,0 +1,40 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+.viewer {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-text-size-adjust: 100%;
+}
+.viewer[data-scheme='dark'] {
+  color-scheme: dark;
+}
+.note {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.note pre,
+.note table {
+  display: block;
+  overflow-x: auto;
+}
+.note th,
+.note td {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+}
+/* Safari zooms into a field with smaller text. */
+.viewer input {
+  font-size: 16px;
+}
+.viewer .mv-button {
+  min-height: 36px;
+}

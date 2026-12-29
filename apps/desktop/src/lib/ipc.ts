@@ -5,6 +5,9 @@ import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import type {
   Command,
+  DatabaseQuery,
+  DatabaseRows,
+  DatabaseTable,
   FileExpected,
   FileTransferMode,
   Outcome,
@@ -12,6 +15,7 @@ import type {
   PushTarget,
   Event as RemoteEvent
 } from '@mood-code/protocol'
+import type { PomodoroMessage, PomodoroShared } from '@/features/pomodoro/types'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -90,7 +94,15 @@ export type FileWrite = { type: 'written'; version: string } | { type: 'changed'
 export type ResolvedPath = { path: string; isDir: boolean }
 
 // `title` is an HTML page's `<title>`; `text` is sent for Markdown files only.
-export type PreviewInfo = { size: number; modifiedMs: number; title: string | null; text: string | null }
+export type PreviewInfo = {
+  size: number
+  isTooLarge: boolean
+  // It is on another computer and waits for `previewLoad`.
+  needsLoad: boolean
+  modifiedMs: number
+  title: string | null
+  text: string | null
+}
 // `to` equals `from` when a move had nothing to do: the item was already in that folder.
 export type MovedPath = { from: string; to: string }
 // `path` is relative to the project folder, with `/` separators.
@@ -2923,6 +2935,19 @@ export const ipc = {
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   // `root` is the thread's folder: only files inside it are read, served to previews or opened.
   previewRead: (root: string, path: string) => invoke<PreviewInfo>('preview_read', { root, path }),
+  previewFile: (path: string) => invoke<PreviewInfo>('preview_file', { path }),
+  // False when it was cancelled.
+  previewLoad: (path: string, onProgress: (bytes: number) => void) => {
+    const channel = new Channel<number>()
+    channel.onmessage = onProgress
+    return invoke<boolean>('preview_load', { path, onProgress: channel })
+  },
+  previewCancelLoad: (path: string) => invoke<void>('preview_cancel_load', { path }),
+  previewText: (path: string) => invoke<FileRead>('preview_text', { path }),
+  previewDraft: (path: string, text: string | null) => invoke<void>('preview_draft', { path, text }),
+  previewAllowNetwork: (path: string) => invoke<string>('preview_allow_network', { path }),
+  previewTables: (path: string) => invoke<Array<DatabaseTable>>('preview_tables', { path }),
+  previewRows: (path: string, query: DatabaseQuery) => invoke<DatabaseRows>('preview_rows', { path, query }),
   previewOpen: (root: string, path: string) => invoke<void>('preview_open', { root, path }),
   previewExport: (root: string, path: string, destination: string) =>
     invoke<void>('preview_export', { root, path, destination }),
@@ -3284,6 +3309,12 @@ export const ipc = {
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>
     listen<StateSync>('state-sync', (event) => handler(event.payload)),
+  pomodoroStateSend: (payload: PomodoroShared) => emit('pomodoro-state', payload),
+  onPomodoroState: (handler: (payload: PomodoroShared) => void) =>
+    listen<PomodoroShared>('pomodoro-state', (event) => handler(event.payload)),
+  pomodoroMessageSend: (payload: PomodoroMessage) => emit('pomodoro-message', payload),
+  onPomodoroMessage: (handler: (payload: PomodoroMessage) => void) =>
+    listen<PomodoroMessage>('pomodoro-message', (event) => handler(event.payload)),
   inUseSend: (payload: InUse) => emit('in-use', payload),
   onInUse: (handler: (payload: InUse) => void) => listen<InUse>('in-use', (event) => handler(event.payload)),
   onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void | Promise<void>) =>
@@ -3580,6 +3611,11 @@ export const ipc = {
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
+  remoteFilePiece: (root: string, path: string, offset: number, maxBytes: number | null) =>
+    invoke<Outcome>('remote_file_piece', { root, path, offset, maxBytes }),
+  remoteDatabaseTables: (root: string, path: string) => invoke<Outcome>('remote_database_tables', { root, path }),
+  remoteDatabaseRows: (root: string, path: string, query: DatabaseQuery) =>
+    invoke<Outcome>('remote_database_rows', { root, path, query }),
   remoteFileWrite: (root: string, path: string, text: string, expected?: FileExpected, keepLineEndings?: boolean) =>
     invoke<Outcome>('remote_file_write', { root, path, text, expected, keepLineEndings }),
   remoteFileCreate: (root: string, path: string, directory: boolean) =>

@@ -60,7 +60,7 @@ All in `src/app/`.
 | `pair.tsx`                    | Pairing progress and this phone's key fingerprint            |
 | `thread/[threadId]/sub/[subThreadId].tsx` | A sub-thread's chat, read only                   |
 | `thread/[threadId]/files.tsx` | The project's file tree                                      |
-| `thread/[threadId]/file.tsx`  | Read-only, highlighted file                                  |
+| `thread/[threadId]/file.tsx`  | A file as what it is, or its highlighted code; read only     |
 | `thread/[threadId]/changes.tsx` | Changes of one turn, of the thread, or uncommitted (staged and unstaged) |
 | `thread/[threadId]/diff.tsx`  | One file's diff in that scope, with notes to the agent; Discard file when uncommitted |
 | `thread/[threadId]/note.tsx`  | Sheet: write or edit a note on the selected lines            |
@@ -214,13 +214,26 @@ each thread action are shown only when the desktop sent them, so threads from an
 `automations.v1`, `projects.v1`, `worktrees.v1`, `search.v1` and `sessions.v1` show what their name says, each on its own.
 `simulators.v1` shows Simulators in the drawer and **Open simulator** in a thread's menu.
 
+## File previews
+
+`src/features/files/file-view.tsx` shows the code, or `src/features/previews/` when the desktop has `filePieces.v1` and the
+type has a preview ([design](../../../../docs/file-previews-design.md)).
+
+- `file-copy.ts` fetches the file in pieces into the cache folder. Only a database stays on the computer.
+- Pictures, video, audio and Markdown are native views. HTML and PDF are in a plain WebView.
+- Everything else is in `viewer-dom.tsx`, an [Expo DOM component](https://docs.expo.dev/guides/dom-components/) around
+  `packages/viewers`, which the desktop uses too. It gets the bytes, the colours and its few translated messages as
+  props, because it runs in a web view of its own.
+- DOM components need `react-native-web` and a `babel-preset-expo` as new as the Expo CLI's; an older preset gives the
+  bundler a path it cannot open.
+
 ## Mock desktop
 
 Start Metro with `EXPO_PUBLIC_MOCK_DESKTOP=1` to work without a computer. `src/dev/mock-desktop.ts` replaces the socket
 with an in-memory one and speaks the real protocol, with sample threads, files and a shell. Jobs and issues are in
 `mock-jobs.ts`, `mock-job-data.ts` and `mock-issues.ts`, automations in `mock-automations.ts`, projects and worktrees in
 `mock-projects.ts`, searches and sessions in `mock-search.ts`, simulators in `mock-simulators.ts`, the agent settings in
-`mock-agent-settings.ts`, push in `mock-push.ts`. A prompt with "fail" or "limit" in it ends that way. Some looks there change once on purpose. The welcome screen then shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
+`mock-agent-settings.ts`, push in `mock-push.ts`. The project's `samples` folder has a file for each shared viewer. A prompt with "fail" or "limit" in it ends that way. Some looks there change once on purpose. The welcome screen then shows **Use the demo desktop**. Mock pairings are stored under their own keys, apart from real ones.
 
 Release bundles leave the mock out only because every load of it is a dynamic `import()` behind an inline
 `process.env.EXPO_PUBLIC_MOCK_DESKTOP` check. Keep that shape.

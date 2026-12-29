@@ -25,7 +25,8 @@ export default defineConfig({
       withLingui('desktop'),
       withLingui('native'),
       app('web'),
-      { test: { name: 'numbers', root: './packages/numbers', include: ['*.test.ts'] } }
+      { test: { name: 'numbers', root: './packages/numbers', include: ['*.test.ts'] } },
+      { test: { name: 'viewers', root: './packages/viewers', include: ['src/**/*.test.ts'] } }
     ]
   }
 })

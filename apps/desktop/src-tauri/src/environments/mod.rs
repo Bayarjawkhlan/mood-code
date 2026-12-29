@@ -1,5 +1,6 @@
 pub(crate) mod config;
 pub(crate) mod connection;
+pub(crate) mod copies;
 pub(crate) mod pairing;
 mod socket;
 pub(crate) mod ssh;
@@ -158,6 +159,7 @@ fn lock<T>(mutex: &Mutex<T>) -> AppResult<MutexGuard<'_, T>> {
 impl Environments {
     pub fn init(&self, app: &AppHandle, data_dir: PathBuf) {
         let _ = self.0.app.set(app.clone());
+        app.state::<copies::Copies>().init(&data_dir);
         let loaded = config::load(&data_dir);
         let ids: Vec<String> = loaded
             .environments

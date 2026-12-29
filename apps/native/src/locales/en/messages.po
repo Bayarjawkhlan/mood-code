@@ -204,6 +204,10 @@ msgstr "{count, plural, one {# option} other {# options}}"
 msgid "{count, plural, one {# picked} other {# picked}}"
 msgstr "{count, plural, one {# picked} other {# picked}}"
 
+#: src/features/previews/labels.ts:9
+msgid "{count, plural, one {# row} other {# rows}}"
+msgstr "{count, plural, one {# row} other {# rows}}"
+
 #: src/features/chat/utils.ts:126
 msgid "{count, plural, one {# stopped} other {# stopped}}"
 msgstr "{count, plural, one {# stopped} other {# stopped}}"
@@ -215,6 +219,10 @@ msgstr "{count, plural, one {# subagent} other {# subagents}}"
 #: src/app/search.tsx:94
 msgid "{count, plural, one {# thread. That is all.} other {# threads. That is all.}}"
 msgstr "{count, plural, one {# thread. That is all.} other {# threads. That is all.}}"
+
+#: src/features/previews/labels.ts:22
+msgid "{count, plural, one {# triangle} other {# triangles}}"
+msgstr "{count, plural, one {# triangle} other {# triangles}}"
 
 #: src/features/chat/utils.ts:120
 msgid "{count, plural, one {# working} other {# working}}"
@@ -228,6 +236,10 @@ msgstr "{count, plural, one {Add # and queue it} other {Add # and queue them}}"
 msgid "{count, plural, one {Add # to Pending} other {Add # to Pending}}"
 msgstr "{count, plural, one {Add # to Pending} other {Add # to Pending}}"
 
+#: src/features/previews/labels.ts:10
+msgid "{count, plural, one {At least # row} other {At least # rows}}"
+msgstr "{count, plural, one {At least # row} other {At least # rows}}"
+
 #: src/features/chat/tool-runs.ts:52
 msgid "{count, plural, one {changed # file} other {changed # files}}"
 msgstr "{count, plural, one {changed # file} other {changed # files}}"
@@ -239,6 +251,10 @@ msgstr "{count, plural, one {Discard # note?} other {Discard # notes?}}"
 #: src/features/chat/tool-runs.ts:56
 msgid "{count, plural, one {fetched # page} other {fetched # pages}}"
 msgstr "{count, plural, one {fetched # page} other {fetched # pages}}"
+
+#: src/features/previews/labels.ts:12
+msgid "{count, plural, one {First # row of a longer file} other {First # rows of a longer file}}"
+msgstr "{count, plural, one {First # row of a longer file} other {First # rows of a longer file}}"
 
 #: src/features/jobs/actions.ts:258
 msgid "{count, plural, one {It starts} other {They start}} as soon as there is room."
@@ -451,6 +467,10 @@ msgstr "{leftOut, plural, one {# file was left out, because it is too large or n
 msgid "{leftOut, plural, one {# more could not be shown here.} other {# more could not be shown here.}}"
 msgstr "{leftOut, plural, one {# more could not be shown here.} other {# more could not be shown here.}}"
 
+#: src/features/previews/file-preview.tsx:63
+msgid "{loaded} of {size}"
+msgstr "{loaded} of {size}"
+
 #: src/features/push/push-section.tsx:71
 msgid "{machine} could not be set up."
 msgstr "{machine} could not be set up."
@@ -492,7 +512,7 @@ msgstr "{name} · {effort}"
 msgid "{name} · {when}"
 msgstr "{name} · {when}"
 
-#: src/features/files/file-view.tsx:134
+#: src/features/files/file-view.tsx:171
 msgid "{name} is {size} and can’t be shown as text."
 msgstr "{name} is {size} and can’t be shown as text."
 
@@ -1133,6 +1153,10 @@ msgstr "Allow the microphone and speech recognition for Mood Code in Settings."
 msgid "Allow them in the phone’s own settings, then turn this on again."
 msgstr "Allow them in the phone’s own settings, then turn this on again."
 
+#: src/features/files/file-view.tsx:106
+msgid "Allow web content"
+msgstr "Allow web content"
+
 #: src/app/settings/notifications.tsx:37
 msgid "An account runs out, and the thread stops."
 msgstr "An account runs out, and the thread stops."
@@ -1476,10 +1500,14 @@ msgstr "Better instructions"
 msgid "binary"
 msgstr "binary"
 
-#: src/features/files/file-view.tsx:134
+#: src/features/files/file-view.tsx:171
 #: src/features/git/diff-body.tsx:121
 msgid "Binary file"
 msgstr "Binary file"
+
+#: src/features/files/file-view.tsx:106
+msgid "Block web content"
+msgstr "Block web content"
 
 #: src/features/projects/look-picker.tsx:23
 msgid "Blue"
@@ -1571,6 +1599,7 @@ msgstr "Can’t look around now"
 #: src/app/thread/[threadId]/commit.tsx:114
 #: src/components/text-sheet.tsx:74
 #: src/features/jobs/sheet.tsx:19
+#: src/features/previews/file-preview.tsx:63
 #: src/features/push/push-section.tsx:43
 #: src/features/push/push-section.tsx:59
 #: src/features/security/confirm-identity.ts:32
@@ -1843,6 +1872,10 @@ msgstr "Collapsed"
 msgid "Color scheme"
 msgstr "Color scheme"
 
+#: src/features/previews/labels.ts:14
+msgid "Column {number}"
+msgstr "Column {number}"
+
 #: src/features/jobs/column-tabs.tsx:24
 msgid "Columns of the board"
 msgstr "Columns of the board"
@@ -2052,13 +2085,13 @@ msgstr "Copy as a new job"
 msgid "Copy code"
 msgstr "Copy code"
 
-#: src/features/files/file-view.tsx:86
+#: src/features/files/file-view.tsx:113
 msgid "Copy contents"
 msgstr "Copy contents"
 
 #: src/app/job/[jobId]/diff.tsx:53
 #: src/app/thread/[threadId]/diff.tsx:60
-#: src/features/files/file-view.tsx:85
+#: src/features/files/file-view.tsx:111
 msgid "Copy path"
 msgstr "Copy path"
 
@@ -2186,6 +2219,10 @@ msgstr "Could not discard"
 #: src/features/bots/actions.ts:109
 msgid "Could not dismiss it"
 msgstr "Could not dismiss it"
+
+#: src/features/previews/labels.ts:27
+msgid "Could not draw the diagram: {reason}"
+msgstr "Could not draw the diagram: {reason}"
 
 #: src/features/automations/actions.ts:133
 msgid "Could not duplicate the automation"
@@ -2323,7 +2360,9 @@ msgstr "Could not open a terminal"
 msgid "Could not open the chat"
 msgstr "Could not open the chat"
 
-#: src/features/files/file-view.tsx:120
+#: src/features/files/file-view.tsx:157
+#: src/features/previews/file-preview.tsx:45
+#: src/features/previews/file-preview.tsx:87
 msgid "Could not open the file"
 msgstr "Could not open the file"
 
@@ -2334,6 +2373,10 @@ msgstr "Could not open the notification"
 #: src/app/add-project.tsx:167
 msgid "Could not open this folder"
 msgstr "Could not open this folder"
+
+#: src/features/previews/labels.ts:34
+msgid "Could not read it: {reason}"
+msgstr "Could not read it: {reason}"
 
 #: src/app/thread/[threadId]/changes.tsx:200
 msgid "Could not read the changes"
@@ -2394,6 +2437,10 @@ msgstr "Could not search"
 #: src/app/search.tsx:89
 msgid "Could not search on {failedNames}."
 msgstr "Could not search on {failedNames}."
+
+#: src/features/previews/labels.ts:24
+msgid "Could not show the model: {reason}"
+msgstr "Could not show the model: {reason}"
 
 #: src/features/simulators/actions.ts:43
 msgid "Could not shut it down"
@@ -3049,7 +3096,7 @@ msgid "Fetching {target}"
 msgstr "Fetching {target}"
 
 #: src/app/thread/[threadId]/diff.tsx:91
-#: src/features/files/file-view.tsx:184
+#: src/features/files/file-view.tsx:221
 msgid "File actions"
 msgstr "File actions"
 
@@ -3168,6 +3215,10 @@ msgstr "First button"
 #: src/app/new-thread.tsx:427
 msgid "First prompt"
 msgstr "First prompt"
+
+#: src/features/previews/labels.ts:20
+msgid "Floor grid"
+msgstr "Floor grid"
 
 #: src/app/worktree.tsx:222
 #: src/features/projects/look-picker.tsx:32
@@ -4149,7 +4200,7 @@ msgid "Levels of sub-threads"
 msgstr "Levels of sub-threads"
 
 #: src/app/settings/about.tsx:54
-#: src/app/settings/licenses.tsx:30
+#: src/app/settings/licenses.tsx:33
 #: src/features/settings/search.ts:96
 msgid "Licenses"
 msgstr "Licenses"
@@ -4203,6 +4254,10 @@ msgstr "Listening"
 #: src/features/notes/notes-bar.tsx:85
 msgid "Lists the notes"
 msgstr "Lists the notes"
+
+#: src/features/previews/file-preview.tsx:56
+msgid "Load"
+msgstr "Load"
 
 #: src/app/(main)/schedules.tsx:250
 msgid "Loading automations…"
@@ -4308,6 +4363,10 @@ msgstr "Loading the thread…"
 #: src/features/drawer/drawer-content.tsx:305
 msgid "Loading threads…"
 msgstr "Loading threads…"
+
+#: src/features/previews/labels.ts:6
+msgid "Loading…"
+msgstr "Loading…"
 
 #: src/features/simulators/control-bar.tsx:143
 #: src/features/simulators/control-bar.tsx:147
@@ -4632,7 +4691,7 @@ msgstr "Months without that day are left out."
 msgid "Mood Code can only show this one. It cannot be imported."
 msgstr "Mood Code can only show this one. It cannot be imported."
 
-#: src/app/settings/licenses.tsx:37
+#: src/app/settings/licenses.tsx:40
 msgid "Mood Code is built on these open source projects. Their full license texts ship with their packages."
 msgstr "Mood Code is built on these open source projects. Their full license texts ship with their packages."
 
@@ -5019,7 +5078,7 @@ msgstr "No pairing link"
 #: src/features/automations/where.tsx:107
 #: src/features/automations/where.tsx:110
 #: src/features/drawer/drawer-content.tsx:66
-#: src/features/files/file-view.tsx:116
+#: src/features/files/file-view.tsx:151
 #: src/features/jobs/about.tsx:143
 #: src/features/jobs/job-row.tsx:63
 #: src/features/threads/thread-row.tsx:164
@@ -5041,6 +5100,10 @@ msgstr "No project or thread matches."
 #: src/app/new-thread.tsx:310
 msgid "No projects on this desktop yet. Add one in Mood Code on the desktop."
 msgstr "No projects on this desktop yet. Add one in Mood Code on the desktop."
+
+#: src/features/previews/labels.ts:8
+msgid "No rows"
+msgstr "No rows"
 
 #: src/app/schedule/[scheduleId].tsx:172
 msgid "No runs yet"
@@ -5550,6 +5613,10 @@ msgstr "Open a pull request…"
 msgid "Open a terminal"
 msgstr "Open a terminal"
 
+#: src/features/previews/file-preview.tsx:97
+msgid "Open in another app"
+msgstr "Open in another app"
+
 #: src/app/issue/index.tsx:234
 msgid "Open in the browser"
 msgstr "Open in the browser"
@@ -5638,7 +5705,10 @@ msgstr "Open the phone’s settings"
 msgid "Open the pull request in the browser"
 msgstr "Open the pull request in the browser"
 
-#: src/features/files/file-view.tsx:131
+#: src/features/files/file-view.tsx:168
+#: src/features/previews/document-viewer.tsx:51
+#: src/features/previews/file-preview.tsx:41
+#: src/features/previews/page-viewer.tsx:39
 msgid "Opening…"
 msgstr "Opening…"
 
@@ -5747,6 +5817,10 @@ msgstr "Other project"
 msgid "Others’ access, at most"
 msgstr "Others’ access, at most"
 
+#: src/features/previews/labels.ts:30
+msgid "Output"
+msgstr "Output"
+
 #: src/app/job/[jobId]/output.tsx:68
 msgid "Output of the check"
 msgstr "Output of the check"
@@ -5826,6 +5900,10 @@ msgstr "Pause"
 #: src/app/(main)/schedules.tsx:230
 msgid "Pause all automations"
 msgstr "Pause all automations"
+
+#: src/features/previews/labels.ts:18
+msgid "Pause animation"
+msgstr "Pause animation"
 
 #: src/app/(main)/schedules.tsx:54
 #: src/features/bots/labels.ts:37
@@ -5925,6 +6003,10 @@ msgstr "Plan it"
 #: src/features/jobs/labels.ts:23
 msgid "Planned"
 msgstr "Planned"
+
+#: src/features/previews/labels.ts:17
+msgid "Play animation"
+msgstr "Play animation"
 
 #: src/features/jobs/form-fields.tsx:138
 msgid "Point {number}"
@@ -6412,6 +6494,10 @@ msgstr "Repository"
 msgid "Request changes"
 msgstr "Request changes"
 
+#: src/features/previews/labels.ts:21
+msgid "Reset view"
+msgstr "Reset view"
+
 #: src/features/usage/limit-card.tsx:76
 msgid "Resets in {until}"
 msgstr "Resets in {until}"
@@ -6713,6 +6799,10 @@ msgstr "Search projects"
 msgid "Search projects and threads"
 msgstr "Search projects and threads"
 
+#: src/features/previews/labels.ts:7
+msgid "Search rows"
+msgstr "Search rows"
+
 #: src/app/settings/index.tsx:279
 msgid "Search settings"
 msgstr "Search settings"
@@ -6972,6 +7062,10 @@ msgstr "Show all {0} lines"
 msgid "Show all of it"
 msgstr "Show all of it"
 
+#: src/features/files/file-view.tsx:99
+msgid "Show code"
+msgstr "Show code"
+
 #: src/features/jobs/changes.tsx:101
 msgid "Show fewer"
 msgstr "Show fewer"
@@ -6998,6 +7092,10 @@ msgstr "Show less"
 msgid "Show only the end"
 msgstr "Show only the end"
 
+#: src/features/files/file-view.tsx:98
+msgid "Show preview"
+msgstr "Show preview"
+
 #: src/features/jobs/away-card.tsx:129
 msgid "Show the jobs"
 msgstr "Show the jobs"
@@ -7010,7 +7108,7 @@ msgstr "Show the new version"
 msgid "Show the work"
 msgstr "Show the work"
 
-#: src/features/files/file-view.tsx:160
+#: src/features/files/file-view.tsx:197
 msgid "Showing the first {shown} of {total}. Open it on the desktop to see the rest."
 msgstr "Showing the first {shown} of {total}. Open it on the desktop to see the rest."
 
@@ -7122,6 +7220,10 @@ msgstr "Simulators"
 msgid "Size"
 msgstr "Size"
 
+#: src/features/previews/labels.ts:23
+msgid "Size {size}"
+msgstr "Size {size}"
+
 #: src/features/chat/composer-menu.tsx:221
 msgid "Skill"
 msgstr "Skill"
@@ -7219,6 +7321,10 @@ msgstr "Someone else"
 #: src/features/looks/look-body.tsx:37
 msgid "Something changed since you looked, so nothing was done. Look again."
 msgstr "Something changed since you looked, so nothing was done. Look again."
+
+#: src/features/previews/labels.ts:13
+msgid "Sort by {column}"
+msgstr "Sort by {column}"
 
 #: src/app/settings/organization.tsx:46
 #: src/features/settings/search.ts:64
@@ -7536,6 +7642,10 @@ msgstr "Switched branch"
 #: src/app/settings/index.tsx:72
 msgid "System"
 msgstr "System"
+
+#: src/features/previews/labels.ts:15
+msgid "Table"
+msgstr "Table"
 
 #: src/features/jobs/look.ts:86
 msgid "Take it as it is"
@@ -8113,7 +8223,7 @@ msgstr "There is no item in this text. Start each job with a dash or a number."
 msgid "There is no other job to wait for."
 msgstr "There is no other job to wait for."
 
-#: src/features/files/file-view.tsx:116
+#: src/features/files/file-view.tsx:151
 msgid "There is no project to read it from."
 msgstr "There is no project to read it from."
 
@@ -8211,6 +8321,10 @@ msgstr "This commits straight to {branch}, the default branch."
 msgid "This computer"
 msgstr "This computer"
 
+#: src/features/previews/labels.ts:16
+msgid "This database has no tables."
+msgstr "This database has no tables."
+
 #: src/app/settings/archived.tsx:109
 msgid "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
 msgstr "This desktop’s Mood Code is too old to share its archived threads. Update it, then come back."
@@ -8227,9 +8341,25 @@ msgstr "This desktop’s Mood Code is too old to share its usage. Update it, the
 msgid "This device only shows its screen. It takes no taps from here."
 msgstr "This device only shows its screen. It takes no taps from here."
 
+#: src/features/previews/file-preview.tsx:96
+msgid "This file cannot be shown here."
+msgstr "This file cannot be shown here."
+
+#: src/features/previews/file-preview.tsx:52
+msgid "This file is {size}. Open it on the computer."
+msgstr "This file is {size}. Open it on the computer."
+
+#: src/features/previews/document-viewer.tsx:52
+msgid "This file is empty."
+msgstr "This file is empty."
+
 #: src/app/pull/file.tsx:32
 msgid "This file is no longer in the pull request"
 msgstr "This file is no longer in the pull request"
+
+#: src/features/previews/labels.ts:28
+msgid "This file is not a notebook that can be read. The code view shows its text."
+msgstr "This file is not a notebook that can be read. The code view shows its text."
 
 #: src/app/add-project.tsx:242
 msgid "This folder has more in it than the phone lists."
@@ -8238,6 +8368,10 @@ msgstr "This folder has more in it than the phone lists."
 #: src/features/files/file-tree.tsx:243
 msgid "This folder is empty."
 msgstr "This folder is empty."
+
+#: src/features/previews/labels.ts:31
+msgid "This font cannot be read."
+msgstr "This font cannot be read."
 
 #: src/features/jobs/result.tsx:45
 msgid "This is from before the last change."
@@ -8279,6 +8413,10 @@ msgstr "This message and everything after it leave the chat. Its text does not g
 msgid "This message and everything after it leave the chat. The project’s files go back to how they were before it, and changes made since then are lost, also ones you made yourself."
 msgstr "This message and everything after it leave the chat. The project’s files go back to how they were before it, and changes made since then are lost, also ones you made yourself."
 
+#: src/features/previews/labels.ts:25
+msgid "This model is compressed with Draco, Meshopt or KTX2, which has no preview yet."
+msgstr "This model is compressed with Draco, Meshopt or KTX2, which has no preview yet."
+
 #: src/app/settings/worktrees.tsx:22
 msgid "This Mood Code cannot show its worktrees on the phone yet."
 msgstr "This Mood Code cannot show its worktrees on the phone yet."
@@ -8286,6 +8424,10 @@ msgstr "This Mood Code cannot show its worktrees on the phone yet."
 #: src/app/thread/[threadId]/note.tsx:29
 msgid "This note is gone"
 msgstr "This note is gone"
+
+#: src/features/previews/labels.ts:29
+msgid "This notebook has no cells."
+msgstr "This notebook has no cells."
 
 #: src/app/simulator/[deviceId].tsx:43
 msgid "This often takes a minute, and the first time some minutes. You can leave this page. The computer keeps starting it."
@@ -8299,6 +8441,10 @@ msgstr "This option is there already."
 #: src/app/settings/microphone.tsx:52
 msgid "This phone"
 msgstr "This phone"
+
+#: src/features/previews/labels.ts:26
+msgid "This phone cannot draw 3D here."
+msgstr "This phone cannot draw 3D here."
 
 #: src/app/settings/environments.tsx:84
 msgid "This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Remove this phone there too, or it can keep sending notifications here."
@@ -8521,6 +8667,10 @@ msgstr "Tomorrow"
 msgid "Tomorrow {time}"
 msgstr "Tomorrow {time}"
 
+#: src/features/previews/file-preview.tsx:52
+msgid "Too large to show"
+msgstr "Too large to show"
+
 #: src/features/notes/selection-bar.tsx:38
 msgid "Too long: {MAX_REVIEW_NOTE_LINES} lines at most"
 msgstr "Too long: {MAX_REVIEW_NOTE_LINES} lines at most"
@@ -8593,10 +8743,11 @@ msgstr "Triggers"
 #: src/features/automations/about.tsx:111
 #: src/features/chat/transcript-list.tsx:112
 #: src/features/files/file-tree.tsx:231
-#: src/features/files/file-view.tsx:123
+#: src/features/files/file-view.tsx:160
 #: src/features/git/diff-body.tsx:111
 #: src/features/jobs/changes.tsx:73
 #: src/features/looks/look-body.tsx:30
+#: src/features/previews/file-preview.tsx:47
 #: src/features/push/push-section.tsx:93
 #: src/features/worktrees/worktree-list.tsx:122
 msgid "Try again"
@@ -9214,6 +9365,10 @@ msgstr "Whose issues"
 msgid "Whose pull requests"
 msgstr "Whose pull requests"
 
+#: src/features/previews/labels.ts:19
+msgid "Wireframe"
+msgstr "Wireframe"
+
 #: src/app/settings/security.tsx:35
 msgid "Without a passcode there is nothing to check, so risky actions go ahead. Set one in the phone’s own settings."
 msgstr "Without a passcode there is nothing to check, so risky actions go ahead. Set one in the phone’s own settings."
@@ -9385,3 +9540,11 @@ msgstr "Your own request"
 #: src/features/jobs/actions.ts:59
 msgid "Your request went to its agent."
 msgstr "Your request went to its agent."
+
+#: src/features/previews/labels.ts:32
+msgid "Zoom in"
+msgstr "Zoom in"
+
+#: src/features/previews/labels.ts:33
+msgid "Zoom out"
+msgstr "Zoom out"

@@ -13,12 +13,17 @@ const attribute = (tag: string, name: string) =>
 
 const isOnWeb = (address: string) => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(address)
 
+const withoutComments = (text: string) => {
+  const [start = '', ...others] = text.split('<!--')
+  return start + others.map((other) => other.split('-->').slice(1).join('-->')).join('')
+}
+
 // What is left after one round can be a tag again, as in `<scr<b>ipt>`.
-function withoutHidden(source: string) {
+function withoutScripts(source: string) {
   let [before, text] = ['', source]
   while (text !== before) {
     before = text
-    text = text.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    text = text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
   }
   return text
 }
@@ -35,7 +40,7 @@ function withoutTags(source: string) {
 // The app's Markdown reads no HTML, so the tags that READMEs use become Markdown and the rest go.
 const withoutHtml = (text: string) =>
   withoutTags(
-    withoutHidden(text)
+    withoutScripts(withoutComments(text))
       .replace(/<img\b[^>]*>/gi, (tag) => `![${attribute(tag, 'alt')}](${attribute(tag, 'src')})`)
       .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, (tag, inside: string) => {
         const href = attribute(/^<[^>]*>/.exec(tag)?.[0] ?? '', 'href')

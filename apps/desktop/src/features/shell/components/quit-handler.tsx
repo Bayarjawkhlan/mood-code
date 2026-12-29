@@ -16,6 +16,7 @@ import {
 import { useSettings } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
+import { leaveCovers } from '../covers'
 
 export const QuitHandler = () => {
   useLingui()
@@ -29,7 +30,10 @@ export const QuitHandler = () => {
   }, [quitMode])
 
   useEffect(() => {
-    const stopRequested = ipc.onQuitRequested(() => setIsAsking(true))
+    const stopRequested = ipc.onQuitRequested(() => {
+      leaveCovers()
+      setIsAsking(true)
+    })
     const stopReleased = ipc.onQuitHoldReleased(() => toast(t`Hold ⌘Q to quit`, { id: 'quit-hold', duration: 2000 }))
     return () => {
       void stopRequested.then((stop) => stop())

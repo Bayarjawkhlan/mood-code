@@ -4,6 +4,7 @@ import { dropDrafts, flushBeforeClosing, flushEditor, unkeptTabs } from '@/featu
 import type { EditorTab } from '@/features/editor/types'
 import { saveTabs, unsavedTabs } from '@/features/editor/utils'
 import { useSettings } from '@/features/settings/store'
+import { leaveCovers } from '@/features/shell/covers'
 import { releaseInUse } from '@/features/worktrees/in-use'
 import { ipc } from '@/lib/ipc'
 
@@ -26,6 +27,7 @@ export const CloseWindowGuard = () => {
       const tabs = tabsToAskAbout()
       if (tabs.length > 0) {
         event.preventDefault()
+        leaveCovers()
         setUnsaved(tabs)
         return
       }

@@ -14,6 +14,8 @@ import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
 import { useFollowGit } from '@/features/git/utils'
+import { BreakLayer } from '@/features/pomodoro/components/break-layer'
+import { mirrorPomodoro, watchPomodoroCommands } from '@/features/pomodoro/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { useSettings } from '@/features/settings/store'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
@@ -52,6 +54,8 @@ export const IdeWorkbench = () => {
 
   useEffect(() => syncAcrossWindows(), [])
   useEffect(() => shareInUse(), [])
+  useEffect(() => mirrorPomodoro(), [])
+  useEffect(() => watchPomodoroCommands(), [])
   useEffect(() => watchRevealRequests(), [])
   useEffect(() => watchUserPlugins(), [])
   useEffect(() => watchSuggestionKeys(), [])
@@ -164,6 +168,7 @@ export const IdeWorkbench = () => {
       <CommandPalette />
       <UserPluginDialogs />
       <CloseWindowGuard />
+      <BreakLayer />
     </>
   )
 }

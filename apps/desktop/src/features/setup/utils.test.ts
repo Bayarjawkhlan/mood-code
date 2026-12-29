@@ -5,6 +5,7 @@ import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { useTerminals } from '@/features/terminal/store'
+import { useTour } from '@/features/tour/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
@@ -169,6 +170,14 @@ it('ends in a new thread of the project, or in the Inbox', () => {
   finishSetup(navigate)
   expect(navigate).toHaveBeenLastCalledWith({ to: '/inbox', replace: true })
   expect(useSetup.getState().isDone).toBe(true)
+})
+
+it('opens the new thread only after the tour', () => {
+  useNewThread.setState({ isOpen: false })
+  finishSetup(vi.fn(), true)
+  expect([useTour.getState().isOpen, useNewThread.getState().isOpen]).toEqual([true, false])
+  useTour.getState().finish()
+  expect([useTour.getState().isOpen, useNewThread.getState().isOpen]).toEqual([false, true])
 })
 
 it('takes only its own terminals along, and puts the panel back', () => {

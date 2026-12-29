@@ -1,4 +1,6 @@
 import type { useNavigate } from '@tanstack/react-router'
+import { isAppCovered } from '@/features/shell/covers'
+import { CLOSE_WINDOW_COMMAND } from '@/features/shortcuts/constants'
 import { useShortcuts } from '@/features/shortcuts/store'
 import type { Command, FocusContext, KeyCombo, KeyOverrides } from '@/features/shortcuts/types'
 import { commandForKeys, focusChain, formatCombo, keysOf, singleStep } from '@/features/shortcuts/utils'
@@ -140,7 +142,7 @@ const runMenuCommand = (
   // A menu click never reaches the web view, so it would leave a pending first step waiting to eat the next key.
   if (useShortcuts.getState().pendingKeys) useShortcuts.getState().setPendingKeys(null)
   const action = actions.get(id)
-  if (!action) return
+  if (!action || (isAppCovered() && !action.commandIds.includes(CLOSE_WINDOW_COMMAND))) return
   const target = document.activeElement ?? document.body
   const { commands, overrides } = useShortcuts.getState()
   const candidates = action.commandIds.flatMap((commandId) => commands[commandId] ?? [])

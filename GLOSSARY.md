@@ -245,6 +245,16 @@ other pages fill the window right of the rail on their own.
 from Settings → General and the Help menu. Not a **Page**: it takes the whole window and has no tab. Avoid: onboarding,
 wizard, welcome screen.
 
+**Tour**: the guided look at Mood Code's features for a first-time user. It explains, while the **setup** asks for
+choices. One step of it is a **stop**. Avoid: tutorial, walkthrough.
+
+**Focus**: the working stretch of the pomodoro, counted down in the title row. Avoid: session, work mode.
+
+**Break**: the resting stretch after a **focus**. A **long break** replaces it after a set number of focuses. Avoid: relax
+time; "pause" only means stopping a focus for a while.
+
+**Break layer**: the blurred, see-through cover over every Mood Code window during a **break**. Avoid: lock screen, modal.
+
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
 computer, per project and thread.
 

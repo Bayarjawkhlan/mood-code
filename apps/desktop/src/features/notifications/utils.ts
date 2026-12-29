@@ -1,7 +1,8 @@
 import { t } from '@lingui/core/macro'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { getAllWindows, getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { toast } from 'sonner'
+import { breakEnded, layerGone, usePomodoro } from '@/features/pomodoro/store'
 import { useSettings } from '@/features/settings/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ipc } from '@/lib/ipc'
@@ -55,22 +56,60 @@ const tellPhones = (event: NotifyEvent, target: NotifyTarget) => {
   ipc.remotePush(push.event, push.target).catch((error: unknown) => console.error('Could not notify the phones', error))
 }
 
+const latestHeld = new Map<string, symbol>()
+
+// Waits for the pomodoro's break to end. False when a newer notice about the same thing came meanwhile.
+const holdForBreak = async (key: string) => {
+  const id = Symbol(key)
+  latestHeld.set(key, id)
+  await breakEnded()
+  if (latestHeld.get(key) !== id) return false
+  latestHeld.delete(key)
+  return true
+}
+
+const isStillWaiting = (threadId: string) =>
+  [useApprovals, useQuestions].some((store) => (store.getState().byThread[threadId]?.length ?? 0) > 0)
+
 // Resolves to whether the window is focused, where the caller may show a toast instead.
 export const notify = async ({ event, title, body, target, isTargetShown, isDesktopOnly }: Notice) => {
   if (!isDesktopOnly) tellPhones(event, target)
+  const wasHeld = usePomodoro.getState().phase.kind === 'break'
+  if (wasHeld && !(await holdForBreak(JSON.stringify(target)))) return false
+  // Answered from the phone meanwhile.
+  if (wasHeld && event === 'needsInput' && target.kind === 'thread' && !isStillWaiting(target.threadId)) return false
   const isFocused = await isWindowFocused()
   const settings = useSettings.getState()
   if (shouldNotify(event, settings, { isWindowFocused: isFocused, isTargetShown }) && (await canNotify())) {
     sendNotification({ title, body, extra: { target } })
-    playNotificationSound(settings.notifySound, settings.notifySoundVolume)
+    // Held ones all arrive at once, together with the sound of the break's end.
+    if (!wasHeld) playNotificationSound(settings.notifySound, settings.notifySoundVolume)
   }
+  // A toast under the break layer would be gone before anyone sees it.
+  if (isFocused) await layerGone()
   return isFocused
+}
+
+const isAppFocused = async () => {
+  try {
+    const windows = await getAllWindows()
+    return (await Promise.all(windows.map((window) => window.isFocused()))).some(Boolean)
+  } catch {
+    return isWindowFocused()
+  }
+}
+
+export const notifyIfAway = async (title: string, body: string) => {
+  if (!(await isAppFocused()) && (await canNotify())) sendNotification({ title, body })
 }
 
 export const notifyFromPlugin = async (pluginName: string, title: string, body: string) => {
   const shown = pluginNoticeTitle(pluginName, title)
-  if (await isWindowFocused()) toast(shown, { description: body })
-  else if (await canNotify()) sendNotification({ title: shown, body })
+  await breakEnded()
+  if (await isWindowFocused()) {
+    await layerGone()
+    toast(shown, { description: body })
+  } else if (await canNotify()) sendNotification({ title: shown, body })
 }
 
 // Skips every rule, so the user hears and sees exactly what a real event sends.

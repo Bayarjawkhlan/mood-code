@@ -4,9 +4,11 @@ import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { watchMenuBar } from '@/features/menu-bar/utils'
 import { useSettingsPage } from '@/features/settings/store'
+import { isAppCovered } from '@/features/shell/covers'
 import { isInTerminal } from '@/features/terminal/utils'
 // Registers the app-wide commands; without this import they never reach the registry.
 import '../commands'
+import { CLOSE_WINDOW_COMMAND } from '../constants'
 import { useShortcuts } from '../store'
 import { comboFromEvent, commandForKeys, focusChain, keysOf, thenStep } from '../utils'
 import { PendingKeysHint } from './pending-keys-hint'
@@ -46,6 +48,17 @@ export const ShortcutHandler = () => {
       const { recorder, commands, overrides, pendingKeys: pending, setPendingKeys } = useShortcuts.getState()
       if (recorder.kind === 'recording' || event.isComposing) return
       const target = event.target instanceof Element ? event.target : null
+      if (isAppCovered()) {
+        // Radix hears Escape on the document and would close the dialog under the cover, with what was typed in it.
+        if (event.key === 'Escape') event.stopPropagation()
+        const combo = comboFromEvent(event)
+        const closing = commands[CLOSE_WINDOW_COMMAND]
+        if (combo && closing && keysOf(closing, overrides) === combo) {
+          swallow(event)
+          if (!event.repeat) closing.run({ target, navigate })
+        }
+        return
+      }
       if (pending) {
         if (MODIFIER_KEYS.has(event.key)) return
         swallow(event)

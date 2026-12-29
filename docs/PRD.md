@@ -24,9 +24,23 @@ Chromium runtimes. One Tauri app cuts that memory.
   itself; a quit on a screen goes on there at the next start. Leaving it any other way, or a thread or another project,
   ends that: **Continue setup** then waits at the foot of the sidebar until it is finished or skipped. Languages still to
   install go on at the next start. Nothing downloads, signs in or asks for a permission before its
-  button is pressed. It ends in the New thread dialog for the project, or in the Inbox. **Settings → General → Open
+  button is pressed. It ends with **Take the tour** or **Start working**, and then in the New thread dialog for the project,
+  or in the Inbox. **Settings → General → Open
   setup**, Help → Open Setup and the command palette open it at the same place, or at the first screen once it is done, and
   change nothing by doing so.
+- **Tour** (`docs/pomodoro-design.md`): the app dims, one real part of it stays bright, and a card beside it explains it, with Back,
+  Next and Skip. Six stops: projects and threads, new thread, the panel buttons, Inbox, the pomodoro and the command
+  palette. A stop whose part is not on screen is left out. The setup offers it on its last screen, and New thread opens
+  after it; Help → Take the Tour and the command palette open it again. Nobody who updates is asked.
+- **Pomodoro** (`docs/pomodoro-design.md`): a timer button in the title row starts a **focus** and then counts it down; a click opens Pause, Start
+  break now, Stop and Pomodoro settings. The last minute has another colour. At the end a blurred **break layer** covers
+  every Mood Code window as soon as no key was pressed for 2 seconds, after 30 seconds at the latest. It shows the time
+  left, a short tip and how many threads wait for the user; agents keep working and their notifications on this computer
+  wait for the end of the break. Holding its button (3, 5 or 10 seconds) ends a break early. When a break is over the
+  layer waits for **Start focus** or **Stop for now**. A sleep as long as the break that is due counts as that break.
+  Quitting, and closing a window with unsaved files, stops the pomodoro. Settings → Pomodoro: start by hand (the
+  default), when Mood Code opens, or hidden; focus 25, break 5 and long break 15 minutes after every 4 focuses; the hold;
+  a sound when a break ends. The running timer is not saved.
 - **Layout** (spec `desktop/0077` AC-5 and AC-6, replacing the activity bar and thread list of `desktop/ui/0009`):
   a 38px **title row** across the window, then the rail | thread splits | right panel (editor groups with the bottom
   panel under them) | full-height right sidebar. The title row holds the traffic lights, the sidebar toggle (⌥⌘B), the

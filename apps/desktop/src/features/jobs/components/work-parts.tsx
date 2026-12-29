@@ -144,11 +144,11 @@ export const PreviewsPart = ({ job }: { job: Job }) => {
   }, [items, root])
   const scope = useMemo(() => ({ root, key: null }), [root])
 
-  if (previews.length === 0) return null
+  if (previews.length === 0 || root === null) return null
   return (
     <DetailPart title={t`Screenshots and pages`}>
       <PathScopeContext value={scope}>
-        <PreviewCards previews={previews.slice(0, SHOWN_PREVIEWS)} />
+        <PreviewCards root={root} previews={previews.slice(0, SHOWN_PREVIEWS)} />
       </PathScopeContext>
     </DetailPart>
   )

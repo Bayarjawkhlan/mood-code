@@ -5,9 +5,9 @@ import { Diagram, FontViewer, NotebookViewer, delimitedSource } from '@mood-code
 import type { DatabaseTable } from '@mood-code/viewers'
 import { useSettings } from '@/features/settings/store'
 import { customThemes, themeScheme } from '@/features/themes/utils'
-import { ipc } from '@/lib/ipc'
 import { BoxIcon, PlayIcon } from 'lucide-react'
 import { PREVIEW_HEIGHT } from '../constants'
+import { readTables } from '../database'
 import { extensionOf } from '../detect'
 import { useViewerLabels } from '../labels'
 import type { PreviewKind } from '../types'
@@ -192,7 +192,7 @@ export const DatabaseStill = ({ path, version }: { path: string; version: number
 
   useEffect(() => {
     let isCurrent = true
-    ipc.previewTables(path).then(
+    readTables(path).then(
       (found) => {
         if (isCurrent) setTables(found)
       },

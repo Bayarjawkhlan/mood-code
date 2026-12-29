@@ -10,10 +10,11 @@ import { frameTheme } from '@/features/user-plugins/host'
 import { ipc } from '@/lib/ipc'
 import { PREVIEW_SCHEME, THREAD_PAGE_QUERY } from './constants'
 import { extensionOf, previewUrl } from './detect'
+import { servedPath } from './remote'
 import type { PreviewKind } from './types'
 
 export const previewSrc = (path: string, version: number) =>
-  previewUrl(convertFileSrc('', PREVIEW_SCHEME), path, version)
+  previewUrl(convertFileSrc('', PREVIEW_SCHEME), servedPath(path), version)
 
 export const pageSrc = (path: string, version: number, { draft, token }: { draft: number; token?: string }) =>
   previewSrc(path, version) + (draft === 0 ? '' : `&draft=${draft}`) + (token === undefined ? '' : `&net=${token}`)

@@ -190,6 +190,7 @@ const USAGE = `mood-remote <command> [args] [--key file] [--address host] [--por
   terminal <projectId> [--run text] [--seconds n] [--list] [--attach id]
   ls <projectId> [path]              list a folder in a project
   cat <projectId> <path>             print a text file from a project
+  get <projectId> <path> <target>    copy any file from a project in pieces
 
 The key file defaults to ./mood-remote-key.json.`
 
@@ -1493,6 +1494,21 @@ const main = async () => {
       for (const entry of result.entries) {
         console.log(`${entry.kind.padEnd(9)} ${String(entry.size ?? '').padStart(9)}  ${entry.name}`)
       }
+      return done()
+    }
+    case 'get': {
+      const [projectId = fail('get needs a project id'), path = fail('get needs a path')] = args
+      const target = args[2] ?? fail('get needs a file to write')
+      const parts: Array<Buffer> = []
+      for (let offset = 0; ;) {
+        const piece = await run(client, { type: 'filePiece', projectId, path, offset })
+        const bytes = Buffer.from(piece.data, 'base64')
+        parts.push(bytes)
+        offset += bytes.length
+        if (bytes.length === 0 || offset >= piece.size) break
+      }
+      writeFileSync(target, Buffer.concat(parts))
+      console.log(`${parts.length} pieces, ${Buffer.concat(parts).length} bytes`)
       return done()
     }
     case 'cat': {

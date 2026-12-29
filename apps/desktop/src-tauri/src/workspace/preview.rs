@@ -8,10 +8,14 @@ use std::time::UNIX_EPOCH;
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use tauri::http::{Request, Response, StatusCode, header};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, State, UriSchemeContext, UriSchemeResponder};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::environments::Environments;
+use crate::environments::copies::{self, Copies, Loaded, Place, Version};
 use crate::error::{AppError, AppResult, blocking};
+use crate::workspace::fs::{FileRead, read_for_editor};
 
 pub const SCHEME: &str = "mood-preview";
 
@@ -20,6 +24,8 @@ const MAX_PREVIEW_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_MODEL_BYTES: u64 = 100 * 1024 * 1024;
 // A player asks for the rest of the file, and gets this much of it at a time.
 const MAX_PIECE_BYTES: u64 = 4 * 1024 * 1024;
+// A file on another computer up to this size is fetched without asking.
+const MAX_UNASKED_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_TEXT_BYTES: u64 = 512 * 1024;
 const TITLE_SCAN_BYTES: u64 = 64 * 1024;
 const MAX_TITLE_CHARS: usize = 200;
@@ -97,6 +103,8 @@ impl Previews {
 pub struct PreviewInfo {
     size: u64,
     is_too_large: bool,
+    // It is on another computer, and big enough that the person decides whether to fetch it.
+    needs_load: bool,
     modified_ms: u64,
     // The HTML `<title>`; files drawn from their text send its start in `text`.
     title: Option<String>,
@@ -257,18 +265,142 @@ fn read_info(path: &Path) -> AppResult<PreviewInfo> {
     Ok(PreviewInfo {
         size: metadata.len(),
         is_too_large,
+        needs_load: false,
         modified_ms,
         title,
         text,
     })
 }
 
+fn info_without_text(version: Version, max: Option<u64>) -> PreviewInfo {
+    PreviewInfo {
+        size: version.size,
+        is_too_large: max.is_some_and(|max| version.size > max),
+        needs_load: false,
+        modified_ms: version.modified_ms,
+        title: None,
+        text: None,
+    }
+}
+
+async fn remote_info<R: Runtime>(app: &AppHandle<R>, path: &str) -> AppResult<PreviewInfo> {
+    let place = Place::of(path)?;
+    let kind = preview_kind(place.name()).ok_or_else(|| AppError::msg("No preview"))?;
+    let (copies, environments) = (app.state::<Copies>(), app.state::<Environments>());
+    let max = max_bytes(place.name());
+    // Its rows are read over there.
+    if kind == PreviewKind::Database {
+        let version = copies.version(&environments, &place).await?;
+        return Ok(info_without_text(version, max));
+    }
+    let limit = max.map_or(MAX_UNASKED_BYTES, |max| max.min(MAX_UNASKED_BYTES));
+    match copies.load(&environments, &place, limit, |_| ()).await? {
+        Loaded::Here(file, version) => {
+            let root = copies.root_of(&place)?;
+            let (root, info) =
+                blocking(move || Ok((root.canonicalize()?, read_info(&file)?))).await?;
+            app.state::<Previews>().allow(root)?;
+            Ok(PreviewInfo {
+                modified_ms: version.modified_ms,
+                ..info
+            })
+        }
+        Loaded::TooLarge(version) => {
+            let info = info_without_text(version, max);
+            Ok(PreviewInfo {
+                needs_load: !info.is_too_large,
+                ..info
+            })
+        }
+        Loaded::Cancelled => Err(AppError::msg("The file was not loaded.")),
+    }
+}
+
+// The file itself, or the copy of one on another computer, with the folder it has to be in.
+async fn on_this_computer<R: Runtime>(
+    app: &AppHandle<R>,
+    root: &str,
+    path: &str,
+) -> AppResult<(PathBuf, PathBuf)> {
+    let (root, path) = if copies::is_remote(path) {
+        let place = Place::of(path)?;
+        let copies = app.state::<Copies>();
+        let loaded = copies
+            .load(&app.state::<Environments>(), &place, u64::MAX, |_| ())
+            .await?;
+        let Loaded::Here(file, _) = loaded else {
+            return Err(AppError::msg("The file was not loaded."));
+        };
+        (copies.root_of(&place)?, file)
+    } else {
+        (PathBuf::from(root), PathBuf::from(path))
+    };
+    blocking(move || contained(&root, &path)).await
+}
+
+fn local_path<R: Runtime>(app: &AppHandle<R>, path: String) -> AppResult<PathBuf> {
+    if copies::is_remote(&path) {
+        app.state::<Copies>().path_of(&Place::of(&path)?)
+    } else {
+        Ok(path.into())
+    }
+}
+
+// The text of a file on another computer that is too long for one answer.
+#[tauri::command]
+pub async fn preview_text(
+    copies: State<'_, Copies>,
+    environments: State<'_, Environments>,
+    path: String,
+) -> AppResult<FileRead> {
+    let place = Place::of(&path)?;
+    match copies
+        .load(&environments, &place, MAX_UNASKED_BYTES, |_| ())
+        .await?
+    {
+        Loaded::Here(file, _) => blocking(move || read_for_editor(&file, None)).await,
+        Loaded::TooLarge(version) => Ok(FileRead::TooLarge { size: version.size }),
+        Loaded::Cancelled => Err(AppError::msg("The file was not loaded.")),
+    }
+}
+
+// False when it was cancelled.
+#[tauri::command]
+pub async fn preview_load(
+    copies: State<'_, Copies>,
+    environments: State<'_, Environments>,
+    path: String,
+    on_progress: Channel<u64>,
+) -> AppResult<bool> {
+    let place = Place::of(&path)?;
+    let max = max_bytes(place.name()).unwrap_or(u64::MAX);
+    let loaded = copies
+        .load(&environments, &place, max, |bytes| {
+            let _ = on_progress.send(bytes);
+        })
+        .await?;
+    match loaded {
+        Loaded::Here(..) => Ok(true),
+        Loaded::Cancelled => Ok(false),
+        Loaded::TooLarge(_) => Err(AppError::msg("File is too large to preview")),
+    }
+}
+
+#[tauri::command]
+pub async fn preview_cancel_load(copies: State<'_, Copies>, path: String) -> AppResult<()> {
+    copies.cancel(&Place::of(&path)?)
+}
+
 #[tauri::command]
 pub async fn preview_read(
+    app: AppHandle,
     previews: State<'_, Previews>,
     root: String,
     path: String,
 ) -> AppResult<PreviewInfo> {
+    if copies::is_remote(&path) {
+        return remote_info(&app, &path).await;
+    }
     let (root, file) = blocking(move || contained(Path::new(&root), Path::new(&path))).await?;
     previews.allow(root)?;
     blocking(move || read_info(&file)).await
@@ -276,7 +408,14 @@ pub async fn preview_read(
 
 // A file without a project is allowed alone: its folder may be the home folder.
 #[tauri::command]
-pub async fn preview_file(previews: State<'_, Previews>, path: String) -> AppResult<PreviewInfo> {
+pub async fn preview_file(
+    app: AppHandle,
+    previews: State<'_, Previews>,
+    path: String,
+) -> AppResult<PreviewInfo> {
+    if copies::is_remote(&path) {
+        return remote_info(&app, &path).await;
+    }
     let file = blocking(move || alone(Path::new(&path))).await?;
     previews.allow(file.clone())?;
     blocking(move || read_info(&file)).await
@@ -292,11 +431,13 @@ fn alone(path: &Path) -> AppResult<PathBuf> {
 
 #[tauri::command]
 pub async fn preview_draft(
+    app: AppHandle,
     previews: State<'_, Previews>,
     path: String,
     text: Option<String>,
 ) -> AppResult<()> {
-    let file = blocking(move || Ok(Path::new(&path).canonicalize()?)).await?;
+    let path = local_path(&app, path)?;
+    let file = blocking(move || Ok(path.canonicalize()?)).await?;
     previews.change(|shared| match text {
         Some(text) if text.len() as u64 <= MAX_PREVIEW_BYTES => {
             shared.drafts.insert(file, text);
@@ -309,10 +450,12 @@ pub async fn preview_draft(
 
 #[tauri::command]
 pub async fn preview_allow_network(
+    app: AppHandle,
     previews: State<'_, Previews>,
     path: String,
 ) -> AppResult<String> {
-    let file = blocking(move || alone(Path::new(&path))).await?;
+    let path = local_path(&app, path)?;
+    let file = blocking(move || alone(&path)).await?;
     let token = uuid::Uuid::new_v4().simple().to_string();
     previews.change(|shared| {
         shared.network.retain(|_, known| *known != file);
@@ -327,7 +470,7 @@ pub async fn preview_open<R: Runtime>(
     root: String,
     path: String,
 ) -> AppResult<()> {
-    let (_, file) = blocking(move || contained(Path::new(&root), Path::new(&path))).await?;
+    let (_, file) = on_this_computer(&app, &root, &path).await?;
     app.opener()
         .open_path(file.to_string_lossy(), None::<&str>)
         .map_err(|error| AppError::msg(format!("Could not open the file: {error}")))
@@ -346,12 +489,14 @@ fn export(file: &Path, destination: &Path) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn preview_export(root: String, path: String, destination: String) -> AppResult<()> {
-    blocking(move || {
-        let (_, file) = contained(Path::new(&root), Path::new(&path))?;
-        export(&file, Path::new(&destination))
-    })
-    .await
+pub async fn preview_export(
+    app: AppHandle,
+    root: String,
+    path: String,
+    destination: String,
+) -> AppResult<()> {
+    let (_, file) = on_this_computer(&app, &root, &path).await?;
+    blocking(move || export(&file, Path::new(&destination))).await
 }
 
 pub(crate) fn mime_type(path: &Path) -> &'static str {
@@ -534,7 +679,7 @@ fn respond(status: StatusCode, mime: &str, csp: &str, body: Vec<u8>) -> Response
 }
 
 struct Asked<'a> {
-    uri_path: &'a str,
+    path: PathBuf,
     query: Option<&'a str>,
     range: Option<&'a str>,
 }
@@ -549,12 +694,12 @@ fn preview_response(previews: &Previews, asked: &Asked<'_>) -> Response<Vec<u8>>
             Vec::new(),
         )
     };
-    let requested = request_path(asked.uri_path);
-    let Some(file) = served_file(&previews.roots(), &requested) else {
+    let requested = &asked.path;
+    let Some(file) = served_file(&previews.roots(), requested) else {
         return missing();
     };
     let mime = mime_type(&file);
-    if mime_type(&requested) != mime || checked_file(&file).is_err() {
+    if mime_type(requested) != mime || checked_file(&file).is_err() {
         return missing();
     }
     match preview_kind(&file) {
@@ -599,23 +744,57 @@ fn preview_response(previews: &Previews, asked: &Asked<'_>) -> Response<Vec<u8>>
     respond(StatusCode::OK, mime, &sandboxed(csp), body)
 }
 
+// What lies beside a page or a model is fetched as it is asked for. Only from a project that has an open preview.
+async fn remote_file<R: Runtime>(
+    app: &AppHandle<R>,
+    place: &Place,
+    query: Option<&str>,
+) -> Option<PathBuf> {
+    let copies = app.state::<Copies>();
+    let root = copies.root_of(place).ok()?.canonicalize().ok()?;
+    if !app.state::<Previews>().roots().contains(&root) {
+        return None;
+    }
+    let version = query_value(query, "v").and_then(|version| version.parse().ok());
+    if let Some(file) = version.and_then(|version| copies.at_version(place, version)) {
+        return Some(file);
+    }
+    let environments = app.state::<Environments>();
+    match copies
+        .load(&environments, place, MAX_UNASKED_BYTES, |_| ())
+        .await
+    {
+        Ok(Loaded::Here(file, _)) => Some(file),
+        _ => None,
+    }
+}
+
 pub fn handle<R: Runtime>(
     context: UriSchemeContext<'_, R>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
 ) {
     let app = context.app_handle().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let range = request
-            .headers()
-            .get(header::RANGE)
-            .and_then(|value| value.to_str().ok());
-        let asked = Asked {
-            uri_path: request.uri().path(),
-            query: request.uri().query(),
-            range,
-        };
-        responder.respond(preview_response(&app.state::<Previews>(), &asked));
+    tauri::async_runtime::spawn(async move {
+        let mut path = request_path(request.uri().path());
+        if let Some(place) = path.to_str().and_then(Place::of_uri) {
+            // Without a copy the path stays one that does not exist.
+            if let Some(file) = remote_file(&app, &place, request.uri().query()).await {
+                path = file;
+            }
+        }
+        tauri::async_runtime::spawn_blocking(move || {
+            let range = request
+                .headers()
+                .get(header::RANGE)
+                .and_then(|value| value.to_str().ok());
+            let asked = Asked {
+                path,
+                query: request.uri().query(),
+                range,
+            };
+            responder.respond(preview_response(&app.state::<Previews>(), &asked));
+        });
     });
 }
 
@@ -647,7 +826,7 @@ mod tests {
 
     fn asked<'a>(uri_path: &'a str, query: Option<&'a str>) -> Asked<'a> {
         Asked {
-            uri_path,
+            path: request_path(uri_path),
             query,
             range: None,
         }

@@ -1257,7 +1257,7 @@ msgstr "{count} über deine Agenten"
 msgid "{count} done"
 msgstr "{count} fertig"
 
-#: src/features/environments/utils.ts:174
+#: src/features/environments/utils.ts:175
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
@@ -1709,6 +1709,10 @@ msgstr "{lineCount, plural, one {# Linie} other {# Linien}}"
 msgid "{lines, plural, one {# line} other {# lines}}"
 msgstr "{lines, plural, one {# Zeile} other {# Zeilen}}"
 
+#: src/features/previews/components/remote-load.tsx:33
+msgid "{loaded} of {total}"
+msgstr "{loaded} von {total}"
+
 #: src/features/search/components/changes-header.tsx:93
 msgid "{locked, plural, one {# file cannot be changed.} other {# files cannot be changed.}}"
 msgstr "{locked, plural, one {# Datei kann nicht geändert werden.} other {# Dateien können nicht geändert werden.}}"
@@ -1855,7 +1859,7 @@ msgstr "{name} hat um diesen Job gebeten. So gestartet darf sein Agent höchsten
 msgid "{name} asked Mood Code to wait until {waits}."
 msgstr "{name} hat Mood Code gebeten, bis {waits} zu warten."
 
-#: src/features/remote/utils.ts:1489
+#: src/features/remote/utils.ts:1507
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
@@ -1871,7 +1875,7 @@ msgstr "{name} lässt sich nicht ausblenden"
 msgid "{name} changed on disk"
 msgstr "{name} wurde auf der Festplatte geändert"
 
-#: src/features/remote/utils.ts:1429
+#: src/features/remote/utils.ts:1447
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
@@ -1879,7 +1883,7 @@ msgstr "{name} verbunden"
 msgid "{name} could not be installed: {message}"
 msgstr "{name} konnte nicht installiert werden: {message}"
 
-#: src/features/environments/utils.ts:762
+#: src/features/environments/utils.ts:764
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte und widerrufe diesen Computer."
 
@@ -2047,7 +2051,7 @@ msgstr "{name} ist aktuell"
 msgid "{name} is updated"
 msgstr "{name} ist aktualisiert"
 
-#: src/features/environments/utils.ts:759
+#: src/features/environments/utils.ts:761
 msgid "{name} no longer trusts this computer."
 msgstr "{name} vertraut diesem Computer nicht mehr."
 
@@ -2124,11 +2128,11 @@ msgstr "{name}, auf meine Art"
 msgid "{name}: {line}, {position} of {count}"
 msgstr "{name}: {line}, {position} von {count}"
 
-#: src/features/environments/utils.ts:141
+#: src/features/environments/utils.ts:142
 msgid "{name}: {message}"
 msgstr "{name}: {message}"
 
-#: src/features/environments/utils.ts:151
+#: src/features/environments/utils.ts:152
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
@@ -2442,7 +2446,7 @@ msgstr "{sessions} · API-Schätzung"
 msgid "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}"
 msgstr "{sharedBy, plural, one {Von # Thread geteilt} other {Von # Threads geteilt}}"
 
-#: src/features/threads/components/chat-transcript.tsx:399
+#: src/features/threads/components/chat-transcript.tsx:405
 msgid "{shortcut} to stop"
 msgstr "{shortcut} zum Stoppen"
 
@@ -3439,7 +3443,7 @@ msgstr "30 Sekunden"
 msgid "31 new mails, 2 need you. Maria signs if the start moves to 1 July, and needs a yes by Friday."
 msgstr "31 neue Mails, 2 brauchen dich. Maria unterschreibt, wenn der Start auf den 1. Juli rückt, und braucht bis Freitag ein Ja."
 
-#: src/features/previews/utils.ts:55
+#: src/features/previews/utils.ts:56
 msgid "3D model"
 msgstr "3D-Modell"
 
@@ -4400,7 +4404,7 @@ msgstr "hinzugefügt"
 msgid "added {added}"
 msgstr "hinzugefügt am {added}"
 
-#: src/features/environments/utils.ts:509
+#: src/features/environments/utils.ts:510
 msgid "Added {name}"
 msgstr "{name} hinzugefügt"
 
@@ -5527,7 +5531,7 @@ msgstr "Ordner anhängen"
 msgid "Attached images"
 msgstr "Angehängte Bilder"
 
-#: src/features/previews/utils.ts:53
+#: src/features/previews/utils.ts:54
 msgid "Audio"
 msgstr "Audio"
 
@@ -6012,7 +6016,7 @@ msgstr "Einen Worker einweisen"
 msgid "Bring All to Front"
 msgstr "Alle nach vorne bringen"
 
-#: src/features/threads/components/chat-transcript.tsx:395
+#: src/features/threads/components/chat-transcript.tsx:401
 msgid "Bringing the worktree back · {elapsed}"
 msgstr "Worktree wird zurückgeholt · {elapsed}"
 
@@ -6192,6 +6196,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/orchestration/components/parent-removal-dialog.tsx:90
 #: src/features/plugins/components/install-picker-dialog.tsx:129
 #: src/features/plugins/components/remove-plugin-dialog.tsx:71
+#: src/features/previews/components/remote-load.tsx:47
 #: src/features/pull-requests/components/merge-dialog.tsx:99
 #: src/features/pull-requests/components/pr-detail.tsx:202
 #: src/features/remote/components/device-row.tsx:72
@@ -7998,9 +8003,9 @@ msgstr "Kopieren"
 msgid "Copy {name}"
 msgstr "{name} kopieren"
 
-#: src/features/environments/utils.ts:643
-#: src/features/environments/utils.ts:671
-#: src/features/environments/utils.ts:688
+#: src/features/environments/utils.ts:645
+#: src/features/environments/utils.ts:673
+#: src/features/environments/utils.ts:690
 msgid "Copy and move work within one project on another computer."
 msgstr "Kopieren und Verschieben gehen auf einem anderen Computer nur innerhalb eines Projekts."
 
@@ -8199,7 +8204,7 @@ msgstr "Der Skill konnte nicht hinzugefügt werden"
 msgid "Could not allow web content: {reason}"
 msgstr "Webinhalte konnten nicht erlaubt werden: {reason}"
 
-#: src/features/remote/utils.ts:1482
+#: src/features/remote/utils.ts:1500
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
@@ -8264,7 +8269,7 @@ msgstr "Die Änderungen von {name} konnten nicht zurückgeholt werden; nichts wu
 msgid "Could not cancel the download"
 msgstr "Der Download konnte nicht abgebrochen werden"
 
-#: src/features/remote/utils.ts:1459
+#: src/features/remote/utils.ts:1477
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -8304,7 +8309,7 @@ msgstr "Terminal-Verlauf konnte nicht gelöscht werden"
 msgid "Could not compare with {label}"
 msgstr "Vergleich mit {label} fehlgeschlagen"
 
-#: src/features/remote/utils.ts:1513
+#: src/features/remote/utils.ts:1531
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Code konnte nicht kopiert werden"
@@ -8314,7 +8319,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:1507
+#: src/features/remote/utils.ts:1525
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -8412,7 +8417,7 @@ msgstr "{name} konnte nicht zurückgesetzt werden"
 msgid "Could not export {name}"
 msgstr "{name} konnte nicht exportiert werden"
 
-#: src/features/previews/utils.ts:97
+#: src/features/previews/utils.ts:98
 msgid "Could not export {name}: {message}"
 msgstr "{name} konnte nicht exportiert werden: {message}"
 
@@ -8478,6 +8483,10 @@ msgstr "Der Vorschlag konnte nicht übernommen werden: {detail}"
 msgid "Could not list its files"
 msgstr "Die Dateien konnten nicht aufgelistet werden"
 
+#: src/features/previews/components/remote-load.tsx:22
+msgid "Could not load it: {reason}"
+msgstr "Konnte nicht geladen werden: {reason}"
+
 #: src/features/models/components/picker-models.tsx:108
 msgid "Could not load the model list."
 msgstr "Modellliste konnte nicht geladen werden."
@@ -8516,7 +8525,7 @@ msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
 msgid "Could not open {name}"
 msgstr "{name} konnte nicht geöffnet werden"
 
-#: src/features/previews/utils.ts:78
+#: src/features/previews/utils.ts:79
 msgid "Could not open {name}: {message}"
 msgstr "{name} konnte nicht geöffnet werden: {message}"
 
@@ -8563,7 +8572,7 @@ msgstr "Das Mikrofon konnte nicht geöffnet werden. Vielleicht nutzt es eine and
 
 #: src/features/language-server/extensions.tsx:413
 #: src/features/plugins/components/need-notice.tsx:21
-#: src/features/remote/utils.ts:1520
+#: src/features/remote/utils.ts:1538
 #: src/features/simulators/utils.ts:211
 #: src/features/source-control/utils.ts:176
 msgid "Could not open the page"
@@ -8678,7 +8687,7 @@ msgstr "{name} konnte nicht entfernt werden"
 msgid "Could not remove the automation folder: {detail}"
 msgstr "Automatisierungsordner konnte nicht entfernt werden: {detail}"
 
-#: src/features/environments/utils.ts:768
+#: src/features/environments/utils.ts:770
 msgid "Could not remove the environment"
 msgstr "Umgebung konnte nicht entfernt werden"
 
@@ -8694,7 +8703,7 @@ msgstr "Das Sprachmodell konnte nicht entfernt werden"
 msgid "Could not remove the starter trigger"
 msgstr "Der mitgebrachte Auslöser konnte nicht entfernt werden"
 
-#: src/features/environments/utils.ts:750
+#: src/features/environments/utils.ts:752
 msgid "Could not rename the environment"
 msgstr "Umgebung konnte nicht umbenannt werden"
 
@@ -8702,7 +8711,7 @@ msgstr "Umgebung konnte nicht umbenannt werden"
 msgid "Could not reply on {where}: {detail}"
 msgstr "Konnte auf {where} nicht antworten: {detail}"
 
-#: src/features/remote/utils.ts:1500
+#: src/features/remote/utils.ts:1518
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -8718,7 +8727,7 @@ msgstr "Der Bot konnte nicht fortgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:1491
+#: src/features/remote/utils.ts:1509
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -8828,7 +8837,7 @@ msgstr "Stagen fehlgeschlagen"
 msgid "Could not start"
 msgstr "Konnte nicht starten"
 
-#: src/features/remote/utils.ts:1468
+#: src/features/remote/utils.ts:1486
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -8919,7 +8928,7 @@ msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
-#: src/features/environments/utils.ts:800
+#: src/features/environments/utils.ts:802
 #: src/features/user-plugins/utils.ts:285
 msgid "Could not update {name}"
 msgstr "{name} konnte nicht aktualisiert werden"
@@ -9285,7 +9294,7 @@ msgstr "Dunkler Modus für die Einstellungen"
 msgid "dart format and the Dart analysis server, both from your Dart or Flutter SDK."
 msgstr "dart format und der Dart-Analyseserver, beide aus deinem Dart- oder Flutter-SDK."
 
-#: src/features/previews/utils.ts:61
+#: src/features/previews/utils.ts:62
 #: src/features/workspace/constants.ts:93
 msgid "Database"
 msgstr "Datenbank"
@@ -9759,7 +9768,7 @@ msgstr "Geräte"
 msgid "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset desktop"
 msgstr "geräte telefon handy mobil fernsteuerung koppeln kopplung gekoppelt qr code scannen widerrufen entkoppeln tailscale lan wlan netzwerk port lauschen adresse verbinden verbindung schlüssel zurücksetzen desktop"
 
-#: src/features/previews/utils.ts:63
+#: src/features/previews/utils.ts:64
 msgid "Diagram"
 msgstr "Diagramm"
 
@@ -10015,7 +10024,7 @@ msgstr "Docs"
 msgid "Docs checker"
 msgstr "Doku-Prüfer"
 
-#: src/features/previews/utils.ts:49
+#: src/features/previews/utils.ts:50
 msgid "Document"
 msgstr "Dokument"
 
@@ -10655,7 +10664,7 @@ msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Cod
 msgid "Every path in it names a file that exists."
 msgstr "Jeder Pfad darin nennt eine Datei, die es gibt."
 
-#: src/features/remote/utils.ts:1498
+#: src/features/remote/utils.ts:1516
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
 
@@ -10763,14 +10772,14 @@ msgid "Explain a failed check"
 msgstr "Einen fehlgeschlagenen Check erklären"
 
 #: src/features/bots/components/bot-settings.tsx:236
-#: src/features/previews/components/preview-card.tsx:118
+#: src/features/previews/components/preview-card.tsx:126
 #: src/features/previews/components/thread-page.tsx:100
 msgid "Export"
 msgstr "Exportieren"
 
 #: src/features/bots/components/export-bot-dialog.tsx:90
 #: src/features/bots/setup.ts:139
-#: src/features/previews/utils.ts:86
+#: src/features/previews/utils.ts:87
 msgid "Export {name}"
 msgstr "{name} exportieren"
 
@@ -10806,7 +10815,7 @@ msgid "Export…"
 msgstr "Exportieren…"
 
 #: src/features/bots/setup.ts:142
-#: src/features/previews/utils.ts:94
+#: src/features/previews/utils.ts:95
 msgid "Exported {name}"
 msgstr "{name} exportiert"
 
@@ -11525,7 +11534,7 @@ msgstr "Richtet sich nach der Art des Jobs. Eine Recherche endet mit einem Beric
 msgid "Follows the last model you picked."
 msgstr "Folgt dem zuletzt gewählten Modell."
 
-#: src/features/previews/utils.ts:65
+#: src/features/previews/utils.ts:66
 msgid "Font"
 msgstr "Schriftart"
 
@@ -11562,11 +11571,11 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in die
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für alle Projekte."
 
-#: src/features/threads/components/chat-transcript.tsx:260
+#: src/features/threads/components/chat-transcript.tsx:266
 msgid "Fork"
 msgstr "Fork"
 
-#: src/features/threads/components/chat-transcript.tsx:258
+#: src/features/threads/components/chat-transcript.tsx:264
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
@@ -13079,7 +13088,7 @@ msgid "Ignored files too"
 msgstr "Auch ignorierte Dateien"
 
 #: src/features/issues/components/issue-markdown.tsx:16
-#: src/features/previews/utils.ts:45
+#: src/features/previews/utils.ts:46
 msgid "Image"
 msgstr "Bild"
 
@@ -13966,15 +13975,15 @@ msgstr "Es hat nichts ausgegeben."
 msgid "It reads in the project folder and cannot change a file."
 msgstr "Er liest im Projektordner und kann keine Datei ändern."
 
-#: src/features/environments/utils.ts:114
+#: src/features/environments/utils.ts:115
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}."
 msgstr "Dort läuft Mood Code {remoteVersion}, auf diesem Mac {localVersion}."
 
-#: src/features/environments/utils.ts:115
+#: src/features/environments/utils.ts:116
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on {name}."
 msgstr "Dort läuft Mood Code {remoteVersion}, auf diesem Mac {localVersion}. Aktualisiere Mood Code auf {name}."
 
-#: src/features/environments/utils.ts:112
+#: src/features/environments/utils.ts:113
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on this Mac."
 msgstr "Dort läuft Mood Code {remoteVersion}, auf diesem Mac {localVersion}. Aktualisiere Mood Code auf diesem Mac."
 
@@ -14848,11 +14857,11 @@ msgstr "Zuletzt umgesehen {ago}"
 msgid "Last result"
 msgstr "Letztes Ergebnis"
 
-#: src/features/remote/utils.ts:1549
+#: src/features/remote/utils.ts:1567
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:1549
+#: src/features/remote/utils.ts:1567
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
@@ -15268,7 +15277,7 @@ msgid "Listen on GitHub"
 msgstr "Auf GitHub zuhören"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1530
+#: src/features/remote/utils.ts:1548
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
@@ -15284,7 +15293,7 @@ msgstr "Hört zu in {places}."
 msgid "Lists what went out, points at the risky parts, and explains a failed deploy"
 msgstr "Listet auf, was ausgeliefert wurde, zeigt auf die riskanten Teile und erklärt einen fehlgeschlagenen Deploy"
 
-#: src/features/previews/utils.ts:41
+#: src/features/previews/utils.ts:42
 msgid "Live page"
 msgstr "Live-Seite"
 
@@ -15296,6 +15305,10 @@ msgstr "Z. {line}, Sp. {column}"
 msgid "Load"
 msgstr "Laden"
 
+#: src/features/previews/components/remote-load.tsx:25
+msgid "Load {total}"
+msgstr "{total} laden"
+
 #: src/features/issues/components/issue-list.tsx:85
 #: src/features/pull-requests/components/pr-list.tsx:298
 msgid "Load more"
@@ -15304,6 +15317,10 @@ msgstr "Mehr laden"
 #: src/components/ui/spinner.tsx:7
 msgid "Loading"
 msgstr "Wird geladen"
+
+#: src/features/previews/components/remote-load.tsx:38
+msgid "Loading {name}"
+msgstr "{name} wird geladen"
 
 #: src/features/git/components/git-tab.tsx:71
 msgid "Loading git status…"
@@ -15333,6 +15350,7 @@ msgstr "Modelle werden geladen…"
 #: src/features/excerpts/headings.tsx:16
 #: src/features/files/components/file-tree.tsx:640
 #: src/features/navigation/components/crumb-menu.tsx:57
+#: src/features/previews/components/file-view.tsx:91
 #: src/features/previews/components/stills.tsx:107
 #: src/features/previews/labels.ts:10
 #: src/features/pull-requests/components/pick-popover.tsx:53
@@ -16120,7 +16138,7 @@ msgstr "Monatliche Backlog-Runde"
 msgid "Monthly on day {day} at {time}"
 msgstr "Monatlich am {day}. um {time}"
 
-#: src/features/environments/utils.ts:119
+#: src/features/environments/utils.ts:120
 msgid "Mood Code {remoteVersion} is updating itself there; this Mac reconnects once it restarts."
 msgstr "Mood Code {remoteVersion} aktualisiert sich dort; dieser Mac verbindet sich wieder, sobald es neu gestartet ist."
 
@@ -16254,7 +16272,7 @@ msgstr "Mood Code hat keine gespeicherten Prompts mehr. Hier stehen deine bisher
 msgid "Mood Code on {0} has this key:"
 msgstr "Mood Code auf {0} hat diesen Schlüssel:"
 
-#: src/features/environments/utils.ts:797
+#: src/features/environments/utils.ts:799
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen Mac."
 
@@ -16774,7 +16792,7 @@ msgstr "Nie"
 msgid "Never check it"
 msgstr "Nie prüfen"
 
-#: src/features/remote/utils.ts:1547
+#: src/features/remote/utils.ts:1565
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -18298,7 +18316,7 @@ msgstr "Notizgraph"
 msgid "Note text"
 msgstr "Notiztext"
 
-#: src/features/previews/utils.ts:59
+#: src/features/previews/utils.ts:60
 msgid "Notebook"
 msgstr "Notebook"
 
@@ -18454,7 +18472,7 @@ msgstr "Noch startet sie nichts von allein, also läuft sie nur, wenn du Jetzt a
 msgid "Nothing to amend"
 msgstr "Nichts zu ändern"
 
-#: src/features/environments/utils.ts:641
+#: src/features/environments/utils.ts:643
 msgid "Nothing to change."
 msgstr "Nichts zu ändern."
 
@@ -18958,7 +18976,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
 #: src/features/orchestration/components/thread-result-card.tsx:41
-#: src/features/previews/components/preview-card.tsx:121
+#: src/features/previews/components/preview-card.tsx:129
 #: src/features/previews/components/thread-page.tsx:103
 #: src/features/schedules/components/automation-proposal-card.tsx:53
 #: src/features/schedules/components/run-record.tsx:60
@@ -18988,7 +19006,7 @@ msgid "Open {host}?"
 msgstr "{host} öffnen?"
 
 #: src/features/composer/components/image-thumbnails.tsx:31
-#: src/features/previews/components/preview-card.tsx:92
+#: src/features/previews/components/preview-card.tsx:97
 #: src/features/simulators/components/simulator-tool-card.tsx:39
 msgid "Open {name}"
 msgstr "{name} öffnen"
@@ -19097,7 +19115,7 @@ msgstr "In einem Editor-Tab öffnen"
 msgid "Open in browser"
 msgstr "Im Browser öffnen"
 
-#: src/features/previews/components/file-view.tsx:45
+#: src/features/previews/components/file-view.tsx:48
 msgid "Open in default app"
 msgstr "In Standard-App öffnen"
 
@@ -19674,15 +19692,15 @@ msgstr "Gekoppelt mit {0}"
 msgid "Pairing code"
 msgstr "Kopplungscode"
 
-#: src/features/remote/utils.ts:1512
+#: src/features/remote/utils.ts:1530
 msgid "Pairing code copied"
 msgstr "Kopplungscode kopiert"
 
-#: src/features/remote/utils.ts:1498
+#: src/features/remote/utils.ts:1516
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:1506
+#: src/features/remote/utils.ts:1524
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
@@ -19849,7 +19867,7 @@ msgstr "Pausiert; nichts läuft, bis du ihn fortsetzt."
 msgid "Pausing stops triggers and channels; running workers keep going."
 msgstr "Pausieren stoppt Auslöser und Kanäle; laufende Worker arbeiten weiter."
 
-#: src/features/previews/utils.ts:47
+#: src/features/previews/utils.ts:48
 msgid "PDF"
 msgstr "PDF"
 
@@ -20179,7 +20197,7 @@ msgstr "Planung & Doku"
 msgid "Play"
 msgstr "Abspielen"
 
-#: src/features/previews/components/preview-card.tsx:92
+#: src/features/previews/components/preview-card.tsx:97
 msgid "Play {name} here"
 msgstr "{name} hier abspielen"
 
@@ -20228,7 +20246,7 @@ msgid "Port {port}"
 msgstr "Port {port}"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1532
+#: src/features/remote/utils.ts:1550
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -20314,7 +20332,7 @@ msgstr "Prettier und yaml-language-server mit Schemas für GitHub-Workflows, Com
 msgid "Preview"
 msgstr "Vorschau"
 
-#: src/features/previews/components/file-view.tsx:68
+#: src/features/previews/components/file-view.tsx:71
 msgid "Preview of {name}"
 msgstr "Vorschau von {name}"
 
@@ -21349,12 +21367,12 @@ msgstr "Gemerkt, bis du Mood Code beendest"
 msgid "Remote"
 msgstr "Remote"
 
-#: src/features/environments/utils.ts:72
-#: src/features/environments/utils.ts:80
+#: src/features/environments/utils.ts:73
+#: src/features/environments/utils.ts:81
 msgid "Remote environment"
 msgstr "Remote-Umgebung"
 
-#: src/features/environments/utils.ts:831
+#: src/features/environments/utils.ts:833
 msgid "remote link"
 msgstr "Remote-Link"
 
@@ -21554,12 +21572,12 @@ msgstr "Entfernen…"
 msgid "Removed"
 msgstr "Entfernt"
 
-#: src/features/environments/utils.ts:759
+#: src/features/environments/utils.ts:761
 #: src/features/user-plugins/utils.ts:272
 msgid "Removed {name}"
 msgstr "{name} entfernt"
 
-#: src/features/environments/utils.ts:761
+#: src/features/environments/utils.ts:763
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
@@ -22002,14 +22020,14 @@ msgstr "Wiederherstellen"
 msgid "Restore defaults"
 msgstr "Standard wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:266
+#: src/features/threads/components/chat-transcript.tsx:272
 #: src/features/threads/components/rewind-dialog.tsx:70
 #: src/features/threads/components/rewind-dialog.tsx:104
 #: src/features/threads/components/rewind-dialog.tsx:109
 msgid "Restore files"
 msgstr "Dateien wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:244
+#: src/features/threads/components/chat-transcript.tsx:250
 msgid "Restore files to before this prompt"
 msgstr "Dateien auf den Stand vor diesem Prompt zurücksetzen"
 
@@ -22288,13 +22306,13 @@ msgstr "Widerrufen"
 msgid "Revoke {0}?"
 msgstr "{0} widerrufen?"
 
-#: src/features/threads/components/chat-transcript.tsx:247
-#: src/features/threads/components/chat-transcript.tsx:266
+#: src/features/threads/components/chat-transcript.tsx:253
+#: src/features/threads/components/chat-transcript.tsx:272
 #: src/features/threads/components/rewind-dialog.tsx:122
 msgid "Rewind"
 msgstr "Zurückspulen"
 
-#: src/features/threads/components/chat-transcript.tsx:246
+#: src/features/threads/components/chat-transcript.tsx:252
 msgid "Rewind and restore files"
 msgstr "Zurückspulen und Dateien wiederherstellen"
 
@@ -22850,7 +22868,7 @@ msgstr "scalafmt und Metals, mit Coursier installiert."
 msgid "Scales text and spacing across the app."
 msgstr "Skaliert Text und Abstände in der ganzen App."
 
-#: src/features/remote/utils.ts:1479
+#: src/features/remote/utils.ts:1497
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
@@ -24675,7 +24693,7 @@ msgstr "squash rebase merge commit Methode"
 msgid "SSH"
 msgstr "SSH"
 
-#: src/features/environments/utils.ts:834
+#: src/features/environments/utils.ts:836
 msgid "SSH {target}"
 msgstr "SSH {target}"
 
@@ -25149,7 +25167,7 @@ msgstr "Aktuellen Durchlauf stoppen"
 msgid "Stop the current turn first"
 msgstr "Stoppe zuerst den laufenden Durchlauf"
 
-#: src/features/threads/components/chat-transcript.tsx:93
+#: src/features/threads/components/chat-transcript.tsx:96
 msgid "Stop the current turn to rewind"
 msgstr "Stoppe den laufenden Durchlauf, um zurückzuspulen"
 
@@ -25426,7 +25444,7 @@ msgstr "Support & Triage"
 msgid "Supported providers approve routine actions; others still ask."
 msgstr "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterhin nach."
 
-#: src/features/previews/utils.ts:43
+#: src/features/previews/utils.ts:44
 msgid "SVG image"
 msgstr "SVG-Bild"
 
@@ -25537,7 +25555,7 @@ msgid "Tab in an empty message box offers what to send next: the agent’s guess
 msgstr "Tab im leeren Nachrichtenfeld bietet an, was du als Nächstes senden kannst: die Vermutung des Agenten und Texte aus seiner letzten Antwort. Claude und Codex verbrauchen für die Vermutung ein wenig von deinem Nutzungslimit."
 
 #: src/features/previews/labels.ts:19
-#: src/features/previews/utils.ts:57
+#: src/features/previews/utils.ts:58
 msgid "Table"
 msgstr "Tabelle"
 
@@ -25877,7 +25895,7 @@ msgstr "Dieses JSON ist kein Theme für VS Code, T3 Code oder Mood Code."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 
-#: src/features/environments/utils.ts:563
+#: src/features/environments/utils.ts:564
 #: src/features/search/backend.ts:129
 msgid "That path is not in a project on the other computer."
 msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
@@ -26757,7 +26775,7 @@ msgstr "dem anderen Computer"
 msgid "The other computer"
 msgstr "Der andere Computer"
 
-#: src/features/environments/utils.ts:817
+#: src/features/environments/utils.ts:819
 msgid "The other computer did not add the project."
 msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 
@@ -26765,11 +26783,11 @@ msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 msgid "The other computer did not answer the search."
 msgstr "Der andere Computer hat auf die Suche nicht geantwortet."
 
-#: src/features/environments/utils.ts:697
+#: src/features/environments/utils.ts:699
 msgid "The other computer did not copy them."
 msgstr "Der andere Computer hat sie nicht kopiert."
 
-#: src/features/environments/utils.ts:809
+#: src/features/environments/utils.ts:811
 msgid "The other computer did not list its folders."
 msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 
@@ -26777,15 +26795,16 @@ msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 msgid "The other computer did not make the mirror folder."
 msgstr "Der andere Computer hat den Spiegelordner nicht angelegt."
 
-#: src/features/environments/utils.ts:665
+#: src/features/environments/utils.ts:667
 msgid "The other computer did not rename it."
 msgstr "Der andere Computer hat es nicht umbenannt."
 
-#: src/features/environments/utils.ts:628
+#: src/features/environments/utils.ts:630
 msgid "The other computer did not save the file."
 msgstr "Der andere Computer hat die Datei nicht gespeichert."
 
-#: src/features/environments/utils.ts:598
+#: src/features/environments/utils.ts:599
+#: src/features/previews/database.ts:22
 msgid "The other computer did not send the file."
 msgstr "Der andere Computer hat die Datei nicht gesendet."
 
@@ -26797,7 +26816,7 @@ msgstr "Der andere Computer hat den Thread nicht gesendet."
 msgid "The other computer did not start the thread."
 msgstr "Der andere Computer hat den Thread nicht gestartet."
 
-#: src/features/environments/utils.ts:122
+#: src/features/environments/utils.ts:123
 msgid "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 msgstr "Der andere Computer hat diesen Mac unter Einstellungen → Geräte widerrufen. Entferne ihn und kopple neu."
 
@@ -26842,7 +26861,7 @@ msgstr "Die Telefon-Taste am rechten Ende der Panel-Schalter. Die Befehlspalette
 msgid "The phone remote. It talks to this Mac directly over your network or Tailscale."
 msgstr "Die Handy-Fernbedienung. Sie spricht direkt über dein Netzwerk oder Tailscale mit diesem Mac."
 
-#: src/features/remote/utils.ts:1479
+#: src/features/remote/utils.ts:1497
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 
@@ -27524,7 +27543,7 @@ msgstr "Heute Abend"
 msgid "This file can no longer be read"
 msgstr "Diese Datei kann nicht mehr gelesen werden"
 
-#: src/features/previews/components/file-view.tsx:175
+#: src/features/previews/components/file-view.tsx:197
 msgid "This file cannot be shown here."
 msgstr "Diese Datei kann hier nicht angezeigt werden."
 
@@ -27549,7 +27568,7 @@ msgstr "Diese Datei ist ein Link. Git speichert, wohin er zeigt, nicht diese Zei
 msgid "This file is deleted, so it can only come back as a whole."
 msgstr "Diese Datei ist gelöscht und kann nur als Ganzes zurückkommen."
 
-#: src/features/previews/components/file-view.tsx:115
+#: src/features/previews/components/file-view.tsx:137
 msgid "This file is empty."
 msgstr "Diese Datei ist leer."
 
@@ -27590,6 +27609,10 @@ msgstr "Diese Datei ist kein UTF-8- oder UTF-16-Text"
 msgid "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 
+#: src/features/previews/components/remote-load.tsx:20
+msgid "This file is on another computer."
+msgstr "Diese Datei liegt auf einem anderen Computer."
+
 #: src/features/editor/buffers.ts:706
 #: src/features/excerpts/state.ts:98
 #: src/features/git-editor/actions.ts:162
@@ -27605,7 +27628,7 @@ msgstr "Diese Datei ist nur zum Lesen geöffnet."
 msgid "This file is too large to compare with the last commit."
 msgstr "Diese Datei ist zu groß, um sie mit dem letzten Commit zu vergleichen."
 
-#: src/features/previews/components/file-view.tsx:147
+#: src/features/previews/components/file-view.tsx:169
 msgid "This file is too large to preview ({size})."
 msgstr "Diese Datei ist zu groß für die Vorschau ({size})."
 
@@ -28207,7 +28230,7 @@ msgstr "morgen um {clock}"
 msgid "too large"
 msgstr "zu groß"
 
-#: src/features/previews/components/preview-card.tsx:101
+#: src/features/previews/components/preview-card.tsx:107
 msgid "Too large to preview ({size})"
 msgstr "Zu groß für die Vorschau ({size})"
 
@@ -28369,7 +28392,7 @@ msgstr "Installation von {displayName} erneut versuchen"
 msgid "Try to install {name} again"
 msgstr "Noch einmal versuchen, {name} zu installieren"
 
-#: src/features/threads/components/chat-transcript.tsx:184
+#: src/features/threads/components/chat-transcript.tsx:190
 msgid "Turn {number}"
 msgstr "Runde {number}"
 
@@ -28837,6 +28860,10 @@ msgstr "Importe anpassen"
 msgid "Update imports when a file moves"
 msgstr "Importe anpassen, wenn eine Datei umzieht"
 
+#: src/features/previews/database.ts:17
+msgid "Update Mood Code on the other computer to see this file."
+msgstr "Aktualisiere Mood Code auf dem anderen Computer, um diese Datei zu sehen."
+
 #: src/features/settings/components/cli-update-dialog.tsx:92
 msgid "Update now"
 msgstr "Jetzt aktualisieren"
@@ -28915,7 +28942,7 @@ msgstr "Branch wird aktualisiert…"
 msgid "Updating labels…"
 msgstr "Labels werden aktualisiert…"
 
-#: src/features/environments/utils.ts:798
+#: src/features/environments/utils.ts:800
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich wieder, sobald es neu gestartet ist."
 
@@ -29157,7 +29184,7 @@ msgstr "Version {version}"
 msgid "Version control"
 msgstr "Versionsverwaltung"
 
-#: src/features/previews/utils.ts:51
+#: src/features/previews/utils.ts:52
 msgid "Video"
 msgstr "Video"
 
@@ -30176,7 +30203,7 @@ msgstr "Worker: {summary}"
 msgid "Working"
 msgstr "Arbeitet"
 
-#: src/features/threads/components/chat-transcript.tsx:395
+#: src/features/threads/components/chat-transcript.tsx:401
 msgid "Working · {elapsed}"
 msgstr "Arbeitet · {elapsed}"
 

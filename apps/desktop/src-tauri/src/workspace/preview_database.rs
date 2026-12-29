@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use mood_protocol::previews::{DatabaseQuery, DatabaseRows, DatabaseTable};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags, params_from_iter};
-use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult, blocking};
 
@@ -13,33 +13,6 @@ const MAX_CELL_CHARS: usize = 500;
 // A file from outside can hold a table that takes minutes to read.
 const TIME_LIMIT: Duration = Duration::from_secs(5);
 const STEPS_BETWEEN_CHECKS: i32 = 10_000;
-
-#[derive(Serialize, Debug, PartialEq, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct DatabaseTable {
-    pub name: String,
-    pub columns: Vec<String>,
-}
-
-#[derive(Deserialize, Debug, Clone, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct RowsQuery {
-    pub table: String,
-    pub offset: u32,
-    pub limit: u32,
-    pub search: String,
-    pub sort_column: Option<String>,
-    pub is_descending: bool,
-}
-
-#[derive(Serialize, Debug, PartialEq, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct DatabaseRows {
-    pub rows: Vec<Vec<Option<String>>>,
-    pub has_more: bool,
-    // None when counting takes too long.
-    pub total: Option<u64>,
-}
 
 fn uri_of(path: &Path, options: &str) -> String {
     let encoded = path
@@ -136,7 +109,7 @@ fn like_pattern(search: &str) -> String {
     format!("%{escaped}%")
 }
 
-pub fn rows(path: &Path, query: &RowsQuery) -> AppResult<DatabaseRows> {
+pub fn rows(path: &Path, query: &DatabaseQuery) -> AppResult<DatabaseRows> {
     let connection = open(path)?;
     if !names_of(&connection)?.contains(&query.table) {
         return Err(AppError::msg("The table no longer exists."));
@@ -201,7 +174,7 @@ pub async fn preview_tables(path: PathBuf) -> AppResult<Vec<DatabaseTable>> {
 }
 
 #[tauri::command]
-pub async fn preview_rows(path: PathBuf, query: RowsQuery) -> AppResult<DatabaseRows> {
+pub async fn preview_rows(path: PathBuf, query: DatabaseQuery) -> AppResult<DatabaseRows> {
     blocking(move || rows(&path, &query)).await
 }
 
@@ -224,11 +197,11 @@ mod tests {
         (dir, path)
     }
 
-    fn asked(table: &str) -> RowsQuery {
-        RowsQuery {
+    fn asked(table: &str) -> DatabaseQuery {
+        DatabaseQuery {
             table: table.into(),
             limit: 2,
-            ..RowsQuery::default()
+            ..DatabaseQuery::default()
         }
     }
 
@@ -259,7 +232,7 @@ mod tests {
             ]
         );
         assert_eq!(page.rows[1][2], None);
-        let rest = RowsQuery {
+        let rest = DatabaseQuery {
             offset: 2,
             ..asked("odd \"name")
         };
@@ -269,7 +242,7 @@ mod tests {
     #[test]
     fn sorts_by_value_and_searches_for_the_text_itself() {
         let (_dir, path) = database();
-        let sorted = RowsQuery {
+        let sorted = DatabaseQuery {
             sort_column: Some("id".into()),
             is_descending: true,
             ..asked("odd \"name")
@@ -278,12 +251,12 @@ mod tests {
             rows(&path, &sorted).unwrap().rows[0][0].as_deref(),
             Some("10")
         );
-        let search = RowsQuery {
+        let search = DatabaseQuery {
             search: "n%".into(),
             ..asked("odd \"name")
         };
         assert_eq!(rows(&path, &search).unwrap().total, Some(1));
-        let injected = RowsQuery {
+        let injected = DatabaseQuery {
             sort_column: Some("id; DROP TABLE empty".into()),
             ..asked("empty")
         };

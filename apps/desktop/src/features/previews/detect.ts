@@ -56,7 +56,7 @@ const underRoot = (root: string, path: string) => {
   return null
 }
 
-export const resolvePreviewPath = (raw: string, root: string) => {
+export const resolvePreviewPath = (raw: string, root: string, there = root) => {
   let value = raw.trim()
   if (value.startsWith('file://')) value = value.slice('file://'.length)
   else if (SCHEME.test(value) || value.startsWith('#') || value.startsWith('~')) return null
@@ -67,8 +67,9 @@ export const resolvePreviewPath = (raw: string, root: string) => {
   }
   value = value.replace(LINE_SUFFIX, '')
   if (value === '' || previewKind(value) === null) return null
-  const absolute = normalized(value.startsWith('/') ? value : `${root.replace(/\/$/, '')}/${value}`)
-  return underRoot(root, absolute)
+  const base = there.replace(/\/$/, '')
+  const found = underRoot(there, normalized(value.startsWith('/') ? value : `${base}/${value}`))
+  return found === null || there === root ? found : root + found.slice(base.length)
 }
 
 const writtenPaths = (tool: ToolItem) => {
@@ -96,7 +97,7 @@ const foundIn = (item: ChatItem): Found | null => {
 }
 
 // Cards per prompt id, in order of first appearance. What came before the first prompt gets none.
-export const turnPreviews = (items: ReadonlyArray<ChatItem>, root: string | null) => {
+export const turnPreviews = (items: ReadonlyArray<ChatItem>, root: string | null, there?: string) => {
   const byPrompt = new Map<string, Array<PreviewRef>>()
   if (root === null) return byPrompt
   let refs: Array<PreviewRef> | null = null
@@ -109,7 +110,7 @@ export const turnPreviews = (items: ReadonlyArray<ChatItem>, root: string | null
     const found = refs === null ? null : foundIn(item)
     if (refs === null || found === null) continue
     for (const raw of found.paths) {
-      const path = resolvePreviewPath(raw, root)
+      const path = resolvePreviewPath(raw, root, there)
       const kind = path === null ? null : previewKind(path)
       if (path === null || kind === null) continue
       const known = refs.find((ref) => ref.path === path)

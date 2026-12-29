@@ -38,12 +38,14 @@ export const CAPABILITY_SESSIONS = 'sessions.v1'
 export const CAPABILITY_SIMULATORS = 'simulators.v1'
 export const CAPABILITY_AGENT_SETTINGS = 'agentSettings.v1'
 export const CAPABILITY_PUSH = 'push.v1'
+export const CAPABILITY_FILE_PIECES = 'filePieces.v1'
 
 export const MAX_HANDSHAKE_FRAME_BYTES = 4 * 1024
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024
 export const DEFAULT_TRANSCRIPT_LIMIT = 50
 export const MAX_TRANSCRIPT_LIMIT = 200
 export const MAX_FILE_READ_BYTES = 1024 * 1024
+export const MAX_FILE_PIECE_BYTES = 256 * 1024
 export const DEFAULT_FILE_SEARCH_LIMIT = 20
 export const MAX_FILE_SEARCH_LIMIT = 100
 export const MAX_FILE_SEARCH_QUERY_CHARS = 200

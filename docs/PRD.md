@@ -137,6 +137,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   - An HTML page runs its scripts in a sandboxed frame without the internet until **Allow**, which counts for that file
     until the app closes. It never reads other files of the project by script. A notebook's saved HTML output runs no
     scripts, and its code never runs.
+  - A file on another computer opens the same way, and a thread there has cards too, except one in a worktree of its own.
+    Up to 10 MB it comes by itself. A larger one shows its size and **Load**, then the progress and Cancel. It arrives in
+    pieces that wait behind live messages, and a video plays once it is here. Of a database only the rows on the screen
+    are sent. The copies stay on this computer until the app starts again, 4 GB at most.
 - **Git where the code is** (spec `desktop/0091`): bars beside the line numbers show what differs from the last
   commit, also in unsaved text. A click, or ⌥F5 and ⇧⌥F5, goes through the changes and shows the lines from before
   with Revert and Stage. In a diff and in the editor, ⌘R S stages or unstages and ⌘R D puts back the change under the

@@ -10,10 +10,10 @@ import { ThreadQuestionCard } from '@/features/orchestration/components/thread-q
 import { ThreadResultCard } from '@/features/orchestration/components/thread-result-card'
 import { PreviewCards } from '@/features/previews/components/preview-cards'
 import { turnPreviews } from '@/features/previews/detect'
+import { usePreviewFolder } from '@/features/previews/folder'
 import type { PreviewRef } from '@/features/previews/types'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
-import { useThreadPathScope } from '@/features/response-links/utils'
 import { AutomationProposalCard } from '@/features/schedules/components/automation-proposal-card'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -71,7 +71,7 @@ export const ChatTranscript = ({
   const toolCalls = useSettings((state) => state.toolCalls)
   const pullRequests = useThreadField(threadId, 'pullRequests')
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
-  const { root } = useThreadPathScope(threadId)
+  const previewFolder = usePreviewFolder(threadId)
   const foundId = useFoundItemId(toolCalls !== 'all')
 
   const turns = useMemo(
@@ -79,7 +79,10 @@ export const ChatTranscript = ({
     [items, toolCalls, foundId, subThreads, isRunning]
   )
   // From every item, so cards stay when Settings hides tool calls.
-  const previews = useMemo(() => turnPreviews(items, root), [items, root])
+  const previews = useMemo(
+    () => turnPreviews(items, previewFolder?.root ?? null, previewFolder?.there),
+    [items, previewFolder]
+  )
   const cardsByItem = useMemo(() => {
     const byItem = new Map<string, Array<LinkedPullRequest>>()
     if (!isGithubOn) return byItem
@@ -131,6 +134,7 @@ export const ChatTranscript = ({
           turn={turn}
           isFirst={index === 0}
           header={turn.prompt && promptHeader ? promptHeader(turn.prompt) : null}
+          previewRoot={previewFolder?.root ?? null}
           previews={turn.prompt ? previews.get(turn.prompt.id) : undefined}
           skillNames={skillNames}
           canRewindChat={canRewindChat}
@@ -149,6 +153,7 @@ export const ChatTranscript = ({
 type LedgerTurnViewProps = {
   turn: LedgerTurn
   isFirst: boolean
+  previewRoot: string | null
   previews: ReadonlyArray<PreviewRef> | undefined
   skillNames: ReadonlySet<string>
   canRewindChat: boolean
@@ -163,6 +168,7 @@ type LedgerTurnViewProps = {
 const LedgerTurnView = ({
   turn,
   isFirst,
+  previewRoot,
   previews,
   skillNames,
   canRewindChat,
@@ -198,7 +204,7 @@ const LedgerTurnView = ({
         {header}
         {prompt ? <PromptLine item={prompt} skillNames={skillNames} /> : null}
         {children}
-        {previews ? <PreviewCards previews={previews} isInThread /> : null}
+        {previews && previewRoot !== null ? <PreviewCards root={previewRoot} previews={previews} isInThread /> : null}
         {prompt && !turn.isRunning ? (
           <TurnFooter
             prompt={prompt}

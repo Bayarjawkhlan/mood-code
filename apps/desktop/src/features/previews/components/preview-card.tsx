@@ -12,10 +12,12 @@ import { cn } from '@/lib/utils'
 import { ArrowUpRightIcon, FileDownIcon } from 'lucide-react'
 import { HTML_SANDBOX, PAGE_WIDTH, PREVIEW_HEIGHT } from '../constants'
 import { markdownTitle } from '../detect'
+import { useLoads } from '../remote'
 import type { PreviewKind, PreviewRef } from '../types'
 import { exportPreviewFile, kindLabel, openInTab, previewSrc } from '../utils'
 import { DocumentMarkdown } from './document-markdown'
 import { LiveBody } from './live-body'
+import { RemoteLoad } from './remote-load'
 import { DatabaseStill, FontStill, MediaStill, ModelStill, TextStill } from './stills'
 
 // A click starts these in the card. The others open in a tab.
@@ -32,6 +34,8 @@ export const PreviewCard = ({ root, preview }: PreviewCardProps) => {
   const [isViewerOpen, setViewerOpen] = useState(false)
   const [isLive, setLive] = useState(false)
 
+  const loaded = useLoads((state) => state.finished[preview.path])
+
   const { path, kind, version } = preview
   useEffect(() => {
     let isCurrent = true
@@ -46,11 +50,13 @@ export const PreviewCard = ({ root, preview }: PreviewCardProps) => {
     return () => {
       isCurrent = false
     }
-  }, [root, path, version])
+  }, [root, path, version, loaded])
 
   const handleOpen = () => openInTab(path, scope)
 
   const comesAlive = LIVE_KINDS.includes(kind) && info?.isTooLarge === false
+
+  const isPressable = !isLive && info?.needsLoad === false
 
   const handlePress = () => {
     if (comesAlive) setLive(true)
@@ -84,22 +90,24 @@ export const PreviewCard = ({ root, preview }: PreviewCardProps) => {
         <span aria-hidden className='w-10 shrink-0' />
       </div>
       <div
-        {...(isLive
-          ? {}
-          : {
+        {...(isPressable
+          ? {
               role: 'button',
               tabIndex: 0,
               'aria-label': comesAlive ? t`Play ${name} here` : t`Open ${name}`,
               onClick: handlePress,
               onKeyDown: handleKeyDown
-            })}
-        className={cn('relative overflow-hidden bg-background', !isLive && 'cursor-pointer focus-ring')}
+            }
+          : {})}
+        className={cn('relative overflow-hidden bg-background', isPressable && 'cursor-pointer focus-ring')}
         style={{ height: PREVIEW_HEIGHT }}
       >
         {info.isTooLarge ? (
           <p className='flex size-full items-center justify-center text-[13px] text-muted-foreground'>
             <Trans>Too large to preview ({size})</Trans>
           </p>
+        ) : info.needsLoad ? (
+          <RemoteLoad path={path} size={info.size} />
         ) : isLive ? (
           <LiveBody kind={kind} path={path} src={src} name={name} />
         ) : (

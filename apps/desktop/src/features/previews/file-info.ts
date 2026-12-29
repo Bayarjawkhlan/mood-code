@@ -3,6 +3,7 @@ import { onFilesChanged } from '@/features/environments/utils'
 import { projectRootOf } from '@/features/workspace/project-root'
 import { ipc } from '@/lib/ipc'
 import type { PreviewInfo } from '@/lib/ipc'
+import { useLoads } from './remote'
 
 type FileInfo = { path: string; info: PreviewInfo | null; error: string | null }
 
@@ -13,11 +14,13 @@ const readInfo = (path: string) => {
   return root === null ? ipc.previewFile(path) : ipc.previewRead(root, path)
 }
 
-const isSame = (a: PreviewInfo | null, b: PreviewInfo) => a?.modifiedMs === b.modifiedMs && a.size === b.size
+const isSame = (a: PreviewInfo | null, b: PreviewInfo) =>
+  a?.modifiedMs === b.modifiedMs && a.size === b.size && a.needsLoad === b.needsLoad
 
 // Reading it also lets the file, and what is beside it in its project, through the preview scheme.
 export const useFileInfo = (path: string): Pick<FileInfo, 'info' | 'error'> => {
   const [read, setRead] = useState<FileInfo | null>(null)
+  const loaded = useLoads((state) => state.finished[path])
 
   useEffect(() => {
     let isCurrent = true
@@ -49,7 +52,7 @@ export const useFileInfo = (path: string): Pick<FileInfo, 'info' | 'error'> => {
       window.removeEventListener('focus', look)
       void unlisten.then((stop) => stop())
     }
-  }, [path])
+  }, [path, loaded])
 
   return read?.path === path ? read : { info: null, error: null }
 }

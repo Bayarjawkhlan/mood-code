@@ -76,6 +76,15 @@
   { "type": "terminalClose", "terminalId": "term-1" },
   { "type": "fileList", "projectId": "proj-1", "path": "src" },
   { "type": "fileRead", "projectId": "proj-1", "path": "src/main.rs", "maxBytes": 65536 },
+  { "type": "filePiece", "projectId": "proj-1", "path": "site/clip.mp4", "offset": 0, "maxBytes": 0 },
+  { "type": "filePiece", "projectId": "proj-1", "path": "site/clip.mp4", "offset": 262144 },
+  { "type": "databaseTables", "projectId": "proj-1", "path": "data/shop.db" },
+  {
+    "type": "databaseRows",
+    "projectId": "proj-1",
+    "path": "data/shop.db",
+    "query": { "table": "orders", "offset": 200, "limit": 200, "search": "", "sortColumn": "id", "isDescending": true }
+  },
   { "type": "desktopSync" },
   { "type": "desktopThread", "threadId": "t1" },
   { "type": "desktopSend", "threadId": "t1", "prompt": { "text": "fix the build", "images": [] } },

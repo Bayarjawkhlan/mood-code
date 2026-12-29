@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useDocumentText } from '@/features/editor/document-text'
 import { useEditor } from '@/features/editor/store'
+import { isRemotePath } from '@/features/environments/mirror'
 import { baseName, parentFolder } from '@/features/files/paths'
 import { useSettings } from '@/features/settings/store'
 import { customThemes, themeScheme } from '@/features/themes/utils'
@@ -23,10 +24,12 @@ import { databaseSource } from '../database'
 import { extensionOf, previewKind } from '../detect'
 import { useFileInfo } from '../file-info'
 import { useViewerLabels } from '../labels'
+import { useLoads } from '../remote'
 import { modelFormatOf, openInDefaultApp, previewSrc } from '../utils'
 import { DocumentMarkdown } from './document-markdown'
 import { HtmlView } from './html-view'
 import { ModelViewer } from './lazy-model'
+import { RemoteLoad } from './remote-load'
 
 const Message = ({ children }: { children: ReactNode }) => (
   <div className='flex size-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
@@ -73,7 +76,26 @@ export const FileView = ({ groupId, path }: FileViewProps) => {
   )
 }
 
-const FileContent = ({ groupId, path }: FileViewProps) => {
+const FileContent = (props: FileViewProps) =>
+  isRemotePath(props.path) ? <RemoteContent {...props} /> : <LoadedContent {...props} />
+
+const RemoteContent = (props: FileViewProps) => {
+  const { info, error } = useFileInfo(props.path)
+  const loading = useLoads((state) => state.loads[props.path])
+  // Its details come only when the load that already runs is over.
+  if (loading) return <RemoteLoad path={props.path} size={loading.size} />
+  if (error !== null) return <Message>{error}</Message>
+  if (info === null)
+    return (
+      <Message>
+        <Trans>Loading…</Trans>
+      </Message>
+    )
+  if (info.needsLoad) return <RemoteLoad path={props.path} size={info.size} />
+  return <LoadedContent {...props} />
+}
+
+const LoadedContent = ({ groupId, path }: FileViewProps) => {
   switch (previewKind(path)) {
     case 'markdown':
     case 'svg':

@@ -7,8 +7,8 @@ Mood Code will preview video, audio, 3D models, tables, notebooks, SQLite databa
 image formats, next to the HTML, SVG, image, PDF and Markdown previews it has today. A file will show as a card in the
 thread and at full size in an editor tab. HTML and Markdown will open rendered in the editor, with a switch to the code.
 The work covers the desktop app, projects on another computer and the phone app. It is built in several pull requests
-and announced when all of them are in. The editor tab, the cards and the new viewers are built. Files from another
-computer and the phone come next.
+and announced when all of them are in. The editor tab, the cards, the new viewers and files from another computer
+are built. The phone comes next.
 
 ## File types
 
@@ -266,3 +266,9 @@ No question was deferred. These ideas were left out and can come back:
 - A picture from the web inside a Markdown file shows as a link, because the app loads nothing from the web itself.
 - `csv` and `tsv` files show the first 200,000 rows of a longer file.
 - The switch between Preview and Code is ⇧⌘V.
+- A file from another computer comes in pieces of 256 KiB, one at a time. Two larger ones in a row could take longer on a
+  weak mobile connection than the 10 seconds a send may take. Pieces do not count towards the 20 requests a second, so a
+  download never blocks other requests.
+- The pieces become a copy under `environment-files` in the data folder. The preview scheme serves it from
+  `/@environments/<computer>/<project>/…` and fetches what a page or a model needs beside it, up to 10 MB a file.
+- A thread in a worktree on another computer has no cards: files are asked for by project, and its worktree is in none.

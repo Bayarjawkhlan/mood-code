@@ -18,6 +18,9 @@ export const PREVIEW_KINDS = [
 
 export const FILE_VIEWS = ['rendered', 'code'] as const
 
+// Matches URI_ROOT in `src-tauri/src/environments/copies.rs`.
+export const REMOTE_PREVIEW_ROOT = '/@environments'
+
 export const FIRST_VIEW: FileView = 'rendered'
 
 export const PREVIEW_EXTENSIONS: Readonly<Record<string, PreviewKind>> = {

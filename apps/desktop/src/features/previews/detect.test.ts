@@ -57,6 +57,15 @@ describe('previewKind', () => {
 })
 
 describe('resolvePreviewPath', () => {
+  it('finds what an agent on another computer names, by its folder there', () => {
+    const root = 'moodenv://env-1/p1'
+    const there = '/Users/sam/site'
+    expect(resolvePreviewPath('/Users/sam/site/pages/a.html', root, there)).toBe(`${root}/pages/a.html`)
+    expect(resolvePreviewPath('./pages/../b.md:12', root, there)).toBe(`${root}/b.md`)
+    expect(resolvePreviewPath('/Users/sam/other/a.html', root, there)).toBeNull()
+    expect(resolvePreviewPath('../a.html', root, there)).toBeNull()
+  })
+
   it('resolves relative paths and strips line suffixes', () => {
     expect(resolvePreviewPath('pages/a.html', ROOT)).toBe('/work/site/pages/a.html')
     expect(resolvePreviewPath('./pages/../b.md:12', ROOT)).toBe('/work/site/b.md')

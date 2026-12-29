@@ -58,6 +58,7 @@ pub fn run() {
         .manage(workspace::fs::WatcherState::default())
         .manage(workspace::editor_state::QuitFlush::default())
         .manage(workspace::preview::Previews::default())
+        .manage(environments::copies::Copies::default())
         .register_asynchronous_uri_scheme_protocol(
             workspace::preview::SCHEME,
             workspace::preview::handle,
@@ -317,6 +318,9 @@ pub fn run() {
             workspace::projects::image_data_url,
             workspace::preview::preview_read,
             workspace::preview::preview_file,
+            workspace::preview::preview_load,
+            workspace::preview::preview_text,
+            workspace::preview::preview_cancel_load,
             workspace::preview::preview_draft,
             workspace::preview::preview_allow_network,
             workspace::preview_database::preview_tables,
@@ -588,6 +592,9 @@ pub fn run() {
             remote::remote_push,
             remote::remote_file_list,
             remote::remote_file_read,
+            remote::remote_file_piece,
+            remote::remote_database_tables,
+            remote::remote_database_rows,
             remote::remote_file_write,
             remote::remote_file_create,
             remote::remote_file_rename,

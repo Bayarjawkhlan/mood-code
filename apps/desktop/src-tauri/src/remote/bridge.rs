@@ -564,10 +564,14 @@ pub fn reply(remote: &Remote, dispatch_id: u64, outcome: Outcome) {
             .mirror
             .subscribe(&remote.0.hub, dispatch.conn, terminal);
     }
-    remote.0.hub.send(
-        dispatch.conn,
-        mood_protocol::Envelope::reply(dispatch.request_id, outcome),
-    );
+    let is_piece = matches!(&outcome, Outcome::Ok { result }
+        if matches!(result.as_ref(), CommandResult::FilePiece { .. }));
+    let envelope = mood_protocol::Envelope::reply(dispatch.request_id, outcome);
+    if is_piece {
+        remote.0.hub.send_later(dispatch.conn, envelope);
+    } else {
+        remote.0.hub.send(dispatch.conn, envelope);
+    }
 }
 
 // An event that would be broadcast, but is about a thread only its watchers have.
@@ -640,6 +644,7 @@ pub fn capabilities() -> Vec<String> {
         capability::SIMULATORS,
         capability::AGENT_SETTINGS,
         capability::PUSH,
+        capability::FILE_PIECES,
     ]
     .into_iter()
     .map(String::from)

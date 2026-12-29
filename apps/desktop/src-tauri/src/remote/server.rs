@@ -29,7 +29,9 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 
 use super::config::DeviceKind;
-use super::hub::{ConnHandle, ConnId, Outgoing, PictureFrame, Pulse, QUEUE_LEN};
+use super::hub::{
+    ConnHandle, ConnId, Frame, MAX_WAITING_PIECES, Outgoing, PictureFrame, Pulse, QUEUE_LEN,
+};
 use super::net::{PeerKind, peer_kind};
 use super::pairing::{APPROVAL_TIMEOUT_SECS, fingerprint};
 use super::{Remote, now_millis};
@@ -595,6 +597,7 @@ async fn run_session(
     let (tx, rx) = mpsc::channel(QUEUE_LEN);
     let (close, closed) = watch::channel(None);
     let (pictures_tx, pictures) = mpsc::channel(1);
+    let (pieces_tx, pieces) = mpsc::channel(MAX_WAITING_PIECES);
     let receipt = PictureReceipt::default();
     let queued = Arc::new(AtomicUsize::new(0));
     let pulse = Arc::new(Pulse::default());
@@ -610,6 +613,7 @@ async fn run_session(
             Arc::clone(&queued),
         )
         .with_pictures(pictures_tx)
+        .with_pieces(pieces_tx)
         .with_pulse(Arc::clone(&pulse)),
     );
     // A stop, reset or revoke between the hello check and register would otherwise miss this connection.
@@ -623,7 +627,7 @@ async fn run_session(
     let mut writer = tokio::spawn(write_loop(
         sink,
         sealer,
-        (rx, pictures, Arc::clone(&receipt)),
+        (rx, pieces, pictures, Arc::clone(&receipt)),
         closed,
         queued,
         Arc::clone(&pulse),
@@ -691,8 +695,9 @@ async fn send_bounded<S: futures_util::Sink<Message> + Unpin>(
 async fn write_loop(
     mut sink: SplitSink<Socket, Message>,
     mut sealer: Sealer,
-    (mut rx, mut pictures, receipt): (
+    (mut rx, mut pieces, mut pictures, receipt): (
         mpsc::Receiver<Outgoing>,
+        mpsc::Receiver<Frame>,
         mpsc::Receiver<PictureFrame>,
         PictureReceipt,
     ),
@@ -722,6 +727,10 @@ async fn write_loop(
             _ = ping.tick() => {
                 if pulse.silent_ms() > PONG_TIMEOUT.as_millis() as u64 { break close_code::TOO_SLOW }
                 Message::Ping(Vec::new().into())
+            }
+            Some(piece) = pieces.recv() => {
+                let Ok(sealed) = sealer.seal(&piece) else { break close_code::GOING_AWAY };
+                Message::binary(sealed)
             }
             Some(picture) = pictures.recv() => {
                 let Ok(sealed) = sealer.seal(&picture.frame) else { break close_code::GOING_AWAY };
@@ -799,7 +808,11 @@ impl Session {
         let _ = self.close.send(Some(code));
     }
 
-    fn over_rate(&mut self) -> bool {
+    // Pieces of a file have their own limit in the hub, so a download leaves room for everything else.
+    fn over_rate(&mut self, command: &Command) -> bool {
+        if matches!(command, Command::FilePiece { .. }) {
+            return self.in_flight.load(Ordering::Acquire) >= MAX_IN_FLIGHT;
+        }
         let now = Instant::now();
         if now.duration_since(self.window.0) >= Duration::from_secs(1) {
             self.window = (now, 0);
@@ -898,7 +911,7 @@ async fn read_loop(
             session.remote.close_device(&session.device_id);
             return None;
         }
-        if session.over_rate() {
+        if session.over_rate(&command) {
             session.reply_error(id, ErrorCode::RateLimited, "Too many requests; slow down.");
             continue;
         }

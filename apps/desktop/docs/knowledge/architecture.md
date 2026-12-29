@@ -77,8 +77,8 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 
 Every call goes through `ipc` in `src/lib/ipc.ts`. A command that streams gets its own channel: agent sessions,
 terminals, search, downloads and the phone bridge. Broadcasts are global events: `fs-changed` and `menu-command` (sent only to their window, so heard
-with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `automation-events`, `automation-status`, `bot-trigger-fired`, `schedule-files-changed`, `skills-changed`, `bots-changed`, `bots-github-changed`, `bot-requests`, `cli-history-changed`, `limit-resume-due` and
-`remote-changed`. When to use which: [IPC](../rules/rust/ipc.md).
+with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `automation-events`, `automation-status`, `bot-trigger-fired`, `schedule-files-changed`, `skills-changed`, `bots-changed`, `bots-github-changed`, `bot-requests`, `cli-history-changed`, `limit-resume-due`,
+`pomodoro-state`, `pomodoro-message` and `remote-changed`. When to use which: [IPC](../rules/rust/ipc.md).
 
 ## Processes and background work
 
@@ -88,6 +88,10 @@ with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`
 - **Timers and triggers**: schedules, GitHub events, web calls and usage-limit resumes are watched in
   `src-tauri/src/automation/`, which only emits an event; the web view starts the run
   (`src/features/schedules/engine.ts` decides, `runs.ts` starts). Closing the window hides it to the tray, so the web view stays alive.
+- **Pomodoro**: `src/features/pomodoro/engine.ts` decides, as pure functions over one phase. Only the main window runs the
+  timer; an IDE window mirrors it from `pomodoro-state` and answers with `pomodoro-message`, and drops the break layer
+  when it hears nothing for a minute. The layer and the tour are native modal dialogs (`components/cover-dialog.tsx`), so
+  anything that must be answered while one is up calls `leaveCovers` (`features/shell/covers.ts`) first.
 - **Jobs**: the board and what starts next are in `src/features/jobs/engine.ts`, pure functions over the saved jobs and
   the thread tree. A job stores what was last intended; its column and reason are always derived, so never store them.
   `begin` in `runner.ts` is the only place that gives a job an agent. Only the main window runs it. Between a hand-in and

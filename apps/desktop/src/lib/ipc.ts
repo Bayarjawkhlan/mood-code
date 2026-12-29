@@ -15,6 +15,7 @@ import type {
   PushTarget,
   Event as RemoteEvent
 } from '@mood-code/protocol'
+import type { PomodoroMessage, PomodoroShared } from '@/features/pomodoro/types'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -3308,6 +3309,12 @@ export const ipc = {
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>
     listen<StateSync>('state-sync', (event) => handler(event.payload)),
+  pomodoroStateSend: (payload: PomodoroShared) => emit('pomodoro-state', payload),
+  onPomodoroState: (handler: (payload: PomodoroShared) => void) =>
+    listen<PomodoroShared>('pomodoro-state', (event) => handler(event.payload)),
+  pomodoroMessageSend: (payload: PomodoroMessage) => emit('pomodoro-message', payload),
+  onPomodoroMessage: (handler: (payload: PomodoroMessage) => void) =>
+    listen<PomodoroMessage>('pomodoro-message', (event) => handler(event.payload)),
   inUseSend: (payload: InUse) => emit('in-use', payload),
   onInUse: (handler: (payload: InUse) => void) => listen<InUse>('in-use', (event) => handler(event.payload)),
   onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void | Promise<void>) =>

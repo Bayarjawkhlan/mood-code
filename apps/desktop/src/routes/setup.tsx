@@ -13,17 +13,8 @@ import { SETUP_STEPS } from '@/features/setup/constants'
 import { availableAmong } from '@/features/setup/languages'
 import { useSetup } from '@/features/setup/store'
 import type { SetupStep } from '@/features/setup/types'
-import {
-  closeSetup,
-  finishSetup,
-  installLanguages,
-  leaveSetup,
-  projectOfSetup,
-  showStep,
-  stepIndex
-} from '@/features/setup/utils'
+import { closeSetup, finishSetup, installLanguages, leaveSetup, showStep, stepIndex } from '@/features/setup/utils'
 import { useHasTrafficLights } from '@/features/shell/utils'
-import { useWorkspace } from '@/features/workspace/store'
 
 // Not a mount effect: development runs those twice, and quitting on this page must not count as leaving it.
 export const Route = createFileRoute('/setup')({
@@ -50,8 +41,6 @@ function Page() {
   const installed = usePlugins((state) => state.installed)
   const statuses = usePlugins((state) => state.statuses)
   const downloads = usePlugins((state) => state.downloads)
-  const projectId = useSetup((state) => state.projectId)
-  const hasProject = useWorkspace((state) => projectOfSetup(state.projects, projectId) !== null)
   const hasTrafficLights = useHasTrafficLights()
 
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -74,7 +63,7 @@ function Page() {
   }
 
   const handleSkip = () => {
-    if (isLast) finishSetup(navigate)
+    if (isLast) finishSetup(navigate, true)
     else showStep(index + 1)
   }
 
@@ -105,16 +94,12 @@ function Page() {
               <Trans>Back</Trans>
             </Button>
           ) : null}
-          <Button variant='ghost' className='ml-auto' onClick={handleSkip}>
-            <Trans>Skip</Trans>
+          <Button variant={isLast ? 'outline' : 'ghost'} className='ml-auto' onClick={handleSkip}>
+            {isLast ? <Trans>Take the tour</Trans> : <Trans>Skip</Trans>}
           </Button>
           <Button onClick={handleNext}>
             {isLast ? (
-              hasProject ? (
-                <Trans>Start a thread</Trans>
-              ) : (
-                <Trans>Open the Inbox</Trans>
-              )
+              <Trans>Start working</Trans>
             ) : toInstall.length > 0 ? (
               <Trans>Install and continue</Trans>
             ) : (

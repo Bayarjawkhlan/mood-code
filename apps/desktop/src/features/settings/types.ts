@@ -40,6 +40,8 @@ import type {
   MOTION_OPTIONS,
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
+  POMODORO_HOLD_OPTIONS,
+  POMODORO_START_OPTIONS,
   PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
@@ -61,6 +63,10 @@ import type {
   USAGE_DISPLAY_OPTIONS,
   WORKTREE_SETTLED_OPTIONS
 } from './constants'
+
+type PomodoroStart = (typeof POMODORO_START_OPTIONS)[number]['id']
+
+type PomodoroHold = (typeof POMODORO_HOLD_OPTIONS)[number]['id']
 
 type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
 
@@ -330,6 +336,14 @@ export type Settings = {
   terminalBoldBright: boolean
   usageDisplay: UsageDisplay
   usageModelWindows: boolean
+  pomodoroStart: PomodoroStart
+  pomodoroFocusMinutes: number
+  pomodoroBreakMinutes: number
+  pomodoroLongBreak: boolean
+  pomodoroLongBreakMinutes: number
+  pomodoroLongBreakEvery: number
+  pomodoroHoldSeconds: PomodoroHold
+  pomodoroSound: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
   agentsUseSimulators: boolean

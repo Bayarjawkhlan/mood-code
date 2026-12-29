@@ -5,6 +5,8 @@ import type { useNavigate } from '@tanstack/react-router'
 import { useBots } from '@/features/bots/store'
 import { SETUP_PAGE } from '@/features/setup/constants'
 import { isSetupPath, openSetup } from '@/features/setup/open'
+import { TOUR_PAGE } from '@/features/tour/constants'
+import { openTour } from '@/features/tour/open'
 import { ipc } from '@/lib/ipc'
 import { isMacOS } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
@@ -107,6 +109,10 @@ export const watchPageRequests = (navigate: Navigate) => {
   const stop = ipc.onOpenPage((pageId) => {
     if (pageId === SETUP_PAGE) {
       openSetup(navigate)
+      return
+    }
+    if (pageId === TOUR_PAGE) {
+      openTour()
       return
     }
     const page = PAGES.find((item) => item.id === pageId)

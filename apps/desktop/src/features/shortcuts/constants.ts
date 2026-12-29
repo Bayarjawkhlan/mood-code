@@ -40,6 +40,9 @@ export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'simulators.open'
 ])
 
+// The one command that still runs while the break layer or the tour covers the app.
+export const CLOSE_WINDOW_COMMAND = 'general.closeWindow'
+
 export const THREAD_SELECTOR = '[data-shortcut-context="thread"]'
 
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'

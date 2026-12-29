@@ -213,6 +213,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     role: 'help',
     items: [
       command(msg`Open Setup`, 'general.openSetup'),
+      command(msg`Take the Tour`, 'general.openTour'),
       command(msg`Keyboard Shortcuts`, 'general.keyboardShortcuts'),
       command(msg`Report an Issue…`, 'general.reportIssue')
     ]

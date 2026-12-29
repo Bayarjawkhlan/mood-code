@@ -64,7 +64,7 @@ export const askToOpenLink = (plugin: HostPlugin, url: string, host: string) => 
     throw new Error(t`Another link is waiting for your answer.`)
 }
 
-const act = async (plugin: HostPlugin, location: ActiveLocation | null, reply: PluginHostReply): Promise<unknown> => {
+const act = (plugin: HostPlugin, location: ActiveLocation | null, reply: PluginHostReply): unknown => {
   switch (reply.type) {
     case 'value':
       return JSON.parse(reply.json)
@@ -88,7 +88,10 @@ const act = async (plugin: HostPlugin, location: ActiveLocation | null, reply: P
       if (!insertIntoComposer(reply.text)) throw new Error(t`No message box is open.`)
       return null
     case 'notify':
-      await notifyFromPlugin(plugin.name, reply.title, reply.body)
+      // Not awaited: a break of the pomodoro can hold it for longer than a plugin may wait.
+      notifyFromPlugin(plugin.name, reply.title, reply.body).catch((error: unknown) =>
+        console.error('Could not show the notification of', plugin.id, error)
+      )
       return null
   }
 }

@@ -60,7 +60,7 @@ export const RailProjects = ({ groups, now, hasOtherMatches }: RailProjectsProps
     needsYou: (group) => rings.get(group.key) === 'needsYou'
   })
   return (
-    <section aria-label={t`Projects`} className='flex flex-col gap-px'>
+    <section data-tour='projects' aria-label={t`Projects`} className='flex flex-col gap-px'>
       <SectionHeader
         id='projects'
         label={t`Projects`}

@@ -9,7 +9,7 @@ type Copy = {
   size: number
   modifiedMs: number
   ask: (offset: number, maxBytes: number) => Promise<Piece>
-  write: (base64: string) => void
+  write: (base64: string) => Promise<void>
   onProgress: (bytes: number) => void
   isCancelled: () => boolean
 }
@@ -21,7 +21,7 @@ export async function copyPieces({ size, modifiedMs, ask, write, onProgress, isC
     const piece = await ask(offset, PIECE_BYTES)
     if (isCancelled()) return 'cancelled'
     if (piece.size !== size || piece.modifiedMs !== modifiedMs) return 'changed'
-    write(piece.data)
+    await write(piece.data)
     onProgress(Math.min(size, offset + PIECE_BYTES))
   }
   return 'done'

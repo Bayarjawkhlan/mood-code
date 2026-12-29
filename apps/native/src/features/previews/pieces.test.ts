@@ -9,7 +9,9 @@ function copy(size: number, over: Partial<Parameters<typeof copyPieces>[0]> = {}
     size,
     modifiedMs: 7,
     ask: (offset) => Promise.resolve({ size, modifiedMs: 7, data: String(offset / PIECE_BYTES) }),
-    write: (data) => written.push(data),
+    write: async (data) => {
+      written.push(data)
+    },
     onProgress: (bytes) => progress.push(bytes),
     isCancelled: () => false,
     ...over

@@ -7,7 +7,6 @@ const MIME: Record<string, string> = {
   css: 'text/css',
   js: 'text/javascript',
   mjs: 'text/javascript',
-  json: 'application/json',
   svg: 'image/svg+xml',
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -29,6 +28,9 @@ const MIME: Record<string, string> = {
 
 const MAX_ASSETS = 40
 
+// The geometry of a `gltf` file.
+const MODEL_PARTS = ['bin']
+
 const BLOCKED =
   "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'unsafe-inline' data: blob:; " +
   'img-src data: blob:; font-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src data: blob:; ' +
@@ -46,7 +48,7 @@ export function besideFile(address: string, from: string): string | null {
     return null
   let decoded: string
   try {
-    decoded = decodeURIComponent(address.replace(/[?#].*$/, ''))
+    decoded = decodeURIComponent(address.split(/[?#]/, 1)[0] ?? '')
   } catch {
     return null
   }
@@ -62,10 +64,16 @@ export function besideFile(address: string, from: string): string | null {
 const dataUrl = (path: string, base64: string) =>
   `data:${MIME[extensionOf(path)] ?? 'application/octet-stream'};base64,${base64}`
 
-async function readAll(addresses: Iterable<string>, from: string, read: ReadBase64) {
+// Only what a page shows or runs, and nothing hidden: a page that is allowed online can read what is put into it, so an
+// `<img src=".env">` must not get it that file.
+export const isAsset = (path: string, others: readonly string[] = []) =>
+  (extensionOf(path) in MIME || others.includes(extensionOf(path))) &&
+  !path.split('/').some((part) => part.startsWith('.'))
+
+async function readAll(addresses: Iterable<string>, from: string, read: ReadBase64, others?: readonly string[]) {
   const paths = [...new Set(addresses)].flatMap((address) => {
     const path = besideFile(address, from)
-    return path === null ? [] : [{ address, path }]
+    return path !== null && isAsset(path, others) ? [{ address, path }] : []
   })
   const found = await Promise.all(
     paths.slice(0, MAX_ASSETS).map(async ({ address, path }) => {
@@ -96,10 +104,17 @@ const encodeText = (text: string) => {
   return btoa(binary)
 }
 
-// The rule has to come before anything the page loads, and after the doctype, or the page falls into quirks mode.
-export function withoutNetwork(html: string) {
-  const doctype = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(html)?.[0] ?? ''
-  return `${doctype}<meta http-equiv="Content-Security-Policy" content="${BLOCKED}">${html.slice(doctype.length)}`
+const escaped = (html: string) => html.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+
+// The page runs in a frame without rights inside a page of ours. Our policy holds for the frame too, and it stops what a
+// policy in the page itself could not: the page leaving for an address with data in it.
+export function framedPage(html: string, isOnline: boolean) {
+  const policy = isOnline ? '' : `<meta http-equiv="Content-Security-Policy" content="${BLOCKED}">`
+  return (
+    `<!doctype html>${policy}<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    '<style>html,body,iframe{display:block;width:100%;height:100%;margin:0;border:0}</style>' +
+    `<iframe sandbox="allow-scripts" srcdoc="${escaped(html)}"></iframe>`
+  )
 }
 
 export async function inlinePage(html: string, path: string, read: ReadBase64) {
@@ -134,7 +149,8 @@ export async function inlineModel(text: string, path: string, read: ReadBase64) 
   const files = await readAll(
     parts.flatMap(({ uri }) => (uri === undefined ? [] : [uri])),
     path,
-    read
+    read,
+    MODEL_PARTS
   )
   for (const part of parts) {
     const file = part.uri === undefined ? undefined : files.get(part.uri)

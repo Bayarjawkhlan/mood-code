@@ -17,12 +17,17 @@ list on macOS that blocks every web request from every frame. That list also sto
 - A page starts without the internet. **Allow** in its bar opens it for that file until the app closes. Nothing is
   stored, so an allowed page never comes back online on its own.
 - Rust gives out a random token for the file. The page is loaded again with `net=<token>` in its address. Rust serves
-  the policy with `https:` and `wss:` only for a token it gave out, and answers 404 for any other.
+  the policy with `https:` and `wss:` only for a token it gave out, and answers 404 for any other token and any other
+  kind of file.
 - The rule list has one exception: requests to `https` and `wss` from a frame whose address is a `mood-preview:` page
   with that token. Every other frame keeps the full block, plugin tools included. When WebKit refuses the list with the
   exception, the app uses the list without it, and Allow then has no effect.
 - An allowed page still cannot read the project's files by script: `connect-src` leaves out `mood-preview:`. Without
-  that, a page could send the source code away.
+  that, a page could send the source code away. Only scripts and fonts are served for every origin, so a page cannot
+  read the text of a style or the pixels of a picture either.
+- On the phone a page has no folder: the files it names are put into it as data, so an allowed page can read them. Only
+  pictures, styles, scripts, fonts and media are put in, and never a hidden file or one in a hidden folder. The page runs
+  in a sandboxed frame inside a page of ours, whose policy also stops it from leaving for another address.
 - Pages inside a thread get no Allow. They stay offline, as before.
 
 ## Consequences

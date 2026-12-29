@@ -108,8 +108,28 @@ function keptCopy(projectId: string, path: string, { size, modifiedMs }: Version
   return copy?.size === size && copy.modifiedMs === modifiedMs ? copy.file : null
 }
 
-// For the small files beside a page, a model or a document. Null when there is none, or it is too large to fetch unasked.
-export async function readBeside(projectId: string, path: string): Promise<File | null> {
+// The desktop refuses a phone with too many open requests, its other requests too.
+const MAX_BESIDE = 4
+
+const waiting: (() => void)[] = []
+
+let running = 0
+
+async function inTurn<T>(run: () => Promise<T>) {
+  if (running === MAX_BESIDE) await new Promise<void>((resolve) => waiting.push(resolve))
+  else running++
+  try {
+    return await run()
+  } finally {
+    const next = waiting.shift()
+    if (next) next()
+    else running--
+  }
+}
+
+const beside = new Map<string, Promise<File | null>>()
+
+async function fetchBeside(projectId: string, path: string) {
   try {
     const version = await ask(projectId, path, 0, 0)
     if (version.size > MAX_UNASKED_BYTES) return null
@@ -117,6 +137,17 @@ export async function readBeside(projectId: string, path: string): Promise<File 
   } catch {
     return null
   }
+}
+
+// For the small files beside a page, a model or a document. Null when there is none, or it is too large to fetch unasked.
+// A picture that stands twice in a document is fetched once: a second copy would take the first one's place.
+export function readBeside(projectId: string, path: string): Promise<File | null> {
+  const key = keyOf(projectId, path)
+  const known = beside.get(key)
+  if (known) return known
+  const fetching = inTurn(() => fetchBeside(projectId, path)).finally(() => beside.delete(key))
+  beside.set(key, fetching)
+  return fetching
 }
 
 export function useFileCopy(projectId: string, path: string, maxBytes: number | null) {

@@ -64,8 +64,10 @@
   border-bottom: 1px solid var(--line);
 }
 .mv-grow {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mv-scale {
   min-width: 4ch;

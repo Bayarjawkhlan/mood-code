@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useHeaderInset } from '@/components/screen-header'
 import { StateView } from '@/components/state-view'
-import { inlinePage, withoutNetwork } from '@/features/previews/assets'
+import { framedPage, inlinePage } from '@/features/previews/assets'
 import { readBeside } from '@/features/previews/file-copy'
 import { PreviewWebView } from '@/features/previews/web-view'
 
@@ -42,7 +42,7 @@ export function PageViewer({ projectId, path, file, isOnline }: Props) {
       <PreviewWebView
         // The rule on the network is part of the page, so a change of it needs a new one.
         key={String(isOnline)}
-        source={{ html: isOnline ? html : withoutNetwork(html) }}
+        source={{ html: framedPage(html, isOnline) }}
         originWhitelist={['*']}
         // A blocked page must not get out by leaving: only its own text and places in it load.
         onShouldStartLoadWithRequest={({ url, isTopFrame }) =>

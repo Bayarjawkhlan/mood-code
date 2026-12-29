@@ -271,7 +271,7 @@ No question was deferred. These ideas were left out and can come back:
 - The phone draws a PDF in the system's web view on iPhone. On Android that view draws none, so the file opens in another
   app. SVG files and databases use the shared viewers; a database stays on its computer and sends rows by page.
 - A page or a `gltf` model on the phone gets the files beside it (up to 40, 10 MB each) put into it as data, because a web
-  view there has no folder to read from. A page is blocked by a content policy written into it, and **Allow web content**
-  is in the file's menu.
+  view there has no folder to read from. It takes only pictures, styles, scripts, fonts and media, and no hidden files.
+  The page runs in a sandboxed frame, and **Allow web content** is in the file's menu.
 - The phone keeps its copies in the cache folder, up to 1 GB, and clears them on the next start.
 - A thread in a worktree on another computer has no cards: files are asked for by project, and its worktree is in none.

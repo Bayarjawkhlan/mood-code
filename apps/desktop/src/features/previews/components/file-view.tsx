@@ -13,6 +13,7 @@ import {
 import { extensionOf, previewKind } from '@mood-code/viewers/kinds'
 import { Button } from '@/components/ui/button'
 import { useDocumentText } from '@/features/editor/document-text'
+import { useStatus } from '@/features/editor/status'
 import { useEditor } from '@/features/editor/store'
 import { isRemotePath } from '@/features/environments/mirror'
 import { baseName, parentFolder } from '@/features/files/paths'
@@ -49,6 +50,15 @@ const OpenElsewhere = ({ path, children }: { path: string; children: ReactNode }
     </Button>
   </Message>
 )
+
+const TooLarge = ({ path, size: bytes }: { path: string; size: number }) => {
+  const size = formatSize(bytes)
+  return (
+    <OpenElsewhere path={path}>
+      <Trans>This file is too large to preview ({size}).</Trans>
+    </OpenElsewhere>
+  )
+}
 
 type FileViewProps = { groupId: string; path: string }
 
@@ -115,14 +125,15 @@ const TextFileView = ({ groupId, path }: FileViewProps) => {
   const { text, error } = useDocumentText(groupId, path)
   const labels = useViewerLabels()
   // Pictures in the text come through the preview scheme, which this opens for the project.
-  useFileInfo(path)
+  const { info, error: infoError } = useFileInfo(path)
+  const isStart = useStatus((state) => state.large[path]?.cutFrom != null)
 
   const kind = previewKind(path)
-  const table = useMemo(
-    () =>
-      kind === 'table' && text !== null ? delimitedSource(text, extensionOf(path) === 'tsv' ? '\t' : undefined) : null,
-    [kind, path, text]
-  )
+  const table = useMemo(() => {
+    if (kind !== 'table' || text === null) return null
+    const source = delimitedSource(text, extensionOf(path) === 'tsv' ? '\t' : undefined)
+    return isStart ? { ...source, isCut: true } : source
+  }, [kind, path, text, isStart])
   const NotebookMarkdown = useMemo(
     () =>
       ({ text: note }: { text: string }) => <DocumentMarkdown path={path} text={note} />,
@@ -130,7 +141,9 @@ const TextFileView = ({ groupId, path }: FileViewProps) => {
   )
 
   if (error !== null) return <Message>{error}</Message>
-  if (text === null) return null
+  // A table draws only the rows in view; the rest draw all of the text at once.
+  if (info?.isTooLarge && kind !== 'table') return <TooLarge path={path} size={info.size} />
+  if (text === null || (info === null && infoError === null)) return null
   if (text.trim() === '')
     return (
       <Message>
@@ -162,14 +175,7 @@ const DiskFileView = ({ groupId, path }: FileViewProps) => {
   const { info, error } = useFileInfo(path)
   if (error !== null) return <Message>{error}</Message>
   if (info === null) return null
-  if (info.isTooLarge) {
-    const size = formatSize(info.size)
-    return (
-      <OpenElsewhere path={path}>
-        <Trans>This file is too large to preview ({size}).</Trans>
-      </OpenElsewhere>
-    )
-  }
+  if (info.isTooLarge) return <TooLarge path={path} size={info.size} />
   if (previewKind(path) === 'html') return <HtmlView groupId={groupId} path={path} version={info.modifiedMs} />
   return <DiskViewer path={path} info={info} />
 }

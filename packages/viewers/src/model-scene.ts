@@ -11,6 +11,7 @@ import {
   GridHelper,
   Group,
   HemisphereLight,
+  LoadingManager,
   Mesh,
   MeshStandardMaterial,
   NeutralToneMapping,
@@ -33,11 +34,23 @@ const FIELD_OF_VIEW = 40
 
 const plainMaterial = () => new MeshStandardMaterial({ color: PLAIN_COLOR, roughness: 0.65, metalness: 0.05 })
 
+// A model may name its parts by any address. Only what lies where the model does is loaded.
+export const besideModel = (model: string) => {
+  const { protocol, host } = new URL(model)
+  return (address: string) => {
+    const part = new URL(address, model)
+    const isInside = part.protocol === 'data:' || part.protocol === 'blob:'
+    return isInside || (part.protocol === protocol && part.host === host) ? address : 'data:,'
+  }
+}
+
 const loadModel = async (url: string, format: ModelFormat): Promise<Loaded> => {
   switch (format) {
     case 'glb':
     case 'gltf': {
-      const { scene, animations } = await new GLTFLoader().loadAsync(url)
+      const { scene, animations } = await new GLTFLoader(
+        new LoadingManager().setURLModifier(besideModel(url))
+      ).loadAsync(url)
       return { object: scene, clips: animations }
     }
     case 'stl': {

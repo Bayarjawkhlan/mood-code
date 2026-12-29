@@ -14,7 +14,7 @@ export const localLink = (href: string, folder: string, root: string | null): Lo
   const [target = '', anchor = ''] = href.split('#')
   let decoded: string
   try {
-    decoded = decodeURIComponent(target.replace(/\?.*$/, ''))
+    decoded = decodeURIComponent(target.split('?', 1)[0] ?? '')
   } catch {
     return null
   }

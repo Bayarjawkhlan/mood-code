@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { besideFile, inlineModel, inlinePage, withoutNetwork } from './assets'
+import { besideFile, framedPage, inlineModel, inlinePage } from './assets'
 
 const FILES: Record<string, string> = {
   'site/style.css': 'body { background: url(img/bg.png) } p { background: url("https://a.b/c.png") }',
@@ -31,9 +31,22 @@ test('puts scripts, styles and the pictures those styles name into the page', as
   expect(css).toContain('url("https://a.b/c.png")')
 })
 
-test('puts the network rule after the doctype and before the page', () => {
-  expect(withoutNetwork('<!doctype html><html>')).toMatch(/^<!doctype html><meta http-equiv="Content-Security-Policy"/)
-  expect(withoutNetwork('<p>hi</p>')).toMatch(/^<meta [^>]+><p>hi/)
+test('never puts a hidden file, or one that is no asset, into the page', async () => {
+  const asked: string[] = []
+  const page = '<img src=".env"><script src="src/secret.ts"></script><img src=".git/a.png"><link href="data.json">'
+  const inlined = await inlinePage(page, 'index.html', (path) => {
+    asked.push(path)
+    return Promise.resolve('AA')
+  })
+  expect(inlined).toBe(page)
+  expect(asked).toEqual([])
+})
+
+test('frames the page without rights, and without the network until it is allowed', () => {
+  const blocked = framedPage('<p title="a&quot;b">hi</p>', false)
+  expect(blocked).toMatch(/^<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'/)
+  expect(blocked).toContain('sandbox="allow-scripts" srcdoc="<p title=&quot;a&amp;quot;b&quot;>hi</p>"')
+  expect(framedPage('<p>hi</p>', true)).not.toContain('Content-Security-Policy')
 })
 
 test('puts the files a model names into it, and leaves broken text alone', async () => {

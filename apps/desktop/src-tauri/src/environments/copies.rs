@@ -8,6 +8,7 @@ use base64::engine::general_purpose::STANDARD;
 use mood_protocol::previews::MAX_FILE_PIECE_BYTES;
 use mood_protocol::{Command, CommandResult, ErrorCode, Outcome};
 use tokio::io::AsyncWriteExt;
+use tokio::sync::Semaphore;
 
 use super::Environments;
 use super::sync::is_key;
@@ -24,6 +25,10 @@ const MAX_KEPT_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_STARTS: u32 = 3;
 const MAX_TRIES: u32 = 6;
 const RETRY_WAIT: Duration = Duration::from_secs(3);
+
+// A page can name many files at once. The other computer refuses a device with too many open requests, the ones that
+// have nothing to do with files too.
+static ASKS: Semaphore = Semaphore::const_new(4);
 
 pub fn is_remote(path: &str) -> bool {
     path.starts_with(SCHEME)
@@ -224,7 +229,7 @@ impl Copies {
     where
         F: Future<Output = Result<Piece, (AppError, bool)>>,
     {
-        let (mut version, _) = ask(0, 0).await.map_err(|(error, _)| error)?;
+        let (mut version, _) = ask_again(|| ask(0, 0)).await?;
         if self.known(path) == Some(version) {
             return Ok(Loaded::Here(path.to_owned(), version));
         }
@@ -268,23 +273,11 @@ impl Copies {
     {
         let mut file = tokio::fs::File::create(part).await?;
         let mut offset = 0;
-        let mut tries = 0;
         while offset < version.size {
             if self.change(|index| index.cancelled.contains(path))? {
                 return Ok(Fetched::Cancelled);
             }
-            let (now, bytes) = match ask(offset, MAX_FILE_PIECE_BYTES).await {
-                Ok(piece) => piece,
-                Err((error, can_retry)) => {
-                    tries += 1;
-                    if !can_retry || tries == MAX_TRIES {
-                        return Err(error);
-                    }
-                    tokio::time::sleep(RETRY_WAIT).await;
-                    continue;
-                }
-            };
-            tries = 0;
+            let (now, bytes) = ask_again(|| ask(offset, MAX_FILE_PIECE_BYTES)).await?;
             if now != version || bytes.is_empty() {
                 return Ok(Fetched::Changed(now));
             }
@@ -309,6 +302,23 @@ impl Copies {
                 let _ = std::fs::remove_file(old);
             }
         })
+    }
+}
+
+async fn ask_again<F>(ask: impl Fn() -> F) -> AppResult<Piece>
+where
+    F: Future<Output = Result<Piece, (AppError, bool)>>,
+{
+    let mut tries = 1;
+    loop {
+        match ask().await {
+            Ok(piece) => return Ok(piece),
+            Err((_, true)) if tries < MAX_TRIES => {
+                tries += 1;
+                tokio::time::sleep(RETRY_WAIT).await;
+            }
+            Err((error, _)) => return Err(error),
+        }
     }
 }
 
@@ -351,6 +361,7 @@ async fn ask(
         let error = AppError::msg("The other computer did not send the file.");
         (error, false)
     };
+    let _turn = ASKS.acquire().await;
     match environments.request(&place.environment_id, command).await {
         Outcome::Ok { result } => match *result {
             CommandResult::FilePiece {

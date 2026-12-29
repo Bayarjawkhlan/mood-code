@@ -1,3 +1,4 @@
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -28,16 +29,24 @@ fn uri_of(path: &Path, options: &str) -> String {
     format!("file:{encoded}?{options}")
 }
 
+// Bytes 18 and 19 of the header hold the format's write and read version: 2 for WAL.
+fn is_wal(path: &Path) -> bool {
+    let mut header = [0; 20];
+    crate::system::guarded::open(path)
+        .and_then(|mut file| file.read_exact(&mut header))
+        .is_ok_and(|()| header[18] == 2 || header[19] == 2)
+}
+
 fn open(path: &Path) -> AppResult<Connection> {
     crate::system::guarded::refuse_key(path)?;
     let mut wal = path.as_os_str().to_owned();
     wal.push("-wal");
-    // Reading in the normal way can leave `-shm` and `-wal` files in the project. Without a `-wal` file nobody is
-    // writing, so the file can be read as one that never changes.
-    let options = if Path::new(&wal).exists() {
-        "mode=ro"
-    } else {
+    // Reading a WAL database in the normal way can leave `-shm` and `-wal` files in the project. Without a `-wal` file
+    // nobody is writing to it, so it can be read as one that never changes. Other databases need their locks.
+    let options = if is_wal(path) && !Path::new(&wal).exists() {
         "mode=ro&immutable=1"
+    } else {
+        "mode=ro"
     };
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
         | OpenFlags::SQLITE_OPEN_URI

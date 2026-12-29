@@ -13,22 +13,41 @@ const attribute = (tag: string, name: string) =>
 
 const isOnWeb = (address: string) => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(address)
 
+// What is left after one round can be a tag again, as in `<scr<b>ipt>`.
+function withoutHidden(source: string) {
+  let [before, text] = ['', source]
+  while (text !== before) {
+    before = text
+    text = text.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+  }
+  return text
+}
+
+function withoutTags(source: string) {
+  let [before, text] = ['', source]
+  while (text !== before) {
+    before = text
+    text = text.replace(/<\/?[a-z][^<>\n]*>/gi, '')
+  }
+  return text
+}
+
 // The app's Markdown reads no HTML, so the tags that READMEs use become Markdown and the rest go.
 const withoutHtml = (text: string) =>
-  text
-    .replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<img\b[^>]*>/gi, (tag) => `![${attribute(tag, 'alt')}](${attribute(tag, 'src')})`)
-    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, (tag, inside: string) => {
-      const href = attribute(/^<[^>]*>/.exec(tag)?.[0] ?? '', 'href')
-      return href === '' ? inside : `[${inside.trim()}](${href})`
-    })
-    .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level: string, inside: string) => {
-      return `\n${'#'.repeat(Number(level))} ${inside.replace(/\s+/g, ' ').trim()}\n`
-    })
-    .replace(/<\/?(?:strong|b)>/gi, '**')
-    .replace(/<\/?code>/gi, '`')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?[a-z][^>\n]*>/gi, '')
+  withoutTags(
+    withoutHidden(text)
+      .replace(/<img\b[^>]*>/gi, (tag) => `![${attribute(tag, 'alt')}](${attribute(tag, 'src')})`)
+      .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, (tag, inside: string) => {
+        const href = attribute(/^<[^>]*>/.exec(tag)?.[0] ?? '', 'href')
+        return href === '' ? inside : `[${inside.trim()}](${href})`
+      })
+      .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level: string, inside: string) => {
+        return `\n${'#'.repeat(Number(level))} ${inside.replace(/\s+/g, ' ').trim()}\n`
+      })
+      .replace(/<\/?(?:strong|b)>/gi, '**')
+      .replace(/<\/?code>/gi, '`')
+      .replace(/<br\s*\/?>/gi, '\n')
+  )
 
 const readable = (line: string) =>
   line

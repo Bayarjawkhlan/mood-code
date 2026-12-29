@@ -665,6 +665,26 @@ fn media_response(file: &Path, mime: &str, asked: Option<&str>) -> Option<Respon
     Some(response)
 }
 
+#[cfg(windows)]
+const APP_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(windows))]
+const APP_ORIGIN: &str = "tauri://localhost";
+
+// Matches `devUrl` in `tauri.conf.json`.
+const DEV_ORIGIN: &str = "http://localhost:1420";
+
+// Module scripts and fonts load with CORS from the page's opaque origin. With the same leave for the rest, a page that
+// may use the internet could read a style's text or a picture's pixels and send them away.
+fn readers_of(mime: &str) -> &'static str {
+    if mime.starts_with("text/javascript") || mime.starts_with("font/") {
+        "*"
+    } else if tauri::is_dev() {
+        DEV_ORIGIN
+    } else {
+        APP_ORIGIN
+    }
+}
+
 fn respond(status: StatusCode, mime: &str, csp: &str, body: Vec<u8>) -> Response<Vec<u8>> {
     let built = Response::builder()
         .status(status)
@@ -672,8 +692,7 @@ fn respond(status: StatusCode, mime: &str, csp: &str, body: Vec<u8>) -> Response
         .header(header::CONTENT_SECURITY_POLICY, csp)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CACHE_CONTROL, "no-store")
-        // Module scripts load with CORS from the page's opaque origin; `connect-src 'none'` still blocks fetch.
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, readers_of(mime))
         .body(body);
     built.unwrap_or_else(|_| Response::new(Vec::new()))
 }
@@ -698,6 +717,14 @@ fn preview_response(previews: &Previews, asked: &Asked<'_>) -> Response<Vec<u8>>
     let Some(file) = served_file(&previews.roots(), requested) else {
         return missing();
     };
+    let token = query_value(asked.query, "net");
+    let has_network =
+        is_html(&file) && token.is_some_and(|token| previews.has_network(token, &file));
+    // `user_plugins/lockdown.rs` opens the network to any frame by its address alone, so nothing at all is served for a
+    // made-up token.
+    if token.is_some() && !has_network {
+        return missing();
+    }
     let mime = mime_type(&file);
     if mime_type(requested) != mime || checked_file(&file).is_err() {
         return missing();
@@ -728,12 +755,6 @@ fn preview_response(previews: &Previews, asked: &Asked<'_>) -> Response<Vec<u8>>
     }
     if !is_html(&file) {
         return respond(StatusCode::OK, mime, &sandboxed_csp(), bytes);
-    }
-    let token = query_value(asked.query, "net");
-    let has_network = token.is_some_and(|token| previews.has_network(token, &file));
-    // `user_plugins/lockdown.rs` opens the network to a page by its address alone, so a made-up token gets no page.
-    if token.is_some() && !has_network {
-        return missing();
     }
     let csp = if has_network {
         NETWORK_CSP
@@ -1133,11 +1154,31 @@ mod tests {
         };
         assert_eq!(status(&page, "v=1&net=1"), StatusCode::NOT_FOUND);
         assert_eq!(status(&page, "v=1&net="), StatusCode::NOT_FOUND);
+        let picture = root.join("a.svg");
+        std::fs::write(&picture, "<svg/>").unwrap();
+        assert_eq!(status(&picture, "v=1"), StatusCode::OK);
+        assert_eq!(status(&picture, "v=1&net=00"), StatusCode::NOT_FOUND);
+        assert_eq!(status(&picture, "v=1&net=t0ken"), StatusCode::NOT_FOUND);
         assert_eq!(csp(&page, None), sandboxed_csp());
         assert_eq!(
             status(&root.join("other.html"), "net=t0ken"),
             StatusCode::NOT_FOUND
         );
+    }
+
+    #[test]
+    fn only_scripts_and_fonts_may_be_read_by_a_page() {
+        let (_dir, root) = project();
+        std::fs::write(root.join("site/app.js"), "go()").unwrap();
+        let previews = previews_of(std::slice::from_ref(&root));
+        let readers = |name: &str| {
+            let path = root.join(name).to_string_lossy().into_owned();
+            let response = preview_response(&previews, &asked(&path, None));
+            response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN].clone()
+        };
+        assert_eq!(readers("site/app.js"), "*");
+        assert_ne!(readers("site/style.css"), "*");
+        assert_ne!(readers("site/index.html"), "*");
     }
 
     #[test]

@@ -14,6 +14,7 @@ mod hub;
 mod jobs;
 mod lsp;
 pub mod memory;
+pub mod music;
 mod orchestration;
 mod plugins;
 mod providers;
@@ -34,6 +35,7 @@ pub fn run() {
     let environments = environments::Environments::default();
     let connections = connections::Connections::default();
     let code_suggestions = code_suggestions::CodeSuggestions::default();
+    let music = music::Music::default();
     let mut context = tauri::generate_context!();
     app::store::separate_dev_build(context.config_mut());
     let mut builder = tauri::Builder::default();
@@ -64,7 +66,8 @@ pub fn run() {
         )
         .manage(user_plugins::UserPlugins::default())
         .register_asynchronous_uri_scheme_protocol(user_plugins::SCHEME, user_plugins::handle)
-        .manage(voice::VoiceState::default())
+        .manage(voice::VoiceState::new(music.clone()))
+        .manage(music.clone())
         .manage(voice::anywhere::Anywhere::default())
         .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
@@ -132,6 +135,7 @@ pub fn run() {
             bots::services::start(app.handle(), &app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
+            music.start(app.handle())?;
             workspace::edits::init(app.handle());
             automation::events::start_web_calls(app.handle());
             automation::github::start(
@@ -610,6 +614,22 @@ pub fn run() {
             environments::environment_sync_back,
             environments::environment_sync_abandon,
             environments::environment_update,
+            music::music_state,
+            music::music_open,
+            music::music_play,
+            music::music_pause,
+            music::music_next,
+            music::music_previous,
+            music::music_seek,
+            music::music_volume_set,
+            music::music_shuffle_set,
+            music::music_order_set,
+            music::music_order_reset,
+            music::music_track_set,
+            music::music_defaults_set,
+            music::music_folder_set,
+            music::music_stop,
+            music::music_cover,
         ]))
         .build(context)
         .expect("error while building tauri application")
@@ -621,6 +641,7 @@ pub fn run() {
                 app.state::<lsp::LanguageServers>().kill_all_now();
                 app.state::<lsp::check::Checks>().kill_all_now();
                 app.state::<jobs::check::JobChecks>().kill_all_now();
+                app.state::<music::Music>().quit();
                 app::window::save_ide_bounds(app);
                 app.state::<remote::Remote>().shutdown();
                 environments::shutdown(app);

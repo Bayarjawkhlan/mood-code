@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "check-types": "tsc --noEmit && node scripts/i18n-check.ts",
+    "check-types": "tsc --noEmit && node scripts/i18n-check.ts && node scripts/music/check.ts",
     "preview": "vite preview",
     "tauri": "node scripts/tauri.ts",
     "app": "node scripts/tauri.ts dev",
@@ -15,6 +15,7 @@
     "i18n:check": "node scripts/i18n-check.ts",
     "prices": "node scripts/prices/generate.ts",
     "sounds": "node scripts/sounds/generate.ts",
+    "music": "node scripts/music/prepare.ts",
     "plugins:npm": "node scripts/plugins/npm-locks.ts",
     "plugins:schemas": "node scripts/plugins/schemas.ts"
   },

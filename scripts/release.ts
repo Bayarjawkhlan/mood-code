@@ -62,6 +62,12 @@ const main = () => {
   if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main'))
     fail('main is not in sync with origin/main. Pull first.')
 
+  try {
+    run('node', ['apps/desktop/scripts/music/check.ts', '--release'])
+  } catch {
+    fail('the music player has no default tracks yet, or one has an incomplete license record.')
+  }
+
   const current = (JSON.parse(read(FILES[0].file)) as { version: string }).version
   const version = nextVersion(current, wanted)
   if (version === current) fail(`the version is already ${version}.`)

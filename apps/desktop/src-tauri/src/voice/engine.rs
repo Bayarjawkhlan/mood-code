@@ -12,10 +12,10 @@ use transcribe_rs::onnx::Quantization;
 use transcribe_rs::onnx::parakeet::{ParakeetModel, ParakeetParams};
 use transcribe_rs::whisper_cpp::{WhisperEngine, WhisperInferenceParams, WhisperLoadParams};
 
-use super::download;
 use super::models::{Engine, ModelSpec, is_installed, model_dir};
 use super::resample::SAMPLE_RATE;
 use crate::error::{AppError, AppResult};
+use crate::system::download;
 
 #[derive(Default)]
 pub struct Hints {

@@ -4,6 +4,7 @@ import { ServicesSection } from '@/features/connections/components/services-sect
 import { EnvironmentsSection } from '@/features/environments/components/environments-section'
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
+import { MusicSection } from '@/features/music/components/music-section'
 import { TestNotificationRow } from '@/features/notifications/components/test-notification-row'
 import { OrchestrationSection } from '@/features/orchestration/components/orchestration-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
@@ -63,6 +64,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           <SettingsCard rows={section.rows.filter((row) => row.group && !isAnywhereRow(row))} />
         </div>
       )
+    case 'music':
+      return <MusicSection rows={section.rows} />
     case 'keybindings':
       return <KeybindingsSection />
     case 'projects':

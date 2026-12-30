@@ -43,8 +43,22 @@ pub fn notification_sound_play<R: Runtime>(
 ) -> AppResult<()> {
     let bytes = sound_bytes(&sound).ok_or_else(|| AppError::msg(format!("No sound {sound}")))?;
     let volume = volume.clamp(0.0, 1.0);
+    #[cfg(target_os = "macos")]
+    if volume > 0.0 {
+        tauri::Manager::state::<crate::music::Music>(&app).duck(length(bytes));
+    }
     app.run_on_main_thread(move || play(bytes, volume))?;
     Ok(())
+}
+
+// From the byte rate in the WAV header.
+#[cfg(target_os = "macos")]
+fn length(wav: &[u8]) -> std::time::Duration {
+    let rate = wav
+        .get(28..32)
+        .and_then(|bytes| bytes.try_into().ok())
+        .map_or(0, u32::from_le_bytes);
+    std::time::Duration::from_millis(wav.len() as u64 * 1000 / u64::from(rate.max(1)))
 }
 
 #[cfg(target_os = "macos")]
@@ -145,6 +159,15 @@ mod tests {
         for (id, bytes) in SOUNDS {
             assert_eq!(&bytes[..4], b"RIFF", "{id}");
             assert_eq!(&bytes[8..12], b"WAVE", "{id}");
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_length_of_a_sound_is_known() {
+        for (id, bytes) in SOUNDS {
+            let length = length(bytes).as_millis();
+            assert!((50..5_000).contains(&length), "{id}: {length}");
         }
     }
 

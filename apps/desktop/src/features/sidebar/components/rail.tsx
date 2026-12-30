@@ -4,6 +4,7 @@ import { StatusRing } from '@/components/status-ring'
 import type { RingState } from '@/components/status-ring'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useInbox } from '@/features/inbox/utils'
+import { MusicBlock, MusicButton } from '@/features/music/components/music-block'
 import { useNewThread } from '@/features/new-thread/store'
 import { ContinueSetup } from '@/features/setup/components/continue-setup'
 import { BarButton } from '@/features/shell/components/bar-button'
@@ -72,14 +73,17 @@ const ExpandedRail = ({ now }: { now: number }) => {
       <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
         <div className='flex flex-col gap-4 px-2 pb-3'>
           <RailNav now={now} isCollapsed={false} />
+          <MusicBlock place='pages' />
           <RailBots now={now} />
           <RailLists now={now} />
         </div>
       </ScrollArea>
+      <MusicBlock place='settled' />
       <div className='flex max-h-[50cqh] shrink-0 flex-col'>
         <SettledList now={now} />
         <HiddenProjects now={now} />
       </div>
+      <MusicBlock place='footer' />
       <div className='flex shrink-0 flex-col gap-1 border-t border-line px-2 pt-2 pb-1.5'>
         <ContinueSetup isCollapsed={false} />
         <Computers now={now} />
@@ -178,6 +182,7 @@ const CollapsedRail = ({ now }: { now: number }) => {
         </div>
       </ScrollArea>
       <div className='flex shrink-0 flex-col items-center border-t border-line py-1.5'>
+        <MusicButton />
         <ContinueSetup isCollapsed />
         <FooterButtons isCollapsed />
       </div>

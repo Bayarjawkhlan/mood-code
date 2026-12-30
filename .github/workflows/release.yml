@@ -112,6 +112,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Check the default music tracks
+        run: node apps/desktop/scripts/music/check.ts --release
       # ort-sys 2.0.0-rc.12 copies DirectML.dll into build/examples and build/deps, which Cargo 1.100's deeper build layout never creates.
       - name: Create ort-sys DLL folders
         if: runner.os == 'Windows'

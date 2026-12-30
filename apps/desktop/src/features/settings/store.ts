@@ -36,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   quitMode: 'hold',
   keepAwake: false,
   sidebarItems: [...DEFAULT_SIDEBAR_ITEMS],
+  musicShown: true,
+  musicPlace: 'settled',
   rowLayout: DEFAULT_ROW_LAYOUT,
   rowSpacing: 'normal',
   hoverCard: true,

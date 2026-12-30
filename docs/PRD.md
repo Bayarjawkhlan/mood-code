@@ -57,7 +57,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   worktree makes that Always or Never, and a worktree thread without a branch row names its branch on a second line.
   Open projects and folded branches are kept across launches. At the bottom, one **Settled** list holds
   the settled threads of every project, the last settled first, five cards high and then scrolling, with Restore and
-  Delete on hover; a removed worktree's name is struck through; a search opens the list without changing its saved state. **Hidden projects** fold under it, with the waiting
+  Delete on hover; a removed worktree's name is struck through; a search opens the list without changing its saved state. Above it sits the **music player** (spec
+  `desktop/0098`): one row (Play, the track, Next) that opens to a card with cover, position, Shuffle, Previous, volume and the playlist. It loops the
+  default tracks and the files of a music folder, never starts by itself, pauses for dictation, answers media keys and keeps playing with the window
+  closed (Pause and Next in the tray). Settings → Music hides it, moves it to one of three places, picks the folder and orders the tracks by dragging. **Hidden projects** fold under it, with the waiting
   ring when one needs an answer; both together take at most half of the rail's height. Then the computers with their thread counts once an
   environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage (the Usage
   page), Activity monitor (the Activity and Ports popover, with a dot while it keeps this Mac awake), Environments, the update

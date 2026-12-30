@@ -1,4 +1,5 @@
 pub(crate) mod activity;
+pub(crate) mod download;
 pub(crate) mod guarded;
 pub(crate) mod keys;
 pub(crate) mod load;

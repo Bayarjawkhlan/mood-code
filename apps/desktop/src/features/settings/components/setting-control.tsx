@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { SuggestionProviderSelect } from '@/features/code-suggestions/components/provider-select'
 import { SetupEditor } from '@/features/code-suggestions/components/setup-editor'
+import { MusicPlacePicker } from '@/features/music/components/music-place-picker'
 import { NotificationSoundSelect } from '@/features/notifications/components/notification-sound-select'
 import { SoundVolumeSlider } from '@/features/notifications/components/sound-volume-slider'
 import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
@@ -136,6 +137,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'hoverCardLines':
     case 'sidebarItems':
       return <SidebarDialogButton field={field} id={id} describedBy={describedBy} />
+    case 'musicPlace':
+      return <MusicPlacePicker id={id} describedBy={describedBy} />
     case 'worktreeWhenSettled':
       return <OptionSelect field={field} options={WORKTREE_SETTLED_OPTIONS} id={id} describedBy={describedBy} />
     case 'timeFormat':
@@ -406,6 +409,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'notifyOnlyInBackground':
     case 'notifySkipShownThread':
     case 'dockBadge':
+    case 'musicShown':
     case 'editorWordWrap':
     case 'editorBreadcrumbs':
     case 'editorStickyScroll':

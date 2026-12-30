@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
 import { jobThreadStates, jobsWithoutThread } from '@/features/jobs/rules'
 import { useJobs } from '@/features/jobs/store'
+import { useMusic } from '@/features/music/store'
+import { trayMusic } from '@/features/music/utils'
 import { nextTimeOf } from '@/features/schedules/next-times'
 import { useSchedules } from '@/features/schedules/store'
 import { openPage } from '@/features/shell/utils'
@@ -144,6 +146,7 @@ const traySpec = (): TraySpec => {
       const status = reasonLabel(reason)
       return { id: thread.id, title: t`${title} — ${status}` }
     }),
+    music: trayMusic(),
     inbox: t`Open Inbox`,
     open: t`Open Mood Code`,
     quit: t`Quit`
@@ -172,6 +175,7 @@ export const watchTray = (navigate: ReturnType<typeof useNavigate>) => {
     }),
     useApprovals.subscribe(sync),
     useQuestions.subscribe(sync),
+    useMusic.subscribe(sync),
     i18n.on('change', sync)
   ]
   const stopListening = ipc.onTrayOpen((threadId) => {

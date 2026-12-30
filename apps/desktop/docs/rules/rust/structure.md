@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, triggers, checks, always-allow rules, limit_resume
-  agents/  bots/  cli_history/  code_suggestions/  connections/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
+  agents/  bots/  cli_history/  code_suggestions/  connections/  environments/  formatter/  hub/  lsp/  memory/  music/  orchestration/  plugins/  remote/
   simulators/  skills/  user_plugins/  voice/
 ```
 
@@ -55,7 +55,13 @@ src/
   - `store.rs`: the app state file, `data_dir` and `user_dir` (~/.mood-code, ~/.mood-code-dev in dev builds), both honouring
     `MOOD_CODE_DATA_DIR`;
     `saved_prompts_export` writes the removed saved prompts to `saved-prompts.md` once, never replacing a file.
+- `music/`: the sidebar's music player. `mod.rs` holds the commands and starts one thread that owns the audio output; `engine.rs` decides what plays
+  and when (no audio in it, so it is tested with fakes); `speaker.rs` plays through `rodio`; `playlist.rs` is order and shuffle; `folder.rs` watches the
+  music folder; `helper.rs` opens music files in a second process, because a damaged one can crash the decoders; `tracks.rs`
+  downloads the default tracks listed in `src-tauri/music/tracks.json` (written by `scripts/music/prepare.ts`); `test_tracks.rs` makes test
+  tones, in development builds only. Its own state is `music.json`, not `state.json`.
 - `system/`: OS helpers the other domains share.
+  - `download.rs`: downloads with resume, retries, a disk check and a SHA-256 check, for speech models and music.
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.
   - `shell_env.rs`: copies the login shell's `PATH` at startup.
   - `power.rs`: `power_keep_awake`.

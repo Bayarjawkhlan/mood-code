@@ -10,6 +10,9 @@ use tauri::AppHandle;
 use super::engine::{Message, Now, Status};
 use super::playlist::Track;
 
+// The library converts the length to a smaller number and panics when it does not fit.
+const LONGEST: f64 = 1e9;
+
 thread_local! {
     // Only touched on the main thread, which the system's media service needs.
     static CONTROLS: RefCell<Option<MediaControls>> = const { RefCell::new(None) };
@@ -43,6 +46,7 @@ fn publish(controls: &mut MediaControls, now: &Now, track: Option<&Track>) {
             artist: track.artist.as_deref(),
             duration: track
                 .seconds
+                .filter(|seconds| *seconds < LONGEST)
                 .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok()),
             ..MediaMetadata::default()
         });

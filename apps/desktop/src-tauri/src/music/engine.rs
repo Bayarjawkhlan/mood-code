@@ -17,6 +17,7 @@ const QUIET: f32 = 0.3;
 const RESTART_AFTER: Duration = Duration::from_secs(3);
 // A track that ends sooner than this never really played, so it counts as damaged.
 const HEARD: Duration = Duration::from_millis(200);
+const MOST_FAILURES: usize = 25;
 const LONGEST_WAIT: Duration = Duration::from_secs(1);
 const SHORTEST_WAIT: Duration = Duration::from_millis(20);
 
@@ -127,6 +128,8 @@ pub enum Message {
     DeviceChanged,
     DeviceLost,
     DeviceStale,
+    // Wakes the engine, which then sees that a track failed.
+    Look,
     Quit(std::sync::mpsc::Sender<()>),
 }
 
@@ -142,6 +145,8 @@ pub trait Output {
     fn pause(&self);
     fn position(&self) -> Duration;
     fn is_over(&self) -> bool;
+    // Only for a track that made no sound at all.
+    fn problem(&self) -> Option<Problem>;
     fn set_gain(&self, gain: f32);
     fn unload(&mut self);
     fn release(&mut self);
@@ -313,7 +318,12 @@ impl<O: Output, H: Host> Engine<O, H> {
                 self.library_changed(now);
             }
             Message::Folder(folder) => self.set_folder(folder, now),
-            Message::Stop => self.stop(),
+            Message::Stop => {
+                self.stop();
+                self.is_open = false;
+                self.host.read_folder(None);
+                self.is_reading = false;
+            }
             Message::Hold => {
                 self.holds += 1;
                 self.resume_at = None;
@@ -340,6 +350,7 @@ impl<O: Output, H: Host> Engine<O, H> {
                 self.output.release();
                 self.start_or_wait(now);
             }
+            Message::Look => {}
             Message::Quit(done) => {
                 self.output.release();
                 self.save();
@@ -365,8 +376,10 @@ impl<O: Output, H: Host> Engine<O, H> {
             self.publish(true);
         }
         if self.is_sounding() && self.output.is_over() {
-            if self.output.position() < HEARD {
-                self.fail(Problem::Damaged);
+            let is_heard = self.output.position() >= HEARD;
+            let silent = (!is_heard).then_some(Problem::Damaged);
+            if let Some(problem) = self.output.problem().or(silent) {
+                self.fail(problem);
             } else {
                 self.failed.clear();
                 self.goes_back = false;
@@ -412,7 +425,12 @@ impl<O: Output, H: Host> Engine<O, H> {
                     .unwrap_or_default()
                     .saturating_sub(self.output.position())
             });
-            left.clamp(SHORTEST_WAIT, LONGEST_WAIT)
+            // The length in a file can be wrong, and the track then plays on past it.
+            if left.is_zero() {
+                LONGEST_WAIT / 5
+            } else {
+                left.clamp(SHORTEST_WAIT, LONGEST_WAIT)
+            }
         });
         timers.chain(duck).chain(end).min()
     }
@@ -566,7 +584,7 @@ impl<O: Output, H: Host> Engine<O, H> {
         self.output.unload();
         self.waiting = false;
         self.show_library();
-        if self.playlist.all_playable_in(&self.failed) {
+        if self.failed.len() >= MOST_FAILURES || self.playlist.all_playable_in(&self.failed) {
             self.give_up(Trouble::NothingPlays);
         } else {
             // Left to the next tick: a folder can hold thousands of damaged files, too many to go through in one call.
@@ -878,6 +896,9 @@ mod tests {
         fn is_over(&self) -> bool {
             self.0.over.get()
         }
+        fn problem(&self) -> Option<Problem> {
+            None
+        }
         fn set_gain(&self, gain: f32) {
             self.0.gain.set(gain);
         }
@@ -1078,6 +1099,25 @@ mod tests {
         let library = bench.fake.0.library.borrow();
         assert_eq!(library.rows[0].problem, Some(Problem::Damaged));
         assert_eq!(library.rows[2].problem, None);
+    }
+
+    #[test]
+    fn a_folder_full_of_damaged_files_is_given_up_early() {
+        let ids: Vec<String> = (0..200).map(|number| format!("t{number}")).collect();
+        let names: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let mut bench = Bench::new(&names);
+        bench.fake.0.damaged.replace(ids.clone());
+        bench.send(Message::Play(None));
+        for _ in 0..200 {
+            bench.pass(1);
+        }
+        assert_eq!(
+            bench.fake.0.now.borrow().trouble,
+            Some(Trouble::NothingPlays)
+        );
+        let library = bench.fake.0.library.borrow();
+        let tried = library.rows.iter().filter(|row| row.problem.is_some());
+        assert_eq!(tried.count(), MOST_FAILURES);
     }
 
     #[test]

@@ -73,8 +73,7 @@ rustls = { version = "0.23", default-features = false, features = ["std", "tls12
 rustls-platform-verifier = "0.6"
 sha1 = "0.11"
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "flac", "mp3", "mp4", "vorbis", "wav"] }
-symphonia = { version = "0.5.5", default-features = false, features = ["aac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
-souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
+symphonia = { version = "0.5.5", default-features = false, features = ["aac", "alac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 
 [profile.dev]
 debug = "line-tables-only"
@@ -136,3 +135,7 @@ tokio = { version = "1", features = ["test-util"] }
 
 [lints.clippy]
 self_named_module_files = "warn"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# On Linux it panics when the message bus is missing or goes away, so `music/mpris.rs` replaces it there.
+souvlaki = { version = "0.9.3", default-features = false }

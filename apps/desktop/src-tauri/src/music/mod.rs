@@ -1,9 +1,14 @@
 mod engine;
 mod folder;
 mod helper;
+#[cfg(not(target_os = "linux"))]
+mod keys;
+#[cfg(target_os = "linux")]
+#[path = "mpris.rs"]
 mod keys;
 mod playlist;
 mod speaker;
+mod stream;
 mod tags;
 #[cfg(debug_assertions)]
 mod test_tracks;

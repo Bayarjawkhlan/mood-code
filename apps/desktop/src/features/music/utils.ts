@@ -64,12 +64,16 @@ export const trayMusic = (): TraySpec['music'] => {
   return { title: track.title, toggle: isOn(now.status) ? t`Pause music` : t`Play music`, next: t`Next track` }
 }
 
+let lastLoad = 0
+
 const loadLibrary = async () => {
+  lastLoad += 1
+  const load = lastLoad
   const { library } = await ipc.musicState()
-  useMusic.setState({ library })
+  if (load === lastLoad) useMusic.setState({ library })
 }
 
-const watchBreaks = () => {
+export const watchBreaks = () => {
   let isPausedForBreak = false
   return usePomodoro.subscribe(({ phase }, previous) => {
     const isBreak = isOnBreak(phase)
@@ -97,8 +101,9 @@ export const watchMusic = () => {
   ]
   Promise.all(stops)
     .then(async () => {
-      const { now, library } = await ipc.musicState()
-      useMusic.setState(hasNow ? { library } : { now, library })
+      const { now } = await ipc.musicState()
+      if (!hasNow) useMusic.setState({ now })
+      await loadLibrary()
       if (useSettings.getState().musicShown) await ipc.musicOpen()
     })
     .catch(report)

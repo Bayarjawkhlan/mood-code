@@ -1,32 +1,21 @@
 use std::fs::File;
 use std::io::BufReader;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc::Sender;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{BufferSize, ErrorKind};
-use rodio::{Decoder, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Player, Source};
+use rodio::{Decoder, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Player};
 
 use super::engine::{LoadError, Message, Output, Problem};
-use super::helper::Helper;
-
-const SAMPLE: Duration = Duration::from_secs(2);
+use super::stream::Stream;
 
 pub struct Speaker {
     messages: Sender<Message>,
     sink: Option<MixerDeviceSink>,
     device: Option<String>,
-    player: Option<Player>,
-    started_at: Duration,
-    checked: Option<Checked>,
-}
-
-#[derive(PartialEq, Eq)]
-struct Checked {
-    path: PathBuf,
-    size: u64,
-    modified: Option<SystemTime>,
+    playing: Option<(Player, Stream)>,
 }
 
 fn default_device() -> Option<String> {
@@ -42,8 +31,8 @@ fn is_connected(id: &str) -> bool {
         .any(|device| device.id().is_ok_and(|found| found.to_string() == id))
 }
 
-fn decoder(path: &Path) -> Result<Decoder<BufReader<File>>, LoadError> {
-    let file = File::open(path).map_err(|_| LoadError::Track(Problem::Missing))?;
+pub fn decoder(path: &Path) -> Result<Decoder<BufReader<File>>, Problem> {
+    let file = File::open(path).map_err(|_| Problem::Missing)?;
     let length = file.metadata().map_or(0, |metadata| metadata.len());
     let mut builder = Decoder::builder()
         .with_data(BufReader::new(file))
@@ -52,52 +41,16 @@ fn decoder(path: &Path) -> Result<Decoder<BufReader<File>>, LoadError> {
     if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
         builder = builder.with_hint(&extension.to_ascii_lowercase());
     }
-    builder
-        .build()
-        .map_err(|_| LoadError::Track(Problem::Damaged))
-}
-
-// Decodes a piece at the start and one in the middle, as playing and seeking would.
-pub fn check(path: &Path) -> Option<Problem> {
-    let mut source = match decoder(path) {
-        Ok(source) => source,
-        Err(LoadError::Track(problem)) => return Some(problem),
-        Err(LoadError::Device) => return None,
-    };
-    source.by_ref().take_duration(SAMPLE).for_each(drop);
-    if let Some(length) = source.total_duration()
-        && source.try_seek(length / 2).is_ok()
-    {
-        source.take_duration(SAMPLE).for_each(drop);
-    }
-    None
+    builder.build().map_err(|_| Problem::Damaged)
 }
 
 impl Speaker {
-    fn check_once(&mut self, path: &Path) -> Result<(), LoadError> {
-        let metadata = std::fs::metadata(path).map_err(|_| LoadError::Track(Problem::Missing))?;
-        let file = Checked {
-            path: path.to_owned(),
-            size: metadata.len(),
-            modified: metadata.modified().ok(),
-        };
-        if self.checked.as_ref() != Some(&file) {
-            if let Some(problem) = Helper::default().check(path) {
-                return Err(LoadError::Track(problem));
-            }
-            self.checked = Some(file);
-        }
-        Ok(())
-    }
-
     pub const fn new(messages: Sender<Message>) -> Self {
         Self {
             messages,
             sink: None,
             device: None,
-            player: None,
-            started_at: Duration::ZERO,
-            checked: None,
+            playing: None,
         }
     }
 
@@ -142,60 +95,67 @@ impl Speaker {
 
 impl Output for Speaker {
     fn load(&mut self, path: &Path, at: Duration) -> Result<(), LoadError> {
-        self.player = None;
-        self.check_once(path)?;
-        let mut source = decoder(path)?;
-        // Not `Player::try_seek`: it waits for the audio callback, which never comes once a device is gone.
-        self.started_at = if !at.is_zero() && source.try_seek(at).is_ok() {
-            at
-        } else {
-            Duration::ZERO
-        };
+        self.playing = None;
+        let config = self.sink()?.config();
+        let (channels, rate) = (config.channel_count(), config.sample_rate());
+        let (stream, samples) = Stream::start(path, at, channels, rate, self.messages.clone())
+            .map_err(|error| {
+                eprintln!("Could not start the music helper: {error}");
+                LoadError::Track(Problem::Damaged)
+            })?;
         let player = Player::connect_new(self.sink()?.mixer());
         player.pause();
-        player.append(source);
-        self.player = Some(player);
+        player.append(samples);
+        self.playing = Some((player, stream));
         Ok(())
     }
 
     fn is_loaded(&self) -> bool {
-        self.player.is_some()
+        self.playing.is_some()
     }
 
     fn play(&self) {
-        if let Some(player) = &self.player {
+        if let Some((player, _)) = &self.playing {
             player.play();
         }
     }
 
     fn pause(&self) {
-        if let Some(player) = &self.player {
+        if let Some((player, _)) = &self.playing {
             player.pause();
         }
     }
 
     fn position(&self) -> Duration {
-        self.player
+        self.playing
             .as_ref()
-            .map_or(Duration::ZERO, |player| self.started_at + player.get_pos())
+            .map_or(Duration::ZERO, |(_, stream)| stream.position())
     }
 
     fn is_over(&self) -> bool {
-        self.player.as_ref().is_some_and(Player::empty)
+        self.playing
+            .as_ref()
+            .is_some_and(|(_, stream)| stream.is_over())
+    }
+
+    fn problem(&self) -> Option<Problem> {
+        self.playing
+            .as_ref()
+            .and_then(|(_, stream)| stream.problem())
     }
 
     fn set_gain(&self, gain: f32) {
-        if let Some(player) = &self.player {
+        if let Some((player, _)) = &self.playing {
             player.set_volume(gain);
         }
     }
 
     fn unload(&mut self) {
-        self.player = None;
+        self.playing = None;
     }
 
     fn release(&mut self) {
-        self.player = None;
+        self.playing = None;
         self.sink = None;
         self.device = None;
     }

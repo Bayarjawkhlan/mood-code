@@ -45,7 +45,7 @@ static TRACKS: LazyLock<Vec<DefaultTrack>> = LazyLock::new(|| {
         Vec::new()
     });
     #[cfg(debug_assertions)]
-    if entries.is_empty() && std::env::var_os("MOOD_CODE_TEST_MUSIC").is_some() {
+    if entries.is_empty() && (cfg!(test) || std::env::var_os("MOOD_CODE_TEST_MUSIC").is_some()) {
         return super::test_tracks::all();
     }
     entries.into_iter().map(DefaultTrack::from).collect()

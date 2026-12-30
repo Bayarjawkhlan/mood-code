@@ -1,9 +1,11 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
+use rodio::source::UniformSourceIterator;
+use rodio::{ChannelCount, SampleRate, Source};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -14,12 +16,19 @@ use super::tags::{self, Tags};
 const FLAG: &str = "--read-music";
 const READY: &str = "music-helper-ready";
 const PATIENCE: Duration = Duration::from_secs(10);
+pub const MISSING: i32 = 2;
+const DAMAGED: i32 = 1;
 
 #[derive(Serialize, Deserialize)]
 enum Job {
     Tags(PathBuf),
     Cover(PathBuf),
-    Check(PathBuf),
+    Play {
+        path: PathBuf,
+        at: Duration,
+        channels: ChannelCount,
+        rate: SampleRate,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -55,14 +64,6 @@ impl Helper {
         self.ask(&Job::Cover(path.to_owned())).ok().flatten()
     }
 
-    pub fn check(&mut self, path: &Path) -> Option<Problem> {
-        match self.ask(&Job::Check(path.to_owned())) {
-            Ok(problem) => problem,
-            Err(Silence::Died) => Some(Problem::Damaged),
-            Err(Silence::Unavailable) => None,
-        }
-    }
-
     fn ask<T: DeserializeOwned>(&mut self, job: &Job) -> Result<T, Silence> {
         let line = serde_json::to_string(job).map_err(|_| Silence::Unavailable)?;
         let mut running = match self.0.take() {
@@ -82,7 +83,40 @@ impl Helper {
     }
 }
 
-fn start() -> std::io::Result<Running> {
+pub fn play(
+    path: &Path,
+    at: Duration,
+    channels: ChannelCount,
+    rate: SampleRate,
+) -> std::io::Result<(Child, ChildStdout)> {
+    let job = serde_json::to_string(&Job::Play {
+        path: path.to_owned(),
+        at,
+        channels,
+        rate,
+    })?;
+    let (mut child, mut input, output) = launch()?;
+    if let Err(error) = writeln!(input, "{job}") {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(error);
+    }
+    Ok((child, output))
+}
+
+// Read in bytes: what follows the line can be sound.
+pub fn wait_until_ready(output: &mut impl BufRead) -> std::io::Result<bool> {
+    let mut line = Vec::new();
+    while output.read_until(b'\n', &mut line)? > 0 {
+        if line.trim_ascii_end().ends_with(READY.as_bytes()) {
+            return Ok(true);
+        }
+        line.clear();
+    }
+    Ok(false)
+}
+
+fn launch() -> std::io::Result<(Child, ChildStdin, ChildStdout)> {
     let mut command = Command::new(std::env::current_exe()?);
     #[cfg(not(test))]
     command.arg(FLAG);
@@ -98,6 +132,11 @@ fn start() -> std::io::Result<Running> {
     let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
         return Err(std::io::ErrorKind::BrokenPipe.into());
     };
+    Ok((child, input, output))
+}
+
+fn start() -> std::io::Result<Running> {
+    let (child, input, output) = launch()?;
     let (sender, lines) = channel();
     let running = Running {
         child,
@@ -139,13 +178,42 @@ fn serve() -> i32 {
         let answer = match serde_json::from_str(&line) {
             Ok(Job::Tags(path)) => serde_json::to_string(&tags::read(&path)),
             Ok(Job::Cover(path)) => serde_json::to_string(&tags::cover(&path)),
-            Ok(Job::Check(path)) => serde_json::to_string(&speaker::check(&path)),
+            Ok(Job::Play {
+                path,
+                at,
+                channels,
+                rate,
+            }) => return stream(&path, at, channels, rate),
             Err(_) => return 1,
         };
         if !answer.is_ok_and(|answer| writeln!(output, "{answer}").is_ok()) {
             return 1;
         }
     }
+    0
+}
+
+fn stream(path: &Path, at: Duration, channels: ChannelCount, rate: SampleRate) -> i32 {
+    let mut source = match speaker::decoder(path) {
+        Ok(source) => source,
+        Err(Problem::Missing) => return MISSING,
+        Err(_) => return DAMAGED,
+    };
+    let from = if !at.is_zero() && source.try_seek(at).is_ok() {
+        at
+    } else {
+        Duration::ZERO
+    };
+    let mut output = BufWriter::with_capacity(1 << 16, std::io::stdout().lock());
+    let write = || {
+        writeln!(output, "{}", from.as_micros())?;
+        for sample in UniformSourceIterator::new(source, channels, rate) {
+            output.write_all(&sample.to_le_bytes())?;
+        }
+        output.flush()
+    };
+    // An error means that the app stopped listening.
+    let _ = write();
     0
 }
 
@@ -191,12 +259,6 @@ mod tests {
             Err(Silence::Died)
         );
         assert_eq!(helper.tags(&good).seconds, Some(2.0));
-        assert_eq!(helper.check(&bad), Some(Problem::Damaged));
         assert_eq!(helper.cover(&bad), None);
-        assert_eq!(helper.check(&good), None);
-        assert_eq!(
-            helper.check(&dir.path().join("gone.wav")),
-            Some(Problem::Missing)
-        );
     }
 }

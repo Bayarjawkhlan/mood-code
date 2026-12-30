@@ -2,9 +2,10 @@ use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
-use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::event::{EventKind, ModifyKind, RemoveKind};
+use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 
 use super::engine::{FolderProblem, FolderRead, Message};
 use super::helper::Helper;
@@ -13,6 +14,7 @@ use super::tags::Tags;
 
 const TYPES: [&str; 7] = ["mp3", "m4a", "mp4", "aac", "flac", "wav", "ogg"];
 const MOST_FILES: usize = 2_000;
+const MOST_ENTRIES: usize = 50_000;
 const DEEPEST: usize = 12;
 const SETTLE: Duration = Duration::from_secs(1);
 const LOOK_AGAIN: Duration = Duration::from_secs(30);
@@ -65,6 +67,7 @@ fn follow(
     let mut watcher: Option<RecommendedWatcher> = None;
     let mut known = Known::new();
     let mut before: Option<HashMap<String, Stamp>> = None;
+    let mut sent: Option<(Vec<Track>, bool)> = None;
     let send = |read| {
         messages
             .send(Message::Files {
@@ -83,7 +86,10 @@ fn follow(
         } else {
             Some(LOOK_AGAIN)
         };
-        match list(root) {
+        let began = Instant::now();
+        let listing = list(root);
+        let pause = (began.elapsed() * 20).clamp(SETTLE / 2, LOOK_AGAIN);
+        match listing {
             Ok(Listing { found, is_whole }) => {
                 let is_first = before.is_none();
                 let marked = settled(found, before.as_ref(), SystemTime::now());
@@ -121,13 +127,18 @@ fn follow(
                     }
                     known.insert(file.relative.clone(), (file.stamp, helper.tags(&file.path)));
                 }
-                if !send(read(&known, true)) {
-                    return;
+                let result = (tracks(&marked, &known), is_whole);
+                if sent.as_ref() != Some(&result) {
+                    if !send(read(&known, true)) {
+                        return;
+                    }
+                    sent = Some(result);
                 }
             }
             Err(error) => {
                 watcher = None;
                 before = None;
+                sent = None;
                 let problem = if error.kind() == ErrorKind::PermissionDenied {
                     FolderProblem::NotAllowed
                 } else {
@@ -151,7 +162,7 @@ fn follow(
             },
         };
         // One copied file causes many events; they are answered together.
-        if matches!(nudge, Nudge::Stop) || is_stopped_after(nudges, SETTLE / 2) {
+        if matches!(nudge, Nudge::Stop) || is_stopped_after(nudges, pause) {
             return;
         }
     }
@@ -167,14 +178,38 @@ fn stamp_of((found, _): &(Found, bool)) -> (String, Stamp) {
 }
 
 fn watch(root: &Path, changed: Sender<Nudge>) -> Option<RecommendedWatcher> {
-    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        if !event.is_ok_and(|event| matches!(event.kind, EventKind::Access(_))) {
+    // macOS reports real paths, which differ from the chosen one when that is a link.
+    let real = root.canonicalize().unwrap_or_else(|_| root.to_owned());
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
+        if event.map_or(true, |event| matters(&real, &event)) {
             let _ = changed.send(Nudge::Changed);
         }
     })
     .ok()?;
     watcher.watch(root, RecursiveMode::Recursive).ok()?;
     Some(watcher)
+}
+
+// A folder can hold a lot besides music, and every change there would read it all again.
+fn matters(root: &Path, event: &Event) -> bool {
+    let is_quiet = matches!(
+        event.kind,
+        EventKind::Access(_) | EventKind::Modify(ModifyKind::Metadata(_))
+    );
+    if event.need_rescan() || event.paths.is_empty() {
+        return true;
+    }
+    !is_quiet
+        && event.paths.iter().any(|path| {
+            let inside = path.strip_prefix(root).unwrap_or(path);
+            let is_hidden = inside
+                .components()
+                .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
+            let is_folder = matches!(event.kind, EventKind::Remove(RemoveKind::Folder))
+                || path.extension().is_none()
+                || path.is_dir();
+            !is_hidden && (is_music(path) || is_folder)
+        })
 }
 
 // A file that is still being written grows or was touched a moment ago; it is looked at again.
@@ -237,6 +272,7 @@ fn list(root: &Path) -> std::io::Result<Listing> {
     let mut found = Vec::new();
     let mut is_whole = true;
     let mut folders = vec![(root.to_path_buf(), 0)];
+    let mut left = MOST_ENTRIES;
     while let Some((folder, depth)) = folders.pop() {
         let entries = match std::fs::read_dir(&folder) {
             Ok(entries) => entries,
@@ -247,6 +283,12 @@ fn list(root: &Path) -> std::io::Result<Listing> {
             }
         };
         for entry in entries {
+            if left == 0 {
+                is_whole = false;
+                folders.clear();
+                break;
+            }
+            left -= 1;
             let Ok(entry) = entry else {
                 is_whole = false;
                 continue;
@@ -310,6 +352,24 @@ mod tests {
             .into_iter()
             .map(|file| file.relative)
             .collect()
+    }
+
+    #[test]
+    fn only_music_and_folders_make_it_read_again() {
+        let root = Path::new("/music");
+        let matters = |path: &str, kind| matters(root, &Event::new(kind).add_path(path.into()));
+        let create = EventKind::Create(notify::event::CreateKind::Any);
+        let remove = EventKind::Remove(RemoveKind::Any);
+        assert!(matters("/music/a.mp3", create));
+        assert!(matters("/music/album/b.FLAC", remove));
+        assert!(matters("/music/album", remove));
+        assert!(!matters("/music/project/main.rs", create));
+        assert!(!matters("/music/project/.git/index", create));
+        assert!(!matters(
+            "/music/a.mp3",
+            EventKind::Access(notify::event::AccessKind::Any)
+        ));
+        assert!(super::matters(root, &Event::new(EventKind::Any)));
     }
 
     #[test]

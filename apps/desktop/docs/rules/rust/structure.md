@@ -57,7 +57,8 @@ src/
     `saved_prompts_export` writes the removed saved prompts to `saved-prompts.md` once, never replacing a file.
 - `music/`: the sidebar's music player. `mod.rs` holds the commands and starts one thread that owns the audio output; `engine.rs` decides what plays
   and when (no audio in it, so it is tested with fakes); `speaker.rs` plays through `rodio`; `playlist.rs` is order and shuffle; `folder.rs` watches the
-  music folder; `helper.rs` opens music files in a second process, because a damaged one can crash the decoders; `tracks.rs`
+  music folder; `helper.rs` opens and decodes music files in a second process, because a damaged one can crash the decoders, and
+  `stream.rs` brings its samples to the speaker; `keys.rs` (macOS, Windows) and `mpris.rs` (Linux) are the media keys; `tracks.rs`
   downloads the default tracks listed in `src-tauri/music/tracks.json` (written by `scripts/music/prepare.ts`); `test_tracks.rs` makes test
   tones for a development build started with `MOOD_CODE_TEST_MUSIC=1`. The list is empty for now. Its own state is `music.json`, not `state.json`.
 - `system/`: OS helpers the other domains share.

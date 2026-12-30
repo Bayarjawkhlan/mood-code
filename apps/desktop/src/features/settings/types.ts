@@ -38,6 +38,7 @@ import type {
   LANGUAGE_OPTIONS,
   MERGE_WITH_OPTIONS,
   MOTION_OPTIONS,
+  MUSIC_PLACE_OPTIONS,
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   POMODORO_HOLD_OPTIONS,
@@ -103,6 +104,8 @@ export type DiffFilesStart = (typeof DIFF_FILES_OPTIONS)[number]['id']
 
 export type MergeWith = (typeof MERGE_WITH_OPTIONS)[number]['id']
 
+type MusicPlace = (typeof MUSIC_PLACE_OPTIONS)[number]['id']
+
 type AgentCredits = (typeof AGENT_CREDITS_OPTIONS)[number]['id']
 
 type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
@@ -159,6 +162,8 @@ export type Settings = {
   keepAwake: boolean
   // Rail items in order; unpinned ones are listed under More.
   sidebarItems: Array<SidebarItemPref>
+  musicShown: boolean
+  musicPlace: MusicPlace
   rowLayout: RowLayout
   rowSpacing: RowSpacing
   hoverCard: boolean
@@ -344,6 +349,7 @@ export type Settings = {
   pomodoroLongBreakEvery: number
   pomodoroHoldSeconds: PomodoroHold
   pomodoroSound: boolean
+  pomodoroPausesMusic: boolean
   simulatorsInTopBar: boolean
   simulatorColdBoot: boolean
   agentsUseSimulators: boolean
@@ -391,6 +397,7 @@ export type SettingsSectionDef = {
 type SettingsSectionComponent =
   | 'providers'
   | 'voice'
+  | 'music'
   | 'keybindings'
   | 'terminal'
   | 'projects'

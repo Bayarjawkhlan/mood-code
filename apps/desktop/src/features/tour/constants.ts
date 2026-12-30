@@ -47,6 +47,12 @@ export const TOUR_STOPS = [
     text: msg`Start a focus and the timer counts down. Then a blurred layer covers the app while you take a break. You set the times in Settings.`
   },
   {
+    id: 'music',
+    target: '[data-tour="music"]',
+    title: msg`Music player`,
+    text: msg`Choose a folder with your music and it plays here while you work. Nothing starts by itself. Right-click the player to hide it.`
+  },
+  {
     id: 'commands',
     target: null,
     title: msg`Every command in one place`,

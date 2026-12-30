@@ -4,7 +4,8 @@
   "ignore": ["examples/plugins/**", "apps/desktop/src-tauri/src/{user_plugins,workspace}/*.{js,css}"],
   "workspaces": {
     "apps/desktop": {
-      "entry": ["src/components/ui/**/*.tsx", "src/hooks/use-mobile.ts"]
+      "entry": ["src/components/ui/**/*.tsx", "src/hooks/use-mobile.ts"],
+      "ignoreBinaries": ["ffprobe"]
     },
     "apps/web": {
       "entry": ["src/entry-server.tsx"]

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { TOUR_STOPS } from './constants'
 
-const FILES = import.meta.glob<string>('../{sidebar,shell,pomodoro}/components/*.tsx', {
+const FILES = import.meta.glob<string>('../{sidebar,shell,pomodoro,music}/components/*.tsx', {
   query: '?raw',
   import: 'default',
   eager: true

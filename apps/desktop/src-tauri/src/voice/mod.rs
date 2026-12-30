@@ -18,18 +18,32 @@ use tokio::sync::watch;
 
 use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
+use crate::music::Music;
+use crate::system::download::{
+    DownloadFailure, Downloader, RETRY_WAITS, Stop, checked_path, client, free_space, part_path,
+    partial_size,
+};
 use dictation::{DictationEvent, DictationOptions, Dictations, RecordingStart, Setup};
-use download::{DownloadFailure, Downloader, Downloads, Stop, VoiceDownload};
+use download::{Downloads, VoiceDownload};
 use engine::Engines;
 use models::{MODELS, ModelSpec, is_available, is_installed, model_dir, spec, total_size};
 
 const DOWNLOAD_EVENT: &str = "voice-download";
 
-#[derive(Default)]
 pub struct VoiceState {
     engines: Engines,
     dictations: Dictations,
     downloads: Arc<Downloads>,
+}
+
+impl VoiceState {
+    pub fn new(music: Music) -> Self {
+        Self {
+            engines: Engines::default(),
+            dictations: Dictations::new(music),
+            downloads: Arc::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -55,7 +69,7 @@ fn info(models: &Path, spec: &'static ModelSpec) -> VoiceModelInfo {
         partial_bytes: if installed {
             0
         } else {
-            download::partial_size(models, spec)
+            partial_size(&model_dir(models, spec), spec.files)
         },
         size_bytes: total_size(spec),
         languages: spec.languages,
@@ -114,15 +128,16 @@ async fn run_download(
         model: spec.id,
         failure,
     };
-    let Ok(client) = download::client() else {
+    let Ok(client) = client() else {
         return failed(DownloadFailure::Connection);
     };
+    let dir = model_dir(models, spec);
     let downloader = Downloader {
         client,
-        models,
-        spec,
-        waits: &download::RETRY_WAITS,
-        free_space: download::free_space,
+        dir: &dir,
+        files: spec.files,
+        waits: &RETRY_WAITS,
+        free_space,
         report: &|downloaded, phase| {
             publish(VoiceDownload::Running {
                 model: spec.id,
@@ -171,11 +186,7 @@ fn remove_files(models: &Path, spec: &ModelSpec) -> AppResult<()> {
     let dir = model_dir(models, spec);
     for file in spec.files {
         let path = dir.join(file.name);
-        for target in [
-            download::checked_path(&path),
-            download::part_path(&path),
-            path,
-        ] {
+        for target in [checked_path(&path), part_path(&path), path] {
             match std::fs::remove_file(target) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                     return Err(error.into());

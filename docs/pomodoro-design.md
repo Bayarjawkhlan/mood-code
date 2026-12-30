@@ -1,6 +1,6 @@
 # Pomodoro timer and first-time tour: design
 
-**Date**: 2026-12-29. **Status**: built, except the two parts that wait for the music player. **App**: `apps/desktop`.
+**Date**: 2026-12-29. **Status**: built. **App**: `apps/desktop`.
 
 Mood Code gets a built-in pomodoro. A small timer in the title row counts down a focus. Then a blurred layer covers every Mood Code window and counts down the break. The break can be ended early by holding a button for 5 seconds. Lengths and the start mode are set in Settings, and nothing starts until the user presses start. The same plan adds a tour for first-time users. It is offered at the end of the setup and points at 7 parts of the real app, including the pomodoro and the music player. Everything here was decided with the owner in a `/grill-with-ui` interview (18 questions), except the list under "Decided while writing".
 
@@ -178,7 +178,7 @@ Read in the code on 2026-12-29 at commit `5fb2fb60`.
 
 ## Deferred
 
-No question was deferred. Two parts wait for the music player from spec 0098: its tour stop and the **Pause music during breaks** switch. The phone app was not discussed and is not part of this plan.
+No question was deferred. The two parts that waited for the music player from spec 0098, its tour stop and the **Pause music during breaks** switch, came with it. The phone app was not discussed and is not part of this plan.
 
 ## Open threads
 

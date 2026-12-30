@@ -23,6 +23,7 @@ type SavedRail = {
   pinnedWorktrees: ReadonlyArray<WorktreePin>
   pinOrder: PinOrder
   settledOpen: boolean
+  musicOpen: boolean
   foldedSections: ReadonlyArray<SectionId>
 }
 
@@ -57,6 +58,7 @@ type RailStore = SavedRail & {
   toggleSnoozed: (key: string) => void
   showAllSnoozed: (key: string) => void
   toggleSettled: () => void
+  toggleMusic: () => void
   toggleSection: (id: SectionId) => void
   showWholeSection: (id: SectionId) => void
   setCustomizing: (isCustomizing: boolean) => void
@@ -94,6 +96,7 @@ export const useRail = create<RailStore>()((set) => ({
   pinnedWorktrees: [],
   pinOrder: NO_PIN_ORDER,
   settledOpen: true,
+  musicOpen: false,
   foldedSections: [],
   openSnoozed: [],
   allSnoozed: [],
@@ -117,6 +120,7 @@ export const useRail = create<RailStore>()((set) => ({
     })),
   showAllSnoozed: (key) => set((state) => ({ allSnoozed: [...state.allSnoozed, key] })),
   toggleSettled: () => set((state) => ({ settledOpen: !state.settledOpen })),
+  toggleMusic: () => set((state) => ({ musicOpen: !state.musicOpen })),
   toggleSection: (id) =>
     set((state) => ({
       foldedSections: toggled(state.foldedSections, id),
@@ -168,13 +172,14 @@ export const PERSISTED_RAIL_KEYS = [
   'pinnedWorktrees',
   'pinOrder',
   'settledOpen',
+  'musicOpen',
   'foldedSections'
 ] as const
 
 export const railSnapshot = (): SavedRail => {
   const { expandedProjects, foldedBranches, hiddenOpen, hiddenRemote, openBots, botsBy, botsByHand, projectsByHand } =
     useRail.getState()
-  const { pinnedWorktrees, pinOrder, settledOpen, foldedSections } = useRail.getState()
+  const { pinnedWorktrees, pinOrder, settledOpen, musicOpen, foldedSections } = useRail.getState()
   return {
     expandedProjects,
     foldedBranches,
@@ -187,6 +192,7 @@ export const railSnapshot = (): SavedRail => {
     pinnedWorktrees,
     pinOrder,
     settledOpen,
+    musicOpen,
     foldedSections
   }
 }
@@ -229,6 +235,7 @@ export const parseRail = (
     pinnedWorktrees,
     pinOrder: parsePinOrder(stored.pinOrder, new Set(threads.map((thread) => thread.id)), pinnedWorktrees),
     settledOpen: stored.settledOpen !== false,
+    musicOpen: stored.musicOpen === true,
     foldedSections: SECTION_IDS.filter(
       (id) => Array.isArray(stored.foldedSections) && stored.foldedSections.includes(id)
     )

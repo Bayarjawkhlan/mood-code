@@ -15,6 +15,7 @@ const EMPTY = {
   pinnedWorktrees: [],
   pinOrder: { keys: [], at: 0 },
   settledOpen: true,
+  musicOpen: false,
   foldedSections: []
 }
 

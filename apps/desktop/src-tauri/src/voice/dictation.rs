@@ -15,6 +15,7 @@ use super::resample::{Downsampler, SAMPLE_RATE};
 use super::speech::{Splitter, detector, has_sound, rms};
 use super::text::{Dictionary, Term, without_fillers};
 use crate::error::{AppError, AppResult};
+use crate::music::{Hold, Music};
 use crate::system::permissions;
 
 const LONGEST_TEST_SECONDS: usize = 15;
@@ -121,6 +122,7 @@ struct Session {
     is_recording: bool,
     inputs: Sender<Input>,
     is_cancelled: Arc<AtomicBool>,
+    quiet: Option<Hold>,
 }
 
 impl Session {
@@ -135,6 +137,7 @@ impl Session {
 
     fn cancel(&mut self) {
         self.is_recording = false;
+        self.quiet = None;
         self.is_cancelled.store(true, Ordering::SeqCst);
         let _ = self.inputs.send(Input::Cancel);
     }
@@ -152,9 +155,17 @@ struct Begun {
 pub struct Dictations {
     sessions: Arc<Mutex<Vec<Session>>>,
     next: Arc<AtomicU64>,
+    music: Music,
 }
 
 impl Dictations {
+    pub fn new(music: Music) -> Self {
+        Self {
+            music,
+            ..Self::default()
+        }
+    }
+
     fn change<T>(&self, change: impl FnOnce(&mut Vec<Session>) -> T) -> T {
         let mut sessions = self
             .sessions
@@ -182,6 +193,7 @@ impl Dictations {
                 is_recording: true,
                 inputs: sender.clone(),
                 is_cancelled: Arc::clone(&is_cancelled),
+                quiet: Some(self.music.hold()),
             });
             Some(Begun {
                 id,
@@ -196,6 +208,7 @@ impl Dictations {
         self.change(|sessions| {
             for session in sessions.iter_mut().filter(|session| session.id == id) {
                 session.is_recording = false;
+                session.quiet = None;
             }
         });
     }

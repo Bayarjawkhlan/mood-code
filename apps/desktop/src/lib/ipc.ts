@@ -2436,10 +2436,46 @@ export type TopMenu = { title: string; role: 'window' | 'help' | null; items: Ar
 export type MenuSpec = { app: Array<MenuEntry>; menus: Array<TopMenu> }
 // `repeat`: the item fired again from a held key.
 export type MenuCommand = { id: string; repeat: boolean }
+type MusicStatus = 'stopped' | 'waiting' | 'playing' | 'paused' | 'held'
+export type MusicTrouble = 'noTracks' | 'nothingPlays' | 'noOutput'
+export type MusicNow = {
+  status: MusicStatus
+  trackId: string | null
+  // Seconds into the track at `measuredAt` (Unix milliseconds); it runs on from there while playing.
+  position: number
+  measuredAt: number
+  // 0 to 1.
+  volume: number
+  shuffle: boolean
+  trouble: MusicTrouble | null
+}
+export type MusicProblem = 'missing' | 'damaged' | 'offline' | 'download'
+export type MusicTrack = {
+  id: string
+  title: string
+  artist: string | null
+  seconds: number | null
+  isDefault: boolean
+  source: string | null
+  license: string | null
+  isOn: boolean
+  problem: MusicProblem | null
+}
+export type MusicLibrary = {
+  rows: Array<MusicTrack>
+  defaultsOn: boolean
+  folder: string | null
+  folderProblem: 'missing' | 'notAllowed' | null
+  isReading: boolean
+  saveProblem: string | null
+}
+export type MusicState = { now: MusicNow; library: MusicLibrary }
+
 export type TraySpec = {
   count: number
   heading: string
   threads: Array<{ id: string; title: string }>
+  music: { title: string; toggle: string; next: string } | null
   inbox: string
   open: string
   quit: string
@@ -3060,6 +3096,25 @@ export const ipc = {
   snapshotPatch: (root: string, threadId: string, from: SnapshotPoint, to: SnapshotPoint, path: string) =>
     invoke<GitFilePatch | null>('snapshot_patch', { root, threadId, from, to, path }),
   snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
+  musicState: () => invoke<MusicState>('music_state'),
+  musicOpen: () => invoke<void>('music_open'),
+  musicPlay: (id: string | null) => invoke<void>('music_play', { id }),
+  musicPause: () => invoke<void>('music_pause'),
+  musicNext: () => invoke<void>('music_next'),
+  musicPrevious: () => invoke<void>('music_previous'),
+  musicSeek: (seconds: number) => invoke<void>('music_seek', { seconds }),
+  musicVolumeSet: (volume: number) => invoke<void>('music_volume_set', { volume }),
+  musicShuffleSet: (on: boolean) => invoke<void>('music_shuffle_set', { on }),
+  musicOrderSet: (ids: ReadonlyArray<string>) => invoke<void>('music_order_set', { ids }),
+  musicOrderReset: () => invoke<void>('music_order_reset'),
+  musicTrackSet: (id: string, on: boolean) => invoke<void>('music_track_set', { id, on }),
+  musicDefaultsSet: (on: boolean) => invoke<void>('music_defaults_set', { on }),
+  musicFolderSet: (folder: string | null) => invoke<void>('music_folder_set', { folder }),
+  musicStop: () => invoke<void>('music_stop'),
+  musicCover: (id: string) => invoke<string | null>('music_cover', { id }),
+  onMusicNow: (handler: (now: MusicNow) => void) =>
+    listen<MusicNow>('music-changed', (event) => handler(event.payload)),
+  onMusicLibrary: (handler: () => void) => listen<null>('music-library-changed', () => handler()),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
   // Resolves once the download has started; `onVoiceDownload` reports the rest.
   voiceModelDownload: (id: string) => invoke<void>('voice_model_download', { id }),

@@ -183,6 +183,12 @@ folder to that prompt's turn snapshot. **Roll back to start** is a rewind to the
 **Turn snapshot**: a hidden git ref `refs/mood/<thread>/turn-N` holding the thread folder's full state right before
 turn N; `turn-0` is the start point. Avoid: checkpoint, backup.
 
+**Music player**: the block in the sidebar that plays music, as one row or open as a **card**. Avoid: radio, FM, widget.
+
+**Music folder**: the one folder on this computer whose audio files join the **playlist**. Avoid: library, import.
+
+**Playlist**: the one ordered list the music player loops, made of the audio files in the music folder. Avoid: queue, station.
+
 **Find sessions**: the **sidebar item** and dialog that search the sessions other agent CLIs on this Mac kept
 (Claude Code, Codex, OpenCode, Cursor, Gemini CLI) by their prompts and replies, and import the chosen ones. It never
 searches Mood Code's own threads. Avoid: history search, session import.

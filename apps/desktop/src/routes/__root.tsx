@@ -33,6 +33,7 @@ import { watchJobs } from '@/features/jobs/runner'
 import { startJobTools } from '@/features/jobs/tools'
 import { watchMemory } from '@/features/memory/utils'
 import { watchCliUpdates } from '@/features/models/cli-updates'
+import { watchMusic } from '@/features/music/utils'
 import { NewThreadDialog } from '@/features/new-thread/components/new-thread-dialog'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
 import { ParentRemovalDialog } from '@/features/orchestration/components/parent-removal-dialog'
@@ -141,6 +142,7 @@ function Page() {
   useEffect(() => watchUpdates(), [])
   useEffect(() => watchCliUpdates(), [])
   useEffect(() => watchVoiceDownload(), [])
+  useEffect(() => watchMusic(), [])
   useEffect(() => watchDictateAnywhere(), [])
 
   useEffect(() => watchLimitResumes(), [])

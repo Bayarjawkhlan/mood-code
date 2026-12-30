@@ -23,6 +23,7 @@ import {
   MessagesSquareIcon,
   MicIcon,
   MonitorSmartphoneIcon,
+  MusicIcon,
   PaletteIcon,
   PanelLeftIcon,
   PencilIcon,
@@ -165,6 +166,12 @@ export const THREAD_ORDER_OPTIONS = [
   { id: 'activity', label: msg`Last activity` },
   { id: 'created', label: msg`Created` },
   { id: 'needsYou', label: msg`Needs you first`, hint: msg`Then working threads, then the rest` }
+] as const
+
+export const MUSIC_PLACE_OPTIONS = [
+  { id: 'pages', label: msg`Under the pages` },
+  { id: 'settled', label: msg`Above Settled` },
+  { id: 'footer', label: msg`Above the buttons at the bottom` }
 ] as const
 
 export const THREAD_GROUPING_OPTIONS = [
@@ -1491,6 +1498,28 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`sidebar rail threads list rows layout`
   },
   {
+    id: 'music',
+    label: msg`Music`,
+    description: msg`The player in the sidebar: where it sits, your own music and the order of the tracks.`,
+    group: msg`App`,
+    icon: MusicIcon,
+    rows: [
+      {
+        field: 'musicShown',
+        title: msg`Show the music player`,
+        description: msg`Hiding it stops the music. Nothing plays until you press Play.`
+      },
+      {
+        field: 'musicPlace',
+        title: msg`Place in the sidebar`,
+        description: msg`Drag the player to one of its three places, or click one.`,
+        stacked: true
+      }
+    ],
+    component: 'music',
+    keywords: msg`music player song songs track tracks audio lofi lo-fi ambient radio fm folder mp3 flac playlist order reorder shuffle volume sidebar focus`
+  },
+  {
     id: 'pomodoro',
     label: msg`Pomodoro`,
     description: msg`A timer in the title bar for focused work, with a break after each focus.`,
@@ -1545,6 +1574,12 @@ export const SETTINGS_SECTIONS = [
         field: 'pomodoroSound',
         title: msg`Sound when a break ends`,
         description: msg`A soft sound, as loud as your notification sounds.`,
+        group: msg`Breaks`
+      },
+      {
+        field: 'pomodoroPausesMusic',
+        title: msg`Pause music during breaks`,
+        description: msg`The music player stops when a break starts and goes on when you close the break.`,
         group: msg`Breaks`
       }
     ],

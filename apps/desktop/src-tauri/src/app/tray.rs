@@ -4,12 +4,15 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime, Window, WindowEvent};
 
 use crate::error::AppResult;
+use crate::music::Music;
 
 const MAIN_WINDOW: &str = "main";
 const TRAY_ID: &str = "main";
 const OPEN_ID: &str = "tray-open";
 const INBOX_ID: &str = "tray-inbox";
 const QUIT_ID: &str = "tray-quit";
+const MUSIC_TOGGLE_ID: &str = "tray-music-toggle";
+const MUSIC_NEXT_ID: &str = "tray-music-next";
 const THREAD_PREFIX: &str = "tray-thread:";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -33,9 +36,17 @@ pub struct TraySpec {
     count: u32,
     heading: String,
     threads: Vec<TrayThread>,
+    music: Option<TrayMusic>,
     inbox: String,
     open: String,
     quit: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TrayMusic {
+    title: String,
+    toggle: String,
+    next: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -50,6 +61,7 @@ fn default_spec() -> TraySpec {
         count: 0,
         heading: String::new(),
         threads: Vec::new(),
+        music: None,
         inbox: "Open Inbox".into(),
         open: "Open Mood Code".into(),
         quit: "Quit".into(),
@@ -75,6 +87,14 @@ fn tray_menu<R: Runtime>(app: &AppHandle<R>, spec: &TraySpec) -> tauri::Result<M
         }
         menu = menu.separator();
     }
+    if let Some(music) = &spec.music {
+        let title = MenuItemBuilder::new(&music.title)
+            .enabled(false)
+            .build(app)?;
+        let toggle = MenuItemBuilder::with_id(MUSIC_TOGGLE_ID, &music.toggle).build(app)?;
+        let next = MenuItemBuilder::with_id(MUSIC_NEXT_ID, &music.next).build(app)?;
+        menu = menu.items(&[&title, &toggle, &next]).separator();
+    }
     let inbox = MenuItemBuilder::with_id(INBOX_ID, &spec.inbox).build(app)?;
     let open = MenuItemBuilder::with_id(OPEN_ID, &spec.open).build(app)?;
     let quit = MenuItemBuilder::with_id(QUIT_ID, &spec.quit).build(app)?;
@@ -95,6 +115,8 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             OPEN_ID => show_main(app),
             INBOX_ID => open_in_main(app, None),
+            MUSIC_TOGGLE_ID => app.state::<Music>().toggle(),
+            MUSIC_NEXT_ID => app.state::<Music>().next(),
             QUIT_ID => app.exit(0),
             id => {
                 if let Some(thread_id) = id.strip_prefix(THREAD_PREFIX) {

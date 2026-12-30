@@ -29,14 +29,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   setup**, Help → Open Setup and the command palette open it at the same place, or at the first screen once it is done, and
   change nothing by doing so.
 - **Tour** (`docs/pomodoro-design.md`): the app dims, one real part of it stays bright, and a card beside it explains it, with Back,
-  Next and Skip. Six stops: projects and threads, new thread, the panel buttons, Inbox, the pomodoro and the command
+  Next and Skip. Seven stops: projects and threads, new thread, the panel buttons, Inbox, the pomodoro, the music player and the command
   palette. A stop whose part is not on screen is left out. The setup offers it on its last screen, and New thread opens
   after it; Help → Take the Tour and the command palette open it again. Nobody who updates is asked.
 - **Pomodoro** (`docs/pomodoro-design.md`): a timer button in the title row starts a **focus** and then counts it down; a click opens Pause, Start
   break now, Stop and Pomodoro settings. The last minute has another colour. At the end a blurred **break layer** covers
   every Mood Code window as soon as no key was pressed for 2 seconds, after 30 seconds at the latest. It shows the time
   left, a short tip and how many threads wait for the user; agents keep working and their notifications on this computer
-  wait for the end of the break. Holding its button (3, 5 or 10 seconds) ends a break early. When a break is over the
+  wait for the end of the break. Holding its button (3, 5 or 10 seconds) ends a break early. **Pause music during breaks** (off by default) stops the music player until the layer closes. When a break is over the
   layer waits for **Start focus** or **Stop for now**. A sleep as long as the break that is due counts as that break.
   Quitting, and closing a window with unsaved files, stops the pomodoro. Settings → Pomodoro: start by hand (the
   default), when Mood Code opens, or hidden; focus 25, break 5 and long break 15 minutes after every 4 focuses; the hold;
@@ -71,7 +71,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   worktree makes that Always or Never, and a worktree thread without a branch row names its branch on a second line.
   Open projects and folded branches are kept across launches. At the bottom, one **Settled** list holds
   the settled threads of every project, the last settled first, five cards high and then scrolling, with Restore and
-  Delete on hover; a removed worktree's name is struck through; a search opens the list without changing its saved state. **Hidden projects** fold under it, with the waiting
+  Delete on hover; a removed worktree's name is struck through; a search opens the list without changing its saved state. Above it sits the **music player** (spec
+  `desktop/0098`): one row (Play, the track, Next) that opens to a card with cover, position, Shuffle, Previous, volume and the playlist. It loops the
+  files of a music folder (no music comes with the app; until a folder is chosen the row is **Add your music**), never starts by itself, pauses for dictation, answers media keys and keeps playing with the window
+  closed (Pause and Next in the tray). Settings → Music hides it, moves it to one of three places, picks the folder and orders the tracks by dragging. **Hidden projects** fold under it, with the waiting
   ring when one needs an answer; both together take at most half of the rail's height. Then the computers with their thread counts once an
   environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage (the Usage
   page), Activity monitor (the Activity and Ports popover, with a dot while it keeps this Mac awake), Environments, the update

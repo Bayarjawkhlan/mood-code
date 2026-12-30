@@ -21,12 +21,13 @@ import { closeThreadTab, showThreadTab } from '@/features/tabs/utils'
 import { useThreadFind } from '@/features/threads/store'
 import type { FindScope } from '@/features/threads/types'
 import { jumpToAdjacentPrompt, stopTurn } from '@/features/threads/utils'
+import { openTour } from '@/features/tour/open'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import { pickProjectFolder, setThreadUnread } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import { ISSUES_URL, THREAD_JUMP_COUNT, THREAD_SELECTOR } from './constants'
+import { CLOSE_WINDOW_COMMAND, ISSUES_URL, THREAD_JUMP_COUNT, THREAD_SELECTOR } from './constants'
 import { registerCommands, useShortcuts } from './store'
 import type { Command } from './types'
 import { keys } from './utils'
@@ -136,7 +137,7 @@ registerCommands([
     run: () => useRemote.getState().setAccessMenuOpen(true)
   },
   {
-    id: 'general.closeWindow',
+    id: CLOSE_WINDOW_COMMAND,
     title: msg`Close window`,
     category: 'General',
     defaultKeys: keys('Shift+Meta+KeyW'),
@@ -158,6 +159,14 @@ registerCommands([
     defaultKeys: null,
     when: 'always',
     run: ({ navigate }) => openSetup(navigate)
+  },
+  {
+    id: 'general.openTour',
+    title: msg`Take the tour`,
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: openTour
   },
   {
     id: 'general.checkForUpdates',

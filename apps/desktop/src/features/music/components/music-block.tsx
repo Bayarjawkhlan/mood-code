@@ -12,9 +12,10 @@ import type { Settings } from '@/features/settings/types'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { useRail } from '@/features/sidebar/store'
 import { cn } from '@/lib/utils'
-import { EyeOffIcon, PauseIcon, PlayIcon, SettingsIcon } from 'lucide-react'
+import { EyeOffIcon, FolderIcon, PauseIcon, PlayIcon, SettingsIcon } from 'lucide-react'
 import { useMusic } from '../store'
-import { isOn, toggleMusicPlaying, useCurrentTrack } from '../utils'
+import { chooseMusicFolder, isOn, toggleMusicPlaying, useCurrentTrack, useNeedsMusic } from '../utils'
+import { AddMusicButton } from './add-music-button'
 import { MusicCard } from './music-card'
 import { MusicRow } from './music-row'
 
@@ -22,6 +23,7 @@ export const MusicBlock = ({ place }: { place: Settings['musicPlace'] }) => {
   const { t } = useLingui()
   const isHere = useSettings((state) => state.musicShown && state.musicPlace === place)
   const isOpen = useRail((state) => state.musicOpen)
+  const needsMusic = useNeedsMusic()
 
   if (!isHere) return null
 
@@ -29,10 +31,13 @@ export const MusicBlock = ({ place }: { place: Settings['musicPlace'] }) => {
   return (
     <MusicMenu>
       <section
+        data-tour='music'
         aria-label={t`Music player`}
         className={cn('shrink-0', scrolls ? 'rounded-[3px] border border-line p-1' : 'border-t border-line px-2 py-1')}
       >
-        {isOpen ? (
+        {needsMusic ? (
+          <AddMusicButton />
+        ) : isOpen ? (
           <>
             {/* In a low window the lists above need the height, so the card shows as a row there. */}
             <div className={cn(!scrolls && 'hidden [@container(min-height:47rem)]:block')}>
@@ -57,6 +62,7 @@ export const MusicButton = () => {
   const isShown = useSettings((state) => state.musicShown)
   const status = useMusic((state) => state.now.status)
   const track = useCurrentTrack()
+  const needsMusic = useNeedsMusic()
 
   if (!isShown) return null
 
@@ -65,14 +71,14 @@ export const MusicButton = () => {
   const action = isPlaying ? t`Pause music` : t`Play music`
   return (
     <MusicMenu>
-      <div>
+      <div data-tour='music'>
         <BarButton
-          label={title ? `${action} · ${title}` : action}
+          label={needsMusic ? t`Add your music` : title ? `${action} · ${title}` : action}
           side='right'
           className='size-8'
-          onClick={toggleMusicPlaying}
+          onClick={needsMusic ? () => void chooseMusicFolder() : toggleMusicPlaying}
         >
-          {isPlaying ? <PauseIcon /> : <PlayIcon />}
+          {needsMusic ? <FolderIcon /> : isPlaying ? <PauseIcon /> : <PlayIcon />}
         </BarButton>
       </div>
     </MusicMenu>

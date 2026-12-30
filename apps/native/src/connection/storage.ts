@@ -6,6 +6,7 @@ import {
   toBase64Url
 } from '@mood-code/protocol/client'
 import { DEFAULT_THEME_FAMILY, THEME_FAMILIES, type ThemeFamilyId } from '@mood-code/themes'
+import type { FileView, PreviewKind } from '@mood-code/viewers/kinds'
 import * as SecureStore from 'expo-secure-store'
 
 import { DEFAULT_ROW_SETTINGS, type RowSettings, knownRowSettings } from '@/connection/row-settings'
@@ -73,6 +74,7 @@ export type AppSettings = RowSettings & {
   identityAsk: IdentityAsk
   foldedProjects: string[]
   botsFolded: boolean
+  fileViews: Partial<Record<PreviewKind, FileView>>
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -99,7 +101,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   push: false,
   identityAsk: 'fiveMinutes',
   foldedProjects: [],
-  botsFolded: false
+  botsFolded: false,
+  fileViews: {}
 }
 
 // Mock pairings live under their own keys so switching the dev flag never mixes them with real desktops.

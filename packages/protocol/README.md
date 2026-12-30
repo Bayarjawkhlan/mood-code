@@ -430,6 +430,16 @@ A desktop that lists `push.v1` can notify a phone that is not connected ([ADR 00
   it comes back on the same connection. A new connection starts as active. A desktop client gets `badRequest`, and a desktop
   from before this answers `unknownCommand`, which the phone ignores.
 
+## Files and databases (`filePieces.v1`)
+
+- **Pieces.** `filePiece` reads at most 256 KiB of any file in a project, as base64. Ask for the next piece when you have
+  the last one. `maxBytes: 0` answers with `size` and `modifiedMs` alone. When one of the two changes between pieces, the file
+  changed: start again. A piece waits on the desktop until nothing else has to go out. More than 8 waiting pieces get
+  `rateLimited`.
+- **Databases.** `databaseTables` and `databaseRows` read a SQLite file on its computer, at most 200 rows at a time and with
+  cells cut at 500 characters. Views and virtual tables are left out.
+- **Paths.** The same rules as for `fileRead`: inside the project, no link that leads out of it.
+
 ## Plaintext signals are advisory
 
 WebSocket close codes (4403 included) and `hsError` frames travel in plaintext, so anyone on the path can forge them.

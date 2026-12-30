@@ -1,21 +1,5 @@
-import type { PreviewKind } from './types'
-
-export const PREVIEW_KINDS = ['html', 'svg', 'image', 'pdf', 'markdown'] as const
-
-export const PREVIEW_EXTENSIONS: Readonly<Record<string, PreviewKind>> = {
-  html: 'html',
-  htm: 'html',
-  svg: 'svg',
-  png: 'image',
-  jpg: 'image',
-  jpeg: 'image',
-  gif: 'image',
-  webp: 'image',
-  avif: 'image',
-  pdf: 'pdf',
-  md: 'markdown',
-  markdown: 'markdown'
-}
+// Matches URI_ROOT in `src-tauri/src/environments/copies.rs`.
+export const REMOTE_PREVIEW_ROOT = '/@environments'
 
 // Matches SCHEME in `src-tauri/src/workspace/preview.rs` and `frame-src` in `tauri.conf.json`.
 export const PREVIEW_SCHEME = 'mood-preview'

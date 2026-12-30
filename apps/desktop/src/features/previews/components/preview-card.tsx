@@ -1,21 +1,28 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import type { PreviewKind } from '@mood-code/viewers/kinds'
 import { Button } from '@/components/ui/button'
 import { ImageViewer } from '@/features/composer/components/image-viewer'
 import { baseName, relativeTo } from '@/features/files/paths'
 import { usePathScope } from '@/features/response-links/utils'
+import { formatSize } from '@/features/worktrees/names'
 import { ipc } from '@/lib/ipc'
 import type { PreviewInfo } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
 import { ArrowUpRightIcon, FileDownIcon } from 'lucide-react'
 import { HTML_SANDBOX, PAGE_WIDTH, PREVIEW_HEIGHT } from '../constants'
 import { markdownTitle } from '../detect'
+import { useLoads } from '../remote'
 import type { PreviewRef } from '../types'
-import { exportPreviewFile, kindLabel, openPreviewFile, previewSrc } from '../utils'
+import { exportPreviewFile, kindLabel, openInTab, previewSrc } from '../utils'
+import { DocumentMarkdown } from './document-markdown'
+import { LiveBody } from './live-body'
+import { RemoteLoad } from './remote-load'
+import { DatabaseStill, FontStill, MediaStill, ModelStill, TextStill } from './stills'
 
-const REMARK_PLUGINS = [remarkGfm]
+// A click starts these in the card. The others open in a tab.
+const LIVE_KINDS: ReadonlyArray<PreviewKind> = ['video', 'audio', 'model']
 
 type PreviewCardProps = { root: string; preview: PreviewRef }
 
@@ -26,6 +33,9 @@ export const PreviewCard = ({ root, preview }: PreviewCardProps) => {
 
   const [info, setInfo] = useState<PreviewInfo | null>(null)
   const [isViewerOpen, setViewerOpen] = useState(false)
+  const [isLive, setLive] = useState(false)
+
+  const loaded = useLoads((state) => state.finished[preview.path])
 
   const { path, kind, version } = preview
   useEffect(() => {
@@ -41,22 +51,30 @@ export const PreviewCard = ({ root, preview }: PreviewCardProps) => {
     return () => {
       isCurrent = false
     }
-  }, [root, path, version])
+  }, [root, path, version, loaded])
 
-  const handleOpen = () => {
-    if (kind === 'image' || kind === 'svg') setViewerOpen(true)
-    else void openPreviewFile(root, path, kind, scope)
+  const handleOpen = () => openInTab(path, scope)
+
+  const comesAlive = LIVE_KINDS.includes(kind) && info?.isTooLarge === false
+
+  const isPressable = !isLive && info?.needsLoad === false
+
+  const handlePress = () => {
+    if (comesAlive) setLive(true)
+    else if (kind === 'image' || kind === 'svg') setViewerOpen(true)
+    else handleOpen()
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
-    handleOpen()
+    handlePress()
   }
 
   if (info === null) return null
 
   const name = baseName(path)
+  const size = formatSize(info.size)
   const src = previewSrc(path, info.modifiedMs)
   const title = info.title ?? (info.text === null ? null : markdownTitle(info.text)) ?? name
   return (
@@ -73,15 +91,29 @@ export const PreviewCard = ({ root, preview }: PreviewCardProps) => {
         <span aria-hidden className='w-10 shrink-0' />
       </div>
       <div
-        role='button'
-        tabIndex={0}
-        aria-label={t`Open ${name}`}
-        onClick={handleOpen}
-        onKeyDown={handleKeyDown}
-        className='relative cursor-pointer overflow-hidden bg-background focus-ring'
+        {...(isPressable
+          ? {
+              role: 'button',
+              tabIndex: 0,
+              'aria-label': comesAlive ? t`Play ${name} here` : t`Open ${name}`,
+              onClick: handlePress,
+              onKeyDown: handleKeyDown
+            }
+          : {})}
+        className={cn('relative overflow-hidden bg-background', isPressable && 'cursor-pointer focus-ring')}
         style={{ height: PREVIEW_HEIGHT }}
       >
-        <PreviewBody kind={kind} src={src} name={name} text={info.text} />
+        {info.isTooLarge ? (
+          <p className='flex size-full items-center justify-center text-[13px] text-muted-foreground'>
+            <Trans>Too large to preview ({size})</Trans>
+          </p>
+        ) : info.needsLoad ? (
+          <RemoteLoad path={path} size={info.size} />
+        ) : isLive ? (
+          <LiveBody kind={kind} path={path} src={src} name={name} />
+        ) : (
+          <PreviewBody kind={kind} path={path} version={info.modifiedMs} src={src} name={name} text={info.text} />
+        )}
       </div>
       <figcaption className='flex items-center gap-3 border-t border-line px-3 py-2.5'>
         <div className='min-w-0 flex-1'>
@@ -111,9 +143,16 @@ export const PreviewCard = ({ root, preview }: PreviewCardProps) => {
   )
 }
 
-type PreviewBodyProps = { kind: PreviewRef['kind']; src: string; name: string; text: string | null }
+type PreviewBodyProps = {
+  kind: PreviewRef['kind']
+  path: string
+  version: number
+  src: string
+  name: string
+  text: string | null
+}
 
-const PreviewBody = ({ kind, src, name, text }: PreviewBodyProps) => {
+const PreviewBody = ({ kind, path, version, src, name, text }: PreviewBodyProps) => {
   switch (kind) {
     case 'html':
       return <PagePreview src={src} name={name} />
@@ -131,10 +170,23 @@ const PreviewBody = ({ kind, src, name, text }: PreviewBodyProps) => {
     case 'image':
     case 'svg':
       return <img src={src} alt={name} draggable={false} className='size-full object-contain p-4' />
+    case 'video':
+    case 'audio':
+      return <MediaStill kind={kind} src={src} name={name} />
+    case 'model':
+      return <ModelStill path={path} src={src} name={name} />
+    case 'table':
+    case 'notebook':
+    case 'diagram':
+      return <TextStill kind={kind} path={path} text={text ?? ''} />
+    case 'database':
+      return <DatabaseStill path={path} version={version} />
+    case 'font':
+      return <FontStill src={src} />
     case 'markdown':
       return (
-        <div className='markdown reply pointer-events-none px-5 py-4 text-[12px]'>
-          <Markdown remarkPlugins={REMARK_PLUGINS}>{text ?? ''}</Markdown>
+        <div className='pointer-events-none px-5 py-4 text-[12px]'>
+          <DocumentMarkdown path={path} text={text ?? ''} />
         </div>
       )
   }

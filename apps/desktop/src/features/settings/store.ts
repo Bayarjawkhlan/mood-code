@@ -188,12 +188,22 @@ export const DEFAULT_SETTINGS: Settings = {
   terminalBoldBright: true,
   usageDisplay: 'left',
   usageModelWindows: false,
+  pomodoroStart: 'manual',
+  pomodoroFocusMinutes: 25,
+  pomodoroBreakMinutes: 5,
+  pomodoroLongBreak: true,
+  pomodoroLongBreakMinutes: 15,
+  pomodoroLongBreakEvery: 4,
+  pomodoroHoldSeconds: '5',
+  pomodoroSound: true,
+  pomodoroPausesMusic: false,
   simulatorsInTopBar: true,
   simulatorColdBoot: false,
   agentsUseSimulators: true,
   autoCheckUpdates: true,
   skippedUpdateVersion: '',
-  projectChecks: {}
+  projectChecks: {},
+  fileViews: {}
 }
 
 type SettingsStore = Settings & {

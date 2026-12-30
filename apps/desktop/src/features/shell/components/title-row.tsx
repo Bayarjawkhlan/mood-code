@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
+import { PomodoroTimer } from '@/features/pomodoro/components/pomodoro-timer'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
 import { TabStrip } from '@/features/tabs/components/tab-strip'
@@ -35,6 +36,7 @@ export const TitleRow = () => {
       </div>
       <TabStrip />
       <div className='flex shrink-0 items-center gap-0.5 border-l border-line px-1.5'>
+        <PomodoroTimer />
         <BarButton
           label={t`Open thread in new split`}
           command='thread.openInSplit'
@@ -43,7 +45,9 @@ export const TitleRow = () => {
         >
           <Columns2Icon />
         </BarButton>
-        <LayoutToggles />
+        <span data-tour='panels' className='flex items-center gap-0.5'>
+          <LayoutToggles />
+        </span>
       </div>
     </header>
   )

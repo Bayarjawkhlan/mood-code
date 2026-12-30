@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { PREVIEW_KINDS, fileViewOf, hasBothViews, previewKind } from '@mood-code/viewers/kinds'
 import type { ChatItem, ToolItem } from '@/features/workspace/types'
-import { HTML_SANDBOX, MAX_PREVIEW_CARDS, PREVIEW_KINDS } from './constants'
-import {
-  isThreadPage,
-  markdownTitle,
-  mentionedPaths,
-  previewKind,
-  previewUrl,
-  resolvePreviewPath,
-  turnPreviews
-} from './detect'
+import { HTML_SANDBOX, MAX_PREVIEW_CARDS } from './constants'
+import { isThreadPage, markdownTitle, mentionedPaths, previewUrl, resolvePreviewPath, turnPreviews } from './detect'
 
 const ROOT = '/work/site'
 
@@ -55,6 +48,15 @@ describe('previewKind', () => {
 })
 
 describe('resolvePreviewPath', () => {
+  it('finds what an agent on another computer names, by its folder there', () => {
+    const root = 'moodenv://env-1/p1'
+    const there = '/Users/sam/site'
+    expect(resolvePreviewPath('/Users/sam/site/pages/a.html', root, there)).toBe(`${root}/pages/a.html`)
+    expect(resolvePreviewPath('./pages/../b.md:12', root, there)).toBe(`${root}/b.md`)
+    expect(resolvePreviewPath('/Users/sam/other/a.html', root, there)).toBeNull()
+    expect(resolvePreviewPath('../a.html', root, there)).toBeNull()
+  })
+
   it('resolves relative paths and strips line suffixes', () => {
     expect(resolvePreviewPath('pages/a.html', ROOT)).toBe('/work/site/pages/a.html')
     expect(resolvePreviewPath('./pages/../b.md:12', ROOT)).toBe('/work/site/b.md')
@@ -163,4 +165,29 @@ describe('HTML_SANDBOX', () => {
 
 it('shows only HTML as a page of the thread', () => {
   expect(PREVIEW_KINDS.filter(isThreadPage)).toEqual(['html'])
+})
+
+describe('fileViewOf', () => {
+  it('opens a file rendered until the user picks something else for its kind', () => {
+    expect(fileViewOf('/a/README.md', undefined, {})).toBe('rendered')
+    expect(fileViewOf('/a/README.md', undefined, { markdown: 'code' })).toBe('code')
+    expect(fileViewOf('/a/index.html', undefined, { markdown: 'code' })).toBe('rendered')
+  })
+
+  it('lets the choice for one file win', () => {
+    expect(fileViewOf('/a/README.md', 'code', { markdown: 'rendered' })).toBe('code')
+  })
+
+  it('never leaves a picture without its picture, or source code without its code', () => {
+    expect(fileViewOf('/a/logo.png', 'code', { image: 'code' })).toBe('rendered')
+    expect(fileViewOf('/a/main.ts', 'rendered', {})).toBe('code')
+  })
+})
+
+describe('hasBothViews', () => {
+  it('is true for files that are text and can be drawn', () => {
+    const paths = ['a.md', 'a.html', 'a.svg', 'a.csv', 'a.ipynb', 'a.mmd', 'a.gltf', 'a.obj']
+    expect(paths.filter((path) => !hasBothViews(path))).toEqual([])
+    expect(['a.glb', 'a.stl', 'a.png', 'a.db', 'a.ts', 'csv', '.md'].filter(hasBothViews)).toEqual([])
+  })
 })

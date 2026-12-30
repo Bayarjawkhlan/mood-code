@@ -13,6 +13,7 @@ import { fileAtCursor } from '@/features/excerpts/views'
 import { baseName } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { closePeekAround } from '@/features/navigation/peek'
+import { toggleView } from '@/features/previews/view-mode'
 import { useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
@@ -414,6 +415,9 @@ registerCommands([
   tabCommand('editor.togglePinned', msg`Pin or unpin tab`, 'Meta+KeyR KeyP', togglePinned),
   tabCommand('editor.keepTab', msg`Keep the preview tab open`, 'Meta+KeyR Enter', (_tab, ref) =>
     useEditor.getState().keepTab(ref)
+  ),
+  fileCommand('editor.toggleView', msg`Switch between preview and code`, 'Shift+Meta+KeyV', ({ path }) =>
+    toggleView(path)
   ),
   fileCommand('editor.copyPath', msg`Copy path`, 'Alt+Meta+KeyC', copyPath),
   fileCommand('editor.copyRelativePath', msg`Copy relative path`, 'Alt+Shift+Meta+KeyC', copyRelativePath),

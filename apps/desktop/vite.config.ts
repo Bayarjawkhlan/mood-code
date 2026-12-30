@@ -31,7 +31,9 @@ export default defineConfig(({ command }) => ({
     tailwindcss()
   ],
   resolve: {
-    alias: { '@': path.resolve(import.meta.dirname, './src') }
+    alias: { '@': path.resolve(import.meta.dirname, './src') },
+    // `packages/viewers` has the phone's React, which Expo pins to another version.
+    dedupe: ['react', 'react-dom']
   },
   build: {
     rollupOptions: {

@@ -5,6 +5,7 @@ import { installPlugin, loadCatalog, refreshStatuses } from '@/features/plugins/
 import { useLayout } from '@/features/shell/store'
 import { useTerminals } from '@/features/terminal/store'
 import { mayTabBeBusy } from '@/features/terminal/utils'
+import { useTour } from '@/features/tour/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { localProjects, pickLocalProjectFolder } from '@/features/workspace/utils'
@@ -184,18 +185,23 @@ export const isSetupNext = () => {
 
 const end = () => useSetup.setState({ isDone: true, isLeft: false, returnTo: null, scan: null })
 
-export const finishSetup = (navigate: Navigate) => {
+export const finishSetup = (navigate: Navigate, withTour = false) => {
   const { projects, setActiveProjectKey } = useWorkspace.getState()
   const project = projectOfSetup(projects, useSetup.getState().projectId)
   handOverTerminals(project?.id ?? null)
   end()
+  // One asked for in the Help menu during the setup would open over the new thread.
+  if (!withTour) useTour.getState().end()
   if (project === null) {
     void navigate({ to: '/inbox', replace: true })
+    if (withTour) useTour.getState().start()
     return
   }
   setActiveProjectKey(project.id)
   void navigate({ to: '/threads', replace: true })
-  useNewThread.getState().open(project.id)
+  const openNewThread = () => useNewThread.getState().open(project.id)
+  if (withTour) useTour.getState().start(openNewThread)
+  else openNewThread()
 }
 
 export const closeSetup = (navigate: Navigate) => {

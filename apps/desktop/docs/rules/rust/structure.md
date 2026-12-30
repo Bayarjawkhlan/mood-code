@@ -59,7 +59,7 @@ src/
   and when (no audio in it, so it is tested with fakes); `speaker.rs` plays through `rodio`; `playlist.rs` is order and shuffle; `folder.rs` watches the
   music folder; `helper.rs` opens music files in a second process, because a damaged one can crash the decoders; `tracks.rs`
   downloads the default tracks listed in `src-tauri/music/tracks.json` (written by `scripts/music/prepare.ts`); `test_tracks.rs` makes test
-  tones, in development builds only. Its own state is `music.json`, not `state.json`.
+  tones for a development build started with `MOOD_CODE_TEST_MUSIC=1`. The list is empty for now. Its own state is `music.json`, not `state.json`.
 - `system/`: OS helpers the other domains share.
   - `download.rs`: downloads with resume, retries, a disk check and a SHA-256 check, for speech models and music.
   - `process.rs`: `in_own_group` and `kill_group`, so a timed-out child is killed with everything it started.

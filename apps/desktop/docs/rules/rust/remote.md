@@ -198,6 +198,8 @@ clients that arrive through an SSH tunnel.
   out of it are refused with `forbiddenPath`. The file is opened with `O_NOFOLLOW | O_NONBLOCK`, must be a regular
   file, and its real path is checked against the root again (`F_GETPATH`, `/proc/self/fd`). Listings skip FIFOs,
   sockets and devices.
+- A piece of a file (`filePiece`) goes out with `Hub::send_later`, behind everything else the connection has to send. The
+  desktop keeps what it fetched from an environment in `environments/copies.rs`, up to 4 GB until the next start.
 - A reply too large for one frame goes out as `tooLarge` for the same request id; an event that large is dropped.
 - Limits live as constants beside the code that enforces them; keep the spec's numbers when you change one:
 
@@ -209,6 +211,7 @@ clients that arrive through an SSH tunnel.
   | Handshakes per address (counted once admitted)   | 20 a minute            | `server.rs`                |
   | User, assistant and notice text in a view        | 64 KB, `textTruncated` | `features/remote/`         |
   | File text, JSON-encoded                          | 2 MiB                  | `files.rs`                 |
+  | One piece of a file, pieces that wait            | 256 KiB, 8             | `packages/protocol`, `hub.rs` |
   | Watched projects per connection                  | 8                      | `watch.rs`                 |
   | `filesChanged` batch                             | 300 ms, 500 paths      | `watch.rs`                 |
   | Relayed terminals on environments                | 256                    | `relay.rs`                 |

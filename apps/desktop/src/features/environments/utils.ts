@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import type { Command, CommandResult, DesktopPending, Event, FileTransferMode, Outcome } from '@mood-code/protocol'
+import { hasBothViews } from '@mood-code/viewers/kinds'
 import { baseName, joinPath } from '@/features/files/paths'
 import { fromRawText, toRawText } from '@/features/files/text'
 import type { ModelChoice } from '@/features/models/types'
@@ -597,7 +598,8 @@ const readRemoteFile = async (path: string): Promise<FileRead> => {
   const { result } = outcome
   if (result.type !== 'fileRead') throw new Error(t`The other computer did not send the file.`)
   if (result.binary || result.text === null) return { type: 'binary' }
-  if (result.truncated) return { type: 'tooLarge', size: result.size }
+  // A file with a rendered view needs its whole text, so it comes in pieces.
+  if (result.truncated) return hasBothViews(path) ? ipc.previewText(path) : { type: 'tooLarge', size: result.size }
   const version = result.version ?? RAW_VERSION + result.text
   return { type: 'text', ...fromRawText(result.text, result.version !== undefined), version }
 }

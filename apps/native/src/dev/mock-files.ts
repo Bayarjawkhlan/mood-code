@@ -1,4 +1,4 @@
-import type { FileEntry } from '@mood-code/protocol'
+import type { DatabaseQuery, DatabaseRows, DatabaseTable, FileEntry } from '@mood-code/protocol'
 
 type Node = { [name: string]: Node | string | number }
 
@@ -79,6 +79,30 @@ const PACKAGE_JSON = `{
 }
 `
 
+// One small file of every kind the shared viewers show, to look at them without a desktop.
+const SAMPLES = {
+  'flow.mmd': 'flowchart LR\n  Phone --> Relay --> Desktop\n  Desktop --> Agent\n',
+  'logo.svg':
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#4b6aea"/></svg>\n',
+  'notes.ipynb': JSON.stringify({
+    nbformat: 4,
+    metadata: { language_info: { name: 'python' } },
+    cells: [
+      { cell_type: 'markdown', source: ['# Usage\n', 'Tokens **per day**.'] },
+      {
+        cell_type: 'code',
+        execution_count: 1,
+        source: ['print(6 * 7)'],
+        outputs: [{ output_type: 'stream', name: 'stdout', text: ['42\n'] }]
+      }
+    ]
+  }),
+  'page.html': '<!doctype html>\n<title>Page</title>\n<h1>Page</h1>\n<p>A page with <code>no</code> network.</p>\n',
+  'shape.obj': 'v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n',
+  'shop.db': 'rows come from mockRows',
+  'usage.csv': `day,model,tokens\n${Array.from({ length: 400 }, (_, day) => `${day + 1},${day % 3 === 0 ? 'Opus' : 'Sonnet'},${(day * 7919) % 90_000}`).join('\n')}\n`
+}
+
 const TREE: Node = {
   '.agents': {
     skills: {
@@ -116,6 +140,7 @@ const TREE: Node = {
     features: { chat: { 'markdown.tsx': 'export function Markdown() {\n  return null\n}\n' } },
     'main.tsx': "import { createRoot } from 'react-dom/client'\n"
   },
+  samples: SAMPLES,
   'src-tauri': { src: { 'lib.rs': MAIN_RS }, 'Cargo.toml': '[package]\nname = "mood-code"\nedition = "2024"\n' },
   '.gitignore': 'node_modules\ndist\n.DS_Store\n',
   '.ignore': 'graft/.cache\n',
@@ -170,4 +195,30 @@ export function mockRead(path: string, maxBytes: number) {
     return { text: line.repeat(Math.floor(maxBytes / line.length / 64)), binary: false, size: node, truncated: true }
   }
   return { text: node, binary: false, size: node.length, truncated: false }
+}
+
+export function mockPiece(path: string, offset: number, maxBytes: number) {
+  const node = resolve(path)
+  if (typeof node !== 'string') return null
+  const bytes = new TextEncoder().encode(node)
+  const data = btoa(String.fromCharCode(...bytes.subarray(offset, offset + maxBytes)))
+  return { offset, size: bytes.length, modifiedMs: 1, data }
+}
+
+const SHOP: DatabaseTable = { name: 'orders', columns: ['id', 'customer', 'total'] }
+
+export const mockTables = () => [SHOP]
+
+export function mockRows({ offset, limit, search, sortColumn, isDescending }: DatabaseQuery): DatabaseRows {
+  const rows = Array.from({ length: 1200 }, (_, index) => [
+    String(index + 1),
+    `Customer ${(index * 37) % 101}`,
+    index % 9 === 0 ? null : String((index * 7919) % 900)
+  ]).filter((row) => row.some((cell) => cell?.toLowerCase().includes(search.toLowerCase())))
+  const column = sortColumn === null ? -1 : SHOP.columns.indexOf(sortColumn)
+  if (column >= 0) {
+    rows.sort((a, b) => (a[column] ?? '').localeCompare(b[column] ?? '', undefined, { numeric: true }))
+    if (isDescending) rows.reverse()
+  }
+  return { rows: rows.slice(offset, offset + limit), total: rows.length, hasMore: offset + limit < rows.length }
 }

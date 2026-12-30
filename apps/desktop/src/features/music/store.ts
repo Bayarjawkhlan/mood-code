@@ -11,5 +11,5 @@ export const useMusic = create<MusicState>()(() => ({
     shuffle: false,
     trouble: null
   },
-  library: { rows: [], defaultsOn: true, folder: null, folderProblem: null, isReading: false, saveProblem: null }
+  library: { rows: [], defaultsOn: true, folder: null, folderProblem: null, isReading: true, saveProblem: null }
 }))

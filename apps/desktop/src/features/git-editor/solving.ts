@@ -9,6 +9,7 @@ import { baseName, isInside, joinPath, relativeTo } from '@/features/files/paths
 import { trashItems, unsavedUnder } from '@/features/files/utils'
 import { useGit } from '@/features/git/store'
 import { isConflict, runAction, stagePaths } from '@/features/git/utils'
+import { showCode } from '@/features/previews/view-mode'
 import { writeToAgent } from '@/features/problems/utils'
 import type { ActiveLocation } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
@@ -70,6 +71,7 @@ const waitForView = async (path: string) => {
 export const openConflict = async (root: string, file: GitConflictFile, step: 1 | -1 = 1) => {
   const path = joinPath(root, file.path)
   if (!file.isOnDisk) return
+  showCode(path)
   useEditor.getState().openFile(path)
   if (file.isBinary) return
   const view = await waitForView(path)

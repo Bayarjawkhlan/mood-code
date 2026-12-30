@@ -427,6 +427,16 @@
       { "name": "link", "kind": "symlink", "size": null }
     ]
   },
+  {
+    "type": "filePiece",
+    "path": "site/clip.mp4",
+    "offset": 0,
+    "size": 3,
+    "modifiedMs": 1766995200000,
+    "data": "AAEC"
+  },
+  { "type": "databaseTables", "tables": [{ "name": "orders", "columns": ["id", "total"] }] },
+  { "type": "databaseRows", "page": { "rows": [["1", null]], "hasMore": false, "total": 1 } },
   { "type": "fileRead", "path": "src/main.rs", "text": "fn main() {}\n", "binary": false, "size": 13, "truncated": false },
   { "type": "fileRead", "path": "src/lib.rs", "text": "", "binary": false, "size": 0, "truncated": false, "version": "9f86d081884c7d65" },
   { "type": "fileRead", "path": "icon.png", "text": null, "binary": true, "size": 20480, "truncated": false },

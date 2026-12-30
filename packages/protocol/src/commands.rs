@@ -20,6 +20,7 @@ use crate::jobs::{
     JobAct, JobBoardState, JobCard, JobCommit, JobDetail, JobEdit, JobInput, JobKindView, JobLook,
     JobLookAction, JobRecipeView, JobWhen, JobWhenView, JobsMergeLook, ListedJob,
 };
+use crate::previews::{DatabaseQuery, DatabaseRows, DatabaseTable};
 use crate::projects::{
     FolderView, ProjectChange, ProjectDetail, ProjectPicture, ProjectRemovalLook,
 };
@@ -940,6 +941,24 @@ pub enum Command {
         #[cfg_attr(feature = "ts", ts(optional))]
         max_bytes: Option<u32>,
     },
+    // `maxBytes` 0 answers with the size and the time of the last change alone.
+    FilePiece {
+        project_id: String,
+        path: String,
+        offset: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        max_bytes: Option<u32>,
+    },
+    DatabaseTables {
+        project_id: String,
+        path: String,
+    },
+    DatabaseRows {
+        project_id: String,
+        path: String,
+        query: DatabaseQuery,
+    },
     // Where the desktop can run a thread's turns (`runsOn.v1`): this computer and its environments.
     ListEnvironments,
     // `environmentId` null runs the thread's next turns on the desktop itself; refused while a turn runs.
@@ -1610,6 +1629,21 @@ pub enum CommandResult {
         #[cfg_attr(feature = "ts", ts(optional))]
         version: Option<String>,
     },
+    // A file can change between two pieces: `size` and `modifiedMs` say whether this one belongs to the others.
+    FilePiece {
+        path: String,
+        offset: u64,
+        size: u64,
+        modified_ms: u64,
+        // Base64.
+        data: String,
+    },
+    DatabaseTables {
+        tables: Vec<DatabaseTable>,
+    },
+    DatabaseRows {
+        page: DatabaseRows,
+    },
     ListEnvironments {
         environments: Vec<EnvironmentChoice>,
     },
@@ -1895,6 +1929,9 @@ impl Command {
             | Self::TerminalClose { .. }
             | Self::FileList { .. }
             | Self::FileRead { .. }
+            | Self::FilePiece { .. }
+            | Self::DatabaseTables { .. }
+            | Self::DatabaseRows { .. }
             | Self::ListEnvironments
             | Self::SetRunsOn { .. }
             | Self::Unknown => false,

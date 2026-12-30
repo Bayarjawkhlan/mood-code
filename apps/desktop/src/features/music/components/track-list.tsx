@@ -29,20 +29,22 @@ export const TrackList = () => {
       <SettingsGroupHeading>
         <Trans>Playlist</Trans>
       </SettingsGroupHeading>
-      <div className='flex items-center justify-between gap-4'>
-        <p className='text-[12.5px] text-muted-foreground'>
-          <Trans>Drag the tracks into the order they play in. Turn off the ones you don’t want to hear.</Trans>
-        </p>
-        <Button variant='ghost' size='sm' onClick={() => sendMusic(ipc.musicOrderReset())}>
-          <Trans>Reset order</Trans>
-        </Button>
-      </div>
       {rows.length === 0 ? (
         <p className='py-3 text-[13px] text-muted-foreground'>
           <Trans>No tracks yet. Choose a music folder above.</Trans>
         </p>
       ) : (
-        <TrackRows rows={rows} />
+        <>
+          <div className='flex items-center justify-between gap-4'>
+            <p className='text-[12.5px] text-muted-foreground'>
+              <Trans>Drag the tracks into the order they play in. Turn off the ones you don’t want to hear.</Trans>
+            </p>
+            <Button variant='ghost' size='sm' onClick={() => sendMusic(ipc.musicOrderReset())}>
+              <Trans>Reset order</Trans>
+            </Button>
+          </div>
+          <TrackRows rows={rows} />
+        </>
       )}
     </section>
   )

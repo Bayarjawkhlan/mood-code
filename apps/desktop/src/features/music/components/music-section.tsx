@@ -1,7 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
@@ -11,7 +9,7 @@ import { ipc } from '@/lib/ipc'
 import { isMacOS } from '@/lib/utils'
 import { FolderIcon } from 'lucide-react'
 import { useMusic } from '../store'
-import { sendMusic } from '../utils'
+import { chooseMusicFolder, sendMusic } from '../utils'
 import { TrackList } from './track-list'
 
 export const MusicSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef> }) => {
@@ -20,16 +18,7 @@ export const MusicSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef> }) 
 
   useEffect(() => sendMusic(ipc.musicOpen()), [])
 
-  const handleChoose = async () => {
-    try {
-      const folder = await open({ directory: true, title: t`Choose your music folder` })
-      if (folder !== null) await ipc.musicFolderSet(folder)
-    } catch (error) {
-      toast.error(t`Could not use this folder`, { description: String(error) })
-    }
-  }
-
-  const { folder, folderProblem, isReading, saveProblem, defaultsOn } = library
+  const { rows: tracks, folder, folderProblem, isReading, saveProblem, defaultsOn } = library
   return (
     <div className='flex flex-col gap-8'>
       <SettingsCard rows={rows} />
@@ -37,18 +26,20 @@ export const MusicSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef> }) 
         <SettingsGroupHeading>
           <Trans>Tracks</Trans>
         </SettingsGroupHeading>
-        <SettingsRowFrame
-          id='music-defaults'
-          title={t`Use the default tracks`}
-          description={t`The tracks that come with Mood Code. Each one is downloaded when it is first played.`}
-        >
-          <Switch
+        {tracks.some((track) => track.isDefault) ? (
+          <SettingsRowFrame
             id='music-defaults'
-            aria-describedby='music-defaults-description'
-            checked={defaultsOn}
-            onCheckedChange={(checked) => sendMusic(ipc.musicDefaultsSet(checked))}
-          />
-        </SettingsRowFrame>
+            title={t`Use the default tracks`}
+            description={t`The tracks that come with Mood Code. Each one is downloaded when it is first played.`}
+          >
+            <Switch
+              id='music-defaults'
+              aria-describedby='music-defaults-description'
+              checked={defaultsOn}
+              onCheckedChange={(checked) => sendMusic(ipc.musicDefaultsSet(checked))}
+            />
+          </SettingsRowFrame>
+        ) : null}
         <SettingsRowFrame
           id='music-folder'
           title={t`Music folder`}
@@ -83,7 +74,7 @@ export const MusicSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef> }) 
                 <Trans>Remove</Trans>
               </Button>
             ) : null}
-            <Button id='music-folder' variant='outline' size='sm' onClick={() => void handleChoose()}>
+            <Button id='music-folder' variant='outline' size='sm' onClick={() => void chooseMusicFolder()}>
               <FolderIcon data-icon='inline-start' />
               {folder ? <Trans>Change…</Trans> : <Trans>Choose folder…</Trans>}
             </Button>

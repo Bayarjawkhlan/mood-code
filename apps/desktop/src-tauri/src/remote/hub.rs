@@ -14,6 +14,8 @@ pub type ConnId = u64;
 pub const QUEUE_LEN: usize = 256;
 // On top of QUEUE_LEN: 256 transcript pages near the frame limit would otherwise sit in memory for one slow phone.
 pub const MAX_QUEUED_BYTES: usize = 16 * 1024 * 1024;
+// Pieces of files that wait behind everything else; a client asks for the next one when it has the last.
+pub const MAX_WAITING_PIECES: usize = 8;
 pub const MAX_WATCHED: usize = 64;
 
 pub type Frame = Arc<[u8]>;
@@ -100,6 +102,7 @@ pub struct ConnHandle {
     close: watch::Sender<Option<u16>>,
     queued: Arc<AtomicUsize>,
     pictures: Option<mpsc::Sender<PictureFrame>>,
+    pieces: Option<mpsc::Sender<Frame>>,
     pulse: Arc<Pulse>,
     is_away: bool,
     watched: HashSet<String>,
@@ -123,6 +126,7 @@ impl ConnHandle {
             close,
             queued,
             pictures: None,
+            pieces: None,
             pulse: Arc::default(),
             is_away: false,
             watched: HashSet::new(),
@@ -132,6 +136,11 @@ impl ConnHandle {
 
     pub fn with_pictures(mut self, pictures: mpsc::Sender<PictureFrame>) -> Self {
         self.pictures = Some(pictures);
+        self
+    }
+
+    pub fn with_pieces(mut self, pieces: mpsc::Sender<Frame>) -> Self {
+        self.pieces = Some(pieces);
         self
     }
 
@@ -274,6 +283,29 @@ impl Hub {
         };
         if conns.get(&id).is_some_and(|conn| !conn.push(frame)) {
             conns.remove(&id);
+        }
+    }
+
+    // For a reply that may wait until nothing else has to go out.
+    pub fn send_later(&self, id: ConnId, envelope: Envelope) {
+        let pieces = self
+            .conns()
+            .and_then(|conns| conns.get(&id)?.pieces.clone());
+        let Some(pieces) = pieces else {
+            return self.send(id, envelope);
+        };
+        let Some(frame) = encode(&envelope) else {
+            return;
+        };
+        let Body::Reply { id: request, .. } = envelope.body else {
+            return;
+        };
+        if let Err(mpsc::error::TrySendError::Full(_)) = pieces.try_send(frame) {
+            let error = ProtocolError::new(
+                ErrorCode::RateLimited,
+                "Ask for fewer pieces of files at once.",
+            );
+            self.send(id, Envelope::reply(request, Outcome::Error { error }));
         }
     }
 
@@ -605,5 +637,38 @@ mod tests {
         assert_eq!(hub.watch(1, "one-more"), None);
         assert!(hub.unwatch(1, "t0"));
         assert_eq!(hub.watch(1, "one-more"), Some(true));
+    }
+
+    #[tokio::test]
+    async fn pieces_wait_beside_the_queue_and_too_many_are_refused() {
+        let (tx, mut queue) = mpsc::channel(QUEUE_LEN);
+        let (close, _closed) = watch::channel(None);
+        let (pieces, mut waiting) = mpsc::channel(MAX_WAITING_PIECES);
+        let conn = ConnHandle::new(
+            "phone".into(),
+            PeerKind::Local,
+            false,
+            tx,
+            close,
+            Arc::default(),
+        );
+        let hub = Hub::default();
+        let id = hub.next_id();
+        hub.register(id, conn.with_pieces(pieces));
+        let reply = |name: usize| {
+            let result = Box::new(mood_protocol::CommandResult::WatchThread);
+            Envelope::reply(name.to_string(), Outcome::Ok { result })
+        };
+        for name in 0..MAX_WAITING_PIECES {
+            hub.send_later(id, reply(name));
+        }
+        assert!(queue.try_recv().is_err());
+        hub.send_later(id, reply(99));
+        let Ok(Outgoing::Frame(refused)) = queue.try_recv() else {
+            panic!("no answer");
+        };
+        let refused = String::from_utf8_lossy(&refused).into_owned();
+        assert!(refused.contains("\"99\"") && refused.contains("rateLimited"));
+        assert!(waiting.try_recv().is_ok());
     }
 }

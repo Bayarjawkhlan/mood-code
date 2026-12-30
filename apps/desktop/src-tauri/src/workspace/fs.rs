@@ -172,7 +172,7 @@ fn file_read(read: Result<TextFile, Unreadable>) -> AppResult<FileRead> {
     })
 }
 
-fn read_for_editor(path: &Path, encoding: Option<&str>) -> AppResult<FileRead> {
+pub(crate) fn read_for_editor(path: &Path, encoding: Option<&str>) -> AppResult<FileRead> {
     let read = match encoding {
         Some(encoding) => text::read_text_as(path, MAX_EDITOR_BYTES, encoding),
         None => text::read_text(path, MAX_EDITOR_BYTES),

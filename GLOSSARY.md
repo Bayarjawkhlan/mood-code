@@ -185,11 +185,9 @@ turn N; `turn-0` is the start point. Avoid: checkpoint, backup.
 
 **Music player**: the block in the sidebar that plays music, as one row or open as a **card**. Avoid: radio, FM, widget.
 
-**Default track**: a track that comes with Mood Code and is downloaded when it is first played. Avoid: built-in song.
-
 **Music folder**: the one folder on this computer whose audio files join the **playlist**. Avoid: library, import.
 
-**Playlist**: the one ordered list the music player loops, made of the default tracks and the music folder. Avoid: queue, station.
+**Playlist**: the one ordered list the music player loops, made of the audio files in the music folder. Avoid: queue, station.
 
 **Find sessions**: the **sidebar item** and dialog that search the sessions other agent CLIs on this Mac kept
 (Claude Code, Codex, OpenCode, Cursor, Gemini CLI) by their prompts and replies, and import the chosen ones. It never
@@ -253,6 +251,16 @@ other pages fill the window right of the rail on their own.
 from Settings → General and the Help menu. Not a **Page**: it takes the whole window and has no tab. Avoid: onboarding,
 wizard, welcome screen.
 
+**Tour**: the guided look at Mood Code's features for a first-time user. It explains, while the **setup** asks for
+choices. One step of it is a **stop**. Avoid: tutorial, walkthrough.
+
+**Focus**: the working stretch of the pomodoro, counted down in the title row. Avoid: session, work mode.
+
+**Break**: the resting stretch after a **focus**. A **long break** replaces it after a set number of focuses. Avoid: relax
+time; "pause" only means stopping a focus for a while.
+
+**Break layer**: the blurred, see-through cover over every Mood Code window during a **break**. Avoid: lock screen, modal.
+
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
 computer, per project and thread.
 
@@ -312,6 +320,13 @@ splits hold threads, editor groups hold files.
 
 **Preview tab**: an editor tab in italics for a file opened with one click; the next file opened that way takes its
 place. Each editor group has at most one, and it is never unsaved.
+
+**Rendered view**: a file shown as what it is in its editor tab: the page, the table, the picture, the 3D model. The
+switch in the tab row calls it **Preview**. Avoid: preview tab, which is the tab in italics.
+
+**Code view**: the same file as text in the editor. The switch calls it **Code**. Avoid: source view, raw view.
+
+**Preview card**: a file a turn made, shown small at the end of that turn. Its Open button opens the editor tab.
 
 **Pinned tab**: an editor tab kept left of the others that only its own Unpin or Close removes.
 

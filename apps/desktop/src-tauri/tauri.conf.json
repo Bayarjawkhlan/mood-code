@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Mood Code",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "identifier": "io.github.bayarjawkhlan.moodcode",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -34,7 +34,8 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: asset: http://asset.localhost blob: mood-preview: http://mood-preview.localhost mood-plugin: http://mood-plugin.localhost",
         "font-src": "'self'",
-        "connect-src": "'self' ipc: http://ipc.localhost",
+        "connect-src": "'self' ipc: http://ipc.localhost blob: mood-preview: http://mood-preview.localhost",
+        "media-src": "'self' data: blob: mood-preview: http://mood-preview.localhost",
         "worker-src": "'self' blob:",
         "object-src": "'none'",
         "base-uri": "'self'",

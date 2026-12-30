@@ -11,6 +11,7 @@ pub mod git;
 pub mod inbox;
 pub mod issues;
 pub mod jobs;
+pub mod previews;
 pub mod projects;
 pub mod pull_requests;
 pub mod push;
@@ -77,4 +78,5 @@ pub mod capability {
     pub const SIMULATORS: &str = "simulators.v1";
     pub const AGENT_SETTINGS: &str = "agentSettings.v1";
     pub const PUSH: &str = "push.v1";
+    pub const FILE_PIECES: &str = "filePieces.v1";
 }

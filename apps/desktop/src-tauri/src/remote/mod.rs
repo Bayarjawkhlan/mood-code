@@ -22,6 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mood_protocol::envelope::close_code;
 use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
+use mood_protocol::previews::DatabaseQuery;
 use mood_protocol::push::{PushEvent, PushTarget};
 use mood_protocol::{
     CommandResult, ErrorCode, Event, FileExpected, FileTransferMode, Outcome, ProtocolError,
@@ -835,6 +836,45 @@ pub async fn remote_file_read(
     max_bytes: Option<u32>,
 ) -> AppResult<Outcome> {
     blocking(move || Ok(outcome(files::read(Path::new(&root), &path, max_bytes)))).await
+}
+
+#[tauri::command]
+pub async fn remote_file_piece(
+    root: String,
+    path: String,
+    offset: u64,
+    max_bytes: Option<u32>,
+) -> AppResult<Outcome> {
+    blocking(move || {
+        Ok(outcome(files::piece(
+            Path::new(&root),
+            &path,
+            offset,
+            max_bytes,
+        )))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn remote_database_tables(root: String, path: String) -> AppResult<Outcome> {
+    blocking(move || Ok(outcome(files::database_tables(Path::new(&root), &path)))).await
+}
+
+#[tauri::command]
+pub async fn remote_database_rows(
+    root: String,
+    path: String,
+    query: DatabaseQuery,
+) -> AppResult<Outcome> {
+    blocking(move || {
+        Ok(outcome(files::database_rows(
+            Path::new(&root),
+            &path,
+            &query,
+        )))
+    })
+    .await
 }
 
 #[tauri::command]

@@ -7,6 +7,7 @@ import {
   CAPABILITY_BOTS,
   CAPABILITY_COMPOSER,
   CAPABILITY_FILES,
+  CAPABILITY_FILE_PIECES,
   CAPABILITY_GIT,
   CAPABILITY_INBOX,
   CAPABILITY_ISSUES,
@@ -41,6 +42,7 @@ import {
   type EnvironmentChoice,
   type Event,
   type InboxView,
+  MAX_FILE_PIECE_BYTES,
   MAX_FILE_READ_BYTES,
   PROTOCOL_VERSION,
   type PromptImage,
@@ -110,7 +112,7 @@ import {
   mockThreads,
   mockTranscripts
 } from '@/dev/mock-data'
-import { mockList, mockRead } from '@/dev/mock-files'
+import { mockList, mockPiece, mockRead, mockRows, mockTables } from '@/dev/mock-files'
 import { answerGit } from '@/dev/mock-git'
 import { createMockIssues } from '@/dev/mock-issues'
 import { createMockJobs } from '@/dev/mock-jobs'
@@ -1173,6 +1175,15 @@ function answer(command: Command, connection: Connection): Answer | Promise<Answ
       if (!file) return notFound(`file ${path}`)
       return { result: { type: 'fileRead', path, ...file } }
     }
+    case 'filePiece': {
+      const path = cleanPath(command.path)
+      const piece = path === null ? null : mockPiece(path, command.offset, command.maxBytes ?? MAX_FILE_PIECE_BYTES)
+      return piece ? { result: { type: 'filePiece', path: command.path, ...piece } } : notFound(`file ${command.path}`)
+    }
+    case 'databaseTables':
+      return { result: { type: 'databaseTables', tables: mockTables() } }
+    case 'databaseRows':
+      return { result: { type: 'databaseRows', page: mockRows(command.query) } }
     case 'desktopSync':
     case 'desktopThread':
     case 'desktopSend':
@@ -1549,6 +1560,7 @@ function serve(end: DesktopEnd) {
                 CAPABILITY_THREADS,
                 CAPABILITY_TERMINAL,
                 CAPABILITY_FILES,
+                CAPABILITY_FILE_PIECES,
                 CAPABILITY_NEW_THREAD,
                 CAPABILITY_PROMPT_IMAGES,
                 CAPABILITY_ARCHIVE,

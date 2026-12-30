@@ -62,6 +62,7 @@ const ExpandedRail = ({ now }: { now: number }) => {
         <IconTooltip label={t`New thread`} command='thread.new'>
           <button
             type='button'
+            data-tour='new-thread'
             aria-label={t`New thread`}
             onClick={() => openNewThread()}
             className='flex size-7 shrink-0 items-center justify-center rounded-[3px] border border-line text-fg2 focus-ring hover:bg-raise hover:text-foreground [&_svg]:size-4'
@@ -162,6 +163,7 @@ const CollapsedRail = ({ now }: { now: number }) => {
           <SearchIcon />
         </BarButton>
         <BarButton
+          data-tour='new-thread'
           label={t`New thread`}
           command='thread.new'
           side='right'
@@ -176,9 +178,11 @@ const CollapsedRail = ({ now }: { now: number }) => {
       <ScrollArea className='min-h-0 w-full flex-1'>
         <div className='flex flex-col items-center gap-1 pb-2'>
           <BotTiles />
-          {tiles.map(({ project, threadId }) => (
-            <ProjectTile key={project.id} project={project} threadId={threadId} now={now} />
-          ))}
+          <div data-tour='projects' className='flex flex-col items-center gap-1'>
+            {tiles.map(({ project, threadId }) => (
+              <ProjectTile key={project.id} project={project} threadId={threadId} now={now} />
+            ))}
+          </div>
         </div>
       </ScrollArea>
       <div className='flex shrink-0 flex-col items-center border-t border-line py-1.5'>

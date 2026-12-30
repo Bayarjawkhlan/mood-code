@@ -39,6 +39,8 @@ import { watchDockBadge, watchNotificationClicks } from '@/features/notification
 import { ParentRemovalDialog } from '@/features/orchestration/components/parent-removal-dialog'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
+import { BreakLayer } from '@/features/pomodoro/components/break-layer'
+import { watchPomodoro, watchPomodoroCommands } from '@/features/pomodoro/utils'
 import { guardPageFocus } from '@/features/previews/page-focus'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
@@ -71,6 +73,7 @@ import {
   watchKeepAwake,
   watchLimitResumes
 } from '@/features/threads/utils'
+import { Tour } from '@/features/tour/components/tour'
 import { watchUpdates } from '@/features/updates/utils'
 import { UserPluginDialogs } from '@/features/user-plugins/components/user-plugin-dialogs'
 import { watchUserPlugins } from '@/features/user-plugins/utils'
@@ -126,6 +129,9 @@ function Page() {
   useEffect(() => watchFullscreen(), [])
 
   useEffect(() => watchKeepAwake(), [])
+
+  useEffect(() => watchPomodoro(() => isSetupPath(window.location.pathname)), [])
+  useEffect(() => watchPomodoroCommands(), [])
 
   useEffect(() => watchAutoSettle(), [])
 
@@ -365,6 +371,8 @@ function Page() {
       <SplitThreadPicker />
       <ThreadDragLayer />
       <QuitHandler />
+      <Tour />
+      <BreakLayer />
     </>
   )
 }

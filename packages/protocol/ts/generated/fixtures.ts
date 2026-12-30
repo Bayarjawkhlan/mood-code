@@ -374,6 +374,37 @@ export const commands = [
     "maxBytes": 65536
   },
   {
+    "type": "filePiece",
+    "projectId": "proj-1",
+    "path": "site/clip.mp4",
+    "offset": 0,
+    "maxBytes": 0
+  },
+  {
+    "type": "filePiece",
+    "projectId": "proj-1",
+    "path": "site/clip.mp4",
+    "offset": 262144
+  },
+  {
+    "type": "databaseTables",
+    "projectId": "proj-1",
+    "path": "data/shop.db"
+  },
+  {
+    "type": "databaseRows",
+    "projectId": "proj-1",
+    "path": "data/shop.db",
+    "query": {
+      "table": "orders",
+      "offset": 200,
+      "limit": 200,
+      "search": "",
+      "sortColumn": "id",
+      "isDescending": true
+    }
+  },
+  {
     "type": "desktopSync"
   },
   {
@@ -3424,6 +3455,39 @@ export const results = [
         "size": null
       }
     ]
+  },
+  {
+    "type": "filePiece",
+    "path": "site/clip.mp4",
+    "offset": 0,
+    "size": 3,
+    "modifiedMs": 1766995200000,
+    "data": "AAEC"
+  },
+  {
+    "type": "databaseTables",
+    "tables": [
+      {
+        "name": "orders",
+        "columns": [
+          "id",
+          "total"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "databaseRows",
+    "page": {
+      "rows": [
+        [
+          "1",
+          null
+        ]
+      ],
+      "hasMore": false,
+      "total": 1
+    }
   },
   {
     "type": "fileRead",
